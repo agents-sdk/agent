@@ -68,24 +68,29 @@ impl ResponseMapper {
             return (self, Err(err));
         }
         let mut out = Vec::new();
-        if !self.started {
+        let choice = chunk["choices"].get(0);
+        let has_usage = chunk["usage"].is_object();
+        // A frame with neither a choice nor usage says nothing of the reply: Azure opens a stream
+        // with one that holds the prompt's filter results and an empty id and model. The stream
+        // starts with the first frame that has either, so `Start` carries what the API states.
+        if !self.started && (choice.is_some() || has_usage) {
             self.started = true;
             let mut meta = Meta::default().with_provider(self.provider.clone());
-            if let Some(model) = chunk["model"].as_str() {
+            if let Some(model) = chunk["model"].as_str().filter(|model| !model.is_empty()) {
                 meta = meta.with_model(model);
             }
-            if let Some(id) = chunk["id"].as_str() {
+            if let Some(id) = chunk["id"].as_str().filter(|id| !id.is_empty()) {
                 meta = meta.with_response_id(id);
             }
             out.push(StreamEvent::Start { meta });
         }
-        if let Some(choice) = chunk["choices"].get(0) {
+        if let Some(choice) = choice {
             self.delta(&choice["delta"], &mut out);
             if let Some(reason) = choice["finish_reason"].as_str() {
                 self.finish = Some(stop_reason(reason));
             }
         }
-        if chunk["usage"].is_object() {
+        if has_usage {
             out.push(StreamEvent::Usage(usage(&chunk["usage"])));
         }
         (self, Ok(out))
@@ -109,10 +114,19 @@ impl ResponseMapper {
     }
 
     fn stop(&mut self) -> Vec<StreamEvent> {
-        vec![StreamEvent::Stop {
+        let mut out = Vec::new();
+        // A reply that said nothing is still one, and it names its provider.
+        if !self.started {
+            self.started = true;
+            out.push(StreamEvent::Start {
+                meta: Meta::default().with_provider(self.provider.clone()),
+            });
+        }
+        out.push(StreamEvent::Stop {
             reason: self.finish.clone().unwrap_or(StopReason::EndTurn),
             state: None,
-        }]
+        });
+        out
     }
 
     fn delta(&mut self, delta: &Json, out: &mut Vec<StreamEvent>) {
@@ -285,5 +299,49 @@ mod tests {
                 state: None
             }]
         );
+    }
+
+    #[test]
+    fn a_frame_without_a_choice_or_usage_does_not_start_the_stream() {
+        // Azure's first frame: the prompt's filter results, and an empty id and model.
+        let m = ResponseMapper::new(&Quirks::openai());
+        let (m, first) = m.map(&sse(
+            &json!({ "id": "", "model": "", "choices": [], "prompt_filter_results": [] }),
+        ));
+        assert_eq!(first.unwrap(), []);
+        let (_, second) = m.map(&sse(
+            &json!({ "id": "chatcmpl-1", "model": "gpt-5-nano", "choices": [{ "delta": { "content": "Hi" } }] }),
+        ));
+        let second = second.unwrap();
+        let [StreamEvent::Start { meta }, delta] = &second[..] else {
+            panic!("{second:?}")
+        };
+        assert_eq!(meta.provider.as_deref(), Some("openai"));
+        assert_eq!(meta.model.as_deref(), Some("gpt-5-nano"));
+        assert_eq!(meta.response_id.as_deref(), Some("chatcmpl-1"));
+        assert!(
+            matches!(delta, StreamEvent::TextDelta { text, .. } if text == "Hi"),
+            "{delta:?}"
+        );
+    }
+
+    #[test]
+    fn a_stream_that_says_nothing_still_starts_and_names_its_provider() {
+        let m = ResponseMapper::new(&Quirks::openai());
+        let (m, first) = m.map(&sse(
+            &json!({ "id": "", "model": "", "choices": [], "prompt_filter_results": [] }),
+        ));
+        assert_eq!(first.unwrap(), []);
+        let (_, out) = m.map(&SseEvent {
+            event: None,
+            data: "[DONE]".to_owned(),
+        });
+        let out = out.unwrap();
+        let [StreamEvent::Start { meta }, stop] = &out[..] else {
+            panic!("{out:?}")
+        };
+        assert_eq!(meta.provider.as_deref(), Some("openai"));
+        assert_eq!(meta.model, None);
+        assert!(matches!(stop, StreamEvent::Stop { .. }), "{stop:?}");
     }
 }
