@@ -1,5 +1,8 @@
 //! Wire protocols. No type or field name defined here leaves this module.
 
+#[cfg(feature = "bedrock")]
+pub(crate) mod bedrock;
+
 #[cfg(feature = "openai")]
 pub(crate) mod openai_responses;
 
