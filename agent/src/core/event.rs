@@ -1,7 +1,7 @@
 //! The items of channel C3 and their fold. Pure.
 
 use crate::provider::{
-    Content, Message, Reasoning, Role, ToolCall, ToolCallId, ToolResult, Unknown, Usage,
+    Content, Json, Message, Reasoning, Role, ToolCall, ToolCallId, ToolResult, Unknown, Usage,
 };
 
 /// What happens in a run, in order. The only outward interface of a run: UIs, logs, persistence and
@@ -24,8 +24,9 @@ pub enum Event {
     ToolProgress {
         /// The call reporting.
         id: ToolCallId,
-        /// What it reported.
-        message: String,
+        /// What it reported: data defined by the tool (a string, a percentage, a structured
+        /// status). Presentation is the subscriber's decision.
+        data: Json,
     },
     /// A tool call finished; this is what the model will see.
     ToolResult(ToolResult),

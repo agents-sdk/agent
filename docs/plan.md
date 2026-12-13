@@ -34,7 +34,9 @@ says *in which order* it gets built.
 | `Model` / `Prompt` / `Response` / streams, `agent::model`, HTTP shell, built-in profiles | done (#3) |
 | Module map, public API inventory, architecture test, public-API snapshot | done (1.1) |
 | Communication: one pipe mechanism, channels C1–C7, `RunStream`/`Event`, `ToolCx`, middleware chain | done (1.2) |
-| Agent runtime, tools, hooks, middleware, conformance, cassettes, macros | not started |
+| Run lifecycle: pure `step`, `drive` shell, `Agent` / `Run`, `Tool` / `Output` / `Approval`, `AppMessage` | done (1.3) |
+| Anthropic Messages protocol (pure core) | done (#6) |
+| Hooks, built-in middleware, conformance, cassettes, macros | not started |
 
 ## Target architecture at a glance
 
@@ -114,8 +116,11 @@ Define the agent loop as an explicit state machine before implementing its detai
   `snapshot()` / `restore` (what is captured, which wire format); how sub-agent runs nest (`as_tool`).
 - **Code:** `agent::core` skeleton: `RunState`, `Input`, `Effect`, `step` covering the whole table
   (minimal behavior per transition), the async shell `drive` that interprets effects and owns every
-  task, `Agent<M = Message>` with `new / system / tool / tools / prompt / steer / follow_up`, the run
-  handle (`.await` / `.stream()` / `abort()`), `Event`, `Summary`.
+  task, `Agent<M = Message>` with `new / system / tool / prompt / steer / follow_up`, the run
+  handle (`.await` / `.stream()` / `abort()`), `Event`, `Summary`. The run needs tools and approval,
+  so the `Tool` trait, `Output` and `Approval` get their final signatures here; `.tools(..)` (tool
+  sets), `Tool::new` and the stateless `run(..)` stay in 1.4; snapshot code waits for 1.6 (this step
+  fixes what a snapshot captures).
 - **Contract tests:** table-driven `step` tests (input sequence → effect sequence) for every
   transition; properties: `step` never panics, at most one `Finish`, abort reachable from every state.
 - **Done when:** a scripted model can drive a multi-turn run with parallel tool calls, approval,
@@ -130,7 +135,10 @@ Fix every trait users or ecosystem crates implement. These are the hardest surfa
   returned futures, object safety, call timing and concurrency guarantees, and how each may evolve
   (new methods with defaults; new capabilities as new traits).
 - **Code:** the traits with final signatures; `Tool::new(name, description, closure)`;
-  `ToolSpec`/`Output`/`Approval`; `Hooks` with the `approve` and `compact` shortcuts on `Agent`;
+  `Agent::tools` for tool sets; the stateless `run(..)` as the primitive, with `Agent` reduced to a
+  thin layer over it (history in memory, one active run); each turn's committed messages on the event
+  stream, so persistence is a subscriber and not a callback into `Agent`; timeouts as an explicit
+  mechanism (no built-in values); `Hooks` with the `approve` and `compact` shortcuts on `Agent`;
   the built-in middleware method shapes (`retry`, `fallback`, `cache`, `budget`) on top of the
   `Middleware` trait fixed in 1.2; `AppMessage` for custom messages; `Embedder` signature only; `Transport` stays
   internal with an RFC draft for making it public.
@@ -262,7 +270,7 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 
 - [x] 1.1 Module map and public API inventory
 - [x] 1.2 Communication mechanisms
-- [ ] 1.3 Agent run lifecycle
+- [x] 1.3 Agent run lifecycle
 - [ ] 1.4 Extension points
 - [ ] 1.5 Protocol framework
 - [ ] 1.6 Wire formats

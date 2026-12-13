@@ -42,7 +42,8 @@ working in an area:
 
 | Working on | Read |
 | --- | --- |
-| module boundaries, features, the agent loop | [architecture.md](docs/design/architecture.md), [modules.md](docs/design/modules.md) |
+| module boundaries, features | [architecture.md](docs/design/architecture.md), [modules.md](docs/design/modules.md) |
+| the agent loop: `Agent`, runs, turns, tools, steering, abort | [runtime.md](docs/design/runtime.md) |
 | anything that sends, streams, cancels or reports between parts | [communication.md](docs/design/communication.md) |
 | `agent::provider`, protocol implementations, serialization | [protocol-v1.md](docs/design/protocol-v1.md) |
 | anything users call: `model`, `Agent`, `#[tool]`, hooks, middleware, `Event` | [api.md](docs/design/api.md) |
@@ -70,6 +71,13 @@ standards); details listed under "Deferred details" wait for their milestone.
    `provider` and `ai` compile on `wasm32`.
 6. **Events are the only outward interface.** UI, logging, persistence and observability subscribe to
    the same event stream.
+7. **Mechanism, not policy.** This is a framework, not an application. It provides mechanisms
+   (loops, channels, hooks, extension points) and leaves policy to the application: no invented limits
+   or numbers (turns, concurrency, timeouts, budgets are off unless set), no framework-written text in
+   what the model sees beyond documented mechanism messages, no reading of user locations (config
+   directories, files), no presentation decisions (progress and results are data). Before adding a
+   default, ask: "is there a value every application would agree on?" If not, there is no default.
+   See [architecture.md](docs/design/architecture.md#mechanism-not-policy).
 
 ## API rules
 

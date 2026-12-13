@@ -30,8 +30,11 @@ const PURE: &[&str] = &[
     "ai/protocols/*/request.rs",
     "ai/protocols/*/response.rs",
     "ai/protocols/*/error.rs",
+    "core/approval.rs",
     "core/control.rs",
     "core/event.rs",
+    "core/message.rs",
+    "core/step.rs",
 ];
 
 /// Shell files (carry out decisions; may use async and IO).
@@ -48,7 +51,10 @@ const SHELL: &[&str] = &[
     "provider/pipe.rs",
     "ai/middleware.rs",
     "core/mod.rs",
+    "core/agent.rs",
+    "core/drive.rs",
     "core/run_stream.rs",
+    "core/tool.rs",
     "core/tool_cx.rs",
     "testing.rs",
     "conformance.rs",
