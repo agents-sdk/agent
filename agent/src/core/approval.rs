@@ -16,7 +16,7 @@ pub enum Approval {
     /// Do not run it. The model sees an error result with the reason and may adapt.
     #[non_exhaustive]
     Deny {
-        /// Why, shown to the model.
+        /// The tool result the model sees, verbatim: the framework adds no wording of its own.
         reason: String,
     },
 }

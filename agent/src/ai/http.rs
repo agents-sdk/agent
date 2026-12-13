@@ -111,15 +111,9 @@ impl fmt::Debug for ApiKey {
 #[cfg(feature = "reqwest")]
 pub(crate) mod reqwest_transport {
     use std::sync::OnceLock;
-    use std::time::Duration;
 
     use super::{Body, BoxFuture, HttpRequest, HttpResponse, Transport};
     use crate::provider::{Error, ErrorKind};
-
-    /// Connection timeout; see the defaults table in `docs/design/api.md`.
-    const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
-    /// Longest silence between two reads of a streaming body; see the defaults table.
-    const READ_TIMEOUT: Duration = Duration::from_secs(300);
 
     #[derive(Clone, Debug)]
     pub(crate) struct ReqwestTransport {
@@ -132,9 +126,9 @@ pub(crate) mod reqwest_transport {
             static CLIENT: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
             CLIENT
                 .get_or_init(|| {
+                    // No timeouts: how long a call may take is the application's policy
+                    // (`architecture.md`, "Mechanism, not policy"); plan 1.4 adds the mechanism.
                     reqwest::Client::builder()
-                        .connect_timeout(CONNECT_TIMEOUT)
-                        .read_timeout(READ_TIMEOUT)
                         .build()
                         .map_err(|e| e.to_string())
                 })
@@ -162,7 +156,7 @@ pub(crate) mod reqwest_transport {
                     .get("retry-after")
                     .and_then(|v| v.to_str().ok())
                     .and_then(|v| v.trim().parse::<u64>().ok())
-                    .map(Duration::from_secs);
+                    .map(std::time::Duration::from_secs);
                 Ok(HttpResponse {
                     status: response.status().as_u16(),
                     retry_after,

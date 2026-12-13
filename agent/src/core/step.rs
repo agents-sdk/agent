@@ -191,7 +191,7 @@ impl<M: AppMessage> RunState<M> {
             return;
         }
         if let Approval::Deny { reason } = &decision {
-            let result = ToolResult::error(id.clone(), format!("denied: {reason}"));
+            let result = ToolResult::error(id.clone(), reason.clone());
             fx.push(Effect::Emit(Event::ToolResult(result.clone())));
             self.results.insert(id.clone(), result);
         }

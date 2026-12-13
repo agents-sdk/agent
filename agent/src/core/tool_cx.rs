@@ -4,7 +4,7 @@ use std::fmt;
 
 use super::event::Event;
 use crate::provider::pipe::Sender;
-use crate::provider::{Error, ToolCallId};
+use crate::provider::{Error, Json, ToolCallId};
 
 /// A tool call's connection to its run. Owned and cheap to clone; add it as a tool parameter only
 /// when the tool needs it.
@@ -30,11 +30,12 @@ impl ToolCx {
         &self.call_id
     }
 
-    /// Reports progress. Ignored if the run is gone.
-    pub fn progress(&self, message: impl Into<String>) {
+    /// Reports progress as data of the tool's choosing (`"halfway"`, `0.5`, `json!({..})`). Ignored if
+    /// the run is gone.
+    pub fn progress(&self, data: impl Into<Json>) {
         let _ = self.events.send(Ok(Event::ToolProgress {
             id: self.call_id.clone(),
-            message: message.into(),
+            data: data.into(),
         }));
     }
 
@@ -74,8 +75,8 @@ mod tests {
         cx.progress("halfway");
         let mut task_cx = Context::from_waker(Waker::noop());
         match rx.poll_recv(&mut task_cx) {
-            Poll::Ready(Some(Ok(Event::ToolProgress { id, message }))) => {
-                assert_eq!((id.as_str(), message.as_str()), ("call_1", "halfway"));
+            Poll::Ready(Some(Ok(Event::ToolProgress { id, data }))) => {
+                assert_eq!((id.as_str(), data.as_str()), ("call_1", Some("halfway")));
             }
             other => panic!("{other:?}"),
         }

@@ -135,7 +135,10 @@ Fix every trait users or ecosystem crates implement. These are the hardest surfa
   returned futures, object safety, call timing and concurrency guarantees, and how each may evolve
   (new methods with defaults; new capabilities as new traits).
 - **Code:** the traits with final signatures; `Tool::new(name, description, closure)`;
-  `Agent::tools` for tool sets; the stateless `run(..)`; `Hooks` with the `approve` and `compact` shortcuts on `Agent`;
+  `Agent::tools` for tool sets; the stateless `run(..)` as the primitive, with `Agent` reduced to a
+  thin layer over it (history in memory, one active run); each turn's committed messages on the event
+  stream, so persistence is a subscriber and not a callback into `Agent`; timeouts as an explicit
+  mechanism (no built-in values); `Hooks` with the `approve` and `compact` shortcuts on `Agent`;
   the built-in middleware method shapes (`retry`, `fallback`, `cache`, `budget`) on top of the
   `Middleware` trait fixed in 1.2; `AppMessage` for custom messages; `Embedder` signature only; `Transport` stays
   internal with an RFC draft for making it public.

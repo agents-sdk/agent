@@ -218,7 +218,7 @@ pub enum Event {
     Text(String),
     Thinking(String),
     ToolCall(ToolCall),
-    ToolProgress { id: ToolCallId, message: String },
+    ToolProgress { id: ToolCallId, data: Json },   // tool-defined data; display is the subscriber's job
     ToolResult(ToolResult),             // a sub-agent's events nest here
     TurnDone(TurnSummary),              // one model call finished, with that turn's usage
     Done(Summary),                      // the run finished: stop = Completed | MaxTurns | Aborted | Failed
@@ -303,7 +303,7 @@ no hundred-line errors. Common capabilities are plain methods:
 
 ```rust
 let model = agent::model("openai/gpt-5")?
-    .retry(Retry::default())
+    .retry(Retry::attempts(3).honor_retry_after())   // no `Retry::default()`: the policy is the app's
     .fallback(agent::model("anthropic/claude-sonnet-4-5")?)   // switch when the primary fails
     .cache(Cache::memory())
     .budget(Usd(5.0));                                         // stop when over budget
@@ -364,7 +364,7 @@ Limits on what an agent does (turns, tool concurrency, cost) are application pol
 behavior: they are off by default and set explicitly (`.max_turns(n)`, `.budget(..)`). The framework
 never invents a number for them.
 
-| Behavior | Default (proposed; calibrate in the prototype) |
+| Behavior | Default (each one is "off" or a fact, never a tuned number) |
 | --- | --- |
 | loop end | stops when the model makes no more tool calls; no turn limit unless the application sets `.max_turns(n)` (then `stop = MaxTurns`) |
 | several tool calls in one turn | all run concurrently, no limit; a tool that needs a bound enforces it itself |
@@ -373,7 +373,7 @@ never invents a number for them.
 | retry, fallback, cache, cost cap | off; only when called explicitly |
 | sampling parameters (temperature, …) | not sent; vendor defaults apply |
 | max output tokens | not sent; when the protocol requires it (Anthropic), the catalog's model limit |
-| timeouts | connect 10 s; more than 300 s between two events is a timeout; no overall timeout |
+| timeouts | none; set explicitly by the application (mechanism in plan 1.4) |
 | context compaction | off; exceeding the window returns `ErrorKind::ContextOverflow` |
 | `#[tool]` naming | tool name = function name; type name = UpperCamelCase + `Tool` |
 | schema generation | fields in declaration order; `Option` not in `required`; data-less enums become string enums |

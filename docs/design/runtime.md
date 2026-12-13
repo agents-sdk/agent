@@ -83,7 +83,7 @@ enum Effect<M> {
 | Calling | `Model(Stop)`, no client tool calls | *end of turn* | |
 | Calling | `ModelFailed(e)` | Done | `Fail(e)` |
 | Approving | `Approval(id, Allow)` | Approving | — |
-| Approving | `Approval(id, Deny)` | Approving | `Emit(ToolResult)` (an error result: "denied") |
+| Approving | `Approval(id, Deny)` | Approving | `Emit(ToolResult)` (an error result whose text is the application's reason, verbatim) |
 | Approving | last decision arrives | RunningTools, or *end of turn* if none allowed | `RunTools(allowed)` |
 | RunningTools | `ToolFinished(id, r)` | RunningTools | `Emit(ToolResult)` |
 | RunningTools | last result arrives | *end of turn* | |
@@ -141,6 +141,10 @@ All of these are owned by the drive future, which is the producer of the run's `
 nothing is spawned, and dropping the stream drops every call in flight (`communication.md`, rule 2).
 
 ## Agent and Run
+
+`Agent` is a convenience over the run machinery: it keeps the history in memory and allows one active
+run. Applications that own their state use the stateless `run(..)` (plan 1.4), the primitive `Agent`
+is reduced to; nothing in the lifecycle above depends on `Agent`.
 
 - `Agent::new(model)` keeps `Message`s; `Agent::app(model)` keeps an application type
   `M: AppMessage`, whose `to_llm` decides what reaches the model. Builder methods (`system`, `tool`,

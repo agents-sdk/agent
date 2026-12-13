@@ -58,6 +58,39 @@ Trade-offs:
 | Unstable | everything behind `unstable-*` | may change in minor releases; graduates by dropping the prefix (old name kept as an alias) |
 | Hidden | `__private` | used only by macro output; no promise at all |
 
+## Mechanism, not policy
+
+`agent` is a framework: it is built into many different applications, so every decision it makes for
+them is one they may have to fight. The framework owns **mechanisms**; applications own **policy**.
+
+| The framework provides | The application decides |
+| --- | --- |
+| a turn loop that ends when the model stops calling tools | whether and where to cap it (`.max_turns(n)`) |
+| concurrent execution of a turn's tool calls | rate limits and concurrency bounds (inside its tools) |
+| cancellation by dropping, timeouts as a mechanism | how long anything may take |
+| a `budget` middleware | how much a run may cost |
+| the approval hook and the denial channel | who may run what, and what the model is told |
+| `ToolCx::progress` carrying data | how progress is displayed |
+| profiles as data, `Profile` constructors | where profiles and keys come from (files, vaults, env) |
+| snapshots and the event stream | where and when anything is persisted |
+
+Rules that follow:
+
+1. **No invented numbers.** A limit is a default only if every application would accept the same
+   value; otherwise it is off until set. Values that are facts (a vendor's documented maximum, the
+   wire format version) are not policy.
+2. **No framework prose in the prompt.** Text the model sees comes from the application (system prompt,
+   tool descriptions, denial reasons, tool output). The only exceptions are mechanism messages the
+   loop cannot avoid (an unknown tool name, a tool error's display text); they are short, documented and
+   locked by snapshots.
+3. **No ambient IO.** The library does not read configuration files or user directories. Reading API
+   keys from documented environment variables in `agent::model(..)` is the one convenience, and every
+   such value can also be passed explicitly.
+4. **Data, not presentation.** Events carry structured data; formatting is the subscriber's job.
+5. **Conveniences sit on top of primitives.** Stateful helpers (`Agent` keeping a history in memory)
+   are thin layers over stateless primitives (`run`), so applications that own their state never fight
+   the helper.
+
 ## The agent loop is a pure state machine
 
 ```rust

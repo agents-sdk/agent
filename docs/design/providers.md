@@ -40,9 +40,10 @@ structured_output   = "json_object"       # json_schema | json_object | none
 
 - Adding a vendor = one TOML + a set of recorded real responses. CI runs the conformance suite on the
   recordings. Low barrier, fast review.
-- Users can add profiles at runtime: `~/.config/agent/providers/*.toml`, or in code with
-  `Profile::openai_chat(url).quirk(..)`. In-house model gateways go this way without waiting for a
-  release.
+- Users can add profiles at runtime, in code with `Profile::openai_chat(url).quirk(..)` or by parsing
+  TOML the application loaded from wherever it keeps configuration (`Profile::from_toml(..)`). The
+  library itself reads no files or directories. In-house model gateways go this way without waiting
+  for a release.
 - Quirks are a finite set interpreted by the core protocol implementations. **When a new quirk appears,
   add a quirk; never write vendor-specific special cases.**
 - Profiles are versioned (`schema = 1`). Every quirk has a neutral default. An older version meeting an
