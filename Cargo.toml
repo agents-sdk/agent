@@ -7,7 +7,7 @@ version = "0.0.0"
 edition = "2024"
 rust-version = "1.85"
 repository = "https://github.com/agents-sdk/agent"
-# License is intentionally unset until open-source compliance (gate G0) is confirmed.
+license = "MIT"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

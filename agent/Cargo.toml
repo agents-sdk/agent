@@ -5,7 +5,8 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 repository.workspace = true
-publish = false # until gate G0 (compliance) passes
+license.workspace = true
+publish = false # until the first release
 
 [features]
 default     = ["core", "macros", "openai", "anthropic", "reqwest"]

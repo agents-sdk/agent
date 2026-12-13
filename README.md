@@ -25,3 +25,7 @@ let reply = agent.prompt("What's the weather in Shanghai?").await?;
 ```
 
 See [AGENTS.md](AGENTS.md) for design rules and contribution guidelines.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
