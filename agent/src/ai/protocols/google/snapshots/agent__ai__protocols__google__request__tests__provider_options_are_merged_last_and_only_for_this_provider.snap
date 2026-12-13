@@ -1,0 +1,39 @@
+---
+source: agent/src/ai/protocols/google/request.rs
+expression: pretty(&body(&req))
+---
+{
+  "cachedContent": "cachedContents/123",
+  "contents": [
+    {
+      "parts": [
+        {
+          "text": "hi"
+        }
+      ],
+      "role": "user"
+    }
+  ],
+  "generationConfig": {
+    "maxOutputTokens": 100,
+    "temperature": 0.9,
+    "thinkingConfig": {
+      "thinkingLevel": "low"
+    },
+    "topK": 40
+  },
+  "labels": {
+    "env": "test"
+  },
+  "safetySettings": [
+    {
+      "category": "HARM_CATEGORY_HATE_SPEECH",
+      "threshold": "BLOCK_ONLY_HIGH"
+    }
+  ],
+  "toolConfig": {
+    "functionCallingConfig": {
+      "mode": "ANY"
+    }
+  }
+}

@@ -1,0 +1,69 @@
+---
+source: agent/src/ai/protocols/bedrock/request.rs
+expression: pretty(&request_body(&req).unwrap())
+---
+{
+  "additionalModelRequestFields": {
+    "anthropic_beta": [
+      "output-128k-2025-02-19"
+    ]
+  },
+  "inferenceConfig": {
+    "stopSequences": [
+      "STOP"
+    ]
+  },
+  "messages": [
+    {
+      "content": [
+        {
+          "text": "What is in these?"
+        },
+        {
+          "image": {
+            "format": "png",
+            "source": {
+              "bytes": "iVBORw0KGgo="
+            }
+          }
+        },
+        {
+          "document": {
+            "format": "pdf",
+            "name": "document-1",
+            "source": {
+              "bytes": "JVBERi0="
+            }
+          }
+        },
+        {
+          "image": {
+            "format": "jpeg",
+            "source": {
+              "s3Location": {
+                "uri": "s3://bucket/a.jpg"
+              }
+            }
+          }
+        },
+        {
+          "document": {
+            "format": "csv",
+            "name": "document-2",
+            "source": {
+              "s3Location": {
+                "uri": "s3://bucket/a.csv"
+              }
+            }
+          }
+        }
+      ],
+      "role": "user"
+    }
+  ],
+  "toolConfig": {
+    "toolChoice": {
+      "auto": {}
+    }
+  }
+}

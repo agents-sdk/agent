@@ -1,0 +1,14 @@
+---
+source: agent/src/ai/protocols/google/replay_tests.rs
+expression: shape(&replay(TOOL_CALL_WITH_ID.as_bytes()).0)
+---
+[
+    "Start(Some(\"gemini-3-flash-preview\"), Some(\"TyDBavi0BeW6qtsP_tn1gAY\"))",
+    "Usage(in 56, cache 0, out 59, reasoning 0)",
+    "Call(0, call_922115, lookup, Client)",
+    "Args(0) {\"q\":\"The bustling harbor remained a vital sanctuary where weathered fishing boats bobbed gently alongside massive cargo ships, while the salty breeze carried the rhythmic sounds of clanging metal and distant gulls soaring over the deep, shimmering blue waters near shore.\"}",
+    "CallEnd(0)",
+    "Unknown(thoughtSignature)",
+    "Done(0, ToolCall, call_922115, lookup, {\"q\":\"The bustling harbor remained a vital sanctuary where weathered fishing boats bobbed gently alongside massive cargo ships, while the salty breeze carried the rhythmic sounds of clanging metal and distant gulls soaring over the deep, shimmering blue waters near shore.\"}, Client)",
+    "Stop(ToolUse, state )",
+]

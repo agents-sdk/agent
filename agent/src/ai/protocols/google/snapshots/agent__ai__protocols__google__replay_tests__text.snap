@@ -1,0 +1,27 @@
+---
+source: agent/src/ai/protocols/google/replay_tests.rs
+expression: shape(&replay(TEXT.as_bytes()).0)
+---
+[
+    "Start(Some(\"gemini-2.5-flash\"), Some(\"m3izarKfMouUmtkP9ezVmAU\"))",
+    "Usage(in 23, cache 0, out 165, reasoning 136)",
+    "Text(0) \"Rust originated as a personal project by Graydon Hoare at Mozilla Research in 2006. Hoare's motivation stemmed from frustrations\"",
+    "Usage(in 23, cache 0, out 213, reasoning 136)",
+    "Text(0) \" with C++'s memory safety issues and the challenges of writing concurrent software. He envisioned a language that offered performance comparable to C++, but with built-in safeguards against common programming errors like null pointer dereferences and data races. Early development\"",
+    "Usage(in 23, cache 0, out 263, reasoning 136)",
+    "Text(0) \" was slow, with Hoare working on it primarily in his spare time, laying the groundwork for its unique ownership and borrowing system.\\n\\nMozilla officially sponsored the project in 2009, recognizing its potential to build safer and more performant browser\"",
+    "Usage(in 23, cache 0, out 314, reasoning 136)",
+    "Text(0) \" components. This marked a significant turning point, bringing more resources and developers to the effort. In 2010, Rust was publicly announced and open-sourced, inviting community contributions. The early years involved significant experimentation and a complete rewrite of the compiler\"",
+    "Usage(in 23, cache 0, out 364, reasoning 136)",
+    "Text(0) \" (from OCaml to Rust itself), solidifying its core principles of memory safety without garbage collection, concurrency, and performance.\\n\\nThe language steadily matured throughout the early 2010s, attracting a dedicated community of developers. Key features\"",
+    "Usage(in 23, cache 0, out 413, reasoning 136)",
+    "Text(0) \" like the ownership system, traits, and pattern matching were refined. A major milestone was reached with the release of Rust 1.0 in May 2015, guaranteeing API stability and signaling its readiness for production use. This release was\"",
+    "Usage(in 23, cache 0, out 465, reasoning 136)",
+    "Text(0) \" crucial for adoption, as it assured developers that their code would not break with future language updates.\\n\\nSince its 1.0 release, Rust has seen continuous growth and adoption across various domains. It has become a popular choice for systems programming, web assembly\"",
+    "Usage(in 23, cache 0, out 513, reasoning 136)",
+    "Text(0) \", embedded systems, and even server-side applications, lauded for its performance, reliability, and developer experience. The Rust Foundation, established in 2021, now stewards the language, ensuring its ongoing development and fostering its vibrant ecosystem\"",
+    "Usage(in 23, cache 0, out 516, reasoning 136)",
+    "Text(0) \" and community.\"",
+    "Done(0, Text, 1984 chars)",
+    "Stop(EndTurn, state )",
+]

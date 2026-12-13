@@ -1,0 +1,30 @@
+---
+source: agent/src/ai/protocols/google/request.rs
+expression: pretty(&body(&req))
+---
+{
+  "contents": [
+    {
+      "parts": [
+        {
+          "text": "hi"
+        }
+      ],
+      "role": "user"
+    }
+  ],
+  "tools": [
+    {
+      "functionDeclarations": [
+        {
+          "description": "Ping",
+          "name": "ping",
+          "parametersJsonSchema": {
+            "type": "object"
+          }
+        }
+      ],
+      "googleSearch": {}
+    }
+  ]
+}

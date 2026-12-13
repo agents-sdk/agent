@@ -1,0 +1,2 @@
+data: {"candidates":[{"content":{"parts":[{"functionCall":{"args":{},"name":"lookup_harbor_label"}},{"functionCall":{"args":{},"name":"lookup_orchard_label"}}],"role":"model"},"finishMessage":"Model generated function call(s).","finishReason":"STOP","index":0}],"modelVersion":"gemini-2.5-flash","responseId":"Og7BapvKHqupqtsPpezKiQM","usageMetadata":{"candidatesTokenCount":26,"promptTokenCount":170,"promptTokensDetails":[{"modality":"TEXT","tokenCount":170}],"serviceTier":"standard","totalTokenCount":196}}
+

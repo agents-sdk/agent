@@ -1,0 +1,153 @@
+{
+  "contents": [
+    {
+      "parts": [
+        {
+          "text": "Fetch the reference snapshot, then look up the alpha record and the beta record, verify each returned code, and report both codes with their verification status.",
+          "thought": false
+        }
+      ],
+      "role": "user"
+    },
+    {
+      "parts": [
+        {
+          "functionCall": {
+            "args": {},
+            "id": "call_1058684",
+            "name": "reference_snapshot"
+          },
+          "thoughtSignature": "EmUKYwFpFH0T63ooZMLcZ5BHpDAhpZv2MSzn235TmA1T1Ml4XYBx3acpAEaiDbPYQ/Ir9oldoBtpjWRzRIIvzrnJSTNZXBBglxAHCqBj5cJSftt0CHmePtCQVb1/To912wIeSOLqvQ=="
+        },
+        {
+          "functionCall": {
+            "args": {
+              "record": "alpha"
+            },
+            "id": "call_1058685",
+            "name": "lookup_record"
+          }
+        },
+        {
+          "functionCall": {
+            "args": {
+              "record": "beta"
+            },
+            "id": "call_1058686",
+            "name": "lookup_record"
+          }
+        }
+      ],
+      "role": "model"
+    },
+    {
+      "parts": [
+        {
+          "functionResponse": {
+            "id": "call_1058684",
+            "name": "reference_snapshot",
+            "parts": [
+              {
+                "inlineData": {
+                  "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==",
+                  "mimeType": "image/png"
+                }
+              }
+            ],
+            "response": {
+              "result": "snapshot: one red pixel"
+            }
+          },
+          "thought": false
+        },
+        {
+          "functionResponse": {
+            "id": "call_1058685",
+            "name": "lookup_record",
+            "response": {
+              "result": "record alpha: code alpha-code-7431"
+            }
+          },
+          "thought": false
+        },
+        {
+          "functionResponse": {
+            "id": "call_1058686",
+            "name": "lookup_record",
+            "response": {
+              "result": "record beta: code beta-code-2286"
+            }
+          },
+          "thought": false
+        }
+      ],
+      "role": "user"
+    }
+  ],
+  "generationConfig": {
+    "maxOutputTokens": 4096,
+    "thinkingConfig": {
+      "includeThoughts": true,
+      "thinkingBudget": 1024
+    }
+  },
+  "safetySettings": null,
+  "systemInstruction": {
+    "parts": [
+      {
+        "text": "You are a records assistant. Use the tools for every lookup and verification and never guess a code. When a tool reports a transient failure, call it again once. Answer briefly.",
+        "thought": false
+      }
+    ],
+    "role": "model"
+  },
+  "toolConfig": null,
+  "tools": [
+    {
+      "codeExecution": null,
+      "functionDeclarations": [
+        {
+          "description": "Look up a record by name and return its code.",
+          "name": "lookup_record",
+          "parametersJsonSchema": {
+            "properties": {
+              "record": {
+                "description": "alpha or beta",
+                "type": "string"
+              }
+            },
+            "required": [
+              "record"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "description": "Verify a code returned by lookup_record. May fail transiently; retry once.",
+          "name": "verify_code",
+          "parametersJsonSchema": {
+            "properties": {
+              "code": {
+                "description": "the code to verify",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "description": "Return the reference snapshot image for the records.",
+          "name": "reference_snapshot",
+          "parametersJsonSchema": {
+            "properties": {},
+            "required": [],
+            "type": "object"
+          }
+        }
+      ]
+    }
+  ]
+}

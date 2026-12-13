@@ -1,0 +1,31 @@
+---
+source: agent/src/ai/protocols/google/request.rs
+expression: pretty(&body(&req))
+---
+{
+  "contents": [
+    {
+      "parts": [
+        {
+          "text": "hi"
+        }
+      ],
+      "role": "user"
+    }
+  ],
+  "generationConfig": {
+    "maxOutputTokens": 1024,
+    "stopSequences": [
+      "END",
+      "STOP"
+    ],
+    "temperature": 0.5
+  },
+  "systemInstruction": {
+    "parts": [
+      {
+        "text": "You are a weather assistant"
+      }
+    ]
+  }
+}

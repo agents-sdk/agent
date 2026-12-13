@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/protocols/google/replay_tests.rs
+expression: shape(&replay(EMPTY.as_bytes()).0)
+---
+[
+    "Start(Some(\"gemini-2.5-flash\"), Some(\"m3izarKfMouUmtkP9ezVmAU\"))",
+    "Usage(in 23, cache 0, out 516, reasoning 136)",
+    "Stop(EndTurn, state )",
+]

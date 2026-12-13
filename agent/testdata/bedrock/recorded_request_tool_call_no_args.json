@@ -1,0 +1,1 @@
+{"inferenceConfig":{},"messages":[{"content":[{"text":"Call the ping tool with no arguments. Do not answer with normal text before the tool call."}],"role":"user"}],"toolConfig":{"toolChoice":{"any":{}},"tools":[{"toolSpec":{"description":"A zero-argument tool named ping.","inputSchema":{"json":{"properties":{},"required":[],"type":"object"}},"name":"ping"}}]}}

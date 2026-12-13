@@ -1,0 +1,37 @@
+---
+source: agent/src/ai/protocols/google/request.rs
+expression: pretty(&body(&req))
+---
+{
+  "contents": [
+    {
+      "parts": [
+        {
+          "text": "hi"
+        }
+      ],
+      "role": "user"
+    }
+  ],
+  "generationConfig": {
+    "maxOutputTokens": 64,
+    "responseJsonSchema": {
+      "properties": {
+        "city": {
+          "type": "string"
+        },
+        "days": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "city"
+      ],
+      "type": "object"
+    },
+    "responseMimeType": "application/json"
+  }
+}

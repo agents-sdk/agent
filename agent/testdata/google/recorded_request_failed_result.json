@@ -1,0 +1,84 @@
+{
+  "contents": [
+    {
+      "parts": [
+        {
+          "text": "Use the add tool to add 17 and 25. If the tool reports an error, do not call it again: reply with the error message it gave.",
+          "thought": false
+        }
+      ],
+      "role": "user"
+    },
+    {
+      "parts": [
+        {
+          "functionCall": {
+            "args": {
+              "x": 17,
+              "y": 25
+            },
+            "id": "call_1370204",
+            "name": "add"
+          },
+          "thoughtSignature": "EtoCCtcCAWkUfRMwVapQK9+hgaa7zZP7l5rIfUsUwhqGOmHK35S2JmRYb2v0ZTYdf3fLaICxKKh5I/R8ghy8ltQaolp1TKawB02ZvtjDa79mM3+QWdTodRa22LWP1QV00J99xC17Z/iKxh7dtdiRO3LA6ovv1xL4qh5GinzdwZI01vKM5WoYOsqq6L18At40f9nS/UrqAfw2l+X5cbYvy6Offvnn7S8XZgD0UAGqoX3Fj6PHJGZ2dEuv2gu1Pyi4fFyBu/31VAIZ+3ACeg6l7AnOmZ0v88Cjxe4Wnxqc0BP/ZKwwuYvAcUFxGMtQWqf0LrpBvPIpN6nJiLaJwatWMMtYSJFQ/bo4YvrNks1aM5yj6756QVOTQ6CNoCZvt0t0Km8av9Aph1jECC9H7ufDQ23EUvlSF9uiSQXeFBefVEkJ2vyTqClf93XRIPlvlCILdDZb0cyLBuci0bz7xw=="
+        }
+      ],
+      "role": "model"
+    },
+    {
+      "parts": [
+        {
+          "functionResponse": {
+            "id": "call_1370204",
+            "name": "add",
+            "response": {
+              "error": "the adder is broken"
+            }
+          },
+          "thought": false
+        }
+      ],
+      "role": "user"
+    }
+  ],
+  "generationConfig": {
+    "temperature": 0.0
+  },
+  "safetySettings": null,
+  "systemInstruction": {
+    "parts": [
+      {
+        "text": "You are a calculator here to help the user perform arithmetic operations. Use the tools provided to answer the user's question.",
+        "thought": false
+      }
+    ],
+    "role": "model"
+  },
+  "toolConfig": null,
+  "tools": [
+    {
+      "codeExecution": null,
+      "functionDeclarations": [
+        {
+          "description": "adds two integers",
+          "name": "add",
+          "parametersJsonSchema": {
+            "properties": {
+              "x": {
+                "type": "integer"
+              },
+              "y": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "x",
+              "y"
+            ],
+            "type": "object"
+          }
+        }
+      ]
+    }
+  ]
+}

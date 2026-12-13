@@ -1,0 +1,43 @@
+---
+source: agent/src/ai/protocols/google/request.rs
+expression: pretty(&body(&req))
+---
+{
+  "contents": [
+    {
+      "parts": [
+        {
+          "text": "hi"
+        }
+      ],
+      "role": "user"
+    },
+    {
+      "parts": [
+        {
+          "functionCall": {
+            "args": [
+              "not",
+              "an object"
+            ],
+            "id": "call_1",
+            "name": "ping"
+          }
+        }
+      ],
+      "role": "model"
+    },
+    {
+      "parts": [
+        {
+          "functionResponse": {
+            "id": "call_1",
+            "name": "ping",
+            "response": {}
+          }
+        }
+      ],
+      "role": "user"
+    }
+  ]
+}
