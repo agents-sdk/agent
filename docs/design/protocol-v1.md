@@ -120,8 +120,10 @@ pub trait Embedder: Send + Sync + 'static {
 }
 ```
 
-`EventStream` is our own type. Provider authors get a sender from `EventStream::channel()`, or use
-`EventStream::from_stream(..)` under the `futures` feature. Consumers call `.next().await`, and
+`EventStream` is our own type. Provider authors write `EventStream::new(|tx| async move { .. })`: the
+future is driven by the consumer's polling, so the library never spawns a task and works on any
+executor, and dropping the stream drops the future (cancellation). `EventStream::channel()` and
+`EventStream::from_events(..)` cover the remaining cases. Consumers call `.next().await`, and
 `EventStream` implements `futures_core::Stream`. A future major version of `futures` only affects the
 adapter behind that feature, never a signature.
 

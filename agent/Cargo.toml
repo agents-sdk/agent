@@ -15,7 +15,7 @@ core        = ["ai"]
 openai      = ["ai"]
 anthropic   = ["ai"]
 google      = ["ai"]
-reqwest     = []
+reqwest     = ["dep:reqwest"]
 macros      = ["dep:agent-macros"]
 testing     = []
 conformance = ["testing"]
@@ -29,12 +29,14 @@ unstable-otel      = ["core"]
 futures-core = { version = "0.3", default-features = false }
 serde = "1"
 serde_json = "1"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2"], optional = true }
 # `=` pins the macro crate: generated code depends on `agent::__private`.
 agent-macros = { path = "../agent-macros", version = "=0.0.0", optional = true }
 
 [dev-dependencies]
 proptest = { version = "1", default-features = false, features = ["std"] }
 insta = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time"] }
 
 [lints]
 workspace = true

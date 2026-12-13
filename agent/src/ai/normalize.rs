@@ -74,10 +74,13 @@ impl Normalizer {
                     self.emit(&mut out, event);
                 }
             }
+            // The block stays open after `ToolCallEnd`: the provider may still send its
+            // authoritative `BlockDone`. It is closed on the next block or at `Stop`.
             StreamEvent::ToolCallEnd { index } => {
                 if self.open_tools.contains(&index) {
                     self.switch_to(&mut out, index);
-                    self.close(&mut out, index);
+                    self.open_tools.remove(&index);
+                    self.emit(&mut out, event);
                 }
             }
             StreamEvent::BlockDone { index, .. } => {
@@ -353,6 +356,14 @@ mod tests {
                 .collect();
             let out = run(events);
             prop_assert!(check_order(&out).is_ok(), "{:?}\n{:?}", check_order(&out), out);
+        }
+
+        /// Normalizing twice changes nothing, so a provider that already normalizes (the built-in
+        /// protocols do) passes through the model layer unchanged.
+        #[test]
+        fn normalizing_is_idempotent(events in prop::collection::vec(arb_event(), 0..30)) {
+            let once = run(events.into_iter().chain([stop()]).collect());
+            prop_assert_eq!(run(once.clone()), once);
         }
     }
 }
