@@ -1,0 +1,201 @@
+use super::{Content, Executor, Meta, ProviderState, ToolCallId, Unknown};
+
+/// One event in a model's response stream.
+///
+/// Ordering, asserted by the conformance suite:
+///
+/// - the first event is [`Start`](Self::Start) and the last is the single [`Stop`](Self::Stop);
+/// - deltas for one `index` are contiguous and end with [`BlockDone`](Self::BlockDone);
+/// - every [`ToolCallStart`](Self::ToolCallStart) has a matching [`ToolCallEnd`](Self::ToolCallEnd);
+/// - [`Usage`](Self::Usage) may appear several times, never decreases, and the last value is final;
+/// - after an abort the stream still ends with `Stop { reason: StopReason::Aborted, .. }`.
+///
+/// Providers only emit these; accumulating them into a [`Message`](super::Message) is the library's
+/// job.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum StreamEvent {
+    /// The response started.
+    Start {
+        /// What is known about the response so far.
+        meta: Meta,
+    },
+    /// A piece of text for the block at `index`.
+    TextDelta {
+        /// The content block index.
+        index: u32,
+        /// The new text.
+        text: String,
+    },
+    /// A piece of reasoning for the block at `index`.
+    ReasoningDelta {
+        /// The content block index.
+        index: u32,
+        /// The new reasoning text.
+        text: String,
+    },
+    /// A tool call started at `index`.
+    ToolCallStart {
+        /// The content block index.
+        index: u32,
+        /// The call ID.
+        id: ToolCallId,
+        /// The tool name.
+        name: String,
+        /// Who runs the tool.
+        executor: Executor,
+    },
+    /// A fragment of a tool call's argument JSON.
+    ToolCallDelta {
+        /// The content block index.
+        index: u32,
+        /// The JSON fragment.
+        json: String,
+    },
+    /// The tool call at `index` has all its arguments.
+    ToolCallEnd {
+        /// The content block index.
+        index: u32,
+    },
+    /// The complete value of the block at `index`. When present it is authoritative over the
+    /// accumulated deltas (it can carry signatures, annotations and media the deltas cannot).
+    BlockDone {
+        /// The content block index.
+        index: u32,
+        /// The complete block.
+        content: Content,
+    },
+    /// Usage so far. Values never decrease; the last one is final.
+    Usage(Usage),
+    /// The response ended.
+    Stop {
+        /// Why it ended.
+        reason: StopReason,
+        /// A continuation token, if the provider issues one.
+        state: Option<ProviderState>,
+    },
+    /// An event this version does not recognize.
+    Unknown(Unknown),
+}
+
+/// Why a response ended.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum StopReason {
+    /// The model finished its turn.
+    EndTurn,
+    /// The model is waiting for tool results.
+    ToolUse,
+    /// The output-token limit was reached.
+    MaxTokens,
+    /// A stop sequence was produced.
+    StopSequence,
+    /// The provider's content filter stopped the response.
+    ContentFilter,
+    /// The response was cancelled; the content is a prefix of what was streamed.
+    Aborted,
+    /// A reason this version does not recognize, as the provider wrote it.
+    Unknown(String),
+}
+
+/// Token usage and cost.
+///
+/// Accounting (identical for every provider):
+///
+/// | field | meaning |
+/// | --- | --- |
+/// | `input` | input tokens, **excluding** cache reads and writes |
+/// | `cache_read` / `cache_write` | input tokens read from / written to the prompt cache |
+/// | `output` | output tokens, **including** reasoning tokens |
+/// | `reasoning` | the part of `output` that is reasoning; informational, never billed twice |
+/// | `cost` | US dollars from catalog prices; `None` when a price is unknown — never guessed |
+///
+/// Total input is `input + cache_read + cache_write`.
+///
+/// ```
+/// use agent::provider::Usage;
+///
+/// let u = Usage::new(100, 20).with_cache(800, 0);
+/// assert_eq!(u.total_input(), 900);
+/// ```
+#[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
+pub struct Usage {
+    /// Input tokens, excluding cache reads and writes.
+    pub input: u64,
+    /// Input tokens read from the prompt cache.
+    pub cache_read: u64,
+    /// Input tokens written to the prompt cache.
+    pub cache_write: u64,
+    /// Output tokens, including reasoning.
+    pub output: u64,
+    /// The part of `output` that is reasoning.
+    pub reasoning: u64,
+    /// Cost in US dollars, when every price involved is known.
+    pub cost: Option<f64>,
+}
+
+impl Usage {
+    /// Usage with the given input and output tokens.
+    #[must_use]
+    pub fn new(input: u64, output: u64) -> Self {
+        Self {
+            input,
+            output,
+            ..Self::default()
+        }
+    }
+
+    /// Sets cache reads and writes.
+    #[must_use]
+    pub fn with_cache(mut self, read: u64, write: u64) -> Self {
+        self.cache_read = read;
+        self.cache_write = write;
+        self
+    }
+
+    /// Sets the reasoning part of the output.
+    #[must_use]
+    pub fn with_reasoning(mut self, reasoning: u64) -> Self {
+        self.reasoning = reasoning;
+        self
+    }
+
+    /// Sets the cost in US dollars.
+    #[must_use]
+    pub fn with_cost(mut self, usd: f64) -> Self {
+        self.cost = Some(usd);
+        self
+    }
+
+    /// `input + cache_read + cache_write`.
+    #[must_use]
+    pub fn total_input(&self) -> u64 {
+        self.input + self.cache_read + self.cache_write
+    }
+}
+
+impl std::ops::Add for Usage {
+    type Output = Usage;
+
+    /// Sums two usages, as when adding up the turns of a run. The cost is known only if both are.
+    ///
+    /// ```
+    /// use agent::provider::Usage;
+    ///
+    /// let a = Usage::new(10, 5).with_cost(0.01);
+    /// let b = Usage::new(20, 5);
+    /// assert_eq!((a.clone() + a.clone()).cost, Some(0.02));
+    /// assert_eq!((a + b).cost, None);
+    /// ```
+    fn add(self, other: Usage) -> Usage {
+        Usage {
+            input: self.input + other.input,
+            cache_read: self.cache_read + other.cache_read,
+            cache_write: self.cache_write + other.cache_write,
+            output: self.output + other.output,
+            reasoning: self.reasoning + other.reasoning,
+            cost: self.cost.zip(other.cost).map(|(a, b)| a + b),
+        }
+    }
+}

@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "role": "assistant",
+  "content": [
+    { "type": "hologram", "frames": 3 },
+    { "type": "unknown", "kind": "server_tool_use", "provider": "anthropic", "raw": { "id": "x" } }
+  ]
+}
