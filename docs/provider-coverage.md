@@ -17,7 +17,7 @@ One line per unit, top to bottom is the priority. Edit only the line of the unit
 - [x] anthropic — Anthropic Messages — #6, pure core, verified by recordings only, 2026-12-13
 - [x] openai-responses — OpenAI Responses API — #9, pure core, verified by recordings only, 2026-12-13
 - [ ] google — Google Gemini generateContent
-- [~] azure-openai — OpenAI Chat Completions and Responses on Azure (api-version, deployments) — hourly-provider, 2026-12-13T15:02Z
+- [x] azure-openai — OpenAI Chat Completions and Responses on Azure (api-version, deployments) — #12, pure core, verified by recordings only, 2026-12-13
 - [ ] amazon-bedrock — Converse API, and Anthropic and Gemini hosted on Bedrock
 - [ ] google-vertex — Gemini and Anthropic on Vertex AI
 
