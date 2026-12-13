@@ -1,0 +1,316 @@
+---
+source: agent/src/ai/protocols/anthropic/replay_tests.rs
+expression: reply.events
+---
+[
+    Start {
+        meta: Meta {
+            provider: Some(
+                "anthropic",
+            ),
+            model: Some(
+                "claude-sonnet-4-6",
+            ),
+            response_id: Some(
+                "msg_01VYExUoD2gEMU8ZX5j5XBEZ",
+            ),
+            state: None,
+        },
+    },
+    Usage(
+        Usage {
+            input: 3456,
+            cache_read: 0,
+            cache_write: 0,
+            output: 21,
+            reasoning: 0,
+            cost: None,
+        },
+    ),
+    ToolCallStart {
+        index: 0,
+        id: ToolCallId("srvtoolu_01LKcA5qc1HwvLQSe3cLKmcK"),
+        name: "code_execution",
+        executor: Provider,
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "{\"code\": \"\\nimport json",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "\\nresult",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: " = await web",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "_fetch(",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "{\\\"url\\\": \\\"https://example",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: ".com\\\"})\\nif",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: " isinstance",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "(result, list):\\n    ",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "print(result",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "[0][\\\"content",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "\\\"]",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "[:500",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "])",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "\\nelse:\\n    print(result",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: ")",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "\\n",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "\"}",
+    },
+    ToolCallEnd {
+        index: 0,
+    },
+    BlockDone {
+        index: 0,
+        content: Unknown(
+            Unknown {
+                provider: Some(
+                    "anthropic",
+                ),
+                kind: "server_tool_use",
+                raw: Object {
+                    "caller": Object {
+                        "type": String("direct"),
+                    },
+                    "id": String("srvtoolu_01LKcA5qc1HwvLQSe3cLKmcK"),
+                    "input": Object {
+                        "code": String("\nimport json\nresult = await web_fetch({\"url\": \"https://example.com\"})\nif isinstance(result, list):\n    print(result[0][\"content\"][:500])\nelse:\n    print(result)\n"),
+                    },
+                    "name": String("code_execution"),
+                    "type": String("server_tool_use"),
+                },
+            },
+        ),
+    },
+    ToolCallStart {
+        index: 1,
+        id: ToolCallId("srvtoolu_01SyXFZ4vqqE144ySoN6b5UG"),
+        name: "web_fetch",
+        executor: Provider,
+    },
+    ToolCallDelta {
+        index: 1,
+        json: "{\"url\":\"https://example.com\"}",
+    },
+    ToolCallEnd {
+        index: 1,
+    },
+    BlockDone {
+        index: 1,
+        content: Unknown(
+            Unknown {
+                provider: Some(
+                    "anthropic",
+                ),
+                kind: "server_tool_use",
+                raw: Object {
+                    "caller": Object {
+                        "tool_id": String("srvtoolu_01LKcA5qc1HwvLQSe3cLKmcK"),
+                        "type": String("code_execution_20260120"),
+                    },
+                    "id": String("srvtoolu_01SyXFZ4vqqE144ySoN6b5UG"),
+                    "input": Object {
+                        "url": String("https://example.com"),
+                    },
+                    "name": String("web_fetch"),
+                    "type": String("server_tool_use"),
+                },
+            },
+        ),
+    },
+    BlockDone {
+        index: 2,
+        content: Unknown(
+            Unknown {
+                provider: Some(
+                    "anthropic",
+                ),
+                kind: "web_fetch_tool_result",
+                raw: Object {
+                    "caller": Object {
+                        "tool_id": String("srvtoolu_01LKcA5qc1HwvLQSe3cLKmcK"),
+                        "type": String("code_execution_20260120"),
+                    },
+                    "content": Object {
+                        "content": Object {
+                            "source": Object {
+                                "data": String("Example Domain\n\n# Example Domain\n\nThis domain is for use in documentation examples without needing permission. Avoid use in operations.\n\n[Learn more](https://iana.org/domains/example)"),
+                                "media_type": String("text/plain"),
+                                "type": String("text"),
+                            },
+                            "title": String("Example Domain"),
+                            "type": String("document"),
+                        },
+                        "retrieved_at": String("2026-03-03T15:05:04.091000+00:00"),
+                        "type": String("web_fetch_result"),
+                        "url": String("https://example.com"),
+                    },
+                    "tool_use_id": String("srvtoolu_01SyXFZ4vqqE144ySoN6b5UG"),
+                    "type": String("web_fetch_tool_result"),
+                },
+            },
+        ),
+    },
+    BlockDone {
+        index: 3,
+        content: Unknown(
+            Unknown {
+                provider: Some(
+                    "anthropic",
+                ),
+                kind: "code_execution_tool_result",
+                raw: Object {
+                    "content": Object {
+                        "abort_reason": Null,
+                        "content": Array [],
+                        "return_code": Number(0),
+                        "stderr": String(""),
+                        "stdout": String("{\"type\": \"web_fetch_result\", \"url\": \"https://example.com\", \"retrieved_at\": \"2026-03-03T15:05:04.091000+00:00\", \"content\": {\"type\": \"document\", \"source\": {\"type\": \"text\", \"media_type\": \"text/plain\", \"data\": \"Example Domain\\n\\n# Example Domain\\n\\nThis domain is for use in documentation examples without needing permission. Avoid use in operations.\\n\\n[Learn more](https://iana.org/domains/example)\"}, \"title\": \"Example Domain\"}}\n"),
+                        "type": String("code_execution_result"),
+                    },
+                    "tool_use_id": String("srvtoolu_01LKcA5qc1HwvLQSe3cLKmcK"),
+                    "type": String("code_execution_tool_result"),
+                },
+            },
+        ),
+    },
+    TextDelta {
+        index: 4,
+        text: "The",
+    },
+    TextDelta {
+        index: 4,
+        text: " page at",
+    },
+    TextDelta {
+        index: 4,
+        text: " **",
+    },
+    TextDelta {
+        index: 4,
+        text: "example",
+    },
+    TextDelta {
+        index: 4,
+        text: ".com** is",
+    },
+    TextDelta {
+        index: 4,
+        text: " a simple placeholder",
+    },
+    TextDelta {
+        index: 4,
+        text: " page explaining",
+    },
+    TextDelta {
+        index: 4,
+        text: " that the",
+    },
+    TextDelta {
+        index: 4,
+        text: " domain is reserved",
+    },
+    TextDelta {
+        index: 4,
+        text: " for use",
+    },
+    TextDelta {
+        index: 4,
+        text: " in illust",
+    },
+    TextDelta {
+        index: 4,
+        text: "rative documentation",
+    },
+    TextDelta {
+        index: 4,
+        text: " examples and",
+    },
+    TextDelta {
+        index: 4,
+        text: " does",
+    },
+    TextDelta {
+        index: 4,
+        text: " not require prior",
+    },
+    TextDelta {
+        index: 4,
+        text: " permission to",
+    },
+    TextDelta {
+        index: 4,
+        text: " reference",
+    },
+    TextDelta {
+        index: 4,
+        text: ".",
+    },
+    Usage(
+        Usage {
+            input: 7172,
+            cache_read: 0,
+            cache_write: 0,
+            output: 144,
+            reasoning: 0,
+            cost: None,
+        },
+    ),
+    BlockDone {
+        index: 4,
+        content: Text(
+            Text {
+                text: "The page at **example.com** is a simple placeholder page explaining that the domain is reserved for use in illustrative documentation examples and does not require prior permission to reference.",
+                annotations: [],
+            },
+        ),
+    },
+    Stop {
+        reason: EndTurn,
+        state: None,
+    },
+]

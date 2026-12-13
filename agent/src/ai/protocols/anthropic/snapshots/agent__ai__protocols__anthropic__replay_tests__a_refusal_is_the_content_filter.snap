@@ -1,0 +1,44 @@
+---
+source: agent/src/ai/protocols/anthropic/replay_tests.rs
+expression: reply.events
+---
+[
+    Start {
+        meta: Meta {
+            provider: Some(
+                "anthropic",
+            ),
+            model: Some(
+                "claude-fable-5",
+            ),
+            response_id: Some(
+                "msg_01RefusalStreamAbcdefghijk",
+            ),
+            state: None,
+        },
+    },
+    Usage(
+        Usage {
+            input: 18,
+            cache_read: 0,
+            cache_write: 0,
+            output: 1,
+            reasoning: 0,
+            cost: None,
+        },
+    ),
+    Usage(
+        Usage {
+            input: 18,
+            cache_read: 0,
+            cache_write: 0,
+            output: 5,
+            reasoning: 0,
+            cost: None,
+        },
+    ),
+    Stop {
+        reason: ContentFilter,
+        state: None,
+    },
+]

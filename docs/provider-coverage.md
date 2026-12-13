@@ -1,0 +1,50 @@
+# Provider coverage
+
+The queue and status of the provider work, shared by every agent that implements providers.
+One line per unit, top to bottom is the priority. Edit only the line of the unit you work on.
+
+- Status: `[ ]` todo, `[~]` in progress, `[x]` done, `[!]` blocked, `[-]` excluded.
+- A line reads: `- [status] slug — name — notes`. Notes carry the owner and start time while in
+  progress, and the PR number, what was verified and the date when done.
+- `[~]` is a claim. A claim whose branch has had no push for 3 hours and has no open pull request
+  may be taken over on the same branch.
+- Coverage is "verified by recordings only" until the conformance suite runs against the real API.
+  No level is claimed here.
+
+## Stage 1 — core protocols (`agent::ai::protocols`)
+
+- [x] openai-chat — OpenAI Chat Completions — #2, pure core, hand-written recordings only, 2026-12-13
+- [x] anthropic — Anthropic Messages — #6, pure core, verified by recordings only, 2026-12-13
+- [ ] openai-responses — OpenAI Responses API
+- [ ] google — Google Gemini generateContent
+- [ ] azure-openai — OpenAI Chat Completions and Responses on Azure (api-version, deployments)
+- [ ] amazon-bedrock — Converse API, and Anthropic and Gemini hosted on Bedrock
+- [ ] google-vertex — Gemini and Anthropic on Vertex AI
+
+## Stage 2 — compatible endpoints (profiles)
+
+- [ ] profile-infra — profile TOML (`schema = 1`) -> `Quirks`, generic profile for unknown models, catalog skeleton
+- [ ] deepseek — DeepSeek
+- [ ] qwen — Qwen (DashScope)
+- [ ] moonshot — Kimi (Moonshot)
+- [ ] zhipu — Zhipu GLM
+- [ ] minimax — MiniMax
+- [ ] doubao — Doubao (Volcano Ark)
+- [ ] qianfan — Baidu Qianfan
+- [ ] hunyuan — Tencent Hunyuan
+- [ ] mistral — Mistral
+- [ ] xai — xAI
+- [ ] groq — Groq
+- [ ] cerebras — Cerebras
+- [ ] openrouter — OpenRouter
+- [ ] together — Together
+- [ ] fireworks — Fireworks
+- [ ] ollama — Ollama
+- [ ] vllm — vLLM
+- [ ] sglang — SGLang
+- [ ] lm-studio — LM Studio
+- [ ] llama-cpp — llama.cpp server
+
+## Stage 3 — long tail
+
+- [ ] long-tail-inventory — list every remaining language-model provider in `references/` here, one line each; mark providers without a language-model API `[-]` with the reason

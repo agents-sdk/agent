@@ -1,0 +1,104 @@
+---
+source: agent/src/ai/protocols/anthropic/replay_tests.rs
+expression: reply.events
+---
+[
+    Start {
+        meta: Meta {
+            provider: Some(
+                "anthropic",
+            ),
+            model: Some(
+                "claude-sonnet-4-5",
+            ),
+            response_id: Some(
+                "msg_01Future",
+            ),
+            state: None,
+        },
+    },
+    Usage(
+        Usage {
+            input: 25,
+            cache_read: 0,
+            cache_write: 0,
+            output: 1,
+            reasoning: 0,
+            cost: None,
+        },
+    ),
+    Unknown(
+        Unknown {
+            provider: Some(
+                "anthropic",
+            ),
+            kind: "queue_update",
+            raw: Object {
+                "position": Number(3),
+                "type": String("queue_update"),
+            },
+        },
+    ),
+    Unknown(
+        Unknown {
+            provider: Some(
+                "anthropic",
+            ),
+            kind: "stdout_delta",
+            raw: Object {
+                "delta": Object {
+                    "stdout": String("partial"),
+                    "type": String("stdout_delta"),
+                },
+                "index": Number(0),
+                "type": String("content_block_delta"),
+            },
+        },
+    ),
+    BlockDone {
+        index: 0,
+        content: Unknown(
+            Unknown {
+                provider: Some(
+                    "anthropic",
+                ),
+                kind: "code_execution_result",
+                raw: Object {
+                    "return_code": Number(1),
+                    "stderr": String("exit 1"),
+                    "stdout": String(""),
+                    "type": String("code_execution_result"),
+                },
+            },
+        ),
+    },
+    TextDelta {
+        index: 1,
+        text: "Recovered.",
+    },
+    Usage(
+        Usage {
+            input: 25,
+            cache_read: 0,
+            cache_write: 0,
+            output: 9,
+            reasoning: 0,
+            cost: None,
+        },
+    ),
+    BlockDone {
+        index: 1,
+        content: Text(
+            Text {
+                text: "Recovered.",
+                annotations: [],
+            },
+        ),
+    },
+    Stop {
+        reason: Unknown(
+            "pause_turn",
+        ),
+        state: None,
+    },
+]
