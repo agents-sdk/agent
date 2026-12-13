@@ -45,3 +45,17 @@ fn provider_spec_auto_traits() {
     error::<StreamClosed>();
     let _ = provider_object_safe;
 }
+
+#[cfg(feature = "ai")]
+#[test]
+fn model_api_auto_traits() {
+    fn handle<T: Clone + Send + Sync + 'static>() {}
+    fn value<T: Send + Sync + 'static>() {}
+    handle::<agent::Model>();
+    value::<agent::Prompt>();
+    data::<agent::Response>();
+    stream::<agent::ResponseStream>();
+    stream::<agent::TextStream>();
+    stream::<agent::PromptFuture>();
+    error::<agent::Error>();
+}

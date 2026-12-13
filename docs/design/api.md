@@ -209,7 +209,7 @@ while let Some(ev) = run.next().await {
 // intervene from any task while running: Agent is a cloneable handle
 agent.steer("Don't change the public API");   // injected before the next turn
 agent.follow_up("Add tests too");             // continues after the run finishes
-let partial = run.abort().await;              // cancel and return what was generated; drop(run) only cancels
+let partial = run.abort();                    // cancel and return what was generated; drop(run) only cancels
 ```
 
 ```rust
@@ -280,12 +280,12 @@ let snapshot = agent.snapshot();                                   // serializab
 ```rust
 impl Provider for MyGateway {
     fn stream(&self, req: Request) -> EventStream {
-        let (tx, stream) = EventStream::channel();
         let http = self.http.clone();
-        spawn(async move {
-            // only map wire events to StreamEvent and send them to tx; dropping tx means cancellation
-        });
-        stream
+        // The future is driven by the consumer's polling: nothing is spawned, any executor works,
+        // and dropping the stream drops the future, which cancels the request.
+        EventStream::new(|tx| async move {
+            // only map wire events to StreamEvent and send them to tx
+        })
     }
 }
 
