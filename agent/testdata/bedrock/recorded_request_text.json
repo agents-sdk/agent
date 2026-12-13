@@ -1,0 +1,1 @@
+{"inferenceConfig":{"temperature":0.0},"messages":[{"content":[{"text":"Reply with exactly two short lines and nothing else. First line: cedar. Second line: maple."}],"role":"user"}],"system":[{"text":"Reply with exactly the requested text."}]}
