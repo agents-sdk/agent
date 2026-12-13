@@ -1,0 +1,100 @@
+---
+source: agent/src/ai/protocols/anthropic/replay_tests.rs
+expression: reply.events
+---
+[
+    Start {
+        meta: Meta {
+            provider: Some(
+                "anthropic",
+            ),
+            model: Some(
+                "claude-opus-5-5",
+            ),
+            response_id: Some(
+                "msg_011CffRG9GKbUWrXZJZB5Hww",
+            ),
+            state: None,
+        },
+    },
+    Usage(
+        Usage {
+            input: 4,
+            cache_read: 15948,
+            cache_write: 96,
+            output: 8,
+            reasoning: 0,
+            cost: None,
+        },
+    ),
+    TextDelta {
+        index: 0,
+        text: "Under section 15 (custom",
+    },
+    TextDelta {
+        index: 0,
+        text: "s, part 2), ",
+    },
+    BlockDone {
+        index: 0,
+        content: Text(
+            Text {
+                text: "Under section 15 (customs, part 2), ",
+                annotations: [],
+            },
+        ),
+    },
+    TextDelta {
+        index: 1,
+        text: "the store answers every custom",
+    },
+    TextDelta {
+        index: 1,
+        text: "s request within 71 business h",
+    },
+    TextDelta {
+        index: 1,
+        text: "ours and confirms the outc",
+    },
+    TextDelta {
+        index: 1,
+        text: "ome by email, quoting this",
+    },
+    TextDelta {
+        index: 1,
+        text: " section's number.",
+    },
+    BlockDone {
+        index: 1,
+        content: Text(
+            Text {
+                text: "the store answers every customs request within 71 business hours and confirms the outcome by email, quoting this section's number.",
+                annotations: [
+                    Citation {
+                        url: None,
+                        title: Some(
+                            "Northwind Outfitters store policy",
+                        ),
+                        quote: Some(
+                            "15.3 The store answers every customs request within 71 business hours and confirms the outcome by email, quoting this section's number.\n",
+                        ),
+                    },
+                ],
+            },
+        ),
+    },
+    Usage(
+        Usage {
+            input: 4,
+            cache_read: 15948,
+            cache_write: 96,
+            output: 69,
+            reasoning: 0,
+            cost: None,
+        },
+    ),
+    Stop {
+        reason: EndTurn,
+        state: None,
+    },
+]

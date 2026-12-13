@@ -1,0 +1,19 @@
+---
+source: agent/src/ai/protocols/anthropic/request.rs
+expression: pretty(&body)
+---
+{
+  "max_tokens": 4096,
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user"
+    }
+  ],
+  "model": "claude-sonnet-4-5",
+  "stream": true,
+  "thinking": {
+    "budget_tokens": 2048,
+    "type": "enabled"
+  }
+}

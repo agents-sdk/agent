@@ -1,0 +1,59 @@
+---
+source: agent/src/ai/protocols/anthropic/replay_tests.rs
+expression: reply.events
+---
+[
+    Start {
+        meta: Meta {
+            provider: Some(
+                "anthropic",
+            ),
+            model: Some(
+                "anthropic/claude-haiku-4.5",
+            ),
+            response_id: Some(
+                "msg_REDACTED_1",
+            ),
+            state: None,
+        },
+    },
+    TextDelta {
+        index: 0,
+        text: "A solar eclipse occurs when the Moon passes",
+    },
+    TextDelta {
+        index: 0,
+        text: " directly",
+    },
+    TextDelta {
+        index: 0,
+        text: " between the Earth",
+    },
+    TextDelta {
+        index: 0,
+        text: " and the Sun,",
+    },
+    Usage(
+        Usage {
+            input: 32,
+            cache_read: 0,
+            cache_write: 0,
+            output: 16,
+            reasoning: 0,
+            cost: None,
+        },
+    ),
+    BlockDone {
+        index: 0,
+        content: Text(
+            Text {
+                text: "A solar eclipse occurs when the Moon passes directly between the Earth and the Sun,",
+                annotations: [],
+            },
+        ),
+    },
+    Stop {
+        reason: MaxTokens,
+        state: None,
+    },
+]

@@ -1,0 +1,140 @@
+---
+source: agent/src/ai/protocols/anthropic/request.rs
+expression: pretty(&request_body(&req).unwrap())
+---
+{
+  "max_tokens": 1024,
+  "messages": [
+    {
+      "content": [
+        {
+          "content": [
+            {
+              "text": "found it",
+              "type": "text"
+            },
+            {
+              "source": {
+                "data": "BBBB",
+                "media_type": "image/png",
+                "type": "base64"
+              },
+              "type": "image"
+            }
+          ],
+          "tool_use_id": "toolu_a",
+          "type": "tool_result"
+        },
+        {
+          "content": [
+            {
+              "text": "(see attached image)",
+              "type": "text"
+            },
+            {
+              "source": {
+                "data": "CCCC",
+                "media_type": "image/png",
+                "type": "base64"
+              },
+              "type": "image"
+            }
+          ],
+          "tool_use_id": "toolu_b",
+          "type": "tool_result"
+        },
+        {
+          "content": "Script error",
+          "is_error": true,
+          "tool_use_id": "toolu_c",
+          "type": "tool_result"
+        },
+        {
+          "content": [
+            {
+              "source": {
+                "data": "RVBERi0=",
+                "media_type": "application/pdf",
+                "type": "base64"
+              },
+              "type": "document"
+            }
+          ],
+          "tool_use_id": "toolu_d",
+          "type": "tool_result"
+        },
+        {
+          "content": [
+            {
+              "source": {
+                "data": "EEEE",
+                "media_type": "image/png",
+                "type": "base64"
+              },
+              "type": "image"
+            },
+            {
+              "text": "after the image",
+              "type": "text"
+            }
+          ],
+          "tool_use_id": "toolu_e",
+          "type": "tool_result"
+        },
+        {
+          "text": "hi",
+          "type": "text"
+        },
+        {
+          "text": "Compare these",
+          "type": "text"
+        },
+        {
+          "source": {
+            "type": "url",
+            "url": "https://example.com/a.png"
+          },
+          "type": "image"
+        },
+        {
+          "source": {
+            "data": "AAAA",
+            "media_type": "image/jpeg",
+            "type": "base64"
+          },
+          "type": "image"
+        },
+        {
+          "source": {
+            "data": "JVBERi0=",
+            "media_type": "application/pdf",
+            "type": "base64"
+          },
+          "type": "document"
+        },
+        {
+          "source": {
+            "type": "url",
+            "url": "https://example.com/a.pdf"
+          },
+          "type": "document"
+        },
+        {
+          "source": {
+            "data": "DDDD",
+            "media_type": "image/png",
+            "type": "base64"
+          },
+          "type": "image"
+        },
+        {
+          "text": "try again",
+          "type": "text"
+        }
+      ],
+      "role": "user"
+    }
+  ],
+  "model": "claude-sonnet-4-5",
+  "stream": true
+}

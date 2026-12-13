@@ -1,0 +1,132 @@
+---
+source: agent/src/ai/protocols/anthropic/replay_tests.rs
+expression: reply.events
+---
+[
+    Start {
+        meta: Meta {
+            provider: Some(
+                "anthropic",
+            ),
+            model: Some(
+                "claude-sonnet-4-5-20250929",
+            ),
+            response_id: Some(
+                "msg_01RNdvgjHoLmx2THF9AVj3KK",
+            ),
+            state: None,
+        },
+    },
+    Usage(
+        Usage {
+            input: 589,
+            cache_read: 0,
+            cache_write: 0,
+            output: 1,
+            reasoning: 0,
+            cost: None,
+        },
+    ),
+    ToolCallStart {
+        index: 0,
+        id: ToolCallId("mcptoolu_017CuqaJcXe5ZHJjaz3KS1AT"),
+        name: "echo",
+        executor: Provider,
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "{\"mess",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "age\": ",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "\"hello wo",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "rld\"}",
+    },
+    ToolCallEnd {
+        index: 0,
+    },
+    BlockDone {
+        index: 0,
+        content: Unknown(
+            Unknown {
+                provider: Some(
+                    "anthropic",
+                ),
+                kind: "mcp_tool_use",
+                raw: Object {
+                    "id": String("mcptoolu_017CuqaJcXe5ZHJjaz3KS1AT"),
+                    "input": Object {
+                        "message": String("hello world"),
+                    },
+                    "name": String("echo"),
+                    "server_name": String("echo"),
+                    "type": String("mcp_tool_use"),
+                },
+            },
+        ),
+    },
+    BlockDone {
+        index: 1,
+        content: Unknown(
+            Unknown {
+                provider: Some(
+                    "anthropic",
+                ),
+                kind: "mcp_tool_result",
+                raw: Object {
+                    "content": Array [
+                        Object {
+                            "text": String("Tool echo: hello world"),
+                            "type": String("text"),
+                        },
+                    ],
+                    "is_error": Bool(false),
+                    "tool_use_id": String("mcptoolu_017CuqaJcXe5ZHJjaz3KS1AT"),
+                    "type": String("mcp_tool_result"),
+                },
+            },
+        ),
+    },
+    TextDelta {
+        index: 2,
+        text: "The echo tool responde",
+    },
+    TextDelta {
+        index: 2,
+        text: "d back with: **hello world**\n\nIt simply echoed back",
+    },
+    TextDelta {
+        index: 2,
+        text: " the exact message that was sent to it.",
+    },
+    Usage(
+        Usage {
+            input: 1250,
+            cache_read: 0,
+            cache_write: 0,
+            output: 83,
+            reasoning: 0,
+            cost: None,
+        },
+    ),
+    BlockDone {
+        index: 2,
+        content: Text(
+            Text {
+                text: "The echo tool responded back with: **hello world**\n\nIt simply echoed back the exact message that was sent to it.",
+                annotations: [],
+            },
+        ),
+    },
+    Stop {
+        reason: EndTurn,
+        state: None,
+    },
+]

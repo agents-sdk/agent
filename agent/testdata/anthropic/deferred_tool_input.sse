@@ -1,0 +1,15 @@
+event: message_start
+data: {"type":"message_start","message":{"model":"claude-sonnet-4-5-20250929","id":"msg_01ERcBqAvLTHWQDk9c9qJLWC","type":"message","role":"assistant","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":3369,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"output_tokens":5,"service_tier":"standard"}}}
+
+event: content_block_start
+data: {"type":"content_block_start","index":2,"content_block":{"type":"tool_use","id":"toolu_019jKkXz4jAdwHweHBw92CVY","name":"rollDie","input":{"player":"player1"},"caller":{"type":"code_execution_20250825","tool_id":"srvtoolu_01MzSrFWsmzBdcoQkGWLyRjK"}}}
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":2}
+
+event: message_delta
+data: {"type":"message_delta","delta":{"stop_reason":"tool_use","stop_sequence":null,"container":{"id":"container_011CWHPPTDTn1XufeRB9uHeH","expires_at":"2025-12-20T05:33:35.789626Z"}},"usage":{"input_tokens":3369,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":725,"server_tool_use":{"web_search_requests":0}}}
+
+event: message_stop
+data: {"type":"message_stop"}
+

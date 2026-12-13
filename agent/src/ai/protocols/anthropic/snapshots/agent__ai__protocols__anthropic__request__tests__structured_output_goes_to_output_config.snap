@@ -1,0 +1,24 @@
+---
+source: agent/src/ai/protocols/anthropic/request.rs
+expression: pretty(&request_body(&req).unwrap())
+---
+{
+  "max_tokens": 1024,
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user"
+    }
+  ],
+  "model": "claude-sonnet-4-5",
+  "output_config": {
+    "effort": "high",
+    "format": {
+      "schema": {
+        "type": "object"
+      },
+      "type": "json_schema"
+    }
+  },
+  "stream": true
+}

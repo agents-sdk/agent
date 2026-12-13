@@ -1,0 +1,70 @@
+---
+source: agent/src/ai/protocols/anthropic/replay_tests.rs
+expression: reply.events
+---
+[
+    Start {
+        meta: Meta {
+            provider: Some(
+                "anthropic",
+            ),
+            model: Some(
+                "claude-sonnet-4-5-20250929",
+            ),
+            response_id: Some(
+                "msg_01ERcBqAvLTHWQDk9c9qJLWC",
+            ),
+            state: None,
+        },
+    },
+    Usage(
+        Usage {
+            input: 3369,
+            cache_read: 0,
+            cache_write: 0,
+            output: 5,
+            reasoning: 0,
+            cost: None,
+        },
+    ),
+    ToolCallStart {
+        index: 2,
+        id: ToolCallId("toolu_019jKkXz4jAdwHweHBw92CVY"),
+        name: "rollDie",
+        executor: Client,
+    },
+    ToolCallDelta {
+        index: 2,
+        json: "{\"player\":\"player1\"}",
+    },
+    ToolCallEnd {
+        index: 2,
+    },
+    Usage(
+        Usage {
+            input: 3369,
+            cache_read: 0,
+            cache_write: 0,
+            output: 725,
+            reasoning: 0,
+            cost: None,
+        },
+    ),
+    BlockDone {
+        index: 2,
+        content: ToolCall(
+            ToolCall {
+                id: ToolCallId("toolu_019jKkXz4jAdwHweHBw92CVY"),
+                name: "rollDie",
+                args: Object {
+                    "player": String("player1"),
+                },
+                executor: Client,
+            },
+        ),
+    },
+    Stop {
+        reason: ToolUse,
+        state: None,
+    },
+]
