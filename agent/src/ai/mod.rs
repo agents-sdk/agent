@@ -4,7 +4,7 @@
 //! stream of events becomes a message, and how a provider that breaks the ordering rules is brought
 //! back in line.
 
-mod accumulate;
+pub(crate) mod accumulate;
 #[cfg(all(feature = "openai", feature = "reqwest"))]
 mod http;
 pub mod middleware;

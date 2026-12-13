@@ -24,10 +24,13 @@ agent                      crate root: the names most users need (see "Root and 
 │   ├── run_stream         RunStream (channel C3)
 │   ├── tool_cx            ToolCx (channel C5)
 │   ├── control            control messages (channel C4) — pure                  (internal)
-│   ├── agent              Agent, run builder                                    step 1.3
-│   ├── tool, hooks        Tool, Output, Approval, Hooks                         step 1.4
-│   ├── step               RunState, Input, Effect, step — pure                  (internal) step 1.3
-│   └── drive              the async shell that interprets effects              (internal) step 1.3
+│   ├── agent              Agent, Run, RunFuture
+│   ├── message            AppMessage — pure
+│   ├── tool               Tool, Output
+│   ├── approval           Approval — pure
+│   ├── hooks              Hooks                                                 step 1.4
+│   ├── step               Config, RunState, Input, Effect, step — pure          (internal)
+│   └── drive              the async shell that interprets effects              (internal)
 ├── testing                Faux models, cassettes, event assertions              feature `testing`, steps 1.6, 2.3
 ├── conformance            the provider conformance suite                         feature `conformance`, step 1.7
 ├── mcp, ui_stream, otel   integrations, subscribers of the event stream         `unstable-*`, after G1
@@ -70,8 +73,8 @@ test until it is classified, so the decision is made in review.
 
 | Kind | Files (today) |
 | --- | --- |
-| pure | `provider/{error,event,ids,message,model,request,wire}.rs`, `ai/{accumulate,normalize,sse,profiles}.rs`, `ai/protocols/mod.rs`, `ai/protocols/*/{mod,request,response,error}.rs`, `core/{control,event}.rs` |
-| shell | `lib.rs`, `provider/{mod,pipe,stream}.rs`, `ai/{mod,model,prompt,response,http,middleware}.rs`, `ai/protocols/*/provider.rs`, `core/{mod,run_stream,tool_cx}.rs`, `testing.rs`, `conformance.rs` |
+| pure | `provider/{error,event,ids,message,model,request,wire}.rs`, `ai/{accumulate,normalize,sse,profiles}.rs`, `ai/protocols/mod.rs`, `ai/protocols/*/{mod,request,response,error}.rs`, `core/{approval,control,event,message,step}.rs` |
+| shell | `lib.rs`, `provider/{mod,pipe,stream}.rs`, `ai/{mod,model,prompt,response,http,middleware}.rs`, `ai/protocols/*/provider.rs`, `core/{mod,agent,drive,run_stream,tool,tool_cx}.rs`, `testing.rs`, `conformance.rs` |
 | test | `**/*_tests.rs`, and everything after `#[cfg(test)]` in a file |
 
 ## Root and prelude
@@ -122,7 +125,11 @@ review.
 | `Model::with`; `Middleware`, `Next`, `from_fn` | `ai`, `ai::middleware` | channel C6 | stable | communication § C6 |
 | `Event`, `Summary`, `Outcome` | `core` (root: `Event`, `Summary`) | data | stable | communication § C3 |
 | `RunStream` | `core` (root) | channel C3 | stable | communication § C3 |
-| `ToolCx` | `core` | channel C5 | stable | communication § C5 |
+| `ToolCx` | `core` (root) | channel C5 | stable | communication § C5 |
+| `Agent<M = Message>`, `Run`, `RunFuture` | `core` (root) | handle, run handle | stable | runtime § Agent and Run; api § Running an agent |
+| `AppMessage` | `core` | trait | stable | runtime § Agent and Run |
+| `Tool`, `Output` | `core` (root) | trait, data | stable | runtime § Agent and Run |
+| `Approval` | `core` (root) | data | stable | runtime § Transition table |
 | `Result` | root | alias | stable | — |
 | `tool`, `tools` | root | macros | stable (stubs until 2.2) | api § Tools |
 | `prelude` | root | module | stable | this document |
@@ -131,9 +138,8 @@ review.
 
 | Item | Module | Step | Note |
 | --- | --- | --- | --- |
-| `Agent<M = Message>` with `steer` / `follow_up` (C4), the run builder (`.await` / `.stream()`), `AppMessage`, `run(..)` (stateless) | `core` (root: `Agent`) | 1.3 | |
-| snapshot type | `core` | 1.3, 1.6 | wire v1 |
-| `Tool`, `Output`, `Approval`, `Hooks` | `core` (root: `Tool`) | 1.4 | |
+| `run(..)` (stateless), `Agent::{tools, compact, as_tool}`, `Tool::new`, `.describe(..)`, `Hooks` | `core` | 1.4 | |
+| snapshot type, `Agent::{snapshot, restore}` | `core` | 1.6 | wire v1; captured state fixed in runtime § Snapshots |
 | `Model::{retry, fallback, cache, budget}` | `ai` | 1.4 (signatures) | middlewares of the C6 shape |
 | `Embedder`, `EmbedRequest`, `Embeddings` | `provider` | 1.4 | |
 | `Transport` | `ai` | RFC 0004 | internal until the RFC |

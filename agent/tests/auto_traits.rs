@@ -71,3 +71,14 @@ fn run_channel_auto_traits() {
     stream::<agent::RunStream>();
     handle::<agent::core::ToolCx>();
 }
+
+#[cfg(feature = "core")]
+#[test]
+fn runtime_auto_traits() {
+    fn handle<T: Clone + Send + Sync + 'static>() {}
+    handle::<agent::Agent>();
+    stream::<agent::Run>();
+    stream::<agent::RunFuture>();
+    data::<agent::Approval>();
+    data::<agent::Output>();
+}

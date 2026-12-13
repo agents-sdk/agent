@@ -12,3 +12,12 @@ pub(crate) enum Control<M> {
     /// Starts another round after the current run would otherwise finish.
     FollowUp(M),
 }
+
+impl<M> Control<M> {
+    /// The message, when there is no run to deliver it to.
+    pub(crate) fn into_message(self) -> M {
+        match self {
+            Self::Steer(m) | Self::FollowUp(m) => m,
+        }
+    }
+}
