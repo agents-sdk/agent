@@ -131,7 +131,8 @@ pub struct Usage {
     pub output: u64,
     /// The part of `output` that is reasoning.
     pub reasoning: u64,
-    /// Cost in US dollars, when every price involved is known.
+    /// Cost in US dollars, when the provider reports it or a pricing middleware sets it. The
+    /// framework holds no prices.
     pub cost: Option<f64>,
 }
 

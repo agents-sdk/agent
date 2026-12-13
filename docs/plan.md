@@ -260,7 +260,7 @@ work and benchmarks; a public `Transport`.
 Deliberately postponed. Do not spend time on them before their milestone, even when they come up:
 
 - verifying vendor quirks against live APIs (needs keys; part of 1.7's live runner, then post-G1);
-- catalog prices and the weekly sync;
+- catalog data and the weekly model-list sync (the framework ships no prices);
 - retry, cache and budget behavior beyond their signatures;
 - performance tuning (only benchmarks that guard the skeleton);
 - macro error-message polish beyond what `trybuild` contracts require;

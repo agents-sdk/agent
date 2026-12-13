@@ -98,7 +98,7 @@ Ordering rules, each asserted by the conformance suite:
 | `cache_read` / `cache_write` | input tokens read from / written to the prompt cache |
 | `output` | output tokens, **including** reasoning tokens |
 | `reasoning` | the part of `output` that is reasoning; informational, never billed twice |
-| `cost` | computed from catalog prices; `None` when the price is unknown — never guessed |
+| `cost` | US dollars, set only when the provider reports it or a pricing middleware sets it; the framework holds no prices and never guesses |
 
 Total input = `input + cache_read + cache_write`. Each protocol implementation converts the vendor's
 accounting into these fields; the conformance suite checks it against the vendor's billing.

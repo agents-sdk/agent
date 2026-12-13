@@ -193,7 +193,7 @@ provider's format.
 ```rust
 // the result
 let done = agent.prompt("Refactor src/lib.rs").await?;
-println!("{}  (${:.4})", done.text(), done.usage.cost);
+println!("{}  ({} output tokens)", done.text(), done.usage.output);  // cost: only if a pricing middleware or the provider sets it
 
 // the process
 let mut run = agent.prompt("Refactor src/lib.rs").stream();
@@ -292,7 +292,7 @@ impl Provider for MyGateway {
 agent::conformance!(MyGateway::from_env());   // runs every spec v1 invariant
 ```
 
-Text accumulation, streamed tool-argument JSON, usage and cost, and cancellation are handled by the
+Text accumulation, streamed tool-argument JSON, usage, and cancellation are handled by the
 library; a provider only maps events. Most vendors need no Rust at all: anything speaking the OpenAI,
 Anthropic or Gemini protocol needs only a profile TOML (see [providers.md](providers.md)).
 
@@ -306,7 +306,7 @@ let model = agent::model("openai/gpt-5")?
     .retry(Retry::attempts(3).honor_retry_after())   // no `Retry::default()`: the policy is the app's
     .fallback(agent::model("anthropic/claude-sonnet-4-5")?)   // switch when the primary fails
     .cache(Cache::memory())
-    .budget(Usd(5.0));                                         // stop when over budget
+    .budget(Budget::tokens(2_000_000));                        // or Budget::usd(..) over costs a pricing middleware sets
 ```
 
 Custom middleware follows axum's `middleware::from_fn`, which Rust server developers already know. A

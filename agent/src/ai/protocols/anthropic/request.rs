@@ -20,9 +20,6 @@ use crate::provider::{
 /// An `InvalidRequest` error that already names the provider and the model.
 type Invalid<'a> = &'a dyn Fn(String) -> Error;
 
-/// The lowest thinking budget the API takes.
-const MIN_THINKING_BUDGET: u64 = 1024;
-
 /// One wire message being assembled. Tool results lead the content of a user turn.
 struct Turn {
     role: Role,
@@ -74,7 +71,10 @@ pub(crate) fn request_body(req: &Request) -> Result<Json, Error> {
     if !has_tools {
         body.remove("tool_choice");
     }
-    check(&body, &invalid)?;
+    // Value rules (token limits, thinking budgets, accepted media types) are the vendor's to enforce:
+    // a rejected request comes back as `InvalidRequest` with the vendor's message. A local copy of
+    // those rules would go stale (`architecture.md`, "Mechanism, not policy"). Applications that want
+    // earlier checks add a middleware.
     Ok(Json::Object(body))
 }
 
@@ -170,50 +170,6 @@ fn base_body(req: &Request, system: Vec<String>, messages: Vec<Json>) -> Map<Str
     body
 }
 
-/// What the API refuses and this version can already tell.
-fn check(body: &Map<String, Json>, invalid: Invalid<'_>) -> Result<(), Error> {
-    let Some(limit) = body.get("max_tokens").and_then(Json::as_u64) else {
-        return Err(invalid(
-            "the Messages API requires a token limit; set `max_output_tokens` or \
-             `provider_options.anthropic.max_tokens`"
-                .into(),
-        ));
-    };
-    let no_messages = body
-        .get("messages")
-        .and_then(Json::as_array)
-        .is_none_or(Vec::is_empty);
-    if no_messages {
-        return Err(invalid("at least one message is required".into()));
-    }
-    // A thinking budget is paid out of the token limit, and must leave room for the answer.
-    if let Some(thinking) = body
-        .get("thinking")
-        .filter(|thinking| thinking["type"] == "enabled")
-    {
-        match thinking["budget_tokens"].as_u64() {
-            None => {
-                return Err(invalid(
-                    "thinking on a budget needs `thinking.budget_tokens`".into(),
-                ));
-            }
-            Some(budget) if budget < MIN_THINKING_BUDGET => {
-                return Err(invalid(format!(
-                    "a thinking budget must be at least {MIN_THINKING_BUDGET} tokens"
-                )));
-            }
-            Some(budget) if budget >= limit => {
-                return Err(invalid(
-                    "a thinking budget must be below `max_tokens`".into(),
-                ));
-            }
-            Some(_) => {}
-        }
-    }
-    Ok(())
-}
-
-/// Whether the body asks for thinking, in any of the kinds the API has.
 fn thinking_on(body: &Map<String, Json>) -> bool {
     matches!(
         body.get("thinking")
@@ -256,15 +212,17 @@ fn user_blocks(message: &Message, invalid: Invalid<'_>) -> Result<(Vec<Json>, Ve
     for content in &message.content {
         match content {
             Content::ToolResult(result) => {
-                let (block, media) = tool_result(result, invalid)?;
+                let (block, media) = tool_result(result);
                 results.push(block);
                 failed_media.extend(media);
             }
             Content::Text(text) if !text.text.is_empty() => {
                 rest.push(json!({ "type": "text", "text": text.text }));
             }
-            Content::Image(media) => rest.push(image(media, invalid)?),
-            Content::Document(media) => rest.push(document(media, invalid)?),
+            Content::Image(media) => rest.push(json!({ "type": "image", "source": source(media) })),
+            Content::Document(media) => {
+                rest.push(json!({ "type": "document", "source": source(media) }));
+            }
             Content::Audio(_) => return Err(invalid("anthropic does not accept audio".into())),
             Content::Unknown(unknown) if from_this_provider(unknown) => {
                 rest.push(unknown.raw.clone());
@@ -278,15 +236,19 @@ fn user_blocks(message: &Message, invalid: Invalid<'_>) -> Result<(Vec<Json>, Ve
 
 /// A tool result, and the non-text content of a failed one, which the API takes only outside the
 /// block.
-fn tool_result(result: &ToolResult, invalid: Invalid<'_>) -> Result<(Json, Vec<Json>), Error> {
+fn tool_result(result: &ToolResult) -> (Json, Vec<Json>) {
     let mut blocks = Vec::new();
     for content in &result.content {
         match content {
             Content::Text(text) if !text.text.is_empty() => {
                 blocks.push(json!({ "type": "text", "text": text.text }));
             }
-            Content::Image(media) => blocks.push(image(media, invalid)?),
-            Content::Document(media) => blocks.push(document(media, invalid)?),
+            Content::Image(media) => {
+                blocks.push(json!({ "type": "image", "source": source(media) }));
+            }
+            Content::Document(media) => {
+                blocks.push(json!({ "type": "document", "source": source(media) }));
+            }
             _ => {}
         }
     }
@@ -301,11 +263,6 @@ fn tool_result(result: &ToolResult, invalid: Invalid<'_>) -> Result<(Json, Vec<J
         block.insert("is_error".into(), true.into());
         media
     } else {
-        // A result of images alone says so; the model is told an image came, not only shown one.
-        let has_text = blocks.iter().any(|block| block["type"] == "text");
-        if !has_text && blocks.iter().any(|block| block["type"] == "image") {
-            blocks.insert(0, json!({ "type": "text", "text": "(see attached image)" }));
-        }
         Vec::new()
     };
     block.insert(
@@ -315,7 +272,7 @@ fn tool_result(result: &ToolResult, invalid: Invalid<'_>) -> Result<(Json, Vec<J
             _ => content(blocks),
         },
     );
-    Ok((Json::Object(block), media))
+    (Json::Object(block), media)
 }
 
 fn assistant_blocks(message: &Message, invalid: Invalid<'_>) -> Result<Vec<Json>, Error> {
@@ -376,39 +333,14 @@ fn tool_use(call: &ToolCall) -> Json {
     json!({ "type": "tool_use", "id": call.id.as_str(), "name": call.name, "input": input })
 }
 
-fn image(media: &Media, invalid: Invalid<'_>) -> Result<Json, Error> {
-    let source = match &media.source {
+/// The media source as the wire carries it. Which media types the API accepts is its own rule.
+fn source(media: &Media) -> Json {
+    match &media.source {
         MediaSource::Url(url) => json!({ "type": "url", "url": url }),
         MediaSource::Base64(data) => {
-            if !matches!(
-                media.mime.as_str(),
-                "image/jpeg" | "image/png" | "image/gif" | "image/webp"
-            ) {
-                return Err(invalid(format!(
-                    "anthropic does not accept images of type `{}`",
-                    media.mime
-                )));
-            }
             json!({ "type": "base64", "media_type": media.mime, "data": data })
         }
-    };
-    Ok(json!({ "type": "image", "source": source }))
-}
-
-fn document(media: &Media, invalid: Invalid<'_>) -> Result<Json, Error> {
-    if media.mime != "application/pdf" {
-        return Err(invalid(format!(
-            "anthropic accepts documents as PDF, not `{}`",
-            media.mime
-        )));
     }
-    let source = match &media.source {
-        MediaSource::Url(url) => json!({ "type": "url", "url": url }),
-        MediaSource::Base64(data) => {
-            json!({ "type": "base64", "media_type": "application/pdf", "data": data })
-        }
-    };
-    Ok(json!({ "type": "document", "source": source }))
 }
 
 /// Blocks this version does not know go back unchanged to the provider that produced them.
@@ -678,35 +610,6 @@ mod tests {
     }
 
     #[test]
-    fn a_thinking_budget_must_leave_room_for_the_answer() {
-        let on_budget = |budget: Option<u64>| {
-            let mut thinking = json!({ "type": "enabled" });
-            if let Some(budget) = budget {
-                thinking["budget_tokens"] = json!(budget);
-            }
-            request()
-                .with_max_output_tokens(4096)
-                .with_provider_options(PROVIDER, json!({ "thinking": thinking }))
-        };
-        let outcome =
-            |req: &Request| request_body(req).map_or_else(|err| err.to_string(), |_| String::new());
-        let context = " (provider: anthropic, model: claude-sonnet-4-5)";
-        assert_eq!(
-            outcome(&on_budget(None)),
-            format!("thinking on a budget needs `thinking.budget_tokens`{context}")
-        );
-        assert_eq!(
-            outcome(&on_budget(Some(1023))),
-            format!("a thinking budget must be at least 1024 tokens{context}")
-        );
-        assert_eq!(
-            outcome(&on_budget(Some(4096))),
-            format!("a thinking budget must be below `max_tokens`{context}")
-        );
-        assert_eq!(outcome(&on_budget(Some(4095))), "");
-    }
-
-    #[test]
     fn structured_output_goes_to_output_config() {
         let req = request()
             .with_output_schema(JsonSchema::new(json!({ "type": "object" })))
@@ -735,43 +638,21 @@ mod tests {
     }
 
     #[test]
-    fn a_token_limit_is_required() {
-        let req = Request::new(ModelId::parse("anthropic/claude-sonnet-4-5").unwrap())
-            .with_message(Message::user("hi"));
-        let err = request_body(&req).unwrap_err();
-        assert_eq!(err.kind(), ErrorKind::InvalidRequest);
-        assert_eq!(err.provider(), Some(PROVIDER));
-        assert_eq!(err.model(), Some("claude-sonnet-4-5"));
-        assert_eq!(
-            err.to_string(),
-            "the Messages API requires a token limit; set `max_output_tokens` or \
-             `provider_options.anthropic.max_tokens` (provider: anthropic, model: claude-sonnet-4-5)"
+    fn media_the_wire_cannot_carry_is_an_error_not_a_silent_drop() {
+        // Audio has no block in this protocol. Media types the vendor may reject (SVG, plain text)
+        // are sent as given; the vendor decides.
+        let req = request().with_message(
+            Message::user("x").with(Content::Audio(Media::base64("audio/wav", "UklGRg=="))),
         );
-    }
-
-    #[test]
-    fn a_message_is_required() {
-        let req = Request::new(ModelId::parse("anthropic/claude-sonnet-4-5").unwrap())
-            .with_max_output_tokens(16);
         assert_eq!(
             request_body(&req).unwrap_err().kind(),
             ErrorKind::InvalidRequest
         );
-    }
-
-    #[test]
-    fn unsupported_media_is_an_error_not_a_silent_drop() {
-        for content in [
-            Content::Image(Media::base64("image/svg+xml", "AAAA")),
-            Content::Document(Media::base64("text/plain", "aGVsbG8=")),
-            Content::Audio(Media::base64("audio/wav", "UklGRg==")),
-        ] {
-            let req = request().with_message(Message::user("x").with(content));
-            assert_eq!(
-                request_body(&req).unwrap_err().kind(),
-                ErrorKind::InvalidRequest
-            );
-        }
+        let req = request().with_message(
+            Message::user("x").with(Content::Image(Media::base64("image/svg+xml", "AAAA"))),
+        );
+        let body = request_body(&req).unwrap().to_string();
+        assert!(body.contains(r#""media_type":"image/svg+xml""#), "{body}");
         let req = request().with_message(Message::new(
             Role::Assistant,
             vec![Content::Image(Media::base64("image/png", "AAAA"))],
@@ -780,6 +661,19 @@ mod tests {
             request_body(&req).unwrap_err().kind(),
             ErrorKind::InvalidRequest
         );
+    }
+
+    #[test]
+    fn vendor_value_rules_are_left_to_the_vendor() {
+        // No token limit, no messages, a thinking budget the API would refuse: all sent as asked.
+        let req = Request::new(ModelId::parse("anthropic/claude-sonnet-4-5").unwrap())
+            .with_provider_options(
+                PROVIDER,
+                json!({ "thinking": { "type": "enabled", "budget_tokens": 10 } }),
+            );
+        let body = request_body(&req).unwrap();
+        assert_eq!(body.get("max_tokens"), None);
+        assert_eq!(body["thinking"]["budget_tokens"], 10);
     }
 
     #[test]

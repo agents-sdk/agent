@@ -521,7 +521,10 @@ mod tests {
             (4, 15948, 96, 69, 7)
         );
         assert_eq!(usage[1].total_input(), 16048);
-        assert_eq!(usage[1].cost, None, "no catalog price, so no cost");
+        assert_eq!(
+            usage[1].cost, None,
+            "the framework holds no prices; cost stays unset"
+        );
         assert_eq!(m.usage, usage[1]);
     }
 
