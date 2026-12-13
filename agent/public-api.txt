@@ -2,11 +2,23 @@ pub mod agent
 pub use agent::tool
 pub use agent::tools
 pub mod agent::ai
+pub mod agent::ai::middleware
+pub struct agent::ai::middleware::Next
+impl agent::ai::middleware::Next
+pub fn agent::ai::middleware::Next::run(&self, agent::provider::Request) -> agent::provider::EventStream
+impl core::clone::Clone for agent::ai::middleware::Next
+pub fn agent::ai::middleware::Next::clone(&self) -> Self
+impl core::fmt::Debug for agent::ai::middleware::Next
+pub fn agent::ai::middleware::Next::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub trait agent::ai::middleware::Middleware: core::marker::Send + core::marker::Sync + 'static
+pub fn agent::ai::middleware::Middleware::call(&self, agent::provider::Request, agent::ai::middleware::Next) -> agent::provider::EventStream
+pub fn agent::ai::middleware::from_fn<F>(F) -> impl agent::ai::middleware::Middleware where F: core::ops::function::Fn(agent::provider::Request, agent::ai::middleware::Next) -> agent::provider::EventStream + core::marker::Send + core::marker::Sync + 'static
 pub struct agent::ai::Model
 impl agent::Model
 pub fn agent::Model::id(&self) -> &agent::provider::ModelId
 pub fn agent::Model::new(impl agent::provider::Provider, agent::provider::ModelId) -> Self
 pub fn agent::Model::prompt(&self, impl core::convert::Into<agent::Message>) -> agent::Prompt
+pub fn agent::Model::with(self, impl agent::ai::middleware::Middleware) -> Self
 impl core::clone::Clone for agent::Model
 pub fn agent::Model::clone(&self) -> Self
 impl core::fmt::Debug for agent::Model
@@ -60,6 +72,76 @@ pub fn agent::TextStream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt
 pub fn agent::ai::model(&str) -> core::result::Result<agent::Model, agent::Error>
 pub mod agent::conformance
 pub mod agent::core
+#[non_exhaustive] pub enum agent::core::Event
+pub agent::core::Event::Done(agent::Summary)
+pub agent::core::Event::Raw(agent::provider::Unknown)
+pub agent::core::Event::Text(alloc::string::String)
+pub agent::core::Event::Thinking(alloc::string::String)
+pub agent::core::Event::ToolCall(agent::provider::ToolCall)
+#[non_exhaustive] pub agent::core::Event::ToolProgress
+pub agent::core::Event::ToolProgress::id: agent::provider::ToolCallId
+pub agent::core::Event::ToolProgress::message: alloc::string::String
+pub agent::core::Event::ToolResult(agent::provider::ToolResult)
+#[non_exhaustive] pub agent::core::Event::TurnDone
+pub agent::core::Event::TurnDone::usage: agent::provider::Usage
+impl core::clone::Clone for agent::Event
+pub fn agent::Event::clone(&self) -> Self
+impl core::cmp::PartialEq for agent::Event
+pub fn agent::Event::eq(&self, &Self) -> bool
+impl core::fmt::Debug for agent::Event
+pub fn agent::Event::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for agent::Event
+#[non_exhaustive] pub enum agent::core::Outcome
+pub agent::core::Outcome::Aborted
+pub agent::core::Outcome::Completed
+pub agent::core::Outcome::Failed
+pub agent::core::Outcome::MaxTurns
+impl core::clone::Clone for agent::core::Outcome
+pub fn agent::core::Outcome::clone(&self) -> Self
+impl core::cmp::Eq for agent::core::Outcome
+impl core::cmp::PartialEq for agent::core::Outcome
+pub fn agent::core::Outcome::eq(&self, &Self) -> bool
+impl core::default::Default for agent::core::Outcome
+pub fn agent::core::Outcome::default() -> Self
+impl core::fmt::Debug for agent::core::Outcome
+pub fn agent::core::Outcome::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for agent::core::Outcome
+pub fn agent::core::Outcome::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for agent::core::Outcome
+impl core::marker::StructuralPartialEq for agent::core::Outcome
+pub struct agent::core::RunStream
+impl agent::RunStream
+pub fn agent::RunStream::abort(self) -> agent::Summary
+pub async fn agent::RunStream::next(&mut self) -> core::option::Option<core::result::Result<agent::Event, agent::Error>>
+pub fn agent::RunStream::summary(&self) -> &agent::Summary
+impl core::fmt::Debug for agent::RunStream
+pub fn agent::RunStream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+#[non_exhaustive] pub struct agent::core::Summary
+pub agent::core::Summary::message: agent::Message
+pub agent::core::Summary::outcome: agent::core::Outcome
+pub agent::core::Summary::turns: u32
+pub agent::core::Summary::usage: agent::provider::Usage
+impl agent::Summary
+pub fn agent::Summary::text(&self) -> alloc::string::String
+impl core::clone::Clone for agent::Summary
+pub fn agent::Summary::clone(&self) -> Self
+impl core::cmp::PartialEq for agent::Summary
+pub fn agent::Summary::eq(&self, &Self) -> bool
+impl core::default::Default for agent::Summary
+pub fn agent::Summary::default() -> Self
+impl core::fmt::Debug for agent::Summary
+pub fn agent::Summary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for agent::Summary
+pub struct agent::core::ToolCx
+impl agent::core::ToolCx
+pub fn agent::core::ToolCx::call_id(&self) -> &agent::provider::ToolCallId
+pub async fn agent::core::ToolCx::cancelled(&self)
+pub fn agent::core::ToolCx::is_cancelled(&self) -> bool
+pub fn agent::core::ToolCx::progress(&self, impl core::convert::Into<alloc::string::String>)
+impl core::clone::Clone for agent::core::ToolCx
+pub fn agent::core::ToolCx::clone(&self) -> Self
+impl core::fmt::Debug for agent::core::ToolCx
+pub fn agent::core::ToolCx::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub mod agent::prelude
 pub use agent::prelude::tool
 pub use agent::prelude::tools
@@ -85,6 +167,25 @@ impl core::hash::Hash for agent::ErrorKind
 pub fn agent::ErrorKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for agent::ErrorKind
 impl core::marker::StructuralPartialEq for agent::ErrorKind
+#[non_exhaustive] pub enum agent::prelude::Event
+pub agent::prelude::Event::Done(agent::Summary)
+pub agent::prelude::Event::Raw(agent::provider::Unknown)
+pub agent::prelude::Event::Text(alloc::string::String)
+pub agent::prelude::Event::Thinking(alloc::string::String)
+pub agent::prelude::Event::ToolCall(agent::provider::ToolCall)
+#[non_exhaustive] pub agent::prelude::Event::ToolProgress
+pub agent::prelude::Event::ToolProgress::id: agent::provider::ToolCallId
+pub agent::prelude::Event::ToolProgress::message: alloc::string::String
+pub agent::prelude::Event::ToolResult(agent::provider::ToolResult)
+#[non_exhaustive] pub agent::prelude::Event::TurnDone
+pub agent::prelude::Event::TurnDone::usage: agent::provider::Usage
+impl core::clone::Clone for agent::Event
+pub fn agent::Event::clone(&self) -> Self
+impl core::cmp::PartialEq for agent::Event
+pub fn agent::Event::eq(&self, &Self) -> bool
+impl core::fmt::Debug for agent::Event
+pub fn agent::Event::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for agent::Event
 pub struct agent::prelude::Error
 impl agent::Error
 pub fn agent::Error::kind(&self) -> agent::ErrorKind
@@ -139,6 +240,7 @@ impl agent::Model
 pub fn agent::Model::id(&self) -> &agent::provider::ModelId
 pub fn agent::Model::new(impl agent::provider::Provider, agent::provider::ModelId) -> Self
 pub fn agent::Model::prompt(&self, impl core::convert::Into<agent::Message>) -> agent::Prompt
+pub fn agent::Model::with(self, impl agent::ai::middleware::Middleware) -> Self
 impl core::clone::Clone for agent::Model
 pub fn agent::Model::clone(&self) -> Self
 impl core::fmt::Debug for agent::Model
@@ -183,6 +285,29 @@ pub async fn agent::ResponseStream::next(&mut self) -> core::option::Option<core
 pub fn agent::ResponseStream::usage(&self) -> &agent::provider::Usage
 impl core::fmt::Debug for agent::ResponseStream
 pub fn agent::ResponseStream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct agent::prelude::RunStream
+impl agent::RunStream
+pub fn agent::RunStream::abort(self) -> agent::Summary
+pub async fn agent::RunStream::next(&mut self) -> core::option::Option<core::result::Result<agent::Event, agent::Error>>
+pub fn agent::RunStream::summary(&self) -> &agent::Summary
+impl core::fmt::Debug for agent::RunStream
+pub fn agent::RunStream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+#[non_exhaustive] pub struct agent::prelude::Summary
+pub agent::prelude::Summary::message: agent::Message
+pub agent::prelude::Summary::outcome: agent::core::Outcome
+pub agent::prelude::Summary::turns: u32
+pub agent::prelude::Summary::usage: agent::provider::Usage
+impl agent::Summary
+pub fn agent::Summary::text(&self) -> alloc::string::String
+impl core::clone::Clone for agent::Summary
+pub fn agent::Summary::clone(&self) -> Self
+impl core::cmp::PartialEq for agent::Summary
+pub fn agent::Summary::eq(&self, &Self) -> bool
+impl core::default::Default for agent::Summary
+pub fn agent::Summary::default() -> Self
+impl core::fmt::Debug for agent::Summary
+pub fn agent::Summary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for agent::Summary
 pub struct agent::prelude::TextStream
 impl agent::TextStream
 pub fn agent::TextStream::abort(self) -> agent::Response
@@ -375,8 +500,6 @@ pub fn agent::provider::EventSender::is_closed(&self) -> bool
 pub fn agent::provider::EventSender::send(&self, agent::provider::StreamEvent) -> core::result::Result<(), agent::provider::StreamClosed>
 impl core::fmt::Debug for agent::provider::EventSender
 pub fn agent::provider::EventSender::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::ops::drop::Drop for agent::provider::EventSender
-pub fn agent::provider::EventSender::drop(&mut self)
 pub struct agent::provider::EventStream
 impl agent::provider::EventStream
 pub fn agent::provider::EventStream::channel() -> (agent::provider::EventSender, agent::provider::EventStream)
@@ -385,8 +508,6 @@ pub fn agent::provider::EventStream::new<F, Fut>(F) -> Self where F: core::ops::
 pub async fn agent::provider::EventStream::next(&mut self) -> core::option::Option<core::result::Result<agent::provider::StreamEvent, agent::Error>>
 impl core::fmt::Debug for agent::provider::EventStream
 pub fn agent::provider::EventStream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::ops::drop::Drop for agent::provider::EventStream
-pub fn agent::provider::EventStream::drop(&mut self)
 impl futures_core::stream::Stream for agent::provider::EventStream
 pub type agent::provider::EventStream::Item = core::result::Result<agent::provider::StreamEvent, agent::Error>
 pub fn agent::provider::EventStream::poll_next(core::pin::Pin<&mut Self>, &mut core::task::wake::Context<'_>) -> core::task::poll::Poll<core::option::Option<Self::Item>>
@@ -718,6 +839,25 @@ impl core::hash::Hash for agent::ErrorKind
 pub fn agent::ErrorKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for agent::ErrorKind
 impl core::marker::StructuralPartialEq for agent::ErrorKind
+#[non_exhaustive] pub enum agent::Event
+pub agent::Event::Done(agent::Summary)
+pub agent::Event::Raw(agent::provider::Unknown)
+pub agent::Event::Text(alloc::string::String)
+pub agent::Event::Thinking(alloc::string::String)
+pub agent::Event::ToolCall(agent::provider::ToolCall)
+#[non_exhaustive] pub agent::Event::ToolProgress
+pub agent::Event::ToolProgress::id: agent::provider::ToolCallId
+pub agent::Event::ToolProgress::message: alloc::string::String
+pub agent::Event::ToolResult(agent::provider::ToolResult)
+#[non_exhaustive] pub agent::Event::TurnDone
+pub agent::Event::TurnDone::usage: agent::provider::Usage
+impl core::clone::Clone for agent::Event
+pub fn agent::Event::clone(&self) -> Self
+impl core::cmp::PartialEq for agent::Event
+pub fn agent::Event::eq(&self, &Self) -> bool
+impl core::fmt::Debug for agent::Event
+pub fn agent::Event::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for agent::Event
 pub struct agent::Error
 impl agent::Error
 pub fn agent::Error::kind(&self) -> agent::ErrorKind
@@ -772,6 +912,7 @@ impl agent::Model
 pub fn agent::Model::id(&self) -> &agent::provider::ModelId
 pub fn agent::Model::new(impl agent::provider::Provider, agent::provider::ModelId) -> Self
 pub fn agent::Model::prompt(&self, impl core::convert::Into<agent::Message>) -> agent::Prompt
+pub fn agent::Model::with(self, impl agent::ai::middleware::Middleware) -> Self
 impl core::clone::Clone for agent::Model
 pub fn agent::Model::clone(&self) -> Self
 impl core::fmt::Debug for agent::Model
@@ -816,6 +957,29 @@ pub async fn agent::ResponseStream::next(&mut self) -> core::option::Option<core
 pub fn agent::ResponseStream::usage(&self) -> &agent::provider::Usage
 impl core::fmt::Debug for agent::ResponseStream
 pub fn agent::ResponseStream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct agent::RunStream
+impl agent::RunStream
+pub fn agent::RunStream::abort(self) -> agent::Summary
+pub async fn agent::RunStream::next(&mut self) -> core::option::Option<core::result::Result<agent::Event, agent::Error>>
+pub fn agent::RunStream::summary(&self) -> &agent::Summary
+impl core::fmt::Debug for agent::RunStream
+pub fn agent::RunStream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+#[non_exhaustive] pub struct agent::Summary
+pub agent::Summary::message: agent::Message
+pub agent::Summary::outcome: agent::core::Outcome
+pub agent::Summary::turns: u32
+pub agent::Summary::usage: agent::provider::Usage
+impl agent::Summary
+pub fn agent::Summary::text(&self) -> alloc::string::String
+impl core::clone::Clone for agent::Summary
+pub fn agent::Summary::clone(&self) -> Self
+impl core::cmp::PartialEq for agent::Summary
+pub fn agent::Summary::eq(&self, &Self) -> bool
+impl core::default::Default for agent::Summary
+pub fn agent::Summary::default() -> Self
+impl core::fmt::Debug for agent::Summary
+pub fn agent::Summary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for agent::Summary
 pub struct agent::TextStream
 impl agent::TextStream
 pub fn agent::TextStream::abort(self) -> agent::Response
