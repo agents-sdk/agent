@@ -93,8 +93,8 @@ pub agent::core::Event::Text(alloc::string::String)
 pub agent::core::Event::Thinking(alloc::string::String)
 pub agent::core::Event::ToolCall(agent::provider::ToolCall)
 #[non_exhaustive] pub agent::core::Event::ToolProgress
+pub agent::core::Event::ToolProgress::data: agent::provider::Json
 pub agent::core::Event::ToolProgress::id: agent::provider::ToolCallId
-pub agent::core::Event::ToolProgress::message: alloc::string::String
 pub agent::core::Event::ToolResult(agent::provider::ToolResult)
 #[non_exhaustive] pub agent::core::Event::TurnDone
 pub agent::core::Event::TurnDone::usage: agent::provider::Usage
@@ -196,7 +196,7 @@ impl agent::ToolCx
 pub fn agent::ToolCx::call_id(&self) -> &agent::provider::ToolCallId
 pub async fn agent::ToolCx::cancelled(&self)
 pub fn agent::ToolCx::is_cancelled(&self) -> bool
-pub fn agent::ToolCx::progress(&self, impl core::convert::Into<alloc::string::String>)
+pub fn agent::ToolCx::progress(&self, impl core::convert::Into<agent::provider::Json>)
 impl core::clone::Clone for agent::ToolCx
 pub fn agent::ToolCx::clone(&self) -> Self
 impl core::fmt::Debug for agent::ToolCx
@@ -254,8 +254,8 @@ pub agent::prelude::Event::Text(alloc::string::String)
 pub agent::prelude::Event::Thinking(alloc::string::String)
 pub agent::prelude::Event::ToolCall(agent::provider::ToolCall)
 #[non_exhaustive] pub agent::prelude::Event::ToolProgress
+pub agent::prelude::Event::ToolProgress::data: agent::provider::Json
 pub agent::prelude::Event::ToolProgress::id: agent::provider::ToolCallId
-pub agent::prelude::Event::ToolProgress::message: alloc::string::String
 pub agent::prelude::Event::ToolResult(agent::provider::ToolResult)
 #[non_exhaustive] pub agent::prelude::Event::TurnDone
 pub agent::prelude::Event::TurnDone::usage: agent::provider::Usage
@@ -431,7 +431,7 @@ impl agent::ToolCx
 pub fn agent::ToolCx::call_id(&self) -> &agent::provider::ToolCallId
 pub async fn agent::ToolCx::cancelled(&self)
 pub fn agent::ToolCx::is_cancelled(&self) -> bool
-pub fn agent::ToolCx::progress(&self, impl core::convert::Into<alloc::string::String>)
+pub fn agent::ToolCx::progress(&self, impl core::convert::Into<agent::provider::Json>)
 impl core::clone::Clone for agent::ToolCx
 pub fn agent::ToolCx::clone(&self) -> Self
 impl core::fmt::Debug for agent::ToolCx
@@ -987,8 +987,8 @@ pub agent::Event::Text(alloc::string::String)
 pub agent::Event::Thinking(alloc::string::String)
 pub agent::Event::ToolCall(agent::provider::ToolCall)
 #[non_exhaustive] pub agent::Event::ToolProgress
+pub agent::Event::ToolProgress::data: agent::provider::Json
 pub agent::Event::ToolProgress::id: agent::provider::ToolCallId
-pub agent::Event::ToolProgress::message: alloc::string::String
 pub agent::Event::ToolResult(agent::provider::ToolResult)
 #[non_exhaustive] pub agent::Event::TurnDone
 pub agent::Event::TurnDone::usage: agent::provider::Usage
@@ -1179,7 +1179,7 @@ impl agent::ToolCx
 pub fn agent::ToolCx::call_id(&self) -> &agent::provider::ToolCallId
 pub async fn agent::ToolCx::cancelled(&self)
 pub fn agent::ToolCx::is_cancelled(&self) -> bool
-pub fn agent::ToolCx::progress(&self, impl core::convert::Into<alloc::string::String>)
+pub fn agent::ToolCx::progress(&self, impl core::convert::Into<agent::provider::Json>)
 impl core::clone::Clone for agent::ToolCx
 pub fn agent::ToolCx::clone(&self) -> Self
 impl core::fmt::Debug for agent::ToolCx
