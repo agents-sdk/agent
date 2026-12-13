@@ -14,7 +14,7 @@ One line per unit, top to bottom is the priority. Edit only the line of the unit
 ## Stage 1 — core protocols (`agent::ai::protocols`)
 
 - [x] openai-chat — OpenAI Chat Completions — #2, pure core, hand-written recordings only, 2026-12-13
-- [~] anthropic — Anthropic Messages — hourly-provider, 2026-12-13T07:09Z
+- [x] anthropic — Anthropic Messages — #6, pure core, verified by recordings only, 2026-12-13
 - [ ] openai-responses — OpenAI Responses API
 - [ ] google — Google Gemini generateContent
 - [ ] azure-openai — OpenAI Chat Completions and Responses on Azure (api-version, deployments)
