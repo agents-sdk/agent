@@ -756,8 +756,16 @@ fn set(node: &mut Node, steps: &[Step], value: Node) -> bool {
             if *index > items.len() {
                 return false;
             }
-            match items.get_mut(*index) {
-                Some(slot) => *slot = value,
+            match items.get(*index) {
+                // A string that arrives again continues the one there, as a member's does.
+                Some(Node::Leaf(Json::String(text))) => {
+                    let Node::Leaf(Json::String(piece)) = &value else {
+                        items[*index] = value;
+                        return true;
+                    };
+                    items[*index] = Node::Leaf(Json::String(format!("{text}{piece}")));
+                }
+                Some(_) => items[*index] = value,
                 None => items.push(value),
             }
             true
@@ -1244,6 +1252,36 @@ mod tests {
         assert_eq!(
             deltas.concat(),
             r#"{"recipe":{"ingredients":[{"amount":"16 oz","name":"Lasagna noodles"},{"amount":"1 lb"}]}}"#
+        );
+    }
+
+    #[test]
+    fn a_string_among_the_elements_of_an_array_grows_over_its_pieces() {
+        // The entries of the recorded reply above: two of the steps arrive in two pieces, each
+        // saying that more is coming.
+        let deltas = stream(&[
+            partial(
+                "$.recipe.steps[0]",
+                json!("Cook lasagna noodles, drain and set aside"),
+                true,
+            ),
+            partial("$.recipe.steps[0]", json!("."), true),
+            partial("$.recipe.steps[0]", json!(""), false),
+            partial(
+                "$.recipe.steps[1]",
+                json!("In a baking dish, spread a"),
+                true,
+            ),
+            partial(
+                "$.recipe.steps[1]",
+                json!(" thin layer of meat sauce."),
+                true,
+            ),
+            partial("$.recipe.steps[1]", json!(""), false),
+        ]);
+        assert_eq!(
+            deltas.concat(),
+            r#"{"recipe":{"steps":["Cook lasagna noodles, drain and set aside.","In a baking dish, spread a thin layer of meat sauce."]}}"#
         );
     }
 
