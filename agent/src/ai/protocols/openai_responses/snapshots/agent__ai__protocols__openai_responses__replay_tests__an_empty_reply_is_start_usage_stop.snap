@@ -1,0 +1,39 @@
+---
+source: agent/src/ai/protocols/openai_responses/replay_tests.rs
+expression: replay(EMPTY.as_bytes()).0
+---
+[
+    Start {
+        meta: Meta {
+            provider: Some(
+                "openai",
+            ),
+            model: Some(
+                "gpt-5.6-sol",
+            ),
+            response_id: Some(
+                "resp_08e4e51a907b276e006ab2b52548ac87d0a421bffa1f48385a",
+            ),
+            state: None,
+        },
+    },
+    Usage(
+        Usage {
+            input: 20,
+            cache_read: 0,
+            cache_write: 0,
+            output: 0,
+            reasoning: 0,
+            cost: None,
+        },
+    ),
+    Stop {
+        reason: EndTurn,
+        state: Some(
+            ProviderState {
+                provider: "openai",
+                data: String("resp_08e4e51a907b276e006ab2b52548ac87d0a421bffa1f48385a"),
+            },
+        ),
+    },
+]

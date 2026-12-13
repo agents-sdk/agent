@@ -1,0 +1,50 @@
+---
+source: agent/src/ai/protocols/openai_responses/request.rs
+expression: "pretty(&request_body(&req, &Quirks::openai()).unwrap())"
+---
+{
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "input": [
+    {
+      "content": [
+        {
+          "text": "hi",
+          "type": "input_text"
+        }
+      ],
+      "role": "user",
+      "type": "message"
+    },
+    {
+      "content": [
+        {
+          "text": "Answer in French.",
+          "type": "input_text"
+        }
+      ],
+      "role": "system",
+      "type": "message"
+    },
+    {
+      "content": "Bonjour !",
+      "role": "assistant",
+      "type": "message"
+    },
+    {
+      "content": [
+        {
+          "text": "From now on, answer in German.",
+          "type": "input_text"
+        }
+      ],
+      "role": "system",
+      "type": "message"
+    }
+  ],
+  "instructions": "Be brief.",
+  "model": "gpt-5",
+  "store": false,
+  "stream": true
+}

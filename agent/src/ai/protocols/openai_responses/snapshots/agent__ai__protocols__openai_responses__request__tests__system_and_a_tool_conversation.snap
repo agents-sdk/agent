@@ -1,0 +1,82 @@
+---
+source: agent/src/ai/protocols/openai_responses/request.rs
+expression: "pretty(&request_body(&req, &Quirks::openai()).unwrap())"
+---
+{
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "input": [
+    {
+      "content": [
+        {
+          "text": "hi",
+          "type": "input_text"
+        }
+      ],
+      "role": "user",
+      "type": "message"
+    },
+    {
+      "content": "Checking both.",
+      "role": "assistant",
+      "type": "message"
+    },
+    {
+      "arguments": "{\"city\":\"Paris\"}",
+      "call_id": "call_1",
+      "name": "weather",
+      "type": "function_call"
+    },
+    {
+      "arguments": "{\"city\":\"Atlantis\"}",
+      "call_id": "call_2",
+      "name": "weather",
+      "type": "function_call"
+    },
+    {
+      "call_id": "call_1",
+      "output": "18 °C, clear",
+      "type": "function_call_output"
+    },
+    {
+      "call_id": "call_2",
+      "output": "error: the tool returned nothing",
+      "type": "function_call_output"
+    },
+    {
+      "content": [
+        {
+          "text": "and tomorrow?",
+          "type": "input_text"
+        }
+      ],
+      "role": "user",
+      "type": "message"
+    }
+  ],
+  "instructions": "You are a terse forecaster.",
+  "max_output_tokens": 600,
+  "model": "gpt-5",
+  "store": false,
+  "stream": true,
+  "temperature": 0.2,
+  "tools": [
+    {
+      "description": "Weather by city",
+      "name": "weather",
+      "parameters": {
+        "properties": {
+          "city": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "city"
+        ],
+        "type": "object"
+      },
+      "type": "function"
+    }
+  ]
+}

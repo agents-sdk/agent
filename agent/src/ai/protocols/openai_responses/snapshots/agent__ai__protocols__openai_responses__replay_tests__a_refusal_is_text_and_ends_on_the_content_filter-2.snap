@@ -1,0 +1,19 @@
+---
+source: agent/src/ai/protocols/openai_responses/replay_tests.rs
+expression: shape(&replay(CONTENT_FILTER.as_bytes()).0)
+---
+[
+    "Start(Some(\"gpt-4o-2024-08-06\"), Some(\"resp_06f8ba2ad92f88fe006ab396d320f087d0be2c8be2fd9fe4d3\"))",
+    "Text(0) \"I'm\"",
+    "Text(0) \" sorry\"",
+    "Text(0) \",\"",
+    "Text(0) \" I\"",
+    "Text(0) \" can't\"",
+    "Text(0) \" assist\"",
+    "Text(0) \" with\"",
+    "Text(0) \" that\"",
+    "Text(0) \".\"",
+    "Done(0, Text, 36 chars, 0 annotations)",
+    "Usage(Usage { input: 43, cache_read: 0, cache_write: 0, output: 11, reasoning: 0, cost: None })",
+    "Stop(ContentFilter, state \"resp_06f8ba2ad92f88fe006ab396d320f087d0be2c8be2fd9fe4d3\")",
+]

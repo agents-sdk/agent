@@ -1,0 +1,35 @@
+---
+source: agent/src/ai/protocols/openai_responses/request.rs
+expression: "pretty(&request_body(&req, &Quirks::openai()).unwrap())"
+---
+{
+  "include": [
+    "file_search_call.results"
+  ],
+  "input": [
+    {
+      "content": [
+        {
+          "text": "hi",
+          "type": "input_text"
+        }
+      ],
+      "role": "user",
+      "type": "message"
+    }
+  ],
+  "model": "gpt-5",
+  "parallel_tool_calls": true,
+  "previous_response_id": "resp_1",
+  "prompt_cache_key": "session-7",
+  "reasoning": {
+    "effort": "high",
+    "summary": "detailed"
+  },
+  "service_tier": "flex",
+  "store": true,
+  "stream": true,
+  "text": {
+    "verbosity": "low"
+  }
+}

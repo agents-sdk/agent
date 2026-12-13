@@ -1,0 +1,90 @@
+{
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "input": [
+    {
+      "content": [
+        {
+          "text": "What's the weather in Paris right now?",
+          "type": "input_text"
+        }
+      ],
+      "role": "user",
+      "type": "message"
+    },
+    {
+      "content": [],
+      "encrypted_content": "gAAAAABqvzS422rw0Sm6-U6jyixkJN1KyDtw-F_nCKP4FW_xDBXl3FT7yvvBEsnP1JGgnpsclmhgjP8VhmP22ABlRmCNmmVs6bOjwE3h9Bvxw_LCKeVGi_gTvNDW3HBLJEgHn1oy1moDEIba7DVSpLwYiyxhM5IxVQ9wFTUVKQtHSFulEhW6yxNjS2jGPtWpEJvvJPNBVqJBRi67lO8_S158gDAMs7y23rs8iLKuHkZaUmqEjL03rwW4Xc_VKlSqsqmhPhzDZvIqDMbtDQ6vRe4tOoLrIttse2EzCw5juTOTOjsnhasoRBSJCgRErWYFgP6HVMzNa3_WCGL4tN97tg6Tt2wMArGPR779sgBVFMMpH-40m1IHoKke7J8Qzoe1_uYmdYfNZLIZktlcKRptLTnVBLxeb-OUOY85WQmiw9ZJ4hPNa2g9JPNiTLgARj9DlYRQ4CXsTyDpAYIIJRUWApI09Ji-Cg8KnLbgsnzrY6VuN_eE1VhH1ImqvNxCRXYOekRWml_XYvTix6r2_W8H5jxdkFLsTl2PWjBSIZcDUfrsiZmXjRbinLoq-uME1c21LU-3Zr82ztOrJ8Dr2y6lrESDYIkb0Raa75WYjPvrF5FVyP1dDJzXhKCIWubkJO9UnDKihbuWeo2hFxYoYkzIXPftDv8hshUk6BHGp184BgjEowd9ZgLETslxbN56RIBaUi2NinY2tzrSkTMKjaZPCRIX0K3rsnnQ9KfYyEv6V3DHC2arxFDyy4XgRB6DJHgtFTDyELfCrBFOgACoHN9LYbCX-WWejPo1QlmbwFAYX1BWbeDrb_lLMNsHGbVQs_gv2WaRp4la0tOqe6qAZ0KPXzsITqGL6Sq2RiaUppwtKoC1Ko9NHkY7Au4f88boWnqBojlb6-ey18zJVbaZfwF_zDA9UfmzqGkuxt0X9Vw-pcBIojh70JGqdKbmJbyn_eP-HpW_wN5n_cXTi0ReC-oXY1LXW_s_tuOJG_daG73mknKzIQe938Zw2DTZ039ufBUXFgVNmfQQzYCNFdStEPcI3GSwmJx0kijkBL27V2DdMDyTmNfCCjSPgUfls9jpSRrPrW9wIOZuZzj2U8yUjUglj4Mpr_2vbDnRpubcOV3V_BBqCUewZjL178-qHEUm0OVul6i8vmPH-QJblHQgt_Pjsd-RA5La9NhoitPYTSeICwHINeqq8GCsJJ9PrRMH9Xp3zhfQftwdsi96RVZNK3Xe8xsGTZDKgZvvWLt332BmhjvBELI82hHsTFsrxQGNXFwopo-aw3Q-HCvZ",
+      "id": "rs_0645eb46766b636c016abf34b83b8c87d0b7ffea80448d6a5e",
+      "summary": [],
+      "type": "reasoning"
+    },
+    {
+      "content": [
+        {
+          "annotations": [],
+          "logprobs": [],
+          "text": "I’ll quickly check the current weather in Paris now.",
+          "type": "output_text"
+        }
+      ],
+      "id": "msg_0645eb46766b636c016abf34b86b2087d0b6c8da061d9b2be7",
+      "phase": "commentary",
+      "role": "assistant",
+      "status": "completed",
+      "type": "message"
+    },
+    {
+      "arguments": "{\"city\":\"Paris\"}",
+      "call_id": "call_idkUrOZF9QGSSAjBx290pxZQ",
+      "id": "fc_0645eb46766b636c016abf34b8928c87d0a49e83331eeeffa6",
+      "name": "get_weather",
+      "status": "completed",
+      "type": "function_call"
+    },
+    {
+      "call_id": "call_idkUrOZF9QGSSAjBx290pxZQ",
+      "output": "Sunny, 21 °C.",
+      "status": "completed",
+      "type": "function_call_output"
+    },
+    {
+      "content": [
+        {
+          "text": "Answer in one sentence. Do not call any tool.",
+          "type": "input_text"
+        }
+      ],
+      "role": "user",
+      "type": "message"
+    }
+  ],
+  "instructions": "Before you call any tool, first send the user one short sentence saying what you are about to do. Then call the tool.",
+  "max_output_tokens": 600,
+  "model": "gpt-5.3-codex",
+  "reasoning": {
+    "effort": "low"
+  },
+  "store": false,
+  "stream": true,
+  "tools": [
+    {
+      "description": "Look up the current weather for a city.",
+      "name": "get_weather",
+      "parameters": {
+        "properties": {
+          "city": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "city"
+        ],
+        "type": "object"
+      },
+      "strict": false,
+      "type": "function"
+    }
+  ]
+}

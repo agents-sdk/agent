@@ -1,0 +1,87 @@
+---
+source: agent/src/ai/protocols/openai_responses/replay_tests.rs
+expression: replay(PARALLEL_TOOL_CALLS.as_bytes()).0
+---
+[
+    Start {
+        meta: Meta {
+            provider: Some(
+                "openai",
+            ),
+            model: Some(
+                "gpt-5.6-sol",
+            ),
+            response_id: Some(
+                "resp_04e4622a89e88c4e006ab396e7c8b487d0a9d6f6b4853a0506",
+            ),
+            state: None,
+        },
+    },
+    ToolCallStart {
+        index: 0,
+        id: ToolCallId("call_M49dv2kEiaRPAsPyhQ9Guj88"),
+        name: "lookup_harbor_label",
+        executor: Client,
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "{}",
+    },
+    ToolCallEnd {
+        index: 0,
+    },
+    BlockDone {
+        index: 0,
+        content: ToolCall(
+            ToolCall {
+                id: ToolCallId("call_M49dv2kEiaRPAsPyhQ9Guj88"),
+                name: "lookup_harbor_label",
+                args: Object {},
+                executor: Client,
+            },
+        ),
+    },
+    ToolCallStart {
+        index: 1,
+        id: ToolCallId("call_AwizH3KraQxkkCNXzpcoSZuP"),
+        name: "lookup_orchard_label",
+        executor: Client,
+    },
+    ToolCallDelta {
+        index: 1,
+        json: "{}",
+    },
+    ToolCallEnd {
+        index: 1,
+    },
+    BlockDone {
+        index: 1,
+        content: ToolCall(
+            ToolCall {
+                id: ToolCallId("call_AwizH3KraQxkkCNXzpcoSZuP"),
+                name: "lookup_orchard_label",
+                args: Object {},
+                executor: Client,
+            },
+        ),
+    },
+    Usage(
+        Usage {
+            input: 160,
+            cache_read: 0,
+            cache_write: 0,
+            output: 49,
+            reasoning: 0,
+            cost: None,
+        },
+    ),
+    Stop {
+        reason: ToolUse,
+        state: Some(
+            ProviderState {
+                provider: "openai",
+                data: String("resp_04e4622a89e88c4e006ab396e7c8b487d0a9d6f6b4853a0506"),
+            },
+        ),
+    },
+]

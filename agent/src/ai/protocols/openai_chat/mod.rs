@@ -21,7 +21,7 @@ mod response;
 #[cfg(feature = "reqwest")]
 pub(crate) use provider::OpenAiChat;
 
-pub(crate) use error::status_error;
+pub(crate) use error::{error_object, status_error};
 pub(crate) use request::request_body;
 
 use crate::ai::normalize::Normalizer;

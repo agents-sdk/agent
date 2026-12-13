@@ -1,0 +1,28 @@
+---
+source: agent/src/ai/protocols/openai_responses/replay_tests.rs
+expression: events
+---
+[
+    Start {
+        meta: Meta {
+            provider: Some(
+                "openai",
+            ),
+            model: Some(
+                "gpt-6-sol",
+            ),
+            response_id: Some(
+                "resp_0841294a218f3cf1016abf2df7cd0087d0891e430fe12b647a",
+            ),
+            state: None,
+        },
+    },
+    TextDelta {
+        index: 0,
+        text: "Under",
+    },
+    TextDelta {
+        index: 0,
+        text: " section",
+    },
+]

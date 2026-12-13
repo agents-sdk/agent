@@ -1,0 +1,98 @@
+---
+source: agent/src/ai/protocols/openai_responses/replay_tests.rs
+expression: replay(TOOL_CALL.as_bytes()).0
+---
+[
+    Start {
+        meta: Meta {
+            provider: Some(
+                "openai",
+            ),
+            model: Some(
+                "gpt-4o-2024-08-06",
+            ),
+            response_id: Some(
+                "resp_0dd460aaf73c6856006ab3969fef6887d08a4072501dc0eda1",
+            ),
+            state: None,
+        },
+    },
+    ToolCallStart {
+        index: 0,
+        id: ToolCallId("call_AuFxd1Vs7yR79tB3msYfeCb3"),
+        name: "subtract",
+        executor: Client,
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "{\"",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "x",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "\":",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "2",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: ",\"",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "y",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "\":",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "5",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "}",
+    },
+    ToolCallEnd {
+        index: 0,
+    },
+    BlockDone {
+        index: 0,
+        content: ToolCall(
+            ToolCall {
+                id: ToolCallId("call_AuFxd1Vs7yR79tB3msYfeCb3"),
+                name: "subtract",
+                args: Object {
+                    "x": Number(2),
+                    "y": Number(5),
+                },
+                executor: Client,
+            },
+        ),
+    },
+    Usage(
+        Usage {
+            input: 120,
+            cache_read: 0,
+            cache_write: 0,
+            output: 18,
+            reasoning: 0,
+            cost: None,
+        },
+    ),
+    Stop {
+        reason: ToolUse,
+        state: Some(
+            ProviderState {
+                provider: "openai",
+                data: String("resp_0dd460aaf73c6856006ab3969fef6887d08a4072501dc0eda1"),
+            },
+        ),
+    },
+]

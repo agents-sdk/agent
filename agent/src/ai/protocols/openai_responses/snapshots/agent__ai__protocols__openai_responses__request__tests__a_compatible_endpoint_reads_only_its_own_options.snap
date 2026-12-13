@@ -1,0 +1,27 @@
+---
+source: agent/src/ai/protocols/openai_responses/request.rs
+expression: "pretty(&request_body(&req, &quirks).unwrap())"
+---
+{
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "input": [
+    {
+      "content": [
+        {
+          "text": "hi",
+          "type": "input_text"
+        }
+      ],
+      "role": "user",
+      "type": "message"
+    }
+  ],
+  "model": "gpt-5",
+  "reasoning": {
+    "effort": "low"
+  },
+  "store": false,
+  "stream": true
+}

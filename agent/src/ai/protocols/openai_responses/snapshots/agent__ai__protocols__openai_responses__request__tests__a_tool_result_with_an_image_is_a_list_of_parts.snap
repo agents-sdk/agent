@@ -1,0 +1,38 @@
+---
+source: agent/src/ai/protocols/openai_responses/request.rs
+expression: "pretty(&request_body(&req, &Quirks::openai()).unwrap())"
+---
+{
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "input": [
+    {
+      "content": [
+        {
+          "text": "hi",
+          "type": "input_text"
+        }
+      ],
+      "role": "user",
+      "type": "message"
+    },
+    {
+      "call_id": "call_1",
+      "output": [
+        {
+          "text": "one red pixel",
+          "type": "input_text"
+        },
+        {
+          "image_url": "data:image/png;base64,iVBORw0KGgo=",
+          "type": "input_image"
+        }
+      ],
+      "type": "function_call_output"
+    }
+  ],
+  "model": "gpt-5",
+  "store": false,
+  "stream": true
+}

@@ -1,0 +1,50 @@
+---
+source: agent/src/ai/protocols/openai_responses/request.rs
+expression: "pretty(&request_body(&req, &Quirks::openai()).unwrap())"
+---
+{
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "input": [
+    {
+      "content": [
+        {
+          "text": "hi",
+          "type": "input_text"
+        }
+      ],
+      "role": "user",
+      "type": "message"
+    },
+    {
+      "encrypted_content": "gAAAA ciphertext",
+      "id": "rs_1",
+      "summary": [
+        {
+          "text": "The user greets.",
+          "type": "summary_text"
+        }
+      ],
+      "type": "reasoning"
+    },
+    {
+      "content": "Hello!",
+      "role": "assistant",
+      "type": "message"
+    },
+    {
+      "id": "ws_1",
+      "type": "web_search_call"
+    },
+    {
+      "arguments": "{\"city\":\"Paris\"}",
+      "call_id": "call_1",
+      "name": "weather",
+      "type": "function_call"
+    }
+  ],
+  "model": "gpt-5",
+  "store": false,
+  "stream": true
+}

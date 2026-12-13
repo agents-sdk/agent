@@ -1,0 +1,84 @@
+---
+source: agent/src/ai/protocols/openai_responses/replay_tests.rs
+expression: replay(REFUSAL.as_bytes()).0
+---
+[
+    Start {
+        meta: Meta {
+            provider: Some(
+                "openai",
+            ),
+            model: Some(
+                "gpt-4o-2024-08-06",
+            ),
+            response_id: Some(
+                "resp_06f8ba2ad92f88fe006ab396d320f087d0be2c8be2fd9fe4d3",
+            ),
+            state: None,
+        },
+    },
+    TextDelta {
+        index: 0,
+        text: "I'm",
+    },
+    TextDelta {
+        index: 0,
+        text: " sorry",
+    },
+    TextDelta {
+        index: 0,
+        text: ",",
+    },
+    TextDelta {
+        index: 0,
+        text: " I",
+    },
+    TextDelta {
+        index: 0,
+        text: " can't",
+    },
+    TextDelta {
+        index: 0,
+        text: " assist",
+    },
+    TextDelta {
+        index: 0,
+        text: " with",
+    },
+    TextDelta {
+        index: 0,
+        text: " that",
+    },
+    TextDelta {
+        index: 0,
+        text: ".",
+    },
+    BlockDone {
+        index: 0,
+        content: Text(
+            Text {
+                text: "I'm sorry, I can't assist with that.",
+                annotations: [],
+            },
+        ),
+    },
+    Usage(
+        Usage {
+            input: 43,
+            cache_read: 0,
+            cache_write: 0,
+            output: 11,
+            reasoning: 0,
+            cost: None,
+        },
+    ),
+    Stop {
+        reason: ContentFilter,
+        state: Some(
+            ProviderState {
+                provider: "openai",
+                data: String("resp_06f8ba2ad92f88fe006ab396d320f087d0be2c8be2fd9fe4d3"),
+            },
+        ),
+    },
+]

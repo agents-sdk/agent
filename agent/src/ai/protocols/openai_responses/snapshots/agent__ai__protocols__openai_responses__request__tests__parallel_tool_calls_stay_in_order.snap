@@ -1,0 +1,69 @@
+---
+source: agent/src/ai/protocols/openai_responses/request.rs
+expression: "pretty(&request_body(&req, &Quirks::openai()).unwrap())"
+---
+{
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "input": [
+    {
+      "content": [
+        {
+          "text": "hi",
+          "type": "input_text"
+        }
+      ],
+      "role": "user",
+      "type": "message"
+    },
+    {
+      "content": "Checking both.",
+      "role": "assistant",
+      "type": "message"
+    },
+    {
+      "arguments": "{\"city\":\"Paris\"}",
+      "call_id": "call_1",
+      "name": "weather",
+      "type": "function_call"
+    },
+    {
+      "arguments": "{\"city\":\"Rome\"}",
+      "call_id": "call_2",
+      "name": "weather",
+      "type": "function_call"
+    },
+    {
+      "call_id": "call_1",
+      "output": "18 °C",
+      "type": "function_call_output"
+    },
+    {
+      "call_id": "call_2",
+      "output": "21 °C",
+      "type": "function_call_output"
+    }
+  ],
+  "model": "gpt-5",
+  "store": false,
+  "stream": true,
+  "tools": [
+    {
+      "description": "Weather by city",
+      "name": "weather",
+      "parameters": {
+        "properties": {
+          "city": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "city"
+        ],
+        "type": "object"
+      },
+      "type": "function"
+    }
+  ]
+}
