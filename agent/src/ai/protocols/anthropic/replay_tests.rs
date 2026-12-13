@@ -463,12 +463,10 @@ fn a_cut_connection_is_a_network_error_with_partial_content() {
 
 #[test]
 fn a_missing_message_stop_after_the_stop_reason_still_stops() {
-    // Nothing follows the stop reason but `message_stop`.
-    let without_stop = TEXT
-        .trim_end()
-        .strip_suffix("event: message_stop\ndata: {\"type\":\"message_stop\"}")
-        .unwrap();
-    let reply = Reply::of(without_stop).complete();
+    // Nothing follows the stop reason but `message_stop`. The cut is made by position: the
+    // recordings keep whatever line endings the checkout gives them.
+    let at = TEXT.rfind("event: message_stop").unwrap();
+    let reply = Reply::of(&TEXT[..at]).complete();
     assert_eq!(reply.acc.stop_reason(), Some(&StopReason::EndTurn));
 }
 
