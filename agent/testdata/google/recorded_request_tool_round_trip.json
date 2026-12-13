@@ -1,0 +1,102 @@
+{
+  "contents": [
+    {
+      "parts": [
+        {
+          "text": "Look up the alpha record and the beta record, verify each returned code, and report both codes with their verification status.",
+          "thought": false
+        }
+      ],
+      "role": "user"
+    },
+    {
+      "parts": [
+        {
+          "text": "**Initiating Record Lookup**\n\nI'm now tasked with looking up \"alpha\" and \"beta\". The plan is straightforward: I'll call `lookup_record` for each, then grab the `code` returned. Finally, I'll need to call `verify_code` using the obtained code. It's a two-step process per record, so I'll be sure to manage it efficiently.\n\n\n**Beginning Alpha Processing**\n\nI've kicked off the \"alpha\" lookup. My current focus is executing the initial `lookup_record` call and extracting its returned `code`. Once I have that, I'll move on to the `verify_code` step. After verification, I intend to report both the code and its verification status as requested. I’m ensuring these steps are handled in sequence for efficiency.\n\n\n",
+          "thought": true
+        },
+        {
+          "functionCall": {
+            "args": {
+              "record": "alpha"
+            },
+            "name": "lookup_record"
+          },
+          "thoughtSignature": "CiQBaRR9Ew/L237Rs/QH5o6vB3/G7OWgylA2PsLSysiWrtnPkFwKWQFpFH0TLXwyESIMXHA+EJXpw7kQ7MS/aqfdvujL18jpmg8F3IABQqgKmG1Hj96mZxaO3bAmI+U2SNzbmmP8EMC4jHLYAPY+rJi9unJHKW2GBwvbRq5drQr4CsQBAWkUfRO1rCr6HsSrdXMSS/iUBqwMC9Sdb3wuasj8EMKDz/sjxOh7fAFmrJlhagcLy0jI8Rg1t/m+WYLyZQS67WvRSN40WIXypfNULYjA8Rw7L9m+vkFqublUlWwD4oBJmmwE94vzsW/0moeyhSFaCT2Ll5hyuoXBeQjdswBPUPUpjo+SyQmm/f70CzqYYrEfwmF9q3RtNw2XtMyVlFMMCNb+f+pj1XyHZdmkd2elEvv+IVoyxKdxD0BL9X3Gf6bmBLEaAApqAWkUfRM0PCAzbAj+OSIAwnJvq7V28FsasmPB+V61l43SOGB2+tPwejhJSo0ZzZ6jmaZG6/H8o27l3/9s+hvsRQeIVWwiB1Hxw/gbM8PCIt1o4gztVMiPThy8+NYkYIUiRYmeSGMhZDwSSA=="
+        }
+      ],
+      "role": "model"
+    },
+    {
+      "parts": [
+        {
+          "functionResponse": {
+            "name": "lookup_record",
+            "response": {
+              "result": "record alpha: code alpha-code-7431"
+            }
+          },
+          "thought": false
+        }
+      ],
+      "role": "user"
+    }
+  ],
+  "generationConfig": {
+    "maxOutputTokens": 4096,
+    "thinkingConfig": {
+      "includeThoughts": true,
+      "thinkingBudget": 1024
+    }
+  },
+  "safetySettings": null,
+  "systemInstruction": {
+    "parts": [
+      {
+        "text": "You are a records assistant. Use the tools for every lookup and verification and never guess a code. When a tool reports a transient failure, call it again once. Answer briefly.",
+        "thought": false
+      }
+    ],
+    "role": "model"
+  },
+  "toolConfig": null,
+  "tools": [
+    {
+      "codeExecution": null,
+      "functionDeclarations": [
+        {
+          "description": "Look up a record by name and return its code.",
+          "name": "lookup_record",
+          "parametersJsonSchema": {
+            "properties": {
+              "record": {
+                "description": "alpha or beta",
+                "type": "string"
+              }
+            },
+            "required": [
+              "record"
+            ],
+            "type": "object"
+          }
+        },
+        {
+          "description": "Verify a code returned by lookup_record. May fail transiently; retry once.",
+          "name": "verify_code",
+          "parametersJsonSchema": {
+            "properties": {
+              "code": {
+                "description": "the code to verify",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+data: {"modelVersion": "gemini-2.5-flash", "responseId": "m3izarKfMouUmtkP9ezVmAU", "usageMetadata": {"candidatesTokenCount": 29, "promptTokenCount": 23, "promptTokensDetails": [{"modality": "TEXT", "tokenCount": 23}], "serviceTier": "standard", "thoughtsTokenCount": 136, "totalTokenCount": 188}, "promptFeedback": {"blockReason": "SAFETY", "safetyRatings": [{"category": "HARM_CATEGORY_SEXUALLY_EXPLICIT", "probability": "NEGLIGIBLE"}]}}
+

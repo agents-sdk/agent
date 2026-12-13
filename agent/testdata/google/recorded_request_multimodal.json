@@ -1,0 +1,35 @@
+{
+  "contents": [
+    {
+      "parts": [
+        {
+          "inlineData": {
+            "data": "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAVElEQVR42u3ZwQ0AMAgDsey/NJ0CRJGjW8DvpD5fAAAAAAAAAAAAAADmAElvAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD7AB4aAAAAAAAAAAAAgCuAB4I52koXpcXRAAAAAElFTkSuQmCC",
+            "mimeType": "image/png"
+          },
+          "thought": false
+        },
+        {
+          "text": "Describe the dominant non-background color of this image in one short sentence.",
+          "thought": false
+        }
+      ],
+      "role": "user"
+    }
+  ],
+  "generationConfig": {
+    "maxOutputTokens": 2048,
+    "temperature": 0.0
+  },
+  "safetySettings": null,
+  "systemInstruction": {
+    "parts": [
+      {
+        "text": "You are a concise assistant. Answer directly.",
+        "thought": false
+      }
+    ],
+    "role": "model"
+  },
+  "toolConfig": null
+}

@@ -1,0 +1,55 @@
+{
+  "cachedContent": "cachedContents/00sce3xbk9t3y7zdrv3awagdr7e5f9awxzwv1h8q",
+  "contents": [
+    {
+      "parts": [
+        {
+          "text": "Can you check the status of order A-15 for me?",
+          "thought": false
+        }
+      ],
+      "role": "user"
+    },
+    {
+      "parts": [
+        {
+          "functionCall": {
+            "args": {
+              "order_id": "A-15"
+            },
+            "id": "call_18258155761900176247",
+            "name": "lookup_order"
+          },
+          "thoughtSignature": "EmkKZwFpFH0TRKqMMZJ5A7Owrl25Hb97WggzMLZbtLauVKdFd6Ce2vTj5iRxK1eCgAoXYPmLM2dKK3bzRC1g52oVq8ns+1nkayfCHssNU7TNb81GJu0H033zi/tkstvAksMz/0pzTEKEMac="
+        }
+      ],
+      "role": "model"
+    },
+    {
+      "parts": [
+        {
+          "functionResponse": {
+            "id": "call_18258155761900176247",
+            "name": "lookup_order",
+            "response": {
+              "result": {
+                "date": "2026-05-10",
+                "order_id": "A-15",
+                "status": "refunded"
+              }
+            }
+          },
+          "thought": false
+        }
+      ],
+      "role": "user"
+    }
+  ],
+  "generationConfig": {
+    "maxOutputTokens": 800,
+    "thinkingConfig": {
+      "thinkingLevel": "low"
+    }
+  },
+  "safetySettings": null
+}

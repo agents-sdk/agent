@@ -1,0 +1,93 @@
+---
+source: agent/src/ai/protocols/google/request.rs
+expression: pretty(&body(&req))
+---
+{
+  "contents": [
+    {
+      "parts": [
+        {
+          "text": "hi"
+        }
+      ],
+      "role": "user"
+    },
+    {
+      "parts": [
+        {
+          "text": "Compare these"
+        },
+        {
+          "fileData": {
+            "fileUri": "https://example.com/a.png",
+            "mimeType": "image/png"
+          }
+        },
+        {
+          "inlineData": {
+            "data": "AAAA",
+            "mimeType": "image/jpeg"
+          }
+        },
+        {
+          "inlineData": {
+            "data": "JVBERi0=",
+            "mimeType": "application/pdf"
+          }
+        },
+        {
+          "inlineData": {
+            "data": "UklGR",
+            "mimeType": "audio/wav"
+          }
+        }
+      ],
+      "role": "user"
+    },
+    {
+      "parts": [
+        {
+          "text": "Let me look"
+        },
+        {
+          "functionCall": {
+            "args": {
+              "city": "Shanghai"
+            },
+            "id": "call_1",
+            "name": "weather"
+          }
+        }
+      ],
+      "role": "model"
+    },
+    {
+      "parts": [
+        {
+          "functionResponse": {
+            "id": "call_1",
+            "name": "weather",
+            "parts": [
+              {
+                "inlineData": {
+                  "data": "iVBORw0KGgo=",
+                  "mimeType": "image/png"
+                }
+              },
+              {
+                "fileData": {
+                  "fileUri": "https://example.com/a.pdf",
+                  "mimeType": "application/pdf"
+                }
+              }
+            ],
+            "response": {
+              "result": "first line\nsecond line"
+            }
+          }
+        }
+      ],
+      "role": "user"
+    }
+  ]
+}

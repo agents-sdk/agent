@@ -1,0 +1,22 @@
+---
+source: agent/src/ai/protocols/google/replay_tests.rs
+expression: shape(&replay(PARTIAL_ARGS.as_bytes()).0)
+---
+[
+    "Start(Some(\"gemini-3.1-pro-preview\"), Some(\"dqHOab6xGLzWodAPkPuViA4\"))",
+    "Call(0, call:0, getWeather, Client)",
+    "Unknown(thoughtSignature)",
+    "Args(0) {\"location\":\"Boston",
+    "Args(0) \"",
+    "Args(0) }",
+    "CallEnd(0)",
+    "Done(0, ToolCall, call:0, getWeather, {\"location\":\"Boston\"}, Client)",
+    "Call(1, call:1, getWeather, Client)",
+    "Args(1) {\"location\":\"San Francisco",
+    "Args(1) \"",
+    "Usage(in 26, cache 0, out 155, reasoning 132)",
+    "Args(1) }",
+    "CallEnd(1)",
+    "Done(1, ToolCall, call:1, getWeather, {\"location\":\"San Francisco\"}, Client)",
+    "Stop(ToolUse, state )",
+]

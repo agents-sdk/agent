@@ -1,0 +1,117 @@
+---
+source: agent/src/ai/protocols/google/request.rs
+expression: pretty(&body(&req))
+---
+{
+  "contents": [
+    {
+      "parts": [
+        {
+          "text": "Weather in Shanghai?"
+        }
+      ],
+      "role": "user"
+    },
+    {
+      "parts": [
+        {
+          "text": "the user wants the weather",
+          "thought": true,
+          "thoughtSignature": "sig_1"
+        },
+        {
+          "text": "unsigned thought",
+          "thought": true
+        },
+        {
+          "text": "Let me check."
+        },
+        {
+          "functionCall": {
+            "args": {
+              "city": "Shanghai"
+            },
+            "id": "call_922115",
+            "name": "weather"
+          }
+        },
+        {
+          "functionCall": {
+            "args": {
+              "city": "Shanghai"
+            },
+            "name": "weather"
+          }
+        },
+        {
+          "executableCode": {
+            "code": "print(1)",
+            "language": "PYTHON"
+          }
+        }
+      ],
+      "role": "model"
+    },
+    {
+      "parts": [
+        {
+          "functionResponse": {
+            "id": "call_922115",
+            "name": "weather",
+            "response": {
+              "result": "Sunny, 22°C"
+            }
+          }
+        },
+        {
+          "functionResponse": {
+            "name": "weather",
+            "response": {
+              "error": "city not found"
+            }
+          }
+        }
+      ],
+      "role": "user"
+    },
+    {
+      "parts": [
+        {
+          "text": "And in Beijing?"
+        }
+      ],
+      "role": "user"
+    }
+  ],
+  "generationConfig": {
+    "temperature": 0.5
+  },
+  "systemInstruction": {
+    "parts": [
+      {
+        "text": "You are a weather assistant"
+      }
+    ]
+  },
+  "tools": [
+    {
+      "functionDeclarations": [
+        {
+          "description": "Look up the weather for a city",
+          "name": "weather",
+          "parametersJsonSchema": {
+            "properties": {
+              "city": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "city"
+            ],
+            "type": "object"
+          }
+        }
+      ]
+    }
+  ]
+}
