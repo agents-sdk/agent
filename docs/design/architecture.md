@@ -15,7 +15,9 @@ agent::core       agent runtime: pure state machine + async shell
 integrations      mcp, ui_stream, otel (unstable-* features), testing, conformance
 ```
 
-Modules only depend downward. CI checks that every feature combination compiles on its own.
+Modules only depend downward. CI checks that every feature combination compiles on its own. The full
+module map, the pure/shell classification of every file and the inventory of public items are in
+[modules.md](modules.md).
 
 | Module | Contents | Enabled by |
 | --- | --- | --- |

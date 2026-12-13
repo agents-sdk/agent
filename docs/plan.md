@@ -31,7 +31,8 @@ says *in which order* it gets built.
 | wire v1 for messages, with fixtures | done (#1) |
 | Accumulator (events → message), normalizer (spec ordering) | done (#1, #2) |
 | OpenAI Chat Completions: request mapping, SSE decoding, response mapping, error classification | done (#2) |
-| `Model` / `Prompt` / `Response` / streams, `agent::model`, HTTP shell, built-in profiles | in review (#3) |
+| `Model` / `Prompt` / `Response` / streams, `agent::model`, HTTP shell, built-in profiles | done (#3) |
+| Module map, public API inventory, architecture test, public-API snapshot | done (1.1) |
 | Agent runtime, tools, hooks, middleware, conformance, cassettes, macros | not started |
 
 ## Target architecture at a glance
@@ -79,12 +80,13 @@ Fix the module tree, what each module exposes, and how modules may depend on eac
   (`provider` ← `ai` ← `core`; integrations depend only on public items), and a public API inventory
   listing every public item per module, its stability tier and the design section that defines it.
   `architecture.md` links to it.
-- **Code:** the module skeleton for everything in the inventory (empty or stub modules where the step
-  that fills them comes later); a `prelude`.
+- **Code:** the module skeleton and a `prelude`. Items whose contract belongs to a later step are not
+  stubbed as public items (a half-designed public type is worse than none); the inventory assigns each
+  of them to its step instead.
 - **Contract tests:** an architecture test that fails if a module imports from a layer above it;
   a public-API snapshot (`cargo public-api`) committed and checked in CI.
-- **Done when:** every public item is in the inventory and every inventory entry exists in code (even
-  if only as a documented stub).
+- **Done when:** every public item in code is in the inventory, and every planned item is assigned to
+  a step.
 
 ### 1.2 Communication mechanisms
 
@@ -257,7 +259,7 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 
 ## Status
 
-- [ ] 1.1 Module map and public API inventory
+- [x] 1.1 Module map and public API inventory
 - [ ] 1.2 Communication mechanisms
 - [ ] 1.3 Agent run lifecycle
 - [ ] 1.4 Extension points
