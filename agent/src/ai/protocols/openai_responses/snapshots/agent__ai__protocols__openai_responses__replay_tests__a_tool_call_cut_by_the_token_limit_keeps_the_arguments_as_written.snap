@@ -1,0 +1,17 @@
+---
+source: agent/src/ai/protocols/openai_responses/replay_tests.rs
+expression: shape(&replay(TOOL_CALL_CUT.as_bytes()).0)
+---
+[
+    "Start(Some(\"gpt-5.6-sol\"), Some(\"resp_0c9b9087327a25ba006ab396e6ec6087d0b49c432ea05b55c9\"))",
+    "Call(0, call_T0C9Gu879up6CnnJ1Dgryjq5, add, Client)",
+    "Args(0) {\"",
+    "Args(0) x",
+    "Args(0) \":",
+    "Args(0) 481",
+    "Args(0) 51",
+    "CallEnd(0)",
+    "Done(0, ToolCall, call_T0C9Gu879up6CnnJ1Dgryjq5, add, \"{\\\"x\\\":48151\", Client)",
+    "Usage(Usage { input: 83, cache_read: 0, cache_write: 0, output: 16, reasoning: 0, cost: None })",
+    "Stop(MaxTokens, state \"resp_0c9b9087327a25ba006ab396e6ec6087d0b49c432ea05b55c9\")",
+]

@@ -1,0 +1,20 @@
+---
+source: agent/src/ai/protocols/openai_responses/replay_tests.rs
+expression: shape(&replay(WEB_SEARCH.as_bytes()).0)
+---
+[
+    "Start(Some(\"gpt-5.4-mini-2026-03-17\"), Some(\"resp_0c9ee5501411c397016abc42d8848487d0a718851660d606e2\"))",
+    "Done(0, Reasoning, 0 chars, id Some(\"rs_0c9ee550141\"), encrypted Some(1336))",
+    "Call(1, ws_0c9ee5501411c397016abc42d9431887d09c20dbe18aa45379, web_search_call, Provider)",
+    "Unknown(response.web_search_call.in_progress)",
+    "Unknown(response.web_search_call.searching)",
+    "Unknown(response.web_search_call.completed)",
+    "CallEnd(1)",
+    "Done(1, Unknown(Unknown { provider: Some(\"openai\"), kind: \"web_search_call\", raw: Object {\"action\": Object {\"queries\": Array [String(\"site:blog.rust-lang.org Rust release stable latest release September 2026\"), String(\"site:blog.rust-lang.org Rust 1. release stable release date\")], \"query\": String(\"site:blog.rust-lang.org Rust release stable latest release September 2026\"), \"type\": String(\"search\")}, \"id\": String(\"ws_0c9ee5501411c397016abc42d9431887d09c20dbe18aa45379\"), \"status\": String(\"completed\"), \"type\": String(\"web_search_call\")} }))",
+    "Done(2, Reasoning, 0 chars, id Some(\"rs_0c9ee550141\"), encrypted Some(1252))",
+    "Text(3) \"The latest stable Rust release is **Rust 1.98.1**, released on **September \"",
+    "Text(3) \"3, 2026**. ([blog.rust-lang.org](https://blog.rust-lang.org/releases/latest/?utm_source=openai))\"",
+    "Done(3, Text, 171 chars, 1 annotations)",
+    "Usage(Usage { input: 8610, cache_read: 0, cache_write: 0, output: 136, reasoning: 89, cost: None })",
+    "Stop(EndTurn, state )",
+]

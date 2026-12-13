@@ -1,0 +1,90 @@
+{
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "input": [
+    {
+      "content": [
+        {
+          "text": "I'm planning a trip. What is the current weather in Tokyo, Japan? Based on the weather conditions, should I pack an umbrella or sunscreen? Use the get_weather tool to check before answering.",
+          "type": "input_text"
+        }
+      ],
+      "role": "user",
+      "type": "message"
+    },
+    {
+      "content": [
+        {
+          "annotations": [],
+          "text": "The user wants to know the current weather in Tokyo, Japan. I'll call the get_weather tool to get this information.",
+          "type": "output_text"
+        }
+      ],
+      "id": "msg_rig_1",
+      "role": "assistant",
+      "status": "completed",
+      "type": "message"
+    },
+    {
+      "content": [
+        {
+          "annotations": [],
+          "text": "Sure! Let me check the current weather in Tokyo right away!",
+          "type": "output_text"
+        }
+      ],
+      "id": "msg_rig_1_1",
+      "role": "assistant",
+      "status": "completed",
+      "type": "message"
+    },
+    {
+      "arguments": "{\"city\":\"Tokyo, Japan\"}",
+      "call_id": "toolu_01Ff8SvRFsSFtzWxi9QsBM4W",
+      "name": "get_weather",
+      "type": "function_call"
+    },
+    {
+      "call_id": "toolu_01Ff8SvRFsSFtzWxi9QsBM4W",
+      "output": "Weather in Tokyo, Japan: 72F (22C), sunny with light clouds, humidity 45%, wind 8 mph NW",
+      "status": "completed",
+      "type": "function_call_output"
+    },
+    {
+      "content": [
+        {
+          "text": "Using the weather you already retrieved, should I pack an umbrella or sunscreen? Answer in one sentence and do not call any tool.",
+          "type": "input_text"
+        }
+      ],
+      "role": "user",
+      "type": "message"
+    }
+  ],
+  "max_output_tokens": 4096,
+  "model": "gpt-5-mini",
+  "reasoning": {
+    "effort": "low"
+  },
+  "store": false,
+  "tools": [
+    {
+      "description": "Return the code stored for one record.",
+      "name": "lookup_code",
+      "parameters": {
+        "properties": {
+          "record": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "record"
+        ],
+        "type": "object"
+      },
+      "strict": false,
+      "type": "function"
+    }
+  ]
+}

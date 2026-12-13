@@ -1,0 +1,10 @@
+---
+source: agent/src/ai/protocols/openai_responses/replay_tests.rs
+expression: shape(&replay(MAX_TOKENS.as_bytes()).0)
+---
+[
+    "Start(Some(\"gpt-5.6-sol\"), Some(\"resp_08e4e51a907b276e006ab2b52548ac87d0a421bffa1f48385a\"))",
+    "Done(0, Reasoning, 0 chars, id Some(\"rs_08e4e51a907\"), encrypted Some(1400))",
+    "Usage(Usage { input: 20, cache_read: 0, cache_write: 0, output: 32, reasoning: 32, cost: None })",
+    "Stop(MaxTokens, state \"resp_08e4e51a907b276e006ab2b52548ac87d0a421bffa1f48385a\")",
+]

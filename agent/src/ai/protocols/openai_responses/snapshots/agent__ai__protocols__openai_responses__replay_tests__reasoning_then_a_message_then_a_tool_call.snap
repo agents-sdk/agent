@@ -1,0 +1,30 @@
+---
+source: agent/src/ai/protocols/openai_responses/replay_tests.rs
+expression: shape(&replay(REASONING_THEN_TOOL_CALL.as_bytes()).0)
+---
+[
+    "Start(Some(\"gpt-5.3-codex\"), Some(\"resp_0645eb46766b636c016abf34b7ad8487d0acfd7de3b39ddb3f\"))",
+    "Done(0, Reasoning, 0 chars, id Some(\"rs_0645eb46766\"), encrypted Some(1292))",
+    "Text(1) \"I\"",
+    "Text(1) \"’ll\"",
+    "Text(1) \" quickly\"",
+    "Text(1) \" check\"",
+    "Text(1) \" the\"",
+    "Text(1) \" current\"",
+    "Text(1) \" weather\"",
+    "Text(1) \" in\"",
+    "Text(1) \" Paris\"",
+    "Text(1) \" now\"",
+    "Text(1) \".\"",
+    "Done(1, Text, 52 chars, 0 annotations)",
+    "Call(2, call_idkUrOZF9QGSSAjBx290pxZQ, get_weather, Client)",
+    "Args(2) {\"",
+    "Args(2) city",
+    "Args(2) \":\"",
+    "Args(2) Paris",
+    "Args(2) \"}",
+    "CallEnd(2)",
+    "Done(2, ToolCall, call_idkUrOZF9QGSSAjBx290pxZQ, get_weather, {\"city\":\"Paris\"}, Client)",
+    "Usage(Usage { input: 83, cache_read: 0, cache_write: 0, output: 58, reasoning: 20, cost: None })",
+    "Stop(ToolUse, state )",
+]

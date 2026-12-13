@@ -1,0 +1,13 @@
+---
+source: agent/src/ai/protocols/openai_responses/replay_tests.rs
+expression: shape(&replay(REASONING_TEXT.as_bytes()).0)
+---
+[
+    "Start(Some(\"gpt-5.6-sol\"), Some(\"resp_08e4e51a907b276e006ab2b52548ac87d0a421bffa1f48385a\"))",
+    "Reasoning(0) \"The user asked \"",
+    "Reasoning(0) \"for the capital, \"",
+    "Reasoning(0) \"so I answer from what I know.\"",
+    "Done(0, Reasoning, 61 chars, id Some(\"rs_08e4e51a907\"), encrypted Some(1188))",
+    "Usage(Usage { input: 20, cache_read: 0, cache_write: 0, output: 11, reasoning: 11, cost: None })",
+    "Stop(EndTurn, state \"resp_08e4e51a907b276e006ab2b52548ac87d0a421bffa1f48385a\")",
+]

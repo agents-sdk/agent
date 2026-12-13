@@ -1,0 +1,104 @@
+{
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "input": [
+    {
+      "content": [
+        {
+          "text": "Fetch the reference snapshot, then look up the alpha record and the beta record, verify each returned code, and report both codes with their verification status.",
+          "type": "input_text"
+        }
+      ],
+      "role": "user",
+      "type": "message"
+    },
+    {
+      "content": [],
+      "encrypted_content": "gAAAAABqv0uugGN58xAdRB9mfF5xroHDWmAEucp9tZRObZM5Lstkpcm0j6xw1yf8ZmalQ_zpJRk7aI8swP6nZR-bwpjTsAT10LWVTpeqKvqNsG70c57fYzijDbCVUmHDcaTgHNP0QEqeFUXP6NbwVNTrnbKOFU1ODHDULye19KZIvpwdS93WWOgmMaPv2OmaCn2GwhEscg9BnANmEJXExLen4kGtNbO9mk7N8w_G_e-BwFHU9piiOe0zl-vMpvVKrqhlfub8mPwTD2UWiW2p9ObjWlPviOd4SLFGcmoqghkXsIsXH-EpvSIvVXPYw2p8QaCZtT4huWES3U8xIEhICzX-wc6SWCGkh7k52-FsvJibHrkRdnEYbrxSuEPhA3eHixU0L-pi3DPpYaxKmaUhNxvEQikUNCf-c-p1OJFmQZB1n7TjG8D9Y9P3K9VYNSOMJO6FN3jbywQcIR7Gx75hZ9j0-sbeVGCkjWOJSBMtER0hpMv7Mh87B8jxFEMaJ0jT3AYQjSVrbbKtZ89vY-U1Q3vnm4TbXA47wg6LOc6_DMOg7SemNx6WAyMesgmr-eYizNkwek-7WnqRBSkY8w2T2mqc7Ck7WaqRBjMCrXdF_qbdAOu0_FtdH9kdIp5VRUwDBGtS9V3jCkN9ICOVj_hhLOOnJF2gVMs9dFlP5PuNqJsVerm5aV1b9E6zIWQ8PjY1ML2rcHw9qM6-vEImmQzFbVTuhdJK-T-bpWa060DpMfxE6uZLrget3FNencCUSg458PmVmu_-V2Q8AbqtcfDG8ECed4MAMhiizRFBGhqS4eKa1iKR922mBaWIdp-otz2EhckWRw8ugxUntOHw4vFYsp6-VkgdG3Qwbzj7NWC-qiAxPDupLnZOXcouY9uH8iX6EUU6EFSur4lQbx43M89YLdjfaQorWHCPxBil5uBZZiHjr6vumfdTBJL8sZOJXuJulvWnaZpGq46JXMhahKBhTBS4dVgmwDHuAWzIA6LBZKAMoHK4vBJ3Td0EUNqmisKLJFWsF1mNIVM8SGQKnpXJuMLntNBXJAOttfKoJKS4zbKVPuGpstb0Rc9M-x7fLplZ1sa6cjvJYsrcoVajMaDDLCAMsOfubLOo0utPqqCbXEZhLsSBJ3YSHxFIvjLleneInua11kWkdpUfdxnsWA3Y2Bd-wyxryimheqx7RXCEkPjdt7vmHvuGgXwSCNDuCXcejYi_sBhtzDeTBt7unRUk-uMXJumvJ2jDRZ36PEEdVeOa5yuQY2ywye_C6UvASY3UZnJapvpa6dBlLn7eDi34axyK5yR9DZQAE2z1kuGVg1AOEUGE2r-l-5fmwSKOOEAvU999Sxmbo2seN6_WvRxFwhnBTRezBWlKNEytN0I93P0BFJu9LvZ3nbm0dFUO0_xeImEAbYxInpENdeY-u4V7Kirn9MxLZlFEZHfVY4rmo9jidHAkPIvab_Mwx6oJ9NeWz6AG5PES_YFVV38H85m5_DbxeeaC23XZnntIeHMm-iSrbobfFdi3vINBj6yKgx35CSgOXUChsRbc8Xfd41JEUJJIm8clAXGD9Tq5-PPWd5eMb0Ly29NuOMNrESOvieARQ4_ZXUGEQbiFZxSCBKXXY8xyB1GWlElM9uObd-4RIYo0COrDjJoLo_BWSjGzoZRxveeGw_rIcPeYlPIEIn4vYk-QnmDp7Q4-bC6k3rGfz0RGlPYTARQTgIBKquW3nqmwPaFblzYRBzr6dZY0p7ZC6trPKQZfvP5OM3aVwYqjueQT6U3BiQQJD1-PNnBydeD_-vnXbUIYpa4qjro9CqVBe2SZgbXz4s0lwIvlMtiw7isUrQs6v_6GMKOe5rFjvZGQrowNsbBgN-xOGVDl8id1yO0HpvBImCAUaCg3bWO8zIOFJQnuY8hdcPHXR5gyCCrRMzZEwKT-qYHU4J58zkYVM01uy7BTqA1uK0FYzniSYPLYvR3K5qDOYjoCFgZFLnxtprykTKFjEgKe8JASZWkiDfRCueGZc4ZvRqa0ajbHiyAHAQByNYQW0Kz5V4g_RynebYpRDSDBp03WTl4Aa50Zu04O_K_mNloN89ERsPRGvJ0Xr8SwqLF_4lt9pP93Go7HltiLH6ZIfe_Iaeqen0-6W6ITPZXC_cjsKmTHKcsYbnkyCXN6ZBJN8VUhtvTNAzbOkTc-3_4G1VDWxetr2uzlZxKQOCXZKRJdg3VNaAMdA1RAfrf1i-F71iRKzcH4bBKVuT9obieHFJXNYAVJnijj8B3nxrkL741P_sOGIJdZfb02xH82fpRT-IFI4DggQvFcTLM6dBztDfl0GAhVBLgmor3fhiESqh9qS1Rh3CP5JxrfXc85-JdvS4d3sXM8Ax-V3zC14PsecG-oDo-itclPDv2j17nTgWsc99I9fzmrVM_sytZw8LQOCDHotkKuUFKZRla6kl4aPsiXo86KafqugUbyh6vLs16kMK_-29u8aOB1yMbDH17AOa7nmUZRycqEB0Ob-DIg_ZfDxJQbcxAZ3C3Yu1WgnMnkHMys5RW8NzmsqRRO6tlcH24AWckuV7DaAPaUcthOd6oTUpeQVfg-aBclGEhPjn9ELSD6meh43-2-9FKhb7ciBHoWvATdCHHLpQC_GY7cZwKiKnu-gaJjejdGIdtNelTmZDf9ylM3lOI0baJmVMLAq-xoKvFEzLd4ZkoJ6jed22Fz",
+      "id": "rs_092f6a36f822a902016abf4bac56b487d096a78b91a536511f",
+      "summary": [],
+      "type": "reasoning"
+    },
+    {
+      "arguments": "{}",
+      "call_id": "call_fXT0hUxRE4N2JEg4MkjO5WWv",
+      "id": "fc_092f6a36f822a902016abf4badfccc87d09f3fac68551b56d8",
+      "name": "reference_snapshot",
+      "status": "completed",
+      "type": "function_call"
+    },
+    {
+      "call_id": "call_fXT0hUxRE4N2JEg4MkjO5WWv",
+      "output": [
+        {
+          "text": "snapshot: one red pixel",
+          "type": "input_text"
+        },
+        {
+          "detail": "auto",
+          "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==",
+          "type": "input_image"
+        }
+      ],
+      "status": "completed",
+      "type": "function_call_output"
+    }
+  ],
+  "instructions": "You are a records assistant. Use the tools for every lookup and verification and never guess a code. When a tool reports a transient failure, call it again once. Answer briefly.",
+  "max_output_tokens": 4096,
+  "model": "gpt-5-mini",
+  "reasoning": {
+    "effort": "low"
+  },
+  "store": false,
+  "tools": [
+    {
+      "description": "Look up a record by name and return its code.",
+      "name": "lookup_record",
+      "parameters": {
+        "properties": {
+          "record": {
+            "description": "alpha or beta",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record"
+        ],
+        "type": "object"
+      },
+      "strict": false,
+      "type": "function"
+    },
+    {
+      "description": "Verify a code returned by lookup_record. May fail transiently; retry once.",
+      "name": "verify_code",
+      "parameters": {
+        "properties": {
+          "code": {
+            "description": "the code to verify",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "strict": false,
+      "type": "function"
+    },
+    {
+      "description": "Return the reference snapshot image for the records.",
+      "name": "reference_snapshot",
+      "parameters": {
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "strict": false,
+      "type": "function"
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+---
+source: agent/src/ai/protocols/openai_responses/replay_tests.rs
+expression: replay(CUSTOM_TOOL_CALL.as_bytes()).0
+---
+[
+    Start {
+        meta: Meta {
+            provider: Some(
+                "openai",
+            ),
+            model: Some(
+                "gpt-5.2-codex",
+            ),
+            response_id: Some(
+                "resp_custom_tool_test_001",
+            ),
+            state: None,
+        },
+    },
+    ToolCallStart {
+        index: 0,
+        id: ToolCallId("call_custom_sql_001"),
+        name: "write_sql",
+        executor: Provider,
+    },
+    Unknown(
+        Unknown {
+            provider: Some(
+                "openai",
+            ),
+            kind: "response.custom_tool_call_input.delta",
+            raw: Object {
+                "delta": String("SELECT * "),
+                "item_id": String("ct_abc123def456"),
+                "output_index": Number(0),
+                "type": String("response.custom_tool_call_input.delta"),
+            },
+        },
+    ),
+    Unknown(
+        Unknown {
+            provider: Some(
+                "openai",
+            ),
+            kind: "response.custom_tool_call_input.delta",
+            raw: Object {
+                "delta": String("FROM users "),
+                "item_id": String("ct_abc123def456"),
+                "output_index": Number(0),
+                "type": String("response.custom_tool_call_input.delta"),
+            },
+        },
+    ),
+    Unknown(
+        Unknown {
+            provider: Some(
+                "openai",
+            ),
+            kind: "response.custom_tool_call_input.delta",
+            raw: Object {
+                "delta": String("WHERE age > 25"),
+                "item_id": String("ct_abc123def456"),
+                "output_index": Number(0),
+                "type": String("response.custom_tool_call_input.delta"),
+            },
+        },
+    ),
+    ToolCallEnd {
+        index: 0,
+    },
+    BlockDone {
+        index: 0,
+        content: Unknown(
+            Unknown {
+                provider: Some(
+                    "openai",
+                ),
+                kind: "custom_tool_call",
+                raw: Object {
+                    "call_id": String("call_custom_sql_001"),
+                    "id": String("ct_abc123def456"),
+                    "input": String("SELECT * FROM users WHERE age > 25"),
+                    "name": String("write_sql"),
+                    "status": String("completed"),
+                    "type": String("custom_tool_call"),
+                },
+            },
+        ),
+    },
+    Usage(
+        Usage {
+            input: 50,
+            cache_read: 0,
+            cache_write: 0,
+            output: 20,
+            reasoning: 0,
+            cost: None,
+        },
+    ),
+    Stop {
+        reason: EndTurn,
+        state: Some(
+            ProviderState {
+                provider: "openai",
+                data: String("resp_custom_tool_test_001"),
+            },
+        ),
+    },
+]

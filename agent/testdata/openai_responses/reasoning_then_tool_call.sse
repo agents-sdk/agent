@@ -1,0 +1,86 @@
+event: response.created
+data: {"response":{"access_programs":null,"background":false,"completed_at":null,"created_at":0,"error":null,"frequency_penalty":0.0,"id":"resp_0645eb46766b636c016abf34b7ad8487d0acfd7de3b39ddb3f","incomplete_details":null,"instructions":"Before you call any tool, first send the user one short sentence saying what you are about to do. Then call the tool.","max_output_tokens":600,"max_tool_calls":null,"metadata":{},"model":"gpt-5.3-codex","moderation":null,"object":"response","output":[],"parallel_tool_calls":true,"presence_penalty":0.0,"previous_response_id":null,"prompt_cache_key":null,"prompt_cache_retention":"24h","reasoning":{"context":"current_turn","effort":"low","mode":"standard","summary":null},"safety_identifier":null,"service_tier":"auto","status":"in_progress","store":false,"temperature":1.0,"text":{"format":{"type":"text"},"verbosity":"medium"},"tool_choice":"auto","tool_usage":{"image_gen":{"input_tokens":0,"input_tokens_details":{"image_tokens":0,"text_tokens":0},"output_tokens":0,"output_tokens_details":{"image_tokens":0,"text_tokens":0},"total_tokens":0},"web_search":{"num_requests":0}},"tools":[{"description":"Look up the current weather for a city.","name":"get_weather","output_schema":null,"parameters":{"properties":{"city":{"type":"string"}},"required":["city"],"type":"object"},"strict":false,"type":"function"}],"top_logprobs":0,"top_p":0.98,"truncation":"disabled","usage":null,"user":null},"sequence_number":0,"type":"response.created"}
+
+event: response.in_progress
+data: {"response":{"access_programs":null,"background":false,"completed_at":null,"created_at":0,"error":null,"frequency_penalty":0.0,"id":"resp_0645eb46766b636c016abf34b7ad8487d0acfd7de3b39ddb3f","incomplete_details":null,"instructions":"Before you call any tool, first send the user one short sentence saying what you are about to do. Then call the tool.","max_output_tokens":600,"max_tool_calls":null,"metadata":{},"model":"gpt-5.3-codex","moderation":null,"object":"response","output":[],"parallel_tool_calls":true,"presence_penalty":0.0,"previous_response_id":null,"prompt_cache_key":null,"prompt_cache_retention":"24h","reasoning":{"context":"current_turn","effort":"low","mode":"standard","summary":null},"safety_identifier":null,"service_tier":"auto","status":"in_progress","store":false,"temperature":1.0,"text":{"format":{"type":"text"},"verbosity":"medium"},"tool_choice":"auto","tool_usage":{"image_gen":{"input_tokens":0,"input_tokens_details":{"image_tokens":0,"text_tokens":0},"output_tokens":0,"output_tokens_details":{"image_tokens":0,"text_tokens":0},"total_tokens":0},"web_search":{"num_requests":0}},"tools":[{"description":"Look up the current weather for a city.","name":"get_weather","output_schema":null,"parameters":{"properties":{"city":{"type":"string"}},"required":["city"],"type":"object"},"strict":false,"type":"function"}],"top_logprobs":0,"top_p":0.98,"truncation":"disabled","usage":null,"user":null},"sequence_number":1,"type":"response.in_progress"}
+
+event: response.output_item.added
+data: {"item":{"content":[],"encrypted_content":"gAAAAABqvzS4u2iO1bDOJ_SBWRuPKRCzVTrzuGfkfzdkFZ0svKNn18Er8LG3HiHfr9XtMgXUa3QAK_QjtRpNAPrlK4jTGlljxRfHEl7Dhyu-zjQ1F8H8m7bDoOuGCz2tVluYD2z_T-48hp9euZeyhBSRjhPUcqut1tM8AMCVjmObtHsLIk3i51-cERMXqwGZbxWH3RLrvVXFHR2j9YW1RpX6msVlmgVAaj7Hf7lFxBaoBAMA1QZMxLV37i1z-zjRjjqu3t9Tzs2OzdmEwXZj7F8mGv1a25EdwLmPqynIoy0JNezUUcnEg1h5ScWj6pgAG1LxJ9-qRDBDiI2QpFDF_3JXBVP9wguAfvk7xFoZDQA-kWgfwEc9rKRiZOku97dgxh5wXtH2oZjlwzrdlAOogFMj3wdv1d1dulcuQuLN8vx0QzyLXxONqQllcQPsEqorVRkQw6StGAP5howWdC72AQ83s7OSn73iWiElbQjQrqjEiNYS1Gw4WjhBhvzHnOEMSkbGr8dhK9FN6ydtQa7RhERzFm_9VVZHu8NNMgtCaIsqKOMnqIwunx6SMSW9TGPGkhutFbsrNz6HDQzi9SeQP3hzzxXneUMgOGTx5G8MuqLSVSraK7PfcLpEjoMwuUsihsaxKw3th5eHSlANOGCNXD7p6xGzIW604QRGEGcw26S8HNXVrl6bj37MHaM3uRPyOcboAzVN4GyKytJJGuEEr7xgBKsKdY394sc4AInvrltbKAO7QYImbBh9Sv3OSYlWC5soXe_p8YUz-B56PeK_DU7psStw_CDHkTTjotytViUUfstYLJJFn_v7d9iHsrQfoZzLlG9Nr35TdmfltVsvywwr_YZUhrocBRkYJXw2UHq9kt8Bavx0Lg80R8w2OPhzpGkLWQuz7a9bUG9lD_N6-Mbh6vlDKK7-7o6gEgkl4MWvBLeoQBrL6yyuDj1YlbTsljo5OAdeeK1kNX4ivdyTlSGmzC9FDXle0O1oZGmhQhLpfzICUYpZEvpavi1tgQFV1FW-0zWR8WcoMHI9TiYnugRYEcgkGO5_1dNeYKRscOEx3vJROO2z2H1PVyiLwewy1sSjo0k6lMseslntDVeFuc24OzMMOvxOb7clWr6Ydv93LOViaze-ukSxpFItpSC1c33gp8dpoJLI7tEP9i9nR3e1ZmY1H2Haig==","id":"rs_0645eb46766b636c016abf34b83b8c87d0b7ffea80448d6a5e","summary":[],"type":"reasoning"},"output_index":0,"sequence_number":2,"type":"response.output_item.added"}
+
+event: response.output_item.done
+data: {"item":{"content":[],"encrypted_content":"gAAAAABqvzS422rw0Sm6-U6jyixkJN1KyDtw-F_nCKP4FW_xDBXl3FT7yvvBEsnP1JGgnpsclmhgjP8VhmP22ABlRmCNmmVs6bOjwE3h9Bvxw_LCKeVGi_gTvNDW3HBLJEgHn1oy1moDEIba7DVSpLwYiyxhM5IxVQ9wFTUVKQtHSFulEhW6yxNjS2jGPtWpEJvvJPNBVqJBRi67lO8_S158gDAMs7y23rs8iLKuHkZaUmqEjL03rwW4Xc_VKlSqsqmhPhzDZvIqDMbtDQ6vRe4tOoLrIttse2EzCw5juTOTOjsnhasoRBSJCgRErWYFgP6HVMzNa3_WCGL4tN97tg6Tt2wMArGPR779sgBVFMMpH-40m1IHoKke7J8Qzoe1_uYmdYfNZLIZktlcKRptLTnVBLxeb-OUOY85WQmiw9ZJ4hPNa2g9JPNiTLgARj9DlYRQ4CXsTyDpAYIIJRUWApI09Ji-Cg8KnLbgsnzrY6VuN_eE1VhH1ImqvNxCRXYOekRWml_XYvTix6r2_W8H5jxdkFLsTl2PWjBSIZcDUfrsiZmXjRbinLoq-uME1c21LU-3Zr82ztOrJ8Dr2y6lrESDYIkb0Raa75WYjPvrF5FVyP1dDJzXhKCIWubkJO9UnDKihbuWeo2hFxYoYkzIXPftDv8hshUk6BHGp184BgjEowd9ZgLETslxbN56RIBaUi2NinY2tzrSkTMKjaZPCRIX0K3rsnnQ9KfYyEv6V3DHC2arxFDyy4XgRB6DJHgtFTDyELfCrBFOgACoHN9LYbCX-WWejPo1QlmbwFAYX1BWbeDrb_lLMNsHGbVQs_gv2WaRp4la0tOqe6qAZ0KPXzsITqGL6Sq2RiaUppwtKoC1Ko9NHkY7Au4f88boWnqBojlb6-ey18zJVbaZfwF_zDA9UfmzqGkuxt0X9Vw-pcBIojh70JGqdKbmJbyn_eP-HpW_wN5n_cXTi0ReC-oXY1LXW_s_tuOJG_daG73mknKzIQe938Zw2DTZ039ufBUXFgVNmfQQzYCNFdStEPcI3GSwmJx0kijkBL27V2DdMDyTmNfCCjSPgUfls9jpSRrPrW9wIOZuZzj2U8yUjUglj4Mpr_2vbDnRpubcOV3V_BBqCUewZjL178-qHEUm0OVul6i8vmPH-QJblHQgt_Pjsd-RA5La9NhoitPYTSeICwHINeqq8GCsJJ9PrRMH9Xp3zhfQftwdsi96RVZNK3Xe8xsGTZDKgZvvWLt332BmhjvBELI82hHsTFsrxQGNXFwopo-aw3Q-HCvZ","id":"rs_0645eb46766b636c016abf34b83b8c87d0b7ffea80448d6a5e","summary":[],"type":"reasoning"},"output_index":0,"sequence_number":3,"type":"response.output_item.done"}
+
+event: response.output_item.added
+data: {"item":{"content":[],"id":"msg_0645eb46766b636c016abf34b86b2087d0b6c8da061d9b2be7","phase":"commentary","role":"assistant","status":"in_progress","type":"message"},"output_index":1,"sequence_number":4,"type":"response.output_item.added"}
+
+event: response.content_part.added
+data: {"content_index":0,"item_id":"msg_0645eb46766b636c016abf34b86b2087d0b6c8da061d9b2be7","output_index":1,"part":{"annotations":[],"logprobs":[],"text":"","type":"output_text"},"sequence_number":5,"type":"response.content_part.added"}
+
+event: response.output_text.delta
+data: {"content_index":0,"delta":"I","item_id":"msg_0645eb46766b636c016abf34b86b2087d0b6c8da061d9b2be7","logprobs":[],"obfuscation":"jhEfg2zJizPFXbj","output_index":1,"sequence_number":6,"type":"response.output_text.delta"}
+
+event: response.output_text.delta
+data: {"content_index":0,"delta":"’ll","item_id":"msg_0645eb46766b636c016abf34b86b2087d0b6c8da061d9b2be7","logprobs":[],"obfuscation":"LzpFCM8ABVmIC","output_index":1,"sequence_number":7,"type":"response.output_text.delta"}
+
+event: response.output_text.delta
+data: {"content_index":0,"delta":" quickly","item_id":"msg_0645eb46766b636c016abf34b86b2087d0b6c8da061d9b2be7","logprobs":[],"obfuscation":"nOM9bgVy","output_index":1,"sequence_number":8,"type":"response.output_text.delta"}
+
+event: response.output_text.delta
+data: {"content_index":0,"delta":" check","item_id":"msg_0645eb46766b636c016abf34b86b2087d0b6c8da061d9b2be7","logprobs":[],"obfuscation":"cCdTX7EPzT","output_index":1,"sequence_number":9,"type":"response.output_text.delta"}
+
+event: response.output_text.delta
+data: {"content_index":0,"delta":" the","item_id":"msg_0645eb46766b636c016abf34b86b2087d0b6c8da061d9b2be7","logprobs":[],"obfuscation":"U946lgyRm92j","output_index":1,"sequence_number":10,"type":"response.output_text.delta"}
+
+event: response.output_text.delta
+data: {"content_index":0,"delta":" current","item_id":"msg_0645eb46766b636c016abf34b86b2087d0b6c8da061d9b2be7","logprobs":[],"obfuscation":"uujNH7Ue","output_index":1,"sequence_number":11,"type":"response.output_text.delta"}
+
+event: response.output_text.delta
+data: {"content_index":0,"delta":" weather","item_id":"msg_0645eb46766b636c016abf34b86b2087d0b6c8da061d9b2be7","logprobs":[],"obfuscation":"8e1zfGVB","output_index":1,"sequence_number":12,"type":"response.output_text.delta"}
+
+event: response.output_text.delta
+data: {"content_index":0,"delta":" in","item_id":"msg_0645eb46766b636c016abf34b86b2087d0b6c8da061d9b2be7","logprobs":[],"obfuscation":"TTaGcu3GF80W3","output_index":1,"sequence_number":13,"type":"response.output_text.delta"}
+
+event: response.output_text.delta
+data: {"content_index":0,"delta":" Paris","item_id":"msg_0645eb46766b636c016abf34b86b2087d0b6c8da061d9b2be7","logprobs":[],"obfuscation":"NPHHKxeWVK","output_index":1,"sequence_number":14,"type":"response.output_text.delta"}
+
+event: response.output_text.delta
+data: {"content_index":0,"delta":" now","item_id":"msg_0645eb46766b636c016abf34b86b2087d0b6c8da061d9b2be7","logprobs":[],"obfuscation":"bB1lYBlQJKZ1","output_index":1,"sequence_number":15,"type":"response.output_text.delta"}
+
+event: response.output_text.delta
+data: {"content_index":0,"delta":".","item_id":"msg_0645eb46766b636c016abf34b86b2087d0b6c8da061d9b2be7","logprobs":[],"obfuscation":"3TKW1wXTncciupP","output_index":1,"sequence_number":16,"type":"response.output_text.delta"}
+
+event: response.output_text.done
+data: {"content_index":0,"item_id":"msg_0645eb46766b636c016abf34b86b2087d0b6c8da061d9b2be7","logprobs":[],"output_index":1,"sequence_number":17,"text":"I’ll quickly check the current weather in Paris now.","type":"response.output_text.done"}
+
+event: response.content_part.done
+data: {"content_index":0,"item_id":"msg_0645eb46766b636c016abf34b86b2087d0b6c8da061d9b2be7","output_index":1,"part":{"annotations":[],"logprobs":[],"text":"I’ll quickly check the current weather in Paris now.","type":"output_text"},"sequence_number":18,"type":"response.content_part.done"}
+
+event: response.output_item.done
+data: {"item":{"content":[{"annotations":[],"logprobs":[],"text":"I’ll quickly check the current weather in Paris now.","type":"output_text"}],"id":"msg_0645eb46766b636c016abf34b86b2087d0b6c8da061d9b2be7","phase":"commentary","role":"assistant","status":"completed","type":"message"},"output_index":1,"sequence_number":19,"type":"response.output_item.done"}
+
+event: response.output_item.added
+data: {"item":{"arguments":"","call_id":"call_idkUrOZF9QGSSAjBx290pxZQ","id":"fc_0645eb46766b636c016abf34b8928c87d0a49e83331eeeffa6","name":"get_weather","status":"in_progress","type":"function_call"},"output_index":2,"sequence_number":20,"type":"response.output_item.added"}
+
+event: response.function_call_arguments.delta
+data: {"delta":"{\"","item_id":"fc_0645eb46766b636c016abf34b8928c87d0a49e83331eeeffa6","obfuscation":"xHqkvvp2iZDbYc","output_index":2,"sequence_number":21,"type":"response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta":"city","item_id":"fc_0645eb46766b636c016abf34b8928c87d0a49e83331eeeffa6","obfuscation":"eFSHDQeOkQRN","output_index":2,"sequence_number":22,"type":"response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta":"\":\"","item_id":"fc_0645eb46766b636c016abf34b8928c87d0a49e83331eeeffa6","obfuscation":"3ebiwMJx0FqfP","output_index":2,"sequence_number":23,"type":"response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta":"Paris","item_id":"fc_0645eb46766b636c016abf34b8928c87d0a49e83331eeeffa6","obfuscation":"TjXzQ3ZxUiO","output_index":2,"sequence_number":24,"type":"response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.delta
+data: {"delta":"\"}","item_id":"fc_0645eb46766b636c016abf34b8928c87d0a49e83331eeeffa6","obfuscation":"hRt9ZQaLgBH6l3","output_index":2,"sequence_number":25,"type":"response.function_call_arguments.delta"}
+
+event: response.function_call_arguments.done
+data: {"arguments":"{\"city\":\"Paris\"}","item_id":"fc_0645eb46766b636c016abf34b8928c87d0a49e83331eeeffa6","output_index":2,"sequence_number":26,"type":"response.function_call_arguments.done"}
+
+event: response.output_item.done
+data: {"item":{"arguments":"{\"city\":\"Paris\"}","call_id":"call_idkUrOZF9QGSSAjBx290pxZQ","id":"fc_0645eb46766b636c016abf34b8928c87d0a49e83331eeeffa6","name":"get_weather","status":"completed","type":"function_call"},"output_index":2,"sequence_number":27,"type":"response.output_item.done"}
+
+event: response.completed
+data: {"response":{"access_programs":null,"background":false,"completed_at":0,"created_at":0,"error":null,"frequency_penalty":0.0,"id":"resp_0645eb46766b636c016abf34b7ad8487d0acfd7de3b39ddb3f","incomplete_details":null,"instructions":"Before you call any tool, first send the user one short sentence saying what you are about to do. Then call the tool.","max_output_tokens":600,"max_tool_calls":null,"metadata":{},"model":"gpt-5.3-codex","moderation":null,"object":"response","output":[{"content":[],"encrypted_content":"gAAAAABqvzS40dYiGyTdheOjaarKenemiaylKM_aWVbthSejIvBJOMjPoA0r7tMT8FbH1-FmRSdY0aZaaAXuip_wd1upsr539Hj7nGgze6rvB4CyxX7FIMAa2RcRsNWbqeMUxwN8Nx9_Kcp-pfR64RDqvkjU06Fe4EsGd1qp3hJkyuu_ZyYhYZULAHmrV-JrHfqoWiIvJlwVcXIi0jrI6lGlT-rjOT8kUfXYnPHGq-nXJSJJoOLKvHCZa5EVQ5cGVhYpiBEjH_GB6ZUc3n55clzhm-X3J5imhQfnjgaxXWFvX7IRXAdSLwyRd2DQUYdoRiIfdI7ElE9OgxcZUAl4prxgTdnUf88tUPykBdUHfzI33rIcJRQ330eZ6-dgqbswioYOtTMIpoWIDhGQTsQ1mInHZAhu_c4mDsY7wfYfEnY4JIYf-R4SCSXxZ5QPQGiJx0ytr3XMlPpcZFErr5zDL18Pp9cgIq--rpR4mRnTY4n0JVeIBz5b8_Wie8mxGIxC__p0T2_FtHBW8u2shRhyhpLmV0S0nwm0RIovs3aXs5VRvJjVhXQfMVJ-ysJoSK3EHRRTl1Pf9H3rr1P5fyEYIOZJJUDzeWyJgpg5gW2uQLTtCM_J6KoV_CwjyjE1OywZlw6w4ILL7lA-yyvdkb0u35qR0X3feBxQj123fbJbIoxi-xmjsEG4HJ9MMgB-l2x7aOlAHFVEdoQWvjCGFawBYo9tuWjNOc8JEhLfLBC9oYi8zut3M3rOryXEyIJzaZekoE8VgZ85psawdi3mPzIO6DF8kjDHB6zEqU3CJvu3mPHKKAEvlioThaEIfpJz4VCT2Vrb6qTclq7zqn9C5-Nl03NYEjFaBFKqAGKy7U7LD1wn7ZetGObtQJnG0gELLEGuhcA5fUsjHQ0cBK5_RtWVqJGScEig9Qx2T2FM6Mo5k2xto4SpN9TCATM4pykMBE9iIaVK-yh6xuQakWjlvvBhVXYO41LhcHg03iCx6wqQ3XqxuWzp4kf09bc3Vl_NJ01-mQjF60QaI8_mgUHG2Peo6AQI79E75bIkQgMKv8TlwGZ7PcVjvNAwSTYnL3cF-ZY48xTkLYJw-t2RRjggGey1GT0DAhBMv5Gnn6SnLCOWfWk1-YYzmrnN8jRZU-kLaT8p1O2ajHvSTLGJeK5posnUt-vfrUMRMmqcOKgyAYKYANT3Hh9cLYlJSyWAksLHW3MjImix_nV2Ij8f70lTjH2n6rxzYvTZIUom1aDijT9Pa90UHGcocHTXyPc8wTdNGmgCXA0WmXA2pXI4","id":"rs_0645eb46766b636c016abf34b83b8c87d0b7ffea80448d6a5e","summary":[],"type":"reasoning"},{"content":[{"annotations":[],"logprobs":[],"text":"I’ll quickly check the current weather in Paris now.","type":"output_text"}],"id":"msg_0645eb46766b636c016abf34b86b2087d0b6c8da061d9b2be7","phase":"commentary","role":"assistant","status":"completed","type":"message"},{"arguments":"{\"city\":\"Paris\"}","call_id":"call_idkUrOZF9QGSSAjBx290pxZQ","id":"fc_0645eb46766b636c016abf34b8928c87d0a49e83331eeeffa6","name":"get_weather","status":"completed","type":"function_call"}],"parallel_tool_calls":true,"presence_penalty":0.0,"previous_response_id":null,"prompt_cache_key":null,"prompt_cache_retention":"24h","reasoning":{"context":"current_turn","effort":"low","mode":"standard","summary":null},"safety_identifier":null,"service_tier":"default","status":"completed","store":false,"temperature":1.0,"text":{"format":{"type":"text"},"verbosity":"medium"},"tool_choice":"auto","tool_usage":{"image_gen":{"input_tokens":0,"input_tokens_details":{"image_tokens":0,"text_tokens":0},"output_tokens":0,"output_tokens_details":{"image_tokens":0,"text_tokens":0},"total_tokens":0},"web_search":{"num_requests":0}},"tools":[{"description":"Look up the current weather for a city.","name":"get_weather","output_schema":null,"parameters":{"properties":{"city":{"type":"string"}},"required":["city"],"type":"object"},"strict":false,"type":"function"}],"top_logprobs":0,"top_p":0.98,"truncation":"disabled","usage":{"input_tokens":83,"input_tokens_details":{"cache_write_tokens":0,"cached_tokens":0},"output_tokens":58,"output_tokens_details":{"reasoning_tokens":20},"total_tokens":141},"user":null},"sequence_number":28,"type":"response.completed"}

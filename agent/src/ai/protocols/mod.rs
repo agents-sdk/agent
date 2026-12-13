@@ -1,4 +1,7 @@
 //! Wire protocols. No type or field name defined here leaves this module.
 
 #[cfg(feature = "openai")]
+pub(crate) mod openai_responses;
+
+#[cfg(feature = "openai")]
 pub(crate) mod openai_chat;

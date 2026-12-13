@@ -1,0 +1,24 @@
+---
+source: agent/src/ai/protocols/openai_responses/replay_tests.rs
+expression: shape(&replay(CACHED_USAGE.as_bytes()).0)
+---
+[
+    "Start(Some(\"gpt-6-sol\"), Some(\"resp_0841294a218f3cf1016abf2df7cd0087d0891e430fe12b647a\"))",
+    "Text(0) \"Under\"",
+    "Text(0) \" section\"",
+    "Text(0) \" \"",
+    "Text(0) \"15\"",
+    "Text(0) \",\"",
+    "Text(0) \" the\"",
+    "Text(0) \" store\"",
+    "Text(0) \" answers\"",
+    "Text(0) \" within\"",
+    "Text(0) \" \"",
+    "Text(0) \"71\"",
+    "Text(0) \" business\"",
+    "Text(0) \" hours\"",
+    "Text(0) \".\"",
+    "Done(0, Text, 61 chars, 0 annotations)",
+    "Usage(Usage { input: 3, cache_read: 7232, cache_write: 44, output: 18, reasoning: 0, cost: None })",
+    "Stop(EndTurn, state )",
+]
