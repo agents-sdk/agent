@@ -34,6 +34,7 @@ agent-macros = { path = "../agent-macros", version = "=0.0.0", optional = true }
 
 [dev-dependencies]
 proptest = { version = "1", default-features = false, features = ["std"] }
+insta = "1"
 
 [lints]
 workspace = true

@@ -1,0 +1,155 @@
+//! OpenAI Chat Completions, and every compatible endpoint described by a profile.
+//!
+//! Vendor differences are expressed only as [`Quirks`]; there is no vendor-specific code here. A new
+//! difference becomes a new quirk with a neutral default.
+
+mod error;
+mod request;
+mod response;
+
+pub(crate) use error::status_error;
+pub(crate) use request::request_body;
+
+use crate::ai::normalize::Normalizer;
+use crate::ai::sse::SseDecoder;
+use crate::provider::{Error, ErrorKind, StreamEvent};
+use response::ResponseMapper;
+
+/// Response body bytes → spec-conformant events: SSE decoding, chunk mapping and normalization in
+/// one pure value. The HTTP shell feeds it network chunks and forwards what comes out.
+#[derive(Clone, Debug)]
+pub(crate) struct StreamDecoder {
+    sse: SseDecoder,
+    mapper: ResponseMapper,
+    normalizer: Normalizer,
+    failed: bool,
+}
+
+impl StreamDecoder {
+    pub(crate) fn new(quirks: &Quirks) -> Self {
+        Self {
+            sse: SseDecoder::new(),
+            mapper: ResponseMapper::new(quirks),
+            normalizer: Normalizer::new(),
+            failed: false,
+        }
+    }
+
+    /// Consumes one network chunk. After an error nothing more is produced.
+    pub(crate) fn feed(self, chunk: &[u8]) -> (Self, Vec<Result<StreamEvent, Error>>) {
+        let (sse, events) = self.sse.feed(chunk);
+        let this = Self { sse, ..self };
+        events
+            .iter()
+            .fold((this, Vec::new()), |(this, out), event| {
+                this.map(out, |mapper| mapper.map(event))
+            })
+    }
+
+    /// The body ended.
+    pub(crate) fn finish(self) -> Vec<Result<StreamEvent, Error>> {
+        // An event dispatched only because the body ended may be cut short; if it does not parse,
+        // the connection was cut, which is a network failure, not a malformed response.
+        let tail = self.sse.clone().finish();
+        let (this, out) = tail.iter().fold((self, Vec::new()), |(this, out), event| {
+            this.map(out, |m| {
+                let (m, result) = m.map(event);
+                let result = result.map_err(|e| match e.kind() {
+                    ErrorKind::Decode => Error::new(
+                        ErrorKind::Network,
+                        "the stream ended before the response finished",
+                    )
+                    .with_provider(e.provider().unwrap_or_default()),
+                    _ => e,
+                });
+                (m, result)
+            })
+        });
+        this.map(out, |mapper| {
+            let result = mapper.clone().finish();
+            (mapper, result)
+        })
+        .1
+    }
+
+    fn map(
+        mut self,
+        mut out: Vec<Result<StreamEvent, Error>>,
+        step: impl FnOnce(ResponseMapper) -> (ResponseMapper, Result<Vec<StreamEvent>, Error>),
+    ) -> (Self, Vec<Result<StreamEvent, Error>>) {
+        if self.failed || self.normalizer.is_stopped() {
+            return (self, out);
+        }
+        let (mapper, result) = step(self.mapper);
+        self.mapper = mapper;
+        match result {
+            Ok(events) => {
+                for event in events {
+                    let (normalizer, emitted) = self.normalizer.apply(event);
+                    self.normalizer = normalizer;
+                    out.extend(emitted.into_iter().map(Ok));
+                }
+            }
+            Err(err) => {
+                self.failed = true;
+                out.push(Err(err));
+            }
+        }
+        (self, out)
+    }
+}
+
+/// How a compatible endpoint differs from OpenAI's own. Loaded from a profile's `[quirks]` table.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Quirks {
+    /// The profile ID: names the `provider_options` namespace and the provider in message metadata.
+    pub(crate) provider: String,
+    /// The request field for the output-token limit.
+    pub(crate) max_tokens_field: MaxTokensField,
+    /// Send the system prompt with the `developer` role instead of `system`.
+    pub(crate) developer_role: bool,
+    /// The delta field carrying reasoning text (`reasoning_content`, `reasoning`), if any.
+    pub(crate) reasoning_field: Option<String>,
+    /// Whether the endpoint reports usage in the stream when asked to.
+    pub(crate) usage_in_stream: UsageInStream,
+    /// Which structured-output mode the endpoint supports.
+    pub(crate) structured_output: StructuredOutput,
+}
+
+impl Quirks {
+    /// OpenAI's own endpoint.
+    pub(crate) fn openai() -> Self {
+        Self {
+            provider: "openai".into(),
+            max_tokens_field: MaxTokensField::MaxCompletionTokens,
+            developer_role: false,
+            reasoning_field: None,
+            usage_in_stream: UsageInStream::End,
+            structured_output: StructuredOutput::JsonSchema,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum MaxTokensField {
+    MaxCompletionTokens,
+    MaxTokens,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum UsageInStream {
+    /// Usage arrives in a final chunk when `stream_options.include_usage` is set.
+    End,
+    /// The endpoint never reports usage while streaming.
+    None,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum StructuredOutput {
+    JsonSchema,
+    JsonObject,
+    None,
+}
+
+#[cfg(test)]
+mod replay_tests;

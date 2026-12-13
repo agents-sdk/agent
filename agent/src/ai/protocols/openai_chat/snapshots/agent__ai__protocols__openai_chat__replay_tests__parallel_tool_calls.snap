@@ -1,0 +1,90 @@
+---
+source: agent/src/ai/protocols/openai_chat/replay_tests.rs
+expression: events
+---
+[
+    Start {
+        meta: Meta {
+            provider: Some(
+                "openai",
+            ),
+            model: Some(
+                "gpt-5-2025-08-07",
+            ),
+            response_id: Some(
+                "chatcmpl-2",
+            ),
+            state: None,
+        },
+    },
+    ToolCallStart {
+        index: 0,
+        id: ToolCallId("call_a"),
+        name: "weather",
+        executor: Client,
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "{\"ci",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "ty\": \"Shanghai\"}",
+    },
+    ToolCallEnd {
+        index: 0,
+    },
+    BlockDone {
+        index: 0,
+        content: ToolCall(
+            ToolCall {
+                id: ToolCallId("call_a"),
+                name: "weather",
+                args: Object {
+                    "city": String("Shanghai"),
+                },
+                executor: Client,
+            },
+        ),
+    },
+    ToolCallStart {
+        index: 1,
+        id: ToolCallId("call_b"),
+        name: "weather",
+        executor: Client,
+    },
+    ToolCallDelta {
+        index: 1,
+        json: "{\"city\": \"Beijing\"}",
+    },
+    Usage(
+        Usage {
+            input: 176,
+            cache_read: 1024,
+            cache_write: 0,
+            output: 60,
+            reasoning: 32,
+            cost: None,
+        },
+    ),
+    ToolCallEnd {
+        index: 1,
+    },
+    BlockDone {
+        index: 1,
+        content: ToolCall(
+            ToolCall {
+                id: ToolCallId("call_b"),
+                name: "weather",
+                args: Object {
+                    "city": String("Beijing"),
+                },
+                executor: Client,
+            },
+        ),
+    },
+    Stop {
+        reason: ToolUse,
+        state: None,
+    },
+]
