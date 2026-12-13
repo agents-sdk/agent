@@ -1,0 +1,70 @@
+---
+source: agent/src/ai/protocols/google_vertex/replay_tests.rs
+expression: pretty(&body)
+---
+{
+  "anthropic_version": "vertex-2023-10-16",
+  "max_tokens": 1024,
+  "messages": [
+    {
+      "content": "Calculate 2 - 5.",
+      "role": "user"
+    },
+    {
+      "content": [
+        {
+          "id": "tooluse_1",
+          "input": {
+            "x": 2,
+            "y": 5
+          },
+          "name": "subtract",
+          "type": "tool_use"
+        }
+      ],
+      "role": "assistant"
+    },
+    {
+      "content": [
+        {
+          "content": "-3",
+          "tool_use_id": "tooluse_1",
+          "type": "tool_result"
+        }
+      ],
+      "role": "user"
+    }
+  ],
+  "stream": true,
+  "system": [
+    {
+      "text": "You are a calculator",
+      "type": "text"
+    }
+  ],
+  "thinking": {
+    "budget_tokens": 512,
+    "type": "enabled"
+  },
+  "tools": [
+    {
+      "description": "Subtract y from x",
+      "input_schema": {
+        "properties": {
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "type": "object"
+      },
+      "name": "subtract"
+    }
+  ]
+}

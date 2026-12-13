@@ -17,3 +17,6 @@ pub(crate) mod azure_openai;
 
 #[cfg(feature = "google")]
 pub(crate) mod google;
+
+#[cfg(all(feature = "anthropic", feature = "google"))]
+pub(crate) mod google_vertex;

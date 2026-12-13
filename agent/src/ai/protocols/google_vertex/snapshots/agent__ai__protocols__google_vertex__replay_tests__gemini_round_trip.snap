@@ -1,0 +1,111 @@
+---
+source: agent/src/ai/protocols/google_vertex/replay_tests.rs
+expression: pretty(&body)
+---
+{
+  "contents": [
+    {
+      "parts": [
+        {
+          "text": "A lasagna recipe, please"
+        }
+      ],
+      "role": "user"
+    },
+    {
+      "parts": [
+        {
+          "functionCall": {
+            "args": {
+              "recipe": {
+                "ingredients": [
+                  {
+                    "amount": "16 oz",
+                    "name": "Lasagna noodles"
+                  },
+                  {
+                    "amount": "1 lb",
+                    "name": "Ground beef"
+                  },
+                  {
+                    "amount": "15 oz",
+                    "name": "Ricotta cheese"
+                  },
+                  {
+                    "amount": "3 cups",
+                    "name": "Mozzarella cheese"
+                  },
+                  {
+                    "amount": "1/2 cup",
+                    "name": "Parmesan cheese"
+                  },
+                  {
+                    "amount": "24 oz",
+                    "name": "Tomato sauce"
+                  },
+                  {
+                    "amount": "1",
+                    "name": "Egg"
+                  },
+                  {
+                    "amount": "2 cloves",
+                    "name": "Garlic"
+                  },
+                  {
+                    "amount": "1 tsp",
+                    "name": "Salt"
+                  },
+                  {
+                    "amount": "1/2 tsp",
+                    "name": "Pepper"
+                  }
+                ],
+                "name": "Lasagna",
+                "steps": [
+                  "Preheat oven to 375°F (190°C).",
+                  "Cook lasagna noodles according to package directions, drain and set aside.",
+                  "Brown ground beef with minced garlic in a skillet. Drain fat and stir in tomato sauce. Simmer for 10 minutes.",
+                  "In a bowl, mix ricotta cheese, egg, salt, pepper, and Parmesan cheese.",
+                  "In a 9x13 baking dish, spread a thin layer of meat sauce.",
+                  "Layer noodles, ricotta mixture, mozzarella, and meat sauce. Repeat.",
+                  "Top with remaining mozzarella cheese.",
+                  "Cover with foil and bake for 25 minutes.",
+                  "Remove foil and bake for another 25 minutes until golden.",
+                  "Let stand for 15 minutes before serving."
+                ]
+              }
+            },
+            "name": "cookRecipe"
+          }
+        }
+      ],
+      "role": "model"
+    },
+    {
+      "parts": [
+        {
+          "functionResponse": {
+            "name": "cookRecipe",
+            "response": {
+              "result": "Cooked"
+            }
+          }
+        }
+      ],
+      "role": "user"
+    }
+  ],
+  "tools": [
+    {
+      "functionDeclarations": [
+        {
+          "description": "Cook a recipe",
+          "name": "cookRecipe",
+          "parametersJsonSchema": {
+            "type": "object"
+          }
+        }
+      ]
+    }
+  ]
+}
