@@ -141,7 +141,10 @@ mod tests {
 
     #[test]
     fn blank_lines_without_data_dispatch_nothing() {
-        assert!(decode_all(&[b"\n\nevent: ping\n\n"]).is_empty());
+        assert_eq!(
+            decode_all(&[b"\n\nevent: ping\n\n"]),
+            Vec::<SseEvent>::new()
+        );
     }
 
     proptest! {
