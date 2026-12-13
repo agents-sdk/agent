@@ -19,10 +19,6 @@ use crate::ai::Model;
 use crate::provider::pipe::{self, Receiver, Sender};
 use crate::provider::{Error, ErrorKind, Message, ToolCall};
 
-/// Defaults table: `api.md`, "Stability contract". Change only in a major release.
-const DEFAULT_MAX_TURNS: u32 = 50;
-const TOOL_CONCURRENCY: usize = 8;
-
 /// A model, its tools and a conversation.
 ///
 /// A cheap `Clone` handle: clones share the conversation, so one task can read a run while another
@@ -48,7 +44,7 @@ struct Settings {
     model: Model,
     system: Option<String>,
     tools: BTreeMap<String, Arc<dyn ErasedTool>>,
-    max_turns: u32,
+    max_turns: Option<u32>,
     approve: Option<Arc<ApproveFn>>,
 }
 
@@ -86,7 +82,7 @@ impl<M: AppMessage> Agent<M> {
                 model,
                 system: None,
                 tools: BTreeMap::new(),
-                max_turns: DEFAULT_MAX_TURNS,
+                max_turns: None,
                 approve: None,
             }),
             shared: Arc::new(Mutex::new(Shared {
@@ -114,12 +110,14 @@ impl<M: AppMessage> Agent<M> {
         self
     }
 
-    /// The most model calls in one run; a run that reaches it ends with
-    /// [`Outcome::MaxTurns`](super::Outcome::MaxTurns). A safety net only: runs end on their own when
-    /// the model stops calling tools.
+    /// Limits model calls per run; a run that reaches the limit ends with
+    /// [`Outcome::MaxTurns`](super::Outcome::MaxTurns).
+    ///
+    /// There is no limit by default: a run ends when the model stops calling tools. How many turns
+    /// are acceptable is the application's decision, not the framework's.
     #[must_use]
     pub fn max_turns(mut self, max_turns: u32) -> Self {
-        Arc::make_mut(&mut self.settings).max_turns = max_turns.max(1);
+        Arc::make_mut(&mut self.settings).max_turns = Some(max_turns.max(1));
         self
     }
 
@@ -181,7 +179,6 @@ impl<M: AppMessage> Agent<M> {
             tools: Arc::new(settings.tools.clone()),
             approve: settings.approve.clone(),
             commit: Arc::new(move |messages| lock(&commit_to).history.extend(messages)),
-            tool_limit: TOOL_CONCURRENCY,
         };
         let state = RunState::new(config, history);
         let events = pipe::produced(move |tx| async move {

@@ -360,10 +360,14 @@ tests.
 Public types take at most one type parameter, which has a default (`Agent<M = Message>`). Configuration
 is passed as values, never as types.
 
+Limits on what an agent does (turns, tool concurrency, cost) are application policy, not framework
+behavior: they are off by default and set explicitly (`.max_turns(n)`, `.budget(..)`). The framework
+never invents a number for them.
+
 | Behavior | Default (proposed; calibrate in the prototype) |
 | --- | --- |
-| loop end | stops when the model makes no more tool calls; `max_turns = 50` as a safety net, giving `stop = MaxTurns` |
-| several tool calls in one turn | run concurrently, at most 8 |
+| loop end | stops when the model makes no more tool calls; no turn limit unless the application sets `.max_turns(n)` (then `stop = MaxTurns`) |
+| several tool calls in one turn | all run concurrently, no limit; a tool that needs a bound enforces it itself |
 | invalid tool arguments / tool returns an error | the error goes back to the model as the tool result; the run continues |
 | approval | allow everything |
 | retry, fallback, cache, cost cap | off; only when called explicitly |

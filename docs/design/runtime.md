@@ -134,7 +134,7 @@ from four sources and carries out effects, deciding nothing itself.
 | --- | --- | --- |
 | the mailbox (C4) | `Steer`, `FollowUp` | polled first, so a busy model stream never starves control |
 | the model's `ResponseStream` (C2, normalized) | `Model(event)`, `ModelFailed(err)` | one per `CallModel` |
-| tool-call futures | `ToolFinished(id, result)` | at most 8 at once (defaults table in `api.md`), the rest wait in order |
+| tool-call futures | `ToolFinished(id, result)` | all of a turn's calls at once; the framework sets no limit |
 | approval futures | `Approval(id, decision)` | without an `approve` hook, every call is allowed |
 
 All of these are owned by the drive future, which is the producer of the run's `RunStream` pipe:

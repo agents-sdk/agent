@@ -21,7 +21,8 @@ pub(crate) struct Config {
     pub(crate) model: ModelId,
     pub(crate) system: Option<String>,
     pub(crate) tools: Vec<ToolSpec>,
-    pub(crate) max_turns: u32,
+    /// `None`: no limit.
+    pub(crate) max_turns: Option<u32>,
     pub(crate) approval: bool,
 }
 
@@ -246,7 +247,7 @@ impl<M: AppMessage> RunState<M> {
             self.finish(Outcome::Completed, fx);
             return;
         }
-        if self.turns >= self.config.max_turns {
+        if self.config.max_turns.is_some_and(|max| self.turns >= max) {
             self.finish(Outcome::MaxTurns, fx);
             return;
         }
@@ -318,7 +319,7 @@ mod tests {
     use proptest::prelude::*;
     use serde_json::json;
 
-    fn config(approval: bool, max_turns: u32) -> Arc<Config> {
+    fn config(approval: bool, max_turns: Option<u32>) -> Arc<Config> {
         Arc::new(Config {
             model: ModelId::parse("test/m").unwrap(),
             system: Some("sys".into()),
@@ -422,7 +423,7 @@ mod tests {
     fn a_turn_without_tools_completes() {
         let mut inputs = vec![Input::Start(Message::user("hi"))];
         inputs.extend(text_reply("hello"));
-        let (s, fx) = run(config(false, 5), inputs);
+        let (s, fx) = run(config(false, Some(5)), inputs);
         assert_eq!(
             kinds(&fx),
             ["commit", "call", "text", "commit", "turn", "finish"]
@@ -451,7 +452,7 @@ mod tests {
         inputs.push(Input::ToolFinished("b".into(), ToolResult::text("b", "B")));
         inputs.push(Input::ToolFinished("a".into(), ToolResult::text("a", "A")));
         inputs.extend(text_reply("done"));
-        let (s, fx) = run(config(false, 5), inputs);
+        let (s, fx) = run(config(false, Some(5)), inputs);
         assert_eq!(
             kinds(&fx),
             [
@@ -480,7 +481,7 @@ mod tests {
         inputs.extend(tool_reply(&["a", "b"]));
         inputs.push(Input::Approval("a".into(), Approval::deny("no")));
         inputs.push(Input::Approval("b".into(), Approval::Allow));
-        let (s, fx) = run(config(true, 5), inputs);
+        let (s, fx) = run(config(true, Some(5)), inputs);
         assert!(
             matches!(fx.last(), Some(Effect::RunTools(calls)) if calls.len() == 1 && calls[0].id.as_str() == "b")
         );
@@ -493,7 +494,7 @@ mod tests {
         let mut inputs = vec![Input::Start(Message::user("go"))];
         inputs.extend(tool_reply(&["a"]));
         inputs.push(Input::Approval("a".into(), Approval::deny("no")));
-        let (_, fx) = run(config(true, 5), inputs);
+        let (_, fx) = run(config(true, Some(5)), inputs);
         assert_eq!(kinds(&fx).last(), Some(&"call"));
     }
 
@@ -507,7 +508,7 @@ mod tests {
         inputs.extend(text_reply("second"));
         // Nothing steers now; the follow-up is applied.
         inputs.extend(text_reply("third"));
-        let (s, fx) = run(config(false, 10), inputs);
+        let (s, fx) = run(config(false, Some(10)), inputs);
         let user_texts: Vec<_> = s
             .history
             .iter()
@@ -523,8 +524,23 @@ mod tests {
         let mut inputs = vec![Input::Start(Message::user("go"))];
         inputs.extend(tool_reply(&["a"]));
         inputs.push(Input::ToolFinished("a".into(), ToolResult::text("a", "A")));
-        let (_, fx) = run(config(false, 1), inputs);
+        let (_, fx) = run(config(false, Some(1)), inputs);
         assert_eq!(finish(&fx).outcome, Outcome::MaxTurns);
+    }
+
+    #[test]
+    fn without_max_turns_a_tool_loop_continues() {
+        let mut inputs = vec![Input::Start(Message::user("go"))];
+        for id in ["a", "b", "c"] {
+            inputs.extend(tool_reply(&[id]));
+            inputs.push(Input::ToolFinished(id.into(), ToolResult::text(id, "r")));
+        }
+        inputs.extend(text_reply("done"));
+        let (_, fx) = run(config(false, None), inputs);
+        assert_eq!(
+            (finish(&fx).turns, finish(&fx).outcome),
+            (4, Outcome::Completed)
+        );
     }
 
     #[test]
@@ -532,7 +548,7 @@ mod tests {
         let mut inputs = vec![Input::Start(Message::user("go"))];
         inputs.extend(text_reply("partial").into_iter().take(2));
         inputs.push(Input::Abort);
-        let (s, fx) = run(config(false, 5), inputs);
+        let (s, fx) = run(config(false, Some(5)), inputs);
         let summary = finish(&fx);
         assert_eq!(
             (summary.text().as_str(), summary.outcome),
@@ -547,7 +563,7 @@ mod tests {
             Input::Start(Message::user("go")),
             Input::ModelFailed(Error::new(ErrorKind::Network, "reset")),
         ];
-        let (_, fx) = run(config(false, 5), inputs);
+        let (_, fx) = run(config(false, Some(5)), inputs);
         assert!(matches!(fx.last(), Some(Effect::Fail(_))));
     }
 
@@ -559,7 +575,7 @@ mod tests {
             ToolResult::text("ghost", "x"),
         ));
         inputs.push(Input::Approval("ghost".into(), Approval::Allow));
-        let (s, fx) = run(config(false, 5), inputs);
+        let (s, fx) = run(config(false, Some(5)), inputs);
         assert_eq!(kinds(&fx), ["commit", "call"]);
         assert_eq!(s.phase(), Phase::Calling);
     }
@@ -601,7 +617,7 @@ mod tests {
             inputs in prop::collection::vec(arb_input(), 0..40),
             approval in any::<bool>(),
         ) {
-            let (state, fx) = run(config(approval, 3), inputs);
+            let (state, fx) = run(config(approval, Some(3)), inputs);
             let terminal: Vec<_> = fx.iter().enumerate()
                 .filter(|(_, e)| matches!(e, Effect::Finish(_) | Effect::Fail(_)))
                 .map(|(i, _)| i)

@@ -30,8 +30,6 @@ pub(crate) struct Env<M> {
     pub(crate) tools: Arc<BTreeMap<String, Arc<dyn ErasedTool>>>,
     pub(crate) approve: Option<Arc<ApproveFn>>,
     pub(crate) commit: Arc<CommitFn<M>>,
-    /// Concurrent tool calls (defaults table in `api.md`).
-    pub(crate) tool_limit: usize,
 }
 
 /// Runs the machine to completion, sending events on `events`.
@@ -47,7 +45,7 @@ pub(crate) async fn drive<M: AppMessage>(
 ) {
     let mut sources = Sources {
         model: None,
-        tasks: TaskSet::new(env.tool_limit),
+        tasks: TaskSet::default(),
         mailbox_open: true,
     };
     let mut queued = VecDeque::from([first]);
@@ -161,28 +159,25 @@ impl<M: AppMessage> Sources<M> {
     }
 }
 
-/// Futures owned by the run, at most `limit` running at once, the rest waiting in order.
+/// Futures owned by the run, all running concurrently.
+///
+/// No concurrency limit: the model decides how many calls a turn makes, and a tool that needs a bound
+/// (a rate-limited API) enforces it itself.
 struct TaskSet<T> {
     running: Vec<BoxFuture<T>>,
-    waiting: VecDeque<BoxFuture<T>>,
-    limit: usize,
+}
+
+impl<T> Default for TaskSet<T> {
+    fn default() -> Self {
+        Self {
+            running: Vec::new(),
+        }
+    }
 }
 
 impl<T> TaskSet<T> {
-    fn new(limit: usize) -> Self {
-        Self {
-            running: Vec::new(),
-            waiting: VecDeque::new(),
-            limit: limit.max(1),
-        }
-    }
-
     fn push(&mut self, task: BoxFuture<T>) {
-        if self.running.len() < self.limit {
-            self.running.push(task);
-        } else {
-            self.waiting.push_back(task);
-        }
+        self.running.push(task);
     }
 
     fn poll_next(&mut self, cx: &mut Context<'_>) -> Poll<Option<T>> {
@@ -192,9 +187,6 @@ impl<T> TaskSet<T> {
         for i in 0..self.running.len() {
             if let Poll::Ready(output) = Pin::as_mut(&mut self.running[i]).poll(cx) {
                 drop(self.running.swap_remove(i));
-                if let Some(next) = self.waiting.pop_front() {
-                    self.running.push(next);
-                }
                 return Poll::Ready(Some(output));
             }
         }
