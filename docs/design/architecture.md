@@ -22,7 +22,7 @@ module map, the pure/shell classification of every file and the inventory of pub
 | Module | Contents | Enabled by |
 | --- | --- | --- |
 | `agent::provider` | spec: `Message` / `Content` / `StreamEvent` / `StopReason` / `Usage` / `ModelInfo` / `ToolSpec`, the `Provider` trait, error types | always |
-| `agent::ai` | `model(..)`, prompt / embed, model catalog and prices, cross-model conversion, partial JSON, built-in middleware (retry, fallback, cache, cost cap) and `Middleware`, replaceable HTTP client | `ai` (default) |
+| `agent::ai` | `model(..)`, prompt / embed, model catalog, cross-model conversion, partial JSON, built-in middleware (retry, fallback, cache, cost cap) and `Middleware`, replaceable HTTP client | `ai` (default) |
 | `agent::ai::protocols::*` | OpenAI Chat Completions (with compatible-endpoint profiles), OpenAI Responses, Anthropic Messages, Google Gemini | `openai` / `anthropic` / `google` (first two default) |
 | `agent::core` | `Agent<M>`, stateless `run`, the pure state machine, `Event`, `Tool`, approval, steering / follow-up, `as_tool`, context-compaction hook, snapshot / restore | `core` (default) |
 | `#[agent::tool]` and friends | re-exported from the internal `agent-macros` | `macros` (default) |

@@ -28,10 +28,6 @@ expression: pretty(&request_body(&req).unwrap())
         {
           "content": [
             {
-              "text": "(see attached image)",
-              "type": "text"
-            },
-            {
               "source": {
                 "data": "CCCC",
                 "media_type": "image/png",

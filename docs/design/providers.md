@@ -75,15 +75,31 @@ full matrix; `agent::model("…")?.level()` reports it at runtime. Levels are wr
 ## Model catalog
 
 - A built-in data file: model ID, aliases, provider, context length, max output, capability flags,
-  prices (input / output / cache read / cache write), and the date each entry was last checked.
-  `agent::model("anthropic/claude-sonnet-4-5")` uses it to validate the name and obtain capabilities
-  and prices; the provider is the explicit prefix, never guessed.
+  and the date each entry was last checked. `agent::model("anthropic/claude-sonnet-4-5")` uses it to
+  validate the name and obtain capabilities; the provider is the explicit prefix, never guessed.
+- **No prices.** Prices change without notice, differ per contract and gateway, and are billing
+  policy. The framework provides the mechanism: `Usage.cost` is filled when the provider's response
+  reports a cost (gateways such as OpenRouter do), or by a pricing middleware that the application or
+  a separate crate supplies (C6 sees every `Usage` event and may set its cost). Everything else leaves
+  `cost` as `None`.
 - Models not in the catalog still work: `openai-chat/my-model` runs on protocol defaults through a
-  generic profile, with a warning and unknown cost.
-- Weekly CI pulls each vendor's model list and opens a diff PR; price changes are checked by a human
-  against the official pricing page.
+  generic profile, with a warning.
+- Weekly CI pulls each vendor's model list and opens a diff PR.
 - The catalog can be overridden or refreshed at runtime without a release.
 - Entries are never deleted; retired models are marked `retired`; aliases stay valid.
+
+## Vendor rules stay with the vendor
+
+A protocol implementation maps requests and responses; it does not re-implement the vendor's value
+rules (token limits, thinking budgets, accepted media types, required fields). Those change with the
+vendor, and a local copy goes stale and rejects requests the vendor would accept. The vendor's
+rejection comes back as `ErrorKind::InvalidRequest` with the vendor's message and request ID. A request
+is refused locally only when it cannot be expressed on the wire at all (content with no block in the
+protocol, such as audio in the Anthropic Messages API). Applications that want earlier checks add a
+middleware that inspects the `Request`.
+
+Protocol implementations also write no text of their own into requests (no placeholder captions,
+no explanatory notes): what the model sees comes from the application.
 
 ## Keeping maintenance affordable
 

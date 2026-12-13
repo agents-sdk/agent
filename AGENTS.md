@@ -104,12 +104,13 @@ Details in [protocol-v1.md](docs/design/protocol-v1.md).
 
 - `Provider` has one required method, `fn stream(&self, req: Request) -> EventStream`; cancelling is
   dropping the stream. Providers only map wire events to `StreamEvent`; accumulation, partial JSON,
-  usage, cost and cancellation are the library's job.
+  usage and cancellation are the library's job. Protocols map; they do not re-implement vendor value
+  rules (limits, budgets, accepted media types) and write no text of their own into requests.
 - Event order: `Start` first, exactly one `Stop` last; deltas per `index` contiguous and closed by
   `BlockDone`; every `ToolCallStart` has a `ToolCallEnd`; `Usage` never decreases and the last is final;
   abort still ends with `Stop { reason: Aborted }` and a prefix of the streamed content.
-- Usage: `input` excludes cache reads/writes; `output` includes reasoning; `cost` is `None` when the
-  price is unknown — never guess.
+- Usage: `input` excludes cache reads/writes; `output` includes reasoning; `cost` is set only when
+  the provider reports it or a pricing middleware sets it — the framework holds no prices.
 - `ToolCall.executor` distinguishes client-run from provider-run tools; `ProviderState` is an opaque
   continuation token only its producer reads.
 - Vendor-specific options only through namespaced `provider_options` JSON; typed option structs live in
@@ -198,7 +199,7 @@ Performance wins only with benchmark data.
 
 1. No pass-through layers. A function that only forwards its arguments is deleted or given real work.
 2. Push complexity down. If the library or the user could do something, the library does it
-   (stream accumulation, quirks, cost, schema generation). Provider authors only map events.
+   (stream accumulation, quirks, schema generation). Provider authors only map events.
 3. Kill configuration with good defaults. Every new option must answer "why is the default not good
    enough?"
 4. Define errors out of existence. Abort returns a message with `StopReason::Aborted`, not `Err`;
