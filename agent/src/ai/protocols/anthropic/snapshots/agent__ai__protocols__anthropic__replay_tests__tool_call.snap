@@ -1,0 +1,79 @@
+---
+source: agent/src/ai/protocols/anthropic/replay_tests.rs
+expression: reply.events
+---
+[
+    Start {
+        meta: Meta {
+            provider: Some(
+                "anthropic",
+            ),
+            model: Some(
+                "claude-sonnet-4-6",
+            ),
+            response_id: Some(
+                "msg_011CfikjYrsag8ZVhbTBoNM8",
+            ),
+            state: None,
+        },
+    },
+    Usage(
+        Usage {
+            input: 703,
+            cache_read: 0,
+            cache_write: 0,
+            output: 22,
+            reasoning: 0,
+            cost: None,
+        },
+    ),
+    ToolCallStart {
+        index: 0,
+        id: ToolCallId("toolu_01GmCL1fghqcG9yf4uWRdvv4"),
+        name: "subtract",
+        executor: Client,
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "{\"x\": 2",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: ", \"y\": 5",
+    },
+    ToolCallDelta {
+        index: 0,
+        json: "}",
+    },
+    ToolCallEnd {
+        index: 0,
+    },
+    Usage(
+        Usage {
+            input: 703,
+            cache_read: 0,
+            cache_write: 0,
+            output: 69,
+            reasoning: 0,
+            cost: None,
+        },
+    ),
+    BlockDone {
+        index: 0,
+        content: ToolCall(
+            ToolCall {
+                id: ToolCallId("toolu_01GmCL1fghqcG9yf4uWRdvv4"),
+                name: "subtract",
+                args: Object {
+                    "x": Number(2),
+                    "y": Number(5),
+                },
+                executor: Client,
+            },
+        ),
+    },
+    Stop {
+        reason: ToolUse,
+        state: None,
+    },
+]

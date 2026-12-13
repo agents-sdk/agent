@@ -58,4 +58,16 @@ fn model_api_auto_traits() {
     stream::<agent::TextStream>();
     stream::<agent::PromptFuture>();
     error::<agent::Error>();
+    handle::<agent::ai::middleware::Next>();
+}
+
+#[cfg(feature = "core")]
+#[test]
+fn run_channel_auto_traits() {
+    fn handle<T: Clone + Send + Sync + 'static>() {}
+    data::<agent::Event>();
+    data::<agent::Summary>();
+    data::<agent::core::Outcome>();
+    stream::<agent::RunStream>();
+    handle::<agent::core::ToolCx>();
 }

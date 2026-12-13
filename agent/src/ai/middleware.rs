@@ -1,0 +1,135 @@
+//! Channel C6 (`communication.md`): middleware around a model.
+//!
+//! A middleware receives the request and a [`Next`]; `next.run(request)` returns the downstream
+//! [`EventStream`], already normalized to spec ordering. The middleware returns an `EventStream` of its
+//! own: the downstream one, a transformed one, or one from [`EventStream::new`] when it needs to wait,
+//! retry or call something else first. Adding middleware never changes the [`Model`](super::Model)
+//! type.
+//!
+//! ```
+//! use agent::ai::middleware;
+//! use agent::provider::{EventStream, Meta, ModelId, Provider, Request, StopReason, StreamEvent};
+//! use agent::Model;
+//!
+//! # struct Echo;
+//! # impl Provider for Echo {
+//! #     fn stream(&self, req: Request) -> EventStream {
+//! #         let text = req.system.clone().unwrap_or_default();
+//! #         EventStream::from_events([
+//! #             Ok(StreamEvent::TextDelta { index: 0, text }),
+//! #             Ok(StreamEvent::Stop { reason: StopReason::EndTurn, state: None }),
+//! #         ])
+//! #     }
+//! # }
+//! # fn main() -> Result<(), agent::Error> {
+//! // Every request gets a house style, whatever the caller sent.
+//! let model = Model::new(Echo, ModelId::parse("echo/v1")?)
+//!     .with(middleware::from_fn(|req: Request, next| next.run(req.with_system("Be concise."))));
+//! # let reply = block_on(model.prompt("hi"))?;
+//! # assert_eq!(reply.text(), "Be concise.");
+//! # Ok(())
+//! # }
+//! # fn block_on<F: std::future::IntoFuture>(f: F) -> F::Output {
+//! #     let mut f = std::pin::pin!(f.into_future());
+//! #     let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+//! #     loop { if let std::task::Poll::Ready(v) = std::future::Future::poll(f.as_mut(), &mut cx) { return v; } }
+//! # }
+//! ```
+
+use std::fmt;
+use std::sync::Arc;
+
+use super::normalize::Normalizer;
+use crate::provider::{EventStream, Provider, Request};
+
+/// Code that runs around every call of a model: rewriting requests, retrying, falling back, caching,
+/// enforcing a budget, observing.
+///
+/// Each [`Model::with`](super::Model::with) wraps the model built so far, so the middleware added last
+/// sees the request first.
+pub trait Middleware: Send + Sync + 'static {
+    /// Handles one call. `next.run(request)` continues down the chain; it may be called zero, one
+    /// or several times (a cache hit calls it zero times, a retry several).
+    fn call(&self, request: Request, next: Next) -> EventStream;
+}
+
+/// The rest of the chain below a middleware.
+#[derive(Clone)]
+pub struct Next {
+    provider: Arc<dyn Provider>,
+}
+
+impl Next {
+    /// Sends the request down the chain and returns its events, normalized to spec ordering.
+    #[must_use]
+    pub fn run(&self, request: Request) -> EventStream {
+        normalized(self.provider.stream(request))
+    }
+}
+
+impl fmt::Debug for Next {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Next")
+    }
+}
+
+/// A middleware from a closure.
+pub fn from_fn<F>(f: F) -> impl Middleware
+where
+    F: Fn(Request, Next) -> EventStream + Send + Sync + 'static,
+{
+    FromFn(f)
+}
+
+struct FromFn<F>(F);
+
+impl<F> Middleware for FromFn<F>
+where
+    F: Fn(Request, Next) -> EventStream + Send + Sync + 'static,
+{
+    fn call(&self, request: Request, next: Next) -> EventStream {
+        (self.0)(request, next)
+    }
+}
+
+/// A provider with one middleware in front of it.
+pub(crate) struct Layered {
+    pub(crate) inner: Arc<dyn Provider>,
+    pub(crate) middleware: Arc<dyn Middleware>,
+}
+
+impl Provider for Layered {
+    fn stream(&self, request: Request) -> EventStream {
+        self.middleware.call(
+            request,
+            Next {
+                provider: Arc::clone(&self.inner),
+            },
+        )
+    }
+}
+
+/// `stream` passed through the normalizer. Normalizing is idempotent, so applying it again at the
+/// model layer changes nothing.
+fn normalized(mut stream: EventStream) -> EventStream {
+    EventStream::new(|tx| async move {
+        let mut normalizer = Normalizer::new();
+        while let Some(item) = stream.next().await {
+            match item {
+                Ok(event) => {
+                    let (next, out) = normalizer.apply(event);
+                    normalizer = next;
+                    for event in out {
+                        if tx.send(event).is_err() {
+                            return;
+                        }
+                    }
+                }
+                Err(err) => {
+                    let _ = tx.fail(err);
+                    return;
+                }
+            }
+        }
+    })
+}

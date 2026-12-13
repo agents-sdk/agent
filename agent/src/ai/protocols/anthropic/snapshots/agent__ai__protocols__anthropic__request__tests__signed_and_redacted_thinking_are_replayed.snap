@@ -1,0 +1,33 @@
+---
+source: agent/src/ai/protocols/anthropic/request.rs
+expression: pretty(&request_body(&req).unwrap())
+---
+{
+  "max_tokens": 1024,
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user"
+    },
+    {
+      "content": [
+        {
+          "data": "EvcBCpIBCBIYAipAAAq97Z7w0",
+          "type": "redacted_thinking"
+        },
+        {
+          "signature": "sig",
+          "thinking": "signed but empty",
+          "type": "thinking"
+        },
+        {
+          "text": "OK",
+          "type": "text"
+        }
+      ],
+      "role": "assistant"
+    }
+  ],
+  "model": "claude-sonnet-4-5",
+  "stream": true
+}

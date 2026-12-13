@@ -1,0 +1,81 @@
+---
+source: agent/src/ai/protocols/anthropic/replay_tests.rs
+expression: reply.events
+---
+[
+    Start {
+        meta: Meta {
+            provider: Some(
+                "anthropic",
+            ),
+            model: Some(
+                "claude-fable-5",
+            ),
+            response_id: Some(
+                "msg_01FallbackStreamAbcdefghij",
+            ),
+            state: None,
+        },
+    },
+    Usage(
+        Usage {
+            input: 408,
+            cache_read: 0,
+            cache_write: 0,
+            output: 1,
+            reasoning: 0,
+            cost: None,
+        },
+    ),
+    BlockDone {
+        index: 0,
+        content: Unknown(
+            Unknown {
+                provider: Some(
+                    "anthropic",
+                ),
+                kind: "fallback",
+                raw: Object {
+                    "from": Object {
+                        "model": String("claude-fable-5"),
+                    },
+                    "to": Object {
+                        "model": String("claude-opus-4-8"),
+                    },
+                    "type": String("fallback"),
+                },
+            },
+        ),
+    },
+    TextDelta {
+        index: 1,
+        text: "The printing press was invented ",
+    },
+    TextDelta {
+        index: 1,
+        text: "by Johannes Gutenberg around 1440.",
+    },
+    Usage(
+        Usage {
+            input: 412,
+            cache_read: 0,
+            cache_write: 0,
+            output: 264,
+            reasoning: 0,
+            cost: None,
+        },
+    ),
+    BlockDone {
+        index: 1,
+        content: Text(
+            Text {
+                text: "The printing press was invented by Johannes Gutenberg around 1440.",
+                annotations: [],
+            },
+        ),
+    },
+    Stop {
+        reason: EndTurn,
+        state: None,
+    },
+]

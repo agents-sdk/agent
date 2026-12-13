@@ -1,0 +1,231 @@
+//! The items of channel C3 and their fold. Pure.
+
+use crate::provider::{
+    Content, Message, Reasoning, Role, ToolCall, ToolCallId, ToolResult, Unknown, Usage,
+};
+
+/// What happens in a run, in order. The only outward interface of a run: UIs, logs, persistence and
+/// observability all consume these.
+///
+/// Per turn: `Text` / `Thinking` / `ToolCall` in model order; then `ToolProgress` and `ToolResult`
+/// of that turn's tool calls (concurrent calls in completion order); then `TurnDone`. Exactly one
+/// `Done`, always last.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum Event {
+    /// A piece of the assistant's text.
+    Text(String),
+    /// A piece of the assistant's reasoning.
+    Thinking(String),
+    /// The model asked for a tool call (before approval).
+    ToolCall(ToolCall),
+    /// A running tool reported progress.
+    #[non_exhaustive]
+    ToolProgress {
+        /// The call reporting.
+        id: ToolCallId,
+        /// What it reported.
+        message: String,
+    },
+    /// A tool call finished; this is what the model will see.
+    ToolResult(ToolResult),
+    /// One model call finished.
+    #[non_exhaustive]
+    TurnDone {
+        /// That turn's usage.
+        usage: Usage,
+    },
+    /// The run finished. Always the last event.
+    Done(Summary),
+    /// Provider data this version does not recognize. No stability promise: the contents follow the
+    /// vendor.
+    Raw(Unknown),
+}
+
+/// The result of a run.
+///
+/// ```
+/// use agent::core::{Outcome, Summary};
+///
+/// let summary = Summary::default();
+/// assert_eq!(summary.outcome, Outcome::Completed);
+/// assert_eq!(summary.text(), "");
+/// ```
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct Summary {
+    /// The last assistant message.
+    pub message: Message,
+    /// Usage summed over every turn.
+    pub usage: Usage,
+    /// Model calls made.
+    pub turns: u32,
+    /// How the run ended.
+    pub outcome: Outcome,
+}
+
+impl Summary {
+    /// The last assistant message's text.
+    #[must_use]
+    pub fn text(&self) -> String {
+        self.message.text()
+    }
+}
+
+/// How a run ended.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Outcome {
+    /// The model finished without asking for more tool calls.
+    #[default]
+    Completed,
+    /// The `max_turns` safety limit was reached.
+    MaxTurns,
+    /// The run was aborted; the summary holds what was produced until then.
+    Aborted,
+    /// The run failed; see the error that ended it.
+    Failed,
+}
+
+impl Default for Summary {
+    fn default() -> Self {
+        Self {
+            message: empty_assistant(),
+            usage: Usage::default(),
+            turns: 0,
+            outcome: Outcome::Completed,
+        }
+    }
+}
+
+fn empty_assistant() -> Message {
+    Message::new(Role::Assistant, Vec::new())
+}
+
+/// The state a C3 receiver keeps: a fold over the events it delivered, so that `abort()` and errors
+/// can report what happened without asking the (cancelled) run.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct RunFold {
+    summary: Summary,
+    /// Whether the current turn has started producing content (the next content after `TurnDone`
+    /// starts a new assistant message).
+    turn_open: bool,
+    done: bool,
+}
+
+impl RunFold {
+    pub(crate) fn apply(mut self, event: &Event) -> Self {
+        match event {
+            Event::Text(text) => self.open_turn().push_text(text),
+            Event::Thinking(text) => self.open_turn().push_thinking(text),
+            Event::ToolCall(call) => self
+                .open_turn()
+                .summary
+                .message
+                .content
+                .push(Content::ToolCall(call.clone())),
+            Event::TurnDone { usage } => {
+                self.summary.usage = std::mem::take(&mut self.summary.usage) + usage.clone();
+                self.summary.turns += 1;
+                self.turn_open = false;
+            }
+            Event::Done(summary) => {
+                self.summary = summary.clone();
+                self.done = true;
+            }
+            Event::ToolProgress { .. } | Event::ToolResult(_) | Event::Raw(_) => {}
+        }
+        self
+    }
+
+    /// The summary so far.
+    pub(crate) fn summary(&self) -> &Summary {
+        &self.summary
+    }
+
+    /// Whether `Done` was delivered.
+    pub(crate) fn is_done(&self) -> bool {
+        self.done
+    }
+
+    /// The summary to report when the run stops early: what was produced, marked `outcome`.
+    pub(crate) fn interrupted(&self, outcome: Outcome) -> Summary {
+        if self.done {
+            return self.summary.clone();
+        }
+        Summary {
+            outcome,
+            ..self.summary.clone()
+        }
+    }
+
+    fn open_turn(&mut self) -> &mut Self {
+        if !self.turn_open {
+            self.summary.message = empty_assistant();
+            self.turn_open = true;
+        }
+        self
+    }
+
+    fn push_text(&mut self, text: &str) {
+        match self.summary.message.content.last_mut() {
+            Some(Content::Text(t)) => t.text.push_str(text),
+            _ => self.summary.message.content.push(Content::text(text)),
+        }
+    }
+
+    fn push_thinking(&mut self, text: &str) {
+        match self.summary.message.content.last_mut() {
+            Some(Content::Reasoning(r)) => r.text.push_str(text),
+            _ => self
+                .summary
+                .message
+                .content
+                .push(Content::Reasoning(Reasoning::new(text))),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn fold(events: &[Event]) -> RunFold {
+        events.iter().fold(RunFold::default(), RunFold::apply)
+    }
+
+    #[test]
+    fn keeps_the_last_turns_message_and_sums_usage() {
+        let f = fold(&[
+            Event::Text("Let me ".into()),
+            Event::Text("check.".into()),
+            Event::ToolCall(ToolCall::new("c1", "weather", json!({}))),
+            Event::ToolResult(ToolResult::text("c1", "sunny")),
+            Event::TurnDone {
+                usage: Usage::new(10, 5),
+            },
+            Event::Thinking("ok".into()),
+            Event::Text("Sunny.".into()),
+            Event::TurnDone {
+                usage: Usage::new(20, 3),
+            },
+        ]);
+        let s = f.summary();
+        assert_eq!(s.text(), "Sunny.");
+        assert_eq!((s.usage.input, s.usage.output, s.turns), (30, 8, 2));
+        assert!(!f.is_done());
+        assert_eq!(f.interrupted(Outcome::Aborted).outcome, Outcome::Aborted);
+    }
+
+    #[test]
+    fn done_is_authoritative() {
+        let final_summary = Summary {
+            turns: 7,
+            ..Summary::default()
+        };
+        let f = fold(&[Event::Text("x".into()), Event::Done(final_summary.clone())]);
+        assert_eq!(f.summary(), &final_summary);
+        assert_eq!(f.interrupted(Outcome::Aborted), final_summary);
+    }
+}

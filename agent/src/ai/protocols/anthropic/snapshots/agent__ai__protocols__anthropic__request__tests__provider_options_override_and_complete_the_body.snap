@@ -1,0 +1,26 @@
+---
+source: agent/src/ai/protocols/anthropic/request.rs
+expression: pretty(&request_body(&req).unwrap())
+---
+{
+  "max_tokens": 64,
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user"
+    }
+  ],
+  "metadata": {
+    "user_id": "u1"
+  },
+  "model": "claude-sonnet-4-5",
+  "stream": true,
+  "system": [
+    {
+      "text": "be brief",
+      "type": "text"
+    }
+  ],
+  "temperature": 0.5,
+  "top_k": 40
+}

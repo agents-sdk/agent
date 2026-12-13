@@ -1,0 +1,74 @@
+---
+source: agent/src/ai/protocols/anthropic/request.rs
+expression: pretty(&request_body(&req).unwrap())
+---
+{
+  "max_tokens": 1024,
+  "messages": [
+    {
+      "content": "Weather in Shanghai?",
+      "role": "user"
+    },
+    {
+      "content": [
+        {
+          "signature": "sig_1",
+          "thinking": "should call the tool",
+          "type": "thinking"
+        },
+        {
+          "text": "Let me check.",
+          "type": "text"
+        },
+        {
+          "id": "toolu_1",
+          "input": {
+            "city": "Shanghai"
+          },
+          "name": "weather",
+          "type": "tool_use"
+        }
+      ],
+      "role": "assistant"
+    },
+    {
+      "content": [
+        {
+          "content": "Sunny, 22°C",
+          "tool_use_id": "toolu_1",
+          "type": "tool_result"
+        }
+      ],
+      "role": "user"
+    }
+  ],
+  "model": "claude-sonnet-4-5",
+  "stop_sequences": [
+    "END"
+  ],
+  "stream": true,
+  "system": [
+    {
+      "text": "You are a weather assistant",
+      "type": "text"
+    }
+  ],
+  "temperature": 0.5,
+  "tools": [
+    {
+      "description": "Look up the weather for a city",
+      "input_schema": {
+        "properties": {
+          "city": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "city"
+        ],
+        "type": "object"
+      },
+      "name": "weather"
+    }
+  ]
+}
