@@ -13,6 +13,8 @@ the provider spec, or a stability surface requires an RFC (see [process](enginee
 | [stability.md](stability.md) | stability surfaces, the API and protocol pre-mortem, one-way decisions, the 2.0 plan |
 | [engineering.md](engineering.md) | correctness system, API freeze process, crate standards, governance, release |
 
+The order in which this is built is in [`../plan.md`](../plan.md).
+
 ## Vision
 
 Writing an agent in Rust: `cargo add agent` is the default nobody has to think about. Other Rust agent

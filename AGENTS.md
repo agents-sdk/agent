@@ -53,6 +53,11 @@ Current phase: **prototype** (see the [roadmap](docs/design/README.md#roadmap-an
 full public API on one protocol first; do not add protocols, integrations or polish ahead of gate G1
 (API review).
 
+**Work follows [`docs/plan.md`](docs/plan.md), step by step.** Each step delivers a design section, the
+skeleton code with final signatures, and contract tests; tick its status in the same PR. Focus on the
+framework level (modules, flows, protocols, wire formats, communication channels, extension points,
+standards); details listed under "Deferred details" wait for their milestone.
+
 ## Core design principles
 
 1. **Stability and ease of use over elegance.** See above; when in doubt, choose the boring design.
