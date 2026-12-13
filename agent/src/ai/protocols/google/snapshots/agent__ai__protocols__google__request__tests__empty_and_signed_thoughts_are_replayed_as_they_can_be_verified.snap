@@ -1,0 +1,29 @@
+---
+source: agent/src/ai/protocols/google/request.rs
+expression: pretty(&body(&req))
+---
+{
+  "contents": [
+    {
+      "parts": [
+        {
+          "text": "hi"
+        }
+      ],
+      "role": "user"
+    },
+    {
+      "parts": [
+        {
+          "text": "",
+          "thought": true,
+          "thoughtSignature": "sig_of_an_empty_thought"
+        },
+        {
+          "text": "OK"
+        }
+      ],
+      "role": "model"
+    }
+  ]
+}

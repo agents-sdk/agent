@@ -1,0 +1,42 @@
+---
+source: agent/src/ai/protocols/google/request.rs
+expression: pretty(&body(&req))
+---
+{
+  "contents": [
+    {
+      "parts": [
+        {
+          "text": "hi"
+        }
+      ],
+      "role": "user"
+    },
+    {
+      "parts": [
+        {
+          "functionCall": {
+            "args": {
+              "city": "Shanghai"
+            },
+            "name": "weather"
+          }
+        }
+      ],
+      "role": "model"
+    },
+    {
+      "parts": [
+        {
+          "functionResponse": {
+            "name": "weather",
+            "response": {
+              "result": "pong"
+            }
+          }
+        }
+      ],
+      "role": "user"
+    }
+  ]
+}

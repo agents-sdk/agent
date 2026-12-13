@@ -1,0 +1,28 @@
+---
+source: agent/src/ai/protocols/google/replay_tests.rs
+expression: shape(&replay(CODE_EXECUTION.as_bytes()).0)
+---
+[
+    "Start(Some(\"gemini-2.5-flash\"), Some(\"mHizavm5F9-JmtkP5rKD2A8\"))",
+    "Usage(in 23, cache 0, out 68, reasoning 68)",
+    "Reasoning(0) \"**Calculating Fibonacci Numbers**\\n\\nOkay, I'm working on generating the 20th Fibonacci number. My approach is to create a Python function to compute any Fibonacci number efficiently. I've considered that the sequence begins with F(0) = 0 and F(1) = 1. The script will iterate to calculate the number.\\n\\n\\n\"",
+    "Usage(in 23, cache 0, out 315, reasoning 315)",
+    "Reasoning(0) \"**Defining Fibonacci Logic**\\n\\nI'm now focusing on defining the Fibonacci logic precisely. I've decided to adhere to the standard definition, where F(1) and F(2) are both 1. I am planning to implement an iterative approach to efficiently calculate the nth Fibonacci number, clarifying that it refers to the 20th term. My function's goal is to accurately calculate the 20th Fibonacci number.\\n\\n\\n\"",
+    "Usage(in 23, cache 0, out 357, reasoning 315)",
+    "Done(0, Reasoning, 694 chars, signature None)",
+    "Text(1) \"To compute the 20th Fibonacci number, I will use a Python script. The Fibonacci sequence is defined such that F(0) = 0, F(1) = 1, and F(n\"",
+    "Usage(in 23, cache 0, out 408, reasoning 315)",
+    "Text(1) \") = F(n-1) + F(n-2) for n > 1. If we consider the sequence starting with F(1)=1, F(2)=1, then the 20th Fibonacci number will be F\"",
+    "Usage(in 23, cache 0, out 416, reasoning 315)",
+    "Text(1) \"(20) in this context.\\n\\n\"",
+    "Usage(in 23, cache 0, out 578, reasoning 315)",
+    "Done(1, Text, 289 chars)",
+    "Done(2, Unknown(Unknown { provider: Some(\"google\"), kind: \"executableCode\", raw: Object {\"executableCode\": Object {\"code\": String(\"def fibonacci(n):\\n    if n <= 0:\\n        return 0\\n    elif n == 1:\\n        return 1\\n    else:\\n        a, b = 0, 1\\n        for _ in range(2, n + 1):\\n            a, b = b, a + b\\n        return b\\n\\n# Calculate the 20th Fibonacci number\\n# Assuming F(0)=0, F(1)=1, F(2)=1, ...\\n# So, for the 20th number, we need to call fibonacci(20)\\nfib_20 = fibonacci(20)\\nprint(f'The 20th Fibonacci number is: {fib_20}')\\n\"), \"language\": String(\"PYTHON\")}} }))",
+    "Done(3, Unknown(Unknown { provider: Some(\"google\"), kind: \"codeExecutionResult\", raw: Object {\"codeExecutionResult\": Object {\"outcome\": String(\"OUTCOME_OK\"), \"output\": String(\"The 20th Fibonacci number is: 6765\\n\")}} }))",
+    "Usage(in 643, cache 0, out 582, reasoning 315)",
+    "Text(4) \"The 20\"",
+    "Usage(in 643, cache 0, out 592, reasoning 315)",
+    "Text(4) \"th Fibonacci number is 6765.\"",
+    "Done(4, Text, 34 chars)",
+    "Stop(EndTurn, state )",
+]

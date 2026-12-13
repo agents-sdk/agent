@@ -15,7 +15,7 @@ mod profiles;
 mod prompt;
 pub(crate) mod protocols;
 mod response;
-#[cfg(any(feature = "openai", feature = "anthropic"))]
+#[cfg(any(feature = "openai", feature = "anthropic", feature = "google"))]
 mod sse;
 
 pub use model::Model;

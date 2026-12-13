@@ -1,0 +1,12 @@
+---
+source: agent/src/ai/protocols/google/request.rs
+expression: pretty(&body(&req))
+---
+{
+  "contents": [
+    {
+      "parts": [],
+      "role": "user"
+    }
+  ]
+}

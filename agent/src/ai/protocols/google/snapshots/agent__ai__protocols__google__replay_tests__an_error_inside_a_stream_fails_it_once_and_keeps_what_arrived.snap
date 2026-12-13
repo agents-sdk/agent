@@ -1,0 +1,11 @@
+---
+source: agent/src/ai/protocols/google/replay_tests.rs
+expression: shape(&events)
+---
+[
+    "Start(Some(\"gemini-2.5-flash\"), Some(\"m3izarKfMouUmtkP9ezVmAU\"))",
+    "Usage(in 23, cache 0, out 165, reasoning 136)",
+    "Text(0) \"Rust originated as a personal project by Graydon Hoare at Mozilla Research in 2006. Hoare's motivation stemmed from frustrations\"",
+    "Usage(in 23, cache 0, out 213, reasoning 136)",
+    "Text(0) \" with C++'s memory safety issues and the challenges of writing concurrent software. He envisioned a language that offered performance comparable to C++, but with built-in safeguards against common programming errors like null pointer dereferences and data races. Early development\"",
+]
