@@ -119,8 +119,12 @@ impl Tool for Broken {
         ToolSpec::new("broken", "Always fails", JsonSchema::new(json!({})))
     }
 
-    async fn call(&self, _args: Value, _cx: ToolCx) -> agent::Result<Output> {
-        Err(Error::new(ErrorKind::Provider, "disk on fire"))
+    fn call(
+        &self,
+        _args: Value,
+        _cx: ToolCx,
+    ) -> impl Future<Output = agent::Result<Output>> + Send {
+        std::future::ready(Err(Error::new(ErrorKind::Provider, "disk on fire")))
     }
 }
 
