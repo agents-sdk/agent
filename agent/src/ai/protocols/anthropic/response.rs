@@ -8,7 +8,6 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::PROVIDER;
 use super::error::stream_error;
-use crate::ai::protocols::decoder::{Mapper, incomplete};
 use crate::ai::sse::SseEvent;
 use crate::provider::{
     Annotation, Content, Error, ErrorKind, Executor, Json, Meta, Reasoning, StopReason,
@@ -319,8 +318,9 @@ impl ResponseMapper {
     }
 }
 
-impl Mapper for ResponseMapper {
-    fn map(mut self, event: &SseEvent) -> (Self, Result<Vec<StreamEvent>, Error>) {
+impl ResponseMapper {
+    /// Maps one SSE event. An error event becomes `Err`; nothing after it is translated.
+    pub(super) fn map(mut self, event: &SseEvent) -> (Self, Result<Vec<StreamEvent>, Error>) {
         if self.done {
             return (self, Ok(Vec::new()));
         }
@@ -367,7 +367,8 @@ impl Mapper for ResponseMapper {
         (self, result.map(|()| out))
     }
 
-    fn finish(mut self) -> Result<Vec<StreamEvent>, Error> {
+    /// The body ended: the trailing events, or the error that explains why the response is incomplete.
+    pub(super) fn finish(mut self) -> Result<Vec<StreamEvent>, Error> {
         if self.done {
             return Ok(Vec::new());
         }
@@ -377,8 +378,17 @@ impl Mapper for ResponseMapper {
             self.done = true;
             return Ok(vec![self.stop_event()]);
         }
-        Err(incomplete(Some(PROVIDER)))
+        Err(incomplete())
     }
+}
+
+/// The error for a body that ended before the response was complete.
+pub(super) fn incomplete() -> Error {
+    Error::new(
+        ErrorKind::Network,
+        "the stream ended before the response finished",
+    )
+    .with_provider(PROVIDER)
 }
 
 fn non_empty(text: String) -> Option<String> {

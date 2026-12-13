@@ -5,7 +5,7 @@
 use proptest::prelude::*;
 use serde_json::json;
 
-use super::{PROVIDER, decoder, request_body};
+use super::{MessagesDecoder, PROVIDER, request_body};
 use crate::ai::accumulate::Accumulator;
 use crate::ai::normalize::check_order;
 use crate::provider::{
@@ -60,14 +60,14 @@ const EVERY: &[&str] = &[
 
 /// Feeds `chunks` to a fresh decoder and returns everything it produced.
 fn decode(chunks: &[&[u8]]) -> Vec<Result<StreamEvent, Error>> {
-    let (current, mut out) =
-        chunks
-            .iter()
-            .fold((decoder(), Vec::new()), |(current, mut out), chunk| {
-                let (current, events) = current.feed(chunk);
-                out.extend(events);
-                (current, out)
-            });
+    let (current, mut out) = chunks.iter().fold(
+        (MessagesDecoder::new(), Vec::new()),
+        |(current, mut out), chunk| {
+            let (current, events) = current.feed(chunk);
+            out.extend(events);
+            (current, out)
+        },
+    );
     out.extend(current.finish());
     out
 }

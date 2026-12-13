@@ -12,7 +12,6 @@
 use serde_json::{Map, json};
 
 use super::PROVIDER;
-use crate::ai::protocols::json::f32_to_json;
 use crate::provider::{
     Content, Error, ErrorKind, Executor, Json, Media, MediaSource, Message, Reasoning, Request,
     Role, ToolCall, ToolResult, Unknown,
@@ -77,6 +76,11 @@ pub(crate) fn request_body(req: &Request) -> Result<Json, Error> {
     }
     check(&body, &invalid)?;
     Ok(Json::Object(body))
+}
+
+/// `f64::from(0.7f32)` is `0.699999988…`; going through the shortest decimal form sends `0.7`.
+fn f32_to_json(x: f32) -> Json {
+    x.to_string().parse::<f64>().map_or(Json::Null, Json::from)
 }
 
 /// The conversation as the API takes it: one system prompt, and turns that alternate.
@@ -423,6 +427,11 @@ mod tests {
 
     fn pretty(json: &Json) -> String {
         serde_json::to_string_pretty(json).unwrap()
+    }
+
+    #[test]
+    fn temperature_is_sent_as_written() {
+        assert_eq!(f32_to_json(0.7).to_string(), "0.7");
     }
 
     fn request() -> Request {
