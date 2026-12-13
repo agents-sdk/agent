@@ -1,0 +1,23 @@
+---
+source: agent/src/ai/protocols/openai_chat/request.rs
+expression: "pretty(&request_body(&req, &quirks).unwrap())"
+---
+{
+  "max_tokens": 256,
+  "messages": [
+    {
+      "content": "be brief",
+      "role": "system"
+    },
+    {
+      "content": "hi",
+      "role": "user"
+    }
+  ],
+  "model": "deepseek-chat",
+  "response_format": {
+    "type": "json_object"
+  },
+  "stream": true,
+  "top_p": 0.9
+}

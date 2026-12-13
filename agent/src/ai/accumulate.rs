@@ -115,6 +115,15 @@ impl Accumulator {
         Message::new(Role::Assistant, content).with_meta(self.meta.clone())
     }
 
+    /// The current value of one block, including an empty one. `None` if the index was never seen.
+    pub(crate) fn block(&self, index: u32) -> Option<Content> {
+        self.blocks.get(&index).map(|block| match block {
+            Block::Text(text) => Content::Text(Text::new(text.clone())),
+            Block::Reasoning(text) => Content::Reasoning(Reasoning::new(text.clone())),
+            other => block_content(other).unwrap_or_else(|| Content::text(String::new())),
+        })
+    }
+
     /// The latest usage reported.
     pub(crate) fn usage(&self) -> &Usage {
         &self.usage

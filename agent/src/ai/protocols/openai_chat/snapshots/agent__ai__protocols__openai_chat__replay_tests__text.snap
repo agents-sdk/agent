@@ -1,0 +1,51 @@
+---
+source: agent/src/ai/protocols/openai_chat/replay_tests.rs
+expression: events
+---
+[
+    Start {
+        meta: Meta {
+            provider: Some(
+                "openai",
+            ),
+            model: Some(
+                "gpt-5-2025-08-07",
+            ),
+            response_id: Some(
+                "chatcmpl-1",
+            ),
+            state: None,
+        },
+    },
+    TextDelta {
+        index: 0,
+        text: "Hello",
+    },
+    TextDelta {
+        index: 0,
+        text: ", 世界!",
+    },
+    Usage(
+        Usage {
+            input: 12,
+            cache_read: 0,
+            cache_write: 0,
+            output: 5,
+            reasoning: 0,
+            cost: None,
+        },
+    ),
+    BlockDone {
+        index: 0,
+        content: Text(
+            Text {
+                text: "Hello, 世界!",
+                annotations: [],
+            },
+        ),
+    },
+    Stop {
+        reason: EndTurn,
+        state: None,
+    },
+]

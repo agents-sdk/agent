@@ -1,0 +1,3 @@
+data: {"id":"chatcmpl-4","object":"chat.completion.chunk","model":"gpt-5","choices":[{"index":0,"delta":{"content":"This answer never"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-4","object":"chat.completion.chunk","model":"gpt-5","choices":[{"index":0,"delta":{"content":" fini
