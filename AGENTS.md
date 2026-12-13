@@ -30,6 +30,87 @@ Do not add these to this repository. If they are ever needed, they become separa
 The core provides the extension points these need: tools, context hooks, `snapshot()` / `restore`, and
 the event stream.
 
+Also out of scope: prompt template engines (prompts are Rust strings and types), and chasing a provider
+*count* (the goal is the number of providers at L3).
+
+## Design documents
+
+[`docs/design/`](docs/design/README.md) is the source of truth for what the code should do. When code
+and design disagree, one of them is a bug: fix the code, or change the design first (via an RFC when it
+touches the public API, the provider spec or a stability surface). Read the relevant document before
+working in an area:
+
+| Working on | Read |
+| --- | --- |
+| module boundaries, features, the agent loop | [architecture.md](docs/design/architecture.md) |
+| `agent::provider`, protocol implementations, serialization | [protocol-v1.md](docs/design/protocol-v1.md) |
+| anything users call: `model`, `Agent`, `#[tool]`, hooks, middleware, `Event` | [api.md](docs/design/api.md) |
+| protocols, profiles, quirks, catalog | [providers.md](docs/design/providers.md) |
+| any change that might break someone | [stability.md](docs/design/stability.md) |
+| tests, CI, release, governance | [engineering.md](docs/design/engineering.md) |
+
+Current phase: **prototype** (see the [roadmap](docs/design/README.md#roadmap-and-gates)). Build the
+full public API on one protocol first; do not add protocols, integrations or polish ahead of gate G1
+(API review).
+
+## Core design principles
+
+1. **Stability and ease of use over elegance.** See above; when in doubt, choose the boring design.
+2. **Foundation layer only.** `provider` → `ai` → `core`, plus tools, testing and light integrations.
+3. **Spec and implementation are separate.** `agent::provider` stays as small as possible.
+4. **Failure still has a result.** Abort, errors and timeouts return partial content, a stop reason and
+   the usage known so far.
+5. **Not tied to a runtime.** The core does not hard-depend on tokio; the HTTP client is replaceable;
+   `provider` and `ai` compile on `wasm32`.
+6. **Events are the only outward interface.** UI, logging, persistence and observability subscribe to
+   the same event stream.
+
+## API rules
+
+Details and examples in [api.md](docs/design/api.md).
+
+- **Models are created explicitly and validated immediately**: `agent::model("provider/model")?` (key
+  from the environment) or `Anthropic::new(key).model(..)`. `Agent::new` takes a `Model`, never a string.
+- **Two call shapes, each explicit**: `.await` returns the result, `.stream()` returns events,
+  `.text_stream()` returns text. No value is both awaitable and iterable.
+- `prompt` accepts `impl Into<Message>` for `&str`, `String` and `Message` only. Multimodal input is an
+  explicit `Message::user(..).image(..)`, never tuples.
+- Typed output is `.parse::<T>()`; docs and examples always write the turbofish.
+- **Tools**: `#[tool]` leaves the function untouched and generates a companion type (`weather` →
+  `WeatherTool`, registered with `.tool(WeatherTool)`). `#[tools] impl` makes every method a tool.
+  A tool without a description is a compile error; descriptions come from doc comments, then
+  `#[tool(description = ..)]`, then `.describe(..)` at registration. `Option<T>` parameters are not
+  `required`. `cx: ToolCx` is an optional, owned parameter.
+- The loop runs until the model stops calling tools; `.max_turns(n)` is only a safety net.
+- No `build()`, `Arc::new` or `Box` for users: `Agent` and `Model` are cheap `Clone` handles.
+  Conversation state lives in the `Agent`.
+- `Model` is type-erased: middleware is plain methods (`.retry`, `.fallback`, `.cache`, `.budget`) or
+  `.with(middleware::from_fn(..))` / the one-method `Middleware` trait. Middleware never changes a type.
+- Hooks: closures for common cases (`.approve`, `.compact`), the `Hooks` trait for everything. The
+  timing, order and concurrency of each hook is part of the contract; a new timing means a new hook.
+- Sub-agents are `agent.as_tool(name, description)`; their events nest in `Event::ToolResult`.
+- Platform users get `Agent<M: AppMessage>`, the stateless `agent::run(..)` and `snapshot()` / `restore`.
+- Errors: match on `e.kind()`; `e.partial()` returns what was generated before the failure.
+
+## Protocol rules
+
+Details in [protocol-v1.md](docs/design/protocol-v1.md).
+
+- `Provider` has one required method, `fn stream(&self, req: Request) -> EventStream`; cancelling is
+  dropping the stream. Providers only map wire events to `StreamEvent`; accumulation, partial JSON,
+  usage, cost and cancellation are the library's job.
+- Event order: `Start` first, exactly one `Stop` last; deltas per `index` contiguous and closed by
+  `BlockDone`; every `ToolCallStart` has a `ToolCallEnd`; `Usage` never decreases and the last is final;
+  abort still ends with `Stop { reason: Aborted }` and a prefix of the streamed content.
+- Usage: `input` excludes cache reads/writes; `output` includes reasoning; `cost` is `None` when the
+  price is unknown — never guess.
+- `ToolCall.executor` distinguishes client-run from provider-run tools; `ProviderState` is an opaque
+  continuation token only its producer reads.
+- Vendor-specific options only through namespaced `provider_options` JSON; typed option structs live in
+  the protocol modules.
+- New vendor behavior becomes a **quirk** in a profile, never a vendor-specific special case in code.
+  "Supported" means passing the conformance suite at a stated level ("spec v1 · L3").
+
 ## Layout
 
 ```
@@ -176,6 +257,28 @@ pub(crate) fn step<M: AppMessage>(state: RunState<M>, input: Input<M>) -> (RunSt
 - Comments explain *why*, not *what*. Module docs say what the module hides from users. Every `TODO`
   references an issue.
 
+## Crate standards
+
+Checked in CI; details in [engineering.md](docs/design/engineering.md#crate-standards).
+
+- **MSRV**: declared in `rust-version` (currently 1.85), at least 6 months behind stable; raised only in
+  a minor release and noted in the changelog.
+- **Dependency budget**: default features have a published cap on direct dependencies; `cargo-deny`
+  checks licenses, advisories and duplicates. `agent::provider` depends only on `serde`,
+  `futures-core`, `thiserror`.
+- **Build-time budget**: a regression over 10% in cold or incremental build time of default features
+  blocks the merge. The macro crate enables only the `syn` features it needs.
+- **Secrets**: API keys live in a dedicated type, redacted in `Debug` and logs; recordings strip auth
+  headers automatically.
+- **Platforms**: Linux, macOS, Windows; `provider` and `ai` compile on `wasm32`.
+- **Fuzzing and benchmarks**: stream parsing and partial JSON have fuzz targets; stream parsing and
+  agent-loop overhead have published benchmarks.
+- **Docs**: docs.rs builds with all features and marks the feature each item needs.
+- **Neutrality**: no default vendor; examples rotate vendors.
+- **Defaults** (max turns, tool concurrency, timeouts, schema rules, …) live in one table in
+  [api.md](docs/design/api.md#stability-contract-auto-traits-and-defaults). Do not introduce a default
+  anywhere else.
+
 ## Testing
 
 | Layer | What | How |
@@ -196,6 +299,7 @@ same day. Any provider bug report first becomes a conformance case or a cassette
 ## Commits and PRs
 
 - Conventional Commits (release-plz generates the changelog from them). One PR does one thing.
+- Sign off every commit (`git commit -s`, DCO). No CLA.
 - Changes to the public API or the provider spec need an RFC in `rfcs/` (at least two weeks of public
   discussion once the project is public).
 

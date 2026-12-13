@@ -24,7 +24,7 @@ let agent = Agent::new(model).system("You are a weather assistant").tool(Weather
 let reply = agent.prompt("What's the weather in Shanghai?").await?;
 ```
 
-See [AGENTS.md](AGENTS.md) for design rules and contribution guidelines.
+See [docs/design](docs/design/README.md) for the design and [AGENTS.md](AGENTS.md) for contribution rules.
 
 ## License
 

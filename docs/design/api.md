@@ -1,0 +1,386 @@
+# User API
+
+The bar is **stability and ease of use**, not short code: few concepts to learn; errors appear as
+early as possible and point at the user's code; only patterns Rust users already know (builders, `?`,
+`.await`, traits), no macro magic or type-inference tricks. This is a design draft, not existing code.
+
+## The same task in four frameworks
+
+Task: define a weather tool → build an agent → stream the answer.
+
+| Framework | Concepts the user must know | Code written only to satisfy the framework |
+| --- | --- | --- |
+| Rig | Client, `Tool` trait, three associated types, `ToolDefinition`, hand-written JSON Schema, `AgentBuilder`, `build`, `stream_prompt`, `multi_turn`, `MultiTurnStreamItem`, `StreamedAssistantContent` | error type, schema, two-level enum unwrapping, the turn-count trap (default 0) |
+| ADK-Rust | `FunctionTool`, `Value` deserialization, a separate schema type, `LlmAgentBuilder`, `Arc`, `build`, `Runner`, `Session` | `Arc::new` everywhere, manual `Value` parsing, run scaffolding |
+| aisdk | `#[tool]`, request builder, `build`, `stop_when`, `step_count_is` | calling the macro's constructor `()`, explicit stop condition |
+| **agent** | `#[tool]`, `model`, `Agent`, `prompt`, `text_stream` | none (the `?` on model creation is a deliberate early check) |
+
+```rust
+use agent::prelude::*;
+
+/// Look up the weather for a city
+#[tool]
+async fn weather(city: String) -> Result<String> { /* ... */ }
+
+let model = agent::model("anthropic/claude-sonnet-4-5")?;   // missing key or bad name fails here
+let agent = Agent::new(model).system("You are a weather assistant").tool(WeatherTool);
+
+let mut text = agent.prompt("Weather in Shanghai?").text_stream();
+while let Some(t) = text.next().await { print!("{}", t?) }
+```
+
+## Eight design decisions
+
+| Decision | What it replaces |
+| --- | --- |
+| **A function is a tool.** `#[tool]` keeps the function unchanged and adds a zero-sized type `WeatherTool` (function name in UpperCamelCase + `Tool`), registered with `.tool(WeatherTool)`. Doc comments are the description; parameters are the schema. The original function stays callable and testable. | Rig's trait + three associated types + hand-written schema; aisdk's `get_weather()`; ADK's `Value` + separate schema |
+| **An `impl` block is a toolbox.** `#[tools] impl Fs { … }`: every method is a tool sharing `&self` state; registered with `.tools(fs)`. | stateful tools fall back to hand-written traits everywhere else |
+| **Models are created explicitly and validated immediately.** `agent::model("provider/model")?`; the prefix chooses the provider; the key comes from the environment; failures happen on this line. Without environment variables: `Anthropic::new(key).model(..)`. | Rig's client object + provider constants; ADK's `Arc::new(model)` |
+| **Two call shapes, each explicit.** `.await` for the result; `.stream()` for events; `.text_stream()` for text only. One value has one use. | Rig's prompt / stream_prompt / chat / stream_chat |
+| **The loop runs to completion by default.** It stops when the model makes no more tool calls; `.max_turns(n)` is only a safety net. | Rig defaults to 0 turns; aisdk requires `stop_when` |
+| **No `build`, `Arc::new`, `Box`.** `Agent` is a cheap `Clone` handle; chained configuration is ready to use. | `.build()` / `.build()?` / `Arc::new` everywhere |
+| **Conversation state lives in the `Agent`.** Consecutive prompts continue the context. | Rig passes `&mut Vec<Message>` with lifetimes; ADK needs a `SessionService` |
+| **Typed output names its type.** `.parse::<Recipe>().await?`; docs and examples always use turbofish, never binding inference. | separate extractor / output-schema APIs |
+
+## Models and input
+
+```rust
+let model = agent::model("openai/gpt-5")?;                    // reads env, validates now
+let model = Anthropic::new(key).model("claude-sonnet-4-5");    // fully explicit
+
+// a single call uses the same shape
+let reply = model.prompt("Explain ownership in one sentence").await?;
+println!("{}", reply.text());
+
+// multimodal: build the message explicitly
+let msg = Message::user("What's in this image?").image(Image::file("a.png")?);
+let reply = model.prompt(msg).await?;
+
+// typed output
+#[derive(Deserialize, JsonSchema)]
+struct Recipe { name: String, steps: Vec<String> }
+let recipe = model.prompt("How do I make tomato and egg stir-fry?").parse::<Recipe>().await?;
+```
+
+`prompt` accepts `impl Into<Message>`: `&str`, `String` and `Message`, and no other implicit conversions.
+
+## Tools
+
+```rust
+/// Look up the weather for a city
+#[tool]
+async fn weather(
+    /// City name, e.g. "Shanghai"
+    city: String,
+    unit: Option<Unit>,
+) -> Result<String> { /* ... */ }
+
+/// A stateful toolbox: every method is a tool
+struct Fs { root: PathBuf }
+
+#[tools]
+impl Fs {
+    /// Read a file
+    async fn read(&self, path: String) -> Result<String> { /* ... */ }
+
+    /// Write a file
+    async fn write(&self, path: String, content: String, cx: ToolCx) -> Result<()> {
+        cx.progress("writing…");          // optional parameter: cancellation, progress, call ID
+        /* ... */
+    }
+}
+
+let agent = Agent::new(model)
+    .tool(WeatherTool)
+    .tools(Fs { root: ".".into() });
+
+weather("Shanghai".into(), None).await?;   // the original function is untouched: call and test it directly
+```
+
+### Where descriptions come from
+
+A tool description is a prompt for the model and must reach the tool declaration sent to it. Three
+sources, lowest to highest priority:
+
+| Source | Syntax | When |
+| --- | --- | --- |
+| doc comments (default) | `///` on the function is the tool description; `///` on a parameter is that parameter's description | description and code maintained together; rustdoc and the model see the same text |
+| macro argument | `#[tool(name = "get_weather", description = "…")]` | the model needs different wording from the rustdoc |
+| override at registration | `.tool(WeatherTool.describe("Look up weather, always in Celsius"))` | the same tool needs different wording in different agents; tune prompts without touching tool code |
+
+No description at all is a compile error (`#[tool]` requires a doc comment or `description`), so a tool
+without a description never reaches a model. `Tool::new(name, description, closure)` and
+`agent.as_tool(name, description)` take the description as a required argument.
+
+`///` is a `#[doc = "…"]` attribute, so the proc macro reads it at compile time and writes the text into
+generated code as a string constant — the same mechanism clap uses for `--help` and schemars for JSON
+Schema descriptions.
+
+### Macro expansion
+
+The original function is unchanged; the macro only adds code next to it:
+
+```rust
+async fn weather(city: String, unit: Option<Unit>) -> Result<String> { /* unchanged */ }
+
+/// Look up the weather for a city
+#[derive(Clone, Copy, Debug, Default)]
+pub struct WeatherTool;                                   // the only public item the macro generates
+
+const _: () = {                                           // everything else is private; users cannot depend on it
+    use ::agent::__private as p;                          // generated code only refers to this hidden path
+
+    #[derive(p::Deserialize, p::JsonSchema)]
+    struct Args { /// City name, e.g. "Shanghai"
+        city: String, unit: Option<Unit> }
+
+    impl ::agent::Tool for WeatherTool {
+        fn spec(&self) -> ::agent::ToolSpec {
+            ::agent::ToolSpec::new("weather", "Look up the weather for a city", p::schema::<Args>())
+        }
+        fn call(&self, args: ::agent::Json, cx: ::agent::ToolCx)
+            -> impl Future<Output = ::agent::Result<::agent::Output>> + Send
+        {
+            async move {
+                let a: Args = p::parse_args(args)?;          // on failure the error goes back to the model as a tool result
+                weather(a.city, a.unit).await.into_output()
+            }
+        }
+    }
+};
+```
+
+`Tool::call` returns a `Send` future, fixed from 1.0 so the bound never has to be added later.
+`ToolCx` is an owned, cloneable value; the future borrows nothing. `agent` pins `agent-macros` with `=`;
+`__private` is `#[doc(hidden)]` with no stability promise, so the two only ever upgrade together.
+The generated type is an ordinary named type: rust-analyzer completes and navigates it, and errors point
+at the user's function.
+
+At request time `agent::ai` converts `ToolSpec` into each vendor's tool declaration. For Anthropic
+Messages:
+
+```json
+{
+  "name": "weather",
+  "description": "Look up the weather for a city",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "city": { "type": "string", "description": "City name, e.g. \"Shanghai\"" },
+      "unit": { "type": "string", "enum": ["celsius", "fahrenheit"] }
+    },
+    "required": ["city"]
+  }
+}
+```
+
+`Option<T>` parameters are left out of `required`. OpenAI and Google differ (an outer `function`
+wrapper, different field names, different JSON Schema subsets); the protocol layer handles that, not
+the tool author.
+
+What is sent is inspectable: `WeatherTool.spec()` returns the neutral declaration;
+`agent.request_preview()` returns the complete tool declarations of the next request in the target
+provider's format.
+
+- Return types only need `Serialize`. To separate "content for the model" from "details for the UI",
+  return `Output::text(..).details(..)`.
+- `cx: ToolCx` is optional: present only when written.
+- Without macros: `Tool::new("weather", "Look up weather", |args: WeatherArgs, cx| async move { … })`;
+  the argument type supplies the schema.
+
+## Running an agent
+
+```rust
+// the result
+let done = agent.prompt("Refactor src/lib.rs").await?;
+println!("{}  (${:.4})", done.text(), done.usage.cost);
+
+// the process
+let mut run = agent.prompt("Refactor src/lib.rs").stream();
+while let Some(ev) = run.next().await {
+    match ev? {
+        Event::Text(t)        => print!("{t}"),
+        Event::ToolCall(call) => ui.show(&call),
+        Event::Done(summary)  => ui.done(summary),
+        _ => {}
+    }
+}
+
+// intervene from any task while running: Agent is a cloneable handle
+agent.steer("Don't change the public API");   // injected before the next turn
+agent.follow_up("Add tests too");             // continues after the run finishes
+let partial = run.abort().await;              // cancel and return what was generated; drop(run) only cancels
+```
+
+```rust
+#[non_exhaustive]
+pub enum Event {
+    Text(String),
+    Thinking(String),
+    ToolCall(ToolCall),
+    ToolProgress { id: ToolCallId, message: String },
+    ToolResult(ToolResult),             // a sub-agent's events nest here
+    TurnDone(TurnSummary),              // one model call finished, with that turn's usage
+    Done(Summary),                      // the run finished: stop = Completed | MaxTurns | Aborted | Failed
+    Raw(RawEvent),                      // { provider, json }; no stability promise
+}
+```
+
+`Raw` is for debugging and occasional vendor fields only and is documented as unstable. Raw fields that
+see heavy use should be promoted to real variants.
+
+## Composition: an agent is a tool
+
+```rust
+let researcher = Agent::new(agent::model("openai/gpt-5-mini")?)
+    .system("You only do research")
+    .tool(SearchTool);
+
+let lead = Agent::new(agent::model("anthropic/claude-sonnet-4-5")?)
+    .tool(researcher.as_tool("research", "Research a question and return the conclusion"));
+```
+
+Sub-agents need no separate multi-agent framework; their events nest inside the parent's
+`Event::ToolResult`.
+
+## Intervention points: closures for common cases, a trait for the rest
+
+```rust
+let agent = Agent::new(model)
+    .tools(Fs::new("."))
+    .approve(|call| async move {                    // tool approval
+        if call.name == "write" { ask_user(&call).await } else { Approval::Allow }
+    })
+    .compact(|history| summarize_old_turns(history)); // context compaction
+```
+
+`approve` and `compact` are shortcuts for two methods of the `Hooks` trait; platform users who need
+every intervention point implement `Hooks`. The timing, order and concurrency of every hook are part of
+the contract (documented and covered by state-machine tests); changing when a hook fires is a breaking
+change, so a new timing means a new hook.
+
+## Platform users: custom messages and the stateless loop
+
+```rust
+enum Msg { Llm(Message), Notice(String) }
+
+impl AppMessage for Msg {
+    fn to_llm(&self) -> Option<&Message> {
+        match self { Msg::Llm(m) => Some(m), _ => None }
+    }
+}
+
+let agent: Agent<Msg> = Agent::new(model);                         // stateful
+let run = agent::run(&model, &history, &tools, &hooks);            // stateless: you own history and persistence
+let snapshot = agent.snapshot();                                   // serializable; Agent::restore brings it back
+```
+
+## Provider authors
+
+```rust
+impl Provider for MyGateway {
+    fn stream(&self, req: Request) -> EventStream {
+        let (tx, stream) = EventStream::channel();
+        let http = self.http.clone();
+        spawn(async move {
+            // only map wire events to StreamEvent and send them to tx; dropping tx means cancellation
+        });
+        stream
+    }
+}
+
+agent::conformance!(MyGateway::from_env());   // runs every spec v1 invariant
+```
+
+Text accumulation, streamed tool-argument JSON, usage and cost, and cancellation are handled by the
+library; a provider only maps events. Most vendors need no Rust at all: anything speaking the OpenAI,
+Anthropic or Gemini protocol needs only a profile TOML (see [providers.md](providers.md)).
+
+## Model middleware
+
+`Model` is a type-erased handle, so adding middleware never changes its type — no nested generics and
+no hundred-line errors. Common capabilities are plain methods:
+
+```rust
+let model = agent::model("openai/gpt-5")?
+    .retry(Retry::default())
+    .fallback(agent::model("anthropic/claude-sonnet-4-5")?)   // switch when the primary fails
+    .cache(Cache::memory())
+    .budget(Usd(5.0));                                         // stop when over budget
+```
+
+Custom middleware follows axum's `middleware::from_fn`, which Rust server developers already know:
+
+```rust
+let model = model.with(middleware::from_fn(|req: Request, next: Next| async move {
+    next.run(req.map_text(mask_pii)).await
+}));
+```
+
+For reuse or configuration, implement the `Middleware` trait; it has one method.
+
+Retrieval, workflows and session storage are not in this project: retrieval can be an ordinary tool or a
+`compact` / context hook, a workflow is plain Rust plus `as_tool`, persistence builds on `snapshot()`
+and the event stream.
+
+## Errors and testing
+
+```rust
+match agent.prompt(task).await {
+    Ok(done) => { /* ... */ }
+    Err(e) => match e.kind() {
+        ErrorKind::RateLimited => sleep(e.retry_after().unwrap_or(BACKOFF)).await,
+        _ => if let Some(partial) = e.partial() { save(partial) },
+    },
+}
+
+// tests: a scripted fake model, no tokens spent
+let model = Faux::new().call("weather", json!({ "city": "Shanghai" })).say("Sunny, 22°C");
+let done = Agent::new(model).tool(WeatherTool).prompt("Weather?").await?;
+assert_eq!(done.tool_calls(), ["weather"]);
+```
+
+## Stability contract: auto traits and defaults
+
+These never appear in a function signature but are API all the same. Both are documented and locked by
+tests.
+
+| Type | Guarantee (compile-time assertion) |
+| --- | --- |
+| `Agent`, `Model` | `Clone + Send + Sync + 'static` (`Arc` handles) |
+| `Prompt`, `EventStream`, run handles | `Send + Unpin + 'static`, no lifetime parameters |
+| data types (`Message`, `Event`, `Usage`, …) | `Clone + Debug + Send + Sync + 'static` |
+| `Error` | `std::error::Error + Send + Sync + 'static` |
+| futures returned by tools, middleware, hooks | `Send` |
+
+Public types take at most one type parameter, which has a default (`Agent<M = Message>`). Configuration
+is passed as values, never as types.
+
+| Behavior | Default (proposed; calibrate in the prototype) |
+| --- | --- |
+| loop end | stops when the model makes no more tool calls; `max_turns = 50` as a safety net, giving `stop = MaxTurns` |
+| several tool calls in one turn | run concurrently, at most 8 |
+| invalid tool arguments / tool returns an error | the error goes back to the model as the tool result; the run continues |
+| approval | allow everything |
+| retry, fallback, cache, cost cap | off; only when called explicitly |
+| sampling parameters (temperature, …) | not sent; vendor defaults apply |
+| max output tokens | not sent; when the protocol requires it (Anthropic), the catalog's model limit |
+| timeouts | connect 10 s; more than 300 s between two events is a timeout; no overall timeout |
+| context compaction | off; exceeding the window returns `ErrorKind::ContextOverflow` |
+| `#[tool]` naming | tool name = function name; type name = UpperCamelCase + `Tool` |
+| schema generation | fields in declaration order; `Option` not in `required`; data-less enums become string enums |
+
+A default changes only in a major release. `ToolSpec` and every protocol's request bodies are locked by
+`insta` snapshots; any snapshot change must be explained in the PR.
+
+## Costs and open questions
+
+- Creating a model takes one extra line, `agent::model(..)?`. Deliberate: a missing key or a misspelled
+  model fails at startup, not on the first request.
+- The name `WeatherTool` comes from a naming convention users must learn once from the docs. In return
+  the original function is not rewritten and the IDE works. In the prototype, use `trybuild` to make sure
+  a wrong name produces an error that suggests the right type name.
+- `.await` for the result relies on `IntoFuture` (stable since Rust 1.64). If external reviewers find it
+  unintuitive, the fallback is an explicit `.send().await`, a change in one place.
+- Type-erasing `Model` costs one dynamic dispatch per call — negligible next to a network request; to be
+  confirmed by benchmarks.
