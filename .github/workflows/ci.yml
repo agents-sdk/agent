@@ -38,3 +38,17 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: taiki-e/install-action@cargo-hack
       - run: cargo hack check -p agent --feature-powerset --no-dev-deps
+
+  # The public API is a stability surface: every change to it shows up as a diff of this file in review.
+  # To update: cargo +nightly public-api -p agent --all-features -ss > agent/public-api.txt
+  public-api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-public-api
+      - run: cargo public-api -p agent --all-features -ss --color never > public-api.generated.txt
+      - run: diff -u agent/public-api.txt public-api.generated.txt
