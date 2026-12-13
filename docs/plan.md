@@ -33,6 +33,7 @@ says *in which order* it gets built.
 | OpenAI Chat Completions: request mapping, SSE decoding, response mapping, error classification | done (#2) |
 | `Model` / `Prompt` / `Response` / streams, `agent::model`, HTTP shell, built-in profiles | done (#3) |
 | Module map, public API inventory, architecture test, public-API snapshot | done (1.1) |
+| Communication: one pipe mechanism, channels C1–C7, `RunStream`/`Event`, `ToolCx`, middleware chain | done (1.2) |
 | Agent runtime, tools, hooks, middleware, conformance, cassettes, macros | not started |
 
 ## Target architecture at a glance
@@ -130,8 +131,8 @@ Fix every trait users or ecosystem crates implement. These are the hardest surfa
   (new methods with defaults; new capabilities as new traits).
 - **Code:** the traits with final signatures; `Tool::new(name, description, closure)`;
   `ToolSpec`/`Output`/`Approval`; `Hooks` with the `approve` and `compact` shortcuts on `Agent`;
-  `Middleware` + `middleware::from_fn` + the built-in method shapes (`retry`, `fallback`, `cache`,
-  `budget`) as stubs; `AppMessage` for custom messages; `Embedder` signature only; `Transport` stays
+  the built-in middleware method shapes (`retry`, `fallback`, `cache`, `budget`) on top of the
+  `Middleware` trait fixed in 1.2; `AppMessage` for custom messages; `Embedder` signature only; `Transport` stays
   internal with an RFC draft for making it public.
 - **Contract tests:** object-safety and auto-trait assertions; a hook-timing test per hook (called
   when, how often, in which order).
@@ -260,7 +261,7 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 ## Status
 
 - [x] 1.1 Module map and public API inventory
-- [ ] 1.2 Communication mechanisms
+- [x] 1.2 Communication mechanisms
 - [ ] 1.3 Agent run lifecycle
 - [ ] 1.4 Extension points
 - [ ] 1.5 Protocol framework

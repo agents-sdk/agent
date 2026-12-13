@@ -7,6 +7,7 @@
 mod accumulate;
 #[cfg(all(feature = "openai", feature = "reqwest"))]
 mod http;
+pub mod middleware;
 mod model;
 mod normalize;
 #[cfg(all(feature = "openai", feature = "reqwest"))]
