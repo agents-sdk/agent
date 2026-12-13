@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "role": "user",
+  "content": [
+    { "type": "text", "text": "Summarize these." },
+    { "type": "image", "mime": "image/png", "source": { "type": "url", "url": "https://example.com/chart.png" } },
+    { "type": "document", "mime": "application/pdf", "source": { "type": "base64", "data": "JVBERi0xLjQ=" } }
+  ]
+}

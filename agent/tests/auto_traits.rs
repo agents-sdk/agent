@@ -1,0 +1,47 @@
+//! Auto traits are API. These assertions fail to compile if a guarantee is lost.
+//! See the stability contract in `docs/design/api.md`.
+
+#![allow(clippy::unwrap_used, clippy::panic, reason = "test code")]
+
+use std::fmt::Debug;
+
+use agent::provider::*;
+
+fn data<T: Clone + Debug + Send + Sync + 'static>() {}
+fn stream<T: Send + Unpin + 'static>() {}
+fn error<T: std::error::Error + Send + Sync + 'static>() {}
+fn provider_object_safe(_: &dyn Provider) {}
+
+#[test]
+fn provider_spec_auto_traits() {
+    data::<Message>();
+    data::<Content>();
+    data::<Text>();
+    data::<Annotation>();
+    data::<Media>();
+    data::<MediaSource>();
+    data::<Reasoning>();
+    data::<ToolCall>();
+    data::<ToolResult>();
+    data::<Unknown>();
+    data::<Meta>();
+    data::<ProviderState>();
+    data::<Role>();
+    data::<Executor>();
+    data::<StreamEvent>();
+    data::<StopReason>();
+    data::<Usage>();
+    data::<Request>();
+    data::<ToolSpec>();
+    data::<JsonSchema>();
+    data::<ModelId>();
+    data::<ToolCallId>();
+    data::<ModelInfo>();
+    data::<ErrorKind>();
+
+    stream::<EventStream>();
+    stream::<EventSender>();
+    error::<Error>();
+    error::<StreamClosed>();
+    let _ = provider_object_safe;
+}

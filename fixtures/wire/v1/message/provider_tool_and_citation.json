@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "role": "assistant",
+  "content": [
+    { "type": "tool_call", "id": "srv_1", "name": "web_search", "args": { "query": "rust agent framework" }, "executor": "provider" },
+    { "type": "text", "text": "Rig is pre-1.0.", "annotations": [{ "type": "citation", "url": "https://example.com/rig", "title": "Rig", "quote": "pre-1.0" }] }
+  ],
+  "meta": { "provider": "openai", "model": "gpt-5", "state": { "provider": "openai", "data": { "previous_response_id": "resp_1" } } }
+}

@@ -1,0 +1,7 @@
+{
+  "v": 1,
+  "role": "tool",
+  "content": [
+    { "type": "tool_result", "call_id": "call_1", "content": [{ "type": "text", "text": "Sunny, 22°C" }], "is_error": false }
+  ]
+}

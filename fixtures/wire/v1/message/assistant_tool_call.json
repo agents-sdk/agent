@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "role": "assistant",
+  "content": [
+    { "type": "reasoning", "text": "I should call the weather tool.", "signature": "c2lnbmF0dXJl" },
+    { "type": "text", "text": "Let me check." },
+    { "type": "tool_call", "id": "call_1", "name": "weather", "args": { "city": "Shanghai" }, "executor": "client" }
+  ],
+  "meta": { "provider": "anthropic", "model": "claude-sonnet-4-5", "response_id": "msg_01" }
+}
