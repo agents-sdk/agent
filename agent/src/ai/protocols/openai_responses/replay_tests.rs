@@ -644,11 +644,14 @@ fn every_reply_names_its_provider_once() {
 #[test]
 fn windows_line_endings_decode_the_same() {
     for body in BODIES {
-        let crlf = body.replace('\n', "\r\n");
+        // The recordings themselves may be checked out with either ending.
+        let lf = body.replace("\r\n", "\n");
+        let crlf = lf.replace('\n', "\r\n");
         assert_eq!(
             format!("{:?}", replay(crlf.as_bytes())),
-            format!("{:?}", replay(body.as_bytes())),
-            "{body}"
+            format!("{:?}", replay(lf.as_bytes())),
+            "{}",
+            lf.lines().next().unwrap_or_default()
         );
     }
 }
