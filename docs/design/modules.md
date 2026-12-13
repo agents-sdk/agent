@@ -1,0 +1,141 @@
+# Modules
+
+The module tree, what each module is responsible for and hides, how modules may depend on each other,
+and the inventory of every public item. Enforced by `agent/tests/architecture.rs` and by the public-API
+snapshot (`agent/public-api.txt`) checked in CI.
+
+## Tree
+
+```
+agent                      crate root: the names most users need (see "Root and prelude")
+├── provider               spec v1: the types every provider, framework and gateway shares
+├── ai                     unified model calls                                   feature `ai`
+│   ├── (model, prompt, response)   Model, Prompt, Response, ResponseStream, TextStream
+│   ├── middleware         the Middleware chain on Model                         step 1.4
+│   ├── profiles           built-in and user profiles, ID resolution             (internal; public `Profile` in 1.5)
+│   ├── catalog            model catalog                                         step 1.5 (internal)
+│   ├── protocols/*        one module per wire protocol, pure                    (internal)
+│   ├── accumulate         events → message, pure                                (internal)
+│   ├── normalize          provider output → spec ordering, pure                 (internal)
+│   ├── sse                server-sent-events decoding, pure                     (internal)
+│   └── http               the HTTP shell and Transport                          (internal; RFC 0004)
+├── core                   the agent runtime                                     feature `core`, steps 1.2–1.4
+│   ├── (agent, run, event)         Agent, run handles, Event, Summary
+│   ├── tool               Tool, ToolCx, Output, Approval
+│   ├── hooks              Hooks
+│   ├── step               RunState, Input, Effect, step — pure                  (internal)
+│   └── drive              the async shell that interprets effects              (internal)
+├── testing                Faux models, cassettes, event assertions              feature `testing`, steps 1.6, 2.3
+├── conformance            the provider conformance suite                         feature `conformance`, step 1.7
+├── mcp, ui_stream, otel   integrations, subscribers of the event stream         `unstable-*`, after G1
+└── __private              items used only by macro output; hidden, no stability promise
+agent-macros               #[tool], #[tools]; re-exported by `agent`, never depended on directly
+```
+
+The local module `agent::core` shadows the `core` crate inside this crate. Library code always writes
+`std::…`; generated code writes `::core::…`.
+
+## What each module hides
+
+| Module | Interface | Hides |
+| --- | --- | --- |
+| `provider` | data types, `Provider`, `EventStream` | nothing on purpose: it *is* the contract; kept minimal |
+| `ai` | `model(..)`, `Model`, `Prompt`, responses and streams | wire protocols, SSE, quirks, usage accounting, normalization, accumulation, HTTP, keys, profiles |
+| `core` | `Agent`, run handles, `Event`, `Tool`, `Hooks` | the state machine, tool scheduling, queues, cancellation, task ownership, event reduction |
+| `testing` | `Faux`, `Cassette`, assertions | recording and replay mechanics |
+| `conformance` | `conformance!` | the invariant registry, runners, level computation |
+
+## Dependency rules
+
+Modules depend only downward. Integrations depend only on public items.
+
+| Module | May use |
+| --- | --- |
+| `provider` | std, serde, serde_json, futures-core |
+| `ai` | `provider` |
+| `core` | `provider`, `ai` |
+| `testing` | `provider`, `ai`, `core` (public items) |
+| `conformance` | `provider`, `ai`, `testing` |
+| `mcp`, `ui_stream`, `otel` | public items of everything above |
+
+## Pure and shell code
+
+Every source file is classified as **pure** or **shell** (or test). Pure files contain the decisions:
+no async, no IO, no clock, no environment, no randomness, no shared mutable state. Shell files only
+carry out what pure code decided. The architecture test holds an explicit list; a new file fails the
+test until it is classified, so the decision is made in review.
+
+| Kind | Files (today) |
+| --- | --- |
+| pure | `provider/{error,event,ids,message,model,request,wire}.rs`, `ai/{accumulate,normalize,sse,profiles}.rs`, `ai/protocols/mod.rs`, `ai/protocols/*/{mod,request,response,error}.rs` |
+| shell | `lib.rs`, `provider/{mod,stream}.rs`, `ai/{mod,model,prompt,response,http}.rs`, `ai/protocols/*/provider.rs`, `core.rs`, `testing.rs`, `conformance.rs` |
+| test | `**/*_tests.rs`, and everything after `#[cfg(test)]` in a file |
+
+## Root and prelude
+
+The crate root re-exports only what most programs name: today `Error`, `ErrorKind`, `Message`,
+`Result`, `Model`, `model`, `Prompt`, `PromptFuture`, `Response`, `ResponseStream`, `TextStream`, and
+the `tool` / `tools` macros; later `Agent`, `Event` and `Tool`. Everything else stays in its module.
+
+`agent::prelude` holds the root names plus the traits needed for method syntax (`Provider`; later
+`Tool`, `AppMessage`). `use agent::prelude::*;` is the only import examples need.
+
+## Features → modules
+
+| Feature | Enables |
+| --- | --- |
+| (always) | `provider`, root re-exports of `provider` types |
+| `ai` | `ai` without any protocol |
+| `openai`, `anthropic`, `google` | that protocol inside `ai` |
+| `reqwest` | the default HTTP client; with a protocol, `agent::model` |
+| `core` | `core` |
+| `macros` | `#[tool]`, `#[tools]` |
+| `testing`, `conformance` | those modules |
+| `unstable-mcp`, `unstable-ui-stream`, `unstable-otel` | those modules (after G1) |
+
+## Public API inventory
+
+Every public item, where it lives, and where its contract is defined. **Present** items exist in code
+and in the public-API snapshot. **Planned** items are assigned to the plan step that introduces them;
+names marked *provisional* are settled in that step. A public item that is in code but not here fails
+review.
+
+### Present
+
+| Item | Module | Kind | Tier | Contract |
+| --- | --- | --- | --- | --- |
+| `Message`, `Role`, `Meta`, `ProviderState` | `provider` | data | stable | protocol-v1 § Messages |
+| `Content`, `Text`, `Annotation`, `Media`, `MediaSource`, `Reasoning`, `ToolCall`, `ToolResult`, `Executor`, `Unknown` | `provider` | data | stable | protocol-v1 § Messages |
+| `StreamEvent`, `StopReason`, `Usage` | `provider` | data | stable | protocol-v1 § Stream events, § Usage |
+| `Request`, `ToolSpec`, `JsonSchema` | `provider` | data | stable | protocol-v1 § Provider trait |
+| `ModelId`, `ToolCallId` | `provider` | id | stable | protocol-v1 § Model IDs |
+| `Error`, `ErrorKind` | `provider` (root) | error | stable | protocol-v1 § Errors |
+| `Provider`, `ModelInfo` | `provider` | trait, data | stable | protocol-v1 § Provider trait |
+| `EventStream`, `EventSender`, `StreamClosed` | `provider` | channel C1 | stable | protocol-v1 § Provider trait; communication (1.2) |
+| `Json`, `SPEC_VERSION` | `provider` | alias, const | stable | protocol-v1 |
+| `Model`, `Prompt`, `PromptFuture` | `ai` (root) | handle, builder | stable | api § Models and input |
+| `Response`, `ResponseStream`, `TextStream` | `ai` (root) | data, channel C2 | stable | api § Models and input; communication (1.2) |
+| `model` | `ai` (root) | fn | stable | api § Models and input; providers § Model catalog |
+| `Result` | root | alias | stable | — |
+| `tool`, `tools` | root | macros | stable (stubs until 2.2) | api § Tools |
+| `prelude` | root | module | stable | this document |
+
+### Planned
+
+| Item | Module | Step | Note |
+| --- | --- | --- | --- |
+| run handle and its event stream (`Run`, `RunStream` *provisional*), `Event`, `Summary` | `core` (root) | 1.2, 1.3 | channels C3/C4 |
+| `Agent<M = Message>`, `AppMessage`, `run(..)` (stateless) | `core` (root: `Agent`) | 1.3 | |
+| snapshot type | `core` | 1.3, 1.6 | wire v1 |
+| `Tool`, `ToolCx`, `Output`, `Approval`, `Hooks` | `core` (root: `Tool`) | 1.4 | channel C5 |
+| `Middleware`, `Next`, `from_fn`; `Model::{with, retry, fallback, cache, budget}` | `ai::middleware`, `ai` | 1.4 | channel C6 |
+| `Embedder`, `EmbedRequest`, `Embeddings` | `provider` | 1.4 | |
+| `Transport` | `ai` | RFC 0004 | internal until the RFC |
+| `Profile`; capability level type and `Model::level()` | `ai`, `provider` | 1.5 | |
+| event and snapshot serialization | — | 1.6 | no new names |
+| `Cassette` | `testing` | 1.6 | |
+| `conformance!`, report types | `conformance` | 1.7 | |
+| `#[tool]` / `#[tools]` expansion | `agent-macros` | 2.2 | |
+| `Faux` | `testing` | 2.3 | |
+| `Prompt::parse::<T>()` | `ai` | after G1 | structured output |
+| `mcp`, `ui_stream`, `otel` | root modules | after G1 | `unstable-*` |
