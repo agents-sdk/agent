@@ -42,7 +42,8 @@ working in an area:
 
 | Working on | Read |
 | --- | --- |
-| module boundaries, features, the agent loop | [architecture.md](docs/design/architecture.md) |
+| module boundaries, features, the agent loop | [architecture.md](docs/design/architecture.md), [modules.md](docs/design/modules.md) |
+| anything that sends, streams, cancels or reports between parts | [communication.md](docs/design/communication.md) |
 | `agent::provider`, protocol implementations, serialization | [protocol-v1.md](docs/design/protocol-v1.md) |
 | anything users call: `model`, `Agent`, `#[tool]`, hooks, middleware, `Event` | [api.md](docs/design/api.md) |
 | protocols, profiles, quirks, catalog | [providers.md](docs/design/providers.md) |

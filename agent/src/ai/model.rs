@@ -1,6 +1,7 @@
 use std::fmt;
 use std::sync::Arc;
 
+use super::middleware::{Layered, Middleware};
 use super::prompt::Prompt;
 use super::response::ResponseStream;
 use crate::provider::{Message, ModelId, Provider, Request};
@@ -68,6 +69,19 @@ impl Model {
             self.clone(),
             Request::new(self.inner.id.clone()).with_message(input.into()),
         )
+    }
+
+    /// This model with `middleware` around it. The model's type does not change; the middleware
+    /// added last sees each request first.
+    ///
+    /// See [`middleware`](super::middleware) for an example.
+    #[must_use]
+    pub fn with(self, middleware: impl Middleware) -> Self {
+        let provider: Arc<dyn Provider> = Arc::new(Layered {
+            inner: Arc::clone(&self.inner.provider),
+            middleware: Arc::new(middleware),
+        });
+        Self::from_arc(provider, self.inner.id.clone())
     }
 
     /// Sends a complete request. Used by the agent runtime; the request's model is replaced by this

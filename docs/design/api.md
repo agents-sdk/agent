@@ -309,15 +309,19 @@ let model = agent::model("openai/gpt-5")?
     .budget(Usd(5.0));                                         // stop when over budget
 ```
 
-Custom middleware follows axum's `middleware::from_fn`, which Rust server developers already know:
+Custom middleware follows axum's `middleware::from_fn`, which Rust server developers already know. A
+middleware gets the request and `next`, and returns an `EventStream` (channel C6 in
+[communication.md](communication.md)); `next.run(..)` is already normalized:
 
 ```rust
-let model = model.with(middleware::from_fn(|req: Request, next: Next| async move {
-    next.run(req.map_text(mask_pii)).await
+let model = model.with(middleware::from_fn(|req: Request, next: Next| {
+    next.run(req.with_system("Answer in English."))
 }));
 ```
 
-For reuse or configuration, implement the `Middleware` trait; it has one method.
+A middleware that needs to wait, retry or call something else returns `EventStream::new(|tx| async
+move { .. })`. For reuse or configuration, implement the `Middleware` trait; it has one method. The
+middleware added last sees the request first.
 
 Retrieval, workflows and session storage are not in this project: retrieval can be an ordinary tool or a
 `compact` / context hook, a workflow is plain Rust plus `as_tool`, persistence builds on `snapshot()`

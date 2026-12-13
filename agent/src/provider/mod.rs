@@ -12,6 +12,7 @@ mod event;
 mod ids;
 mod message;
 mod model;
+pub(crate) mod pipe;
 mod request;
 mod stream;
 mod wire;

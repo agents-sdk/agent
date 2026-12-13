@@ -11,7 +11,7 @@ agent                      crate root: the names most users need (see "Root and 
 ├── provider               spec v1: the types every provider, framework and gateway shares
 ├── ai                     unified model calls                                   feature `ai`
 │   ├── (model, prompt, response)   Model, Prompt, Response, ResponseStream, TextStream
-│   ├── middleware         the Middleware chain on Model                         step 1.4
+│   ├── middleware         Middleware, Next, from_fn (channel C6)
 │   ├── profiles           built-in and user profiles, ID resolution             (internal; public `Profile` in 1.5)
 │   ├── catalog            model catalog                                         step 1.5 (internal)
 │   ├── protocols/*        one module per wire protocol, pure                    (internal)
@@ -19,12 +19,15 @@ agent                      crate root: the names most users need (see "Root and 
 │   ├── normalize          provider output → spec ordering, pure                 (internal)
 │   ├── sse                server-sent-events decoding, pure                     (internal)
 │   └── http               the HTTP shell and Transport                          (internal; RFC 0004)
-├── core                   the agent runtime                                     feature `core`, steps 1.2–1.4
-│   ├── (agent, run, event)         Agent, run handles, Event, Summary
-│   ├── tool               Tool, ToolCx, Output, Approval
-│   ├── hooks              Hooks
-│   ├── step               RunState, Input, Effect, step — pure                  (internal)
-│   └── drive              the async shell that interprets effects              (internal)
+├── core                   the agent runtime                                     feature `core`
+│   ├── event              Event, Summary, Outcome, the C3 fold — pure
+│   ├── run_stream         RunStream (channel C3)
+│   ├── tool_cx            ToolCx (channel C5)
+│   ├── control            control messages (channel C4) — pure                  (internal)
+│   ├── agent              Agent, run builder                                    step 1.3
+│   ├── tool, hooks        Tool, Output, Approval, Hooks                         step 1.4
+│   ├── step               RunState, Input, Effect, step — pure                  (internal) step 1.3
+│   └── drive              the async shell that interprets effects              (internal) step 1.3
 ├── testing                Faux models, cassettes, event assertions              feature `testing`, steps 1.6, 2.3
 ├── conformance            the provider conformance suite                         feature `conformance`, step 1.7
 ├── mcp, ui_stream, otel   integrations, subscribers of the event stream         `unstable-*`, after G1
@@ -67,15 +70,15 @@ test until it is classified, so the decision is made in review.
 
 | Kind | Files (today) |
 | --- | --- |
-| pure | `provider/{error,event,ids,message,model,request,wire}.rs`, `ai/{accumulate,normalize,sse,profiles}.rs`, `ai/protocols/mod.rs`, `ai/protocols/*/{mod,request,response,error}.rs` |
-| shell | `lib.rs`, `provider/{mod,stream}.rs`, `ai/{mod,model,prompt,response,http}.rs`, `ai/protocols/*/provider.rs`, `core.rs`, `testing.rs`, `conformance.rs` |
+| pure | `provider/{error,event,ids,message,model,request,wire}.rs`, `ai/{accumulate,normalize,sse,profiles}.rs`, `ai/protocols/mod.rs`, `ai/protocols/*/{mod,request,response,error}.rs`, `core/{control,event}.rs` |
+| shell | `lib.rs`, `provider/{mod,pipe,stream}.rs`, `ai/{mod,model,prompt,response,http,middleware}.rs`, `ai/protocols/*/provider.rs`, `core/{mod,run_stream,tool_cx}.rs`, `testing.rs`, `conformance.rs` |
 | test | `**/*_tests.rs`, and everything after `#[cfg(test)]` in a file |
 
 ## Root and prelude
 
 The crate root re-exports only what most programs name: today `Error`, `ErrorKind`, `Message`,
-`Result`, `Model`, `model`, `Prompt`, `PromptFuture`, `Response`, `ResponseStream`, `TextStream`, and
-the `tool` / `tools` macros; later `Agent`, `Event` and `Tool`. Everything else stays in its module.
+`Result`, `Model`, `model`, `Prompt`, `PromptFuture`, `Response`, `ResponseStream`, `TextStream`,
+`Event`, `RunStream`, `Summary`, and the `tool` / `tools` macros; later `Agent` and `Tool`. Everything else stays in its module.
 
 `agent::prelude` holds the root names plus the traits needed for method syntax (`Provider`; later
 `Tool`, `AppMessage`). `use agent::prelude::*;` is the only import examples need.
@@ -116,6 +119,10 @@ review.
 | `Model`, `Prompt`, `PromptFuture` | `ai` (root) | handle, builder | stable | api § Models and input |
 | `Response`, `ResponseStream`, `TextStream` | `ai` (root) | data, channel C2 | stable | api § Models and input; communication (1.2) |
 | `model` | `ai` (root) | fn | stable | api § Models and input; providers § Model catalog |
+| `Model::with`; `Middleware`, `Next`, `from_fn` | `ai`, `ai::middleware` | channel C6 | stable | communication § C6 |
+| `Event`, `Summary`, `Outcome` | `core` (root: `Event`, `Summary`) | data | stable | communication § C3 |
+| `RunStream` | `core` (root) | channel C3 | stable | communication § C3 |
+| `ToolCx` | `core` | channel C5 | stable | communication § C5 |
 | `Result` | root | alias | stable | — |
 | `tool`, `tools` | root | macros | stable (stubs until 2.2) | api § Tools |
 | `prelude` | root | module | stable | this document |
@@ -124,11 +131,10 @@ review.
 
 | Item | Module | Step | Note |
 | --- | --- | --- | --- |
-| run handle and its event stream (`Run`, `RunStream` *provisional*), `Event`, `Summary` | `core` (root) | 1.2, 1.3 | channels C3/C4 |
-| `Agent<M = Message>`, `AppMessage`, `run(..)` (stateless) | `core` (root: `Agent`) | 1.3 | |
+| `Agent<M = Message>` with `steer` / `follow_up` (C4), the run builder (`.await` / `.stream()`), `AppMessage`, `run(..)` (stateless) | `core` (root: `Agent`) | 1.3 | |
 | snapshot type | `core` | 1.3, 1.6 | wire v1 |
-| `Tool`, `ToolCx`, `Output`, `Approval`, `Hooks` | `core` (root: `Tool`) | 1.4 | channel C5 |
-| `Middleware`, `Next`, `from_fn`; `Model::{with, retry, fallback, cache, budget}` | `ai::middleware`, `ai` | 1.4 | channel C6 |
+| `Tool`, `Output`, `Approval`, `Hooks` | `core` (root: `Tool`) | 1.4 | |
+| `Model::{retry, fallback, cache, budget}` | `ai` | 1.4 (signatures) | middlewares of the C6 shape |
 | `Embedder`, `EmbedRequest`, `Embeddings` | `provider` | 1.4 | |
 | `Transport` | `ai` | RFC 0004 | internal until the RFC |
 | `Profile`; capability level type and `Model::level()` | `ai`, `provider` | 1.5 | |

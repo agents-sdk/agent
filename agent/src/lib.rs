@@ -33,6 +33,9 @@ pub use ai::{Model, Prompt, PromptFuture, Response, ResponseStream, TextStream};
 #[cfg(all(feature = "reqwest", feature = "openai"))]
 pub use ai::model;
 
+#[cfg(feature = "core")]
+pub use core::{Event, RunStream, Summary};
+
 /// `Result` with this crate's [`Error`].
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
@@ -49,6 +52,9 @@ pub mod prelude {
 
     #[cfg(all(feature = "reqwest", feature = "openai"))]
     pub use crate::model;
+
+    #[cfg(feature = "core")]
+    pub use crate::{Event, RunStream, Summary};
 
     #[cfg(feature = "macros")]
     pub use crate::{tool, tools};

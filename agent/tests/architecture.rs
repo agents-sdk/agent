@@ -30,6 +30,8 @@ const PURE: &[&str] = &[
     "ai/protocols/*/request.rs",
     "ai/protocols/*/response.rs",
     "ai/protocols/*/error.rs",
+    "core/control.rs",
+    "core/event.rs",
 ];
 
 /// Shell files (carry out decisions; may use async and IO).
@@ -43,7 +45,11 @@ const SHELL: &[&str] = &[
     "ai/response.rs",
     "ai/http.rs",
     "ai/protocols/*/provider.rs",
-    "core.rs",
+    "provider/pipe.rs",
+    "ai/middleware.rs",
+    "core/mod.rs",
+    "core/run_stream.rs",
+    "core/tool_cx.rs",
     "testing.rs",
     "conformance.rs",
 ];
@@ -82,7 +88,7 @@ const UPWARD: &[(&str, &[&str])] = &[
         "ai/",
         &["crate::core", "crate::testing", "crate::conformance"],
     ),
-    ("core", &["crate::testing", "crate::conformance"]),
+    ("core/", &["crate::testing", "crate::conformance"]),
 ];
 
 fn src() -> PathBuf {

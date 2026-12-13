@@ -162,3 +162,93 @@ fn model_is_a_cheap_handle() {
     let m = model(hello());
     assert_eq!(format!("{m:?}"), r#"Model("test/m")"#);
 }
+
+mod middleware_chain {
+    use super::*;
+    use agent::ai::middleware::{self, Next};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::{Arc, Mutex};
+
+    #[tokio::test]
+    async fn the_middleware_added_last_sees_the_request_first() {
+        let order = Arc::new(Mutex::new(Vec::new()));
+        let (a, b) = (Arc::clone(&order), Arc::clone(&order));
+        let model = model(hello())
+            .with(middleware::from_fn(move |req, next: Next| {
+                a.lock().unwrap().push("inner");
+                next.run(req)
+            }))
+            .with(middleware::from_fn(move |req, next: Next| {
+                b.lock().unwrap().push("outer");
+                next.run(req)
+            }));
+        model.prompt("hi").await.unwrap();
+        assert_eq!(*order.lock().unwrap(), ["outer", "inner"]);
+    }
+
+    #[tokio::test]
+    async fn next_can_be_called_again_to_retry() {
+        struct Flaky(AtomicUsize);
+        impl Provider for Flaky {
+            fn stream(&self, _req: Request) -> EventStream {
+                if self.0.fetch_add(1, Ordering::SeqCst) == 0 {
+                    EventStream::from_events([Err(Error::new(ErrorKind::Overloaded, "busy"))])
+                } else {
+                    EventStream::from_events(hello())
+                }
+            }
+        }
+        let retry_once = middleware::from_fn(|req: Request, next: Next| {
+            EventStream::new(move |tx| async move {
+                let mut first = next.run(req.clone());
+                match first.next().await {
+                    Some(Err(e)) if e.kind() == ErrorKind::Overloaded => {
+                        let mut second = next.run(req);
+                        while let Some(item) = second.next().await {
+                            let sent = match item {
+                                Ok(event) => tx.send(event),
+                                Err(err) => tx.fail(err),
+                            };
+                            if sent.is_err() {
+                                return;
+                            }
+                        }
+                    }
+                    _ => panic!("expected the first attempt to fail"),
+                }
+            })
+        });
+        let model = Model::new(
+            Flaky(AtomicUsize::new(0)),
+            ModelId::parse("test/m").unwrap(),
+        )
+        .with(retry_once);
+        assert_eq!(model.prompt("hi").await.unwrap().text(), "Hello, world");
+    }
+
+    #[tokio::test]
+    async fn next_returns_a_normalized_stream() {
+        let saw_block_done = Arc::new(AtomicUsize::new(0));
+        let seen = Arc::clone(&saw_block_done);
+        let model = model(hello()).with(middleware::from_fn(move |req, next: Next| {
+            let seen = Arc::clone(&seen);
+            let mut inner = next.run(req);
+            EventStream::new(move |tx| async move {
+                while let Some(Ok(event)) = inner.next().await {
+                    if matches!(event, StreamEvent::BlockDone { .. }) {
+                        seen.fetch_add(1, Ordering::SeqCst);
+                    }
+                    let _ = tx.send(event);
+                }
+            })
+        }));
+        model.prompt("hi").await.unwrap();
+        assert_eq!(saw_block_done.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn middleware_does_not_change_the_model_type() {
+        let m: Model = model(hello()).with(middleware::from_fn(|req, next: Next| next.run(req)));
+        assert_eq!(m.id().as_str(), "test/m");
+    }
+}

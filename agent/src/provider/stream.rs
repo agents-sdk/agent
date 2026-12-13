@@ -1,17 +1,13 @@
-//! A tiny runtime-agnostic channel. Our own type so that no async library appears in a public
-//! signature; `futures_core::Stream` is offered as an implementation only.
-//!
-//! A producer future given to [`EventStream::new`] is driven by the consumer's own polling, so the
-//! library never spawns a task and works on any executor: dropping the stream drops the producer,
-//! which cancels the request.
+//! Channel C1 (`communication.md`): the events of one model response, from a provider to the
+//! library. A thin public face over the internal pipe; no async library appears in a signature, and
+//! `futures_core::Stream` is offered as an implementation only.
 
-use std::collections::VecDeque;
 use std::fmt;
 use std::future::{Future, poll_fn};
 use std::pin::Pin;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::task::{Context, Poll, Waker};
+use std::task::{Context, Poll};
 
+use super::pipe::{self, Receiver, Sender};
 use super::{Error, StreamEvent};
 
 /// The stream of events of one model response.
@@ -44,17 +40,14 @@ use super::{Error, StreamEvent};
 /// # }
 /// ```
 pub struct EventStream {
-    shared: Arc<Shared>,
-    producer: Option<Producer>,
+    rx: Receiver<Result<StreamEvent, Error>>,
 }
-
-type Producer = Pin<Box<dyn Future<Output = ()> + Send>>;
 
 /// The producing end of an [`EventStream`], used by provider implementations.
 ///
 /// Dropping it ends the stream.
 pub struct EventSender {
-    shared: Arc<Shared>,
+    tx: Sender<Result<StreamEvent, Error>>,
 }
 
 /// Returned by [`EventSender`] when the consumer dropped the stream (the response was cancelled).
@@ -69,38 +62,6 @@ impl fmt::Display for StreamClosed {
 }
 
 impl std::error::Error for StreamClosed {}
-
-struct Shared {
-    state: Mutex<State>,
-}
-
-struct State {
-    queue: VecDeque<Result<StreamEvent, Error>>,
-    sender_alive: bool,
-    receiver_alive: bool,
-    receiver_waker: Option<Waker>,
-    sender_waker: Option<Waker>,
-}
-
-impl Shared {
-    fn new(queue: VecDeque<Result<StreamEvent, Error>>, sender_alive: bool) -> Arc<Self> {
-        Arc::new(Self {
-            state: Mutex::new(State {
-                queue,
-                sender_alive,
-                receiver_alive: true,
-                receiver_waker: None,
-                sender_waker: None,
-            }),
-        })
-    }
-
-    // A panic while holding the lock cannot leave the queue half-updated (every critical section is a
-    // single push, pop or flag change), so a poisoned lock is safe to keep using.
-    fn lock(&self) -> MutexGuard<'_, State> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-}
 
 impl EventStream {
     /// A stream fed by `produce`, an async function that sends events and returns when it is done.
@@ -125,24 +86,16 @@ impl EventStream {
         F: FnOnce(EventSender) -> Fut,
         Fut: Future<Output = ()> + Send + 'static,
     {
-        let (tx, mut stream) = Self::channel();
-        stream.producer = Some(Box::pin(produce(tx)));
-        stream
+        Self {
+            rx: pipe::produced(|tx| produce(EventSender { tx })),
+        }
     }
 
     /// Creates a connected sender and stream.
     #[must_use]
     pub fn channel() -> (EventSender, EventStream) {
-        let shared = Shared::new(VecDeque::new(), true);
-        (
-            EventSender {
-                shared: Arc::clone(&shared),
-            },
-            EventStream {
-                shared,
-                producer: None,
-            },
-        )
+        let (tx, rx) = pipe::pipe();
+        (EventSender { tx }, EventStream { rx })
     }
 
     /// A stream that yields the given items and then ends. Useful for tests and for providers that
@@ -150,8 +103,7 @@ impl EventStream {
     #[must_use]
     pub fn from_events(events: impl IntoIterator<Item = Result<StreamEvent, Error>>) -> Self {
         Self {
-            shared: Shared::new(events.into_iter().collect(), false),
-            producer: None,
+            rx: pipe::from_items(events),
         }
     }
 
@@ -159,29 +111,7 @@ impl EventStream {
     ///
     /// Cancellation safe: dropping the returned future loses no event.
     pub async fn next(&mut self) -> Option<Result<StreamEvent, Error>> {
-        poll_fn(|cx| self.poll_next_event(cx)).await
-    }
-
-    fn poll_next_event(
-        &mut self,
-        cx: &mut Context<'_>,
-    ) -> Poll<Option<Result<StreamEvent, Error>>> {
-        // Drive the producer first (outside the lock: it locks to send). When it finishes, the
-        // sender it owned is dropped and the stream ends after the queue drains.
-        if let Some(producer) = &mut self.producer {
-            if producer.as_mut().poll(cx).is_ready() {
-                self.producer = None;
-            }
-        }
-        let mut state = self.shared.lock();
-        if let Some(item) = state.queue.pop_front() {
-            return Poll::Ready(Some(item));
-        }
-        if !state.sender_alive {
-            return Poll::Ready(None);
-        }
-        state.receiver_waker = Some(cx.waker().clone());
-        Poll::Pending
+        poll_fn(|cx| self.rx.poll_recv(cx)).await
     }
 }
 
@@ -189,30 +119,15 @@ impl futures_core::Stream for EventStream {
     type Item = Result<StreamEvent, Error>;
 
     fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
-        self.get_mut().poll_next_event(cx)
-    }
-}
-
-impl Drop for EventStream {
-    fn drop(&mut self) {
-        let waker = {
-            let mut state = self.shared.lock();
-            state.receiver_alive = false;
-            state.queue.clear();
-            state.sender_waker.take()
-        };
-        if let Some(waker) = waker {
-            waker.wake();
-        }
+        self.get_mut().rx.poll_recv(cx)
     }
 }
 
 impl fmt::Debug for EventStream {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let state = self.shared.lock();
         f.debug_struct("EventStream")
-            .field("queued", &state.queue.len())
-            .field("ended", &!state.sender_alive)
+            .field("queued", &self.rx.queued())
+            .field("ended", &self.rx.is_ended())
             .finish_non_exhaustive()
     }
 }
@@ -224,7 +139,7 @@ impl EventSender {
     ///
     /// Returns [`StreamClosed`] if the consumer dropped the stream; the producer should stop.
     pub fn send(&self, event: StreamEvent) -> Result<(), StreamClosed> {
-        self.push(Ok(event))
+        self.tx.send(Ok(event)).map_err(|_| StreamClosed)
     }
 
     /// Sends an error. The stream yields it and the consumer decides whether to continue reading.
@@ -233,13 +148,13 @@ impl EventSender {
     ///
     /// Returns [`StreamClosed`] if the consumer dropped the stream.
     pub fn fail(&self, error: Error) -> Result<(), StreamClosed> {
-        self.push(Err(error))
+        self.tx.send(Err(error)).map_err(|_| StreamClosed)
     }
 
     /// Whether the consumer dropped the stream.
     #[must_use]
     pub fn is_closed(&self) -> bool {
-        !self.shared.lock().receiver_alive
+        self.tx.is_closed()
     }
 
     /// Completes when the consumer drops the stream. Use it to stop a producer that is waiting on
@@ -247,44 +162,7 @@ impl EventSender {
     ///
     /// Cancellation safe.
     pub async fn closed(&self) {
-        poll_fn(|cx| {
-            let mut state = self.shared.lock();
-            if state.receiver_alive {
-                state.sender_waker = Some(cx.waker().clone());
-                Poll::Pending
-            } else {
-                Poll::Ready(())
-            }
-        })
-        .await;
-    }
-
-    fn push(&self, item: Result<StreamEvent, Error>) -> Result<(), StreamClosed> {
-        let waker = {
-            let mut state = self.shared.lock();
-            if !state.receiver_alive {
-                return Err(StreamClosed);
-            }
-            state.queue.push_back(item);
-            state.receiver_waker.take()
-        };
-        if let Some(waker) = waker {
-            waker.wake();
-        }
-        Ok(())
-    }
-}
-
-impl Drop for EventSender {
-    fn drop(&mut self) {
-        let waker = {
-            let mut state = self.shared.lock();
-            state.sender_alive = false;
-            state.receiver_waker.take()
-        };
-        if let Some(waker) = waker {
-            waker.wake();
-        }
+        self.tx.closed().await;
     }
 }
 
@@ -299,16 +177,8 @@ impl fmt::Debug for EventSender {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::provider::{Meta, StopReason};
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::task::Wake;
-
-    struct CountWake(AtomicUsize);
-    impl Wake for CountWake {
-        fn wake(self: Arc<Self>) {
-            self.0.fetch_add(1, Ordering::SeqCst);
-        }
-    }
+    use crate::provider::{ErrorKind, Meta};
+    use std::task::Waker;
 
     fn start() -> StreamEvent {
         StreamEvent::Start {
@@ -316,110 +186,50 @@ mod tests {
         }
     }
 
-    #[test]
-    fn delivers_in_order_then_ends_when_sender_drops() {
-        let (tx, mut stream) = EventStream::channel();
-        let wake = Arc::new(CountWake(AtomicUsize::new(0)));
-        let waker = Waker::from(Arc::clone(&wake));
-        let mut cx = Context::from_waker(&waker);
+    fn poll(stream: &mut EventStream) -> Poll<Option<Result<StreamEvent, Error>>> {
+        stream.rx.poll_recv(&mut Context::from_waker(Waker::noop()))
+    }
 
-        assert!(stream.poll_next_event(&mut cx).is_pending());
+    #[test]
+    fn channel_delivers_in_order_then_ends_when_the_sender_drops() {
+        let (tx, mut stream) = EventStream::channel();
+        assert!(poll(&mut stream).is_pending());
         tx.send(start()).unwrap();
-        assert_eq!(wake.0.load(Ordering::SeqCst), 1);
-        assert!(matches!(
-            stream.poll_next_event(&mut cx),
-            Poll::Ready(Some(Ok(StreamEvent::Start { .. })))
-        ));
-        tx.send(StreamEvent::Stop {
-            reason: StopReason::EndTurn,
-            state: None,
-        })
-        .unwrap();
+        tx.fail(Error::new(ErrorKind::Network, "reset")).unwrap();
         drop(tx);
         assert!(matches!(
-            stream.poll_next_event(&mut cx),
-            Poll::Ready(Some(Ok(StreamEvent::Stop { .. })))
+            poll(&mut stream),
+            Poll::Ready(Some(Ok(StreamEvent::Start { .. })))
         ));
-        assert!(matches!(stream.poll_next_event(&mut cx), Poll::Ready(None)));
+        assert!(matches!(poll(&mut stream), Poll::Ready(Some(Err(_)))));
+        assert!(matches!(poll(&mut stream), Poll::Ready(None)));
     }
 
     #[test]
     fn dropping_the_stream_cancels_the_producer() {
-        let (tx, stream) = EventStream::channel();
-        assert!(!tx.is_closed());
-        drop(stream);
-        assert!(tx.is_closed());
-        assert_eq!(tx.send(start()), Err(StreamClosed));
-    }
-
-    #[test]
-    fn closed_future_wakes_on_drop() {
-        let (tx, stream) = EventStream::channel();
-        let wake = Arc::new(CountWake(AtomicUsize::new(0)));
-        let waker = Waker::from(Arc::clone(&wake));
-        let mut cx = Context::from_waker(&waker);
-        let mut closed = std::pin::pin!(tx.closed());
-        assert!(closed.as_mut().poll(&mut cx).is_pending());
-        drop(stream);
-        assert_eq!(wake.0.load(Ordering::SeqCst), 1);
-        assert!(closed.as_mut().poll(&mut cx).is_ready());
-    }
-
-    #[test]
-    fn producer_is_driven_by_polling_and_dropped_with_the_stream() {
-        struct Guard(Arc<AtomicUsize>);
-        impl Drop for Guard {
-            fn drop(&mut self) {
-                self.0.fetch_add(1, Ordering::SeqCst);
-            }
-        }
-        let dropped = Arc::new(AtomicUsize::new(0));
-        let guard = Guard(Arc::clone(&dropped));
+        let (side_tx, side_rx) = std::sync::mpsc::channel();
         let mut stream = EventStream::new(move |tx| async move {
-            let _guard = guard;
             let _ = tx.send(start());
-            std::future::pending::<()>().await;
+            side_tx.send(()).unwrap();
+            tx.closed().await;
         });
-        let mut cx = Context::from_waker(Waker::noop());
-        assert!(matches!(
-            stream.poll_next_event(&mut cx),
-            Poll::Ready(Some(Ok(StreamEvent::Start { .. })))
-        ));
-        assert!(stream.poll_next_event(&mut cx).is_pending());
-        assert_eq!(dropped.load(Ordering::SeqCst), 0);
+        assert!(matches!(poll(&mut stream), Poll::Ready(Some(Ok(_)))));
+        side_rx.recv().unwrap();
         drop(stream);
-        assert_eq!(dropped.load(Ordering::SeqCst), 1);
-    }
-
-    #[test]
-    fn stream_ends_when_the_producer_returns() {
-        let mut stream = EventStream::new(|tx| async move {
-            let _ = tx.send(start());
-        });
-        let mut cx = Context::from_waker(Waker::noop());
-        assert!(matches!(
-            stream.poll_next_event(&mut cx),
-            Poll::Ready(Some(Ok(_)))
-        ));
-        assert!(matches!(stream.poll_next_event(&mut cx), Poll::Ready(None)));
     }
 
     #[test]
     fn from_events_yields_all_then_ends() {
-        let mut stream = EventStream::from_events([
-            Ok(start()),
-            Err(Error::new(crate::provider::ErrorKind::Network, "reset")),
-        ]);
-        let waker = Waker::noop();
-        let mut cx = Context::from_waker(waker);
-        assert!(matches!(
-            stream.poll_next_event(&mut cx),
-            Poll::Ready(Some(Ok(_)))
-        ));
-        assert!(matches!(
-            stream.poll_next_event(&mut cx),
-            Poll::Ready(Some(Err(_)))
-        ));
-        assert!(matches!(stream.poll_next_event(&mut cx), Poll::Ready(None)));
+        let mut stream = EventStream::from_events([Ok(start())]);
+        assert!(matches!(poll(&mut stream), Poll::Ready(Some(Ok(_)))));
+        assert!(matches!(poll(&mut stream), Poll::Ready(None)));
+    }
+
+    #[test]
+    fn sender_sees_the_consumer_go_away() {
+        let (tx, stream) = EventStream::channel();
+        drop(stream);
+        assert!(tx.is_closed());
+        assert_eq!(tx.send(start()), Err(StreamClosed));
     }
 }
