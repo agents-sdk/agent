@@ -1,0 +1,28 @@
+---
+source: agent/src/ai/protocols/azure_openai/replay_tests.rs
+expression: "pretty(&openai_responses::request_body(&req, &responses_quirks()).unwrap())"
+---
+{
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "input": [
+    {
+      "content": [
+        {
+          "text": "Weather in Shanghai?",
+          "type": "input_text"
+        }
+      ],
+      "role": "user",
+      "type": "message"
+    }
+  ],
+  "instructions": "You are a weather assistant",
+  "max_output_tokens": 1024,
+  "model": "gpt-5.1",
+  "reasoning_effort": "low",
+  "seed": 7,
+  "store": false,
+  "stream": true
+}

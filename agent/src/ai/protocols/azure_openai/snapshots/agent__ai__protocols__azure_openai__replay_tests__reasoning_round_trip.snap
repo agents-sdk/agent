@@ -1,0 +1,47 @@
+---
+source: agent/src/ai/protocols/azure_openai/replay_tests.rs
+expression: "pretty(&openai_responses::request_body(&req, &responses_quirks()).unwrap())"
+---
+{
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "input": [
+    {
+      "content": [
+        {
+          "text": "Look up what I asked for",
+          "type": "input_text"
+        }
+      ],
+      "role": "user",
+      "type": "message"
+    },
+    {
+      "encrypted_content": "gAAAAABpPB8lj5jDwSDjgg4doGal-A1-o1dwK_eoUcHEsBpMA6e268pKdh2njU-sFZNscnrM2hzsPYrkc8nnZTcAzBkwH9BGh3ZcYkz1YvILlUfdIJKdsj0_BRusJDP2Nw0ZNc3nyJ215DVbP5N7VK0Tg1EezC6xmKoQa5JC41_tPaJQGPNM1jMfooYqwEwYUnhZgeK-uNWkfYozoNbSWIAR9BwAJTy4pQ4Hk9cH_GdcEOc1vrd_uzRZu8jWbCmulXB-i6U8io2axTaNjDPVg6clN60FsC0TtM1-0ugz839vERweA9pNgkAAtrPqopIyD4T_mRKfISevn5ehg6_1FRK_wMXlREv6i-ytyXL18ittKvxXTUTcKurA0iRnIHJMKizyLypbogws90LubOpAgWr_jKFxibwz8cqoQe5ydpmSUFCRUXa0mgP_YV1BtxnAIP0zK7MzeQnkHopTgXrJ4BgYnmWHOo0OMDYgJH6lIRN6WbcYQtK2XHi2CfgX65DYUTx9TBOiBh2lrYUGS8V4REnTkl6xtM7KwNzosXcWEg0Jee2XF_gI0f1uvrYFk3vUwnhL3KVAla0WBOy-Yo61O0V5-jiNPrNcBOhghPAkQ0mlfR6dOSoUhwNnXny7ZEztwJWDZ9CmOiOH51JsjvQmn5hLbYjDkraUGkKgpWRGTGPloYV9lkqfaaVkUksBlS9GzvSvGhVtDzODT3_wMUkqUT3ilFSXu5oAo3LGysEvmj4fFX4iM4WHFXL1TMIwcjj84sOaogPTWNb1cYnj3G2fFVnm2lKQoQzFsnli8hgR2NLUASJhePp-CgAiavgyISGg2yrIcmk3rMYzbb71gI6HiSc2DsD_vSxGbTjVGiaoWZ-Q77laWuYtIzgzxxx47dayQL2gaeFZH96oeWIIN1CkpipfCfBfAgde0haJaCb_T0gP7RY334yxP-cWOA6squC2EGxVPZLG0Z-A-asOPkx56paQR3OlvMDU766xJpECrRmC5bT6vXbepey5r9avw_lfMFrHx9q79iKqJqoLS5oI0dVb72XwPwWRmCZps2KBlqZVY8xbs7AOYOjD0BDR8XjjFACuFZp-ga5KuUEogqZkNF8Gj9wpdaXTavEnpNeDO1eE7BK-QklHVJzsNI3c8ralFZynom1OzCPmCNXVp8SNhxOBxBcNflrwsw==",
+      "id": "rs_0ca3f598125653cf01693c1f22e2d08195b4275856d2c3bd9f",
+      "summary": [
+        {
+          "text": "**Calculating in steps**\n\nI need to carry out multiple steps for the calculation: first, I'll add 12 and 7, then take that result and multiply it by 3, and finally, multiply that by 10. I'm thinking about whether to use parallel or sequential tool calls. The instructions suggest calling the tool separately for each step, so I’ll go with sequential calls using the calculator function. I'll start with the addition, then proceed with the multiplications.",
+          "type": "summary_text"
+        }
+      ],
+      "type": "reasoning"
+    },
+    {
+      "arguments": "{\"a\":12,\"b\":7,\"op\":\"add\"}",
+      "call_id": "call_UdvUeOElp5zdU0DKr6IoyhjE",
+      "name": "calculator",
+      "type": "function_call"
+    },
+    {
+      "call_id": "call_UdvUeOElp5zdU0DKr6IoyhjE",
+      "output": "Sunny, 17°C",
+      "type": "function_call_output"
+    }
+  ],
+  "instructions": "You are a helpful assistant",
+  "model": "gpt-5.1",
+  "store": false,
+  "stream": true
+}

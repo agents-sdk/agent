@@ -8,3 +8,6 @@ pub(crate) mod openai_chat;
 
 #[cfg(feature = "anthropic")]
 pub(crate) mod anthropic;
+
+#[cfg(feature = "openai")]
+pub(crate) mod azure_openai;

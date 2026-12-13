@@ -5,9 +5,13 @@ use std::time::Duration;
 use crate::provider::{Error, ErrorKind, Json};
 
 /// Classifies an error object (`{"message", "type", "code"}`), from an error response body or an
-/// error chunk in the stream.
+/// error chunk in the stream. A code that is an HTTP status (`"429"`, or the number — how Azure
+/// states it) is read as one: an error chunk has no status of its own.
 pub(crate) fn error_object(err: &Json, provider: &str) -> Error {
-    let (kind, message) = classify(err);
+    let (mut kind, message) = classify(err);
+    if kind == ErrorKind::Provider {
+        kind = status_in(&err["code"]).map_or(kind, kind_of_status);
+    }
     Error::new(kind, message).with_provider(provider)
 }
 
@@ -50,14 +54,7 @@ pub(crate) fn status_error(
         .and_then(|j| j.get("error"))
         .filter(|e| e.is_object())
         .map(classify);
-    let by_status = match status {
-        400 | 404 | 405 | 409 | 413 | 415 | 422 => ErrorKind::InvalidRequest,
-        401 | 403 => ErrorKind::Auth,
-        408 => ErrorKind::Timeout,
-        429 => ErrorKind::RateLimited,
-        500 | 502 | 503 | 504 | 529 => ErrorKind::Overloaded,
-        _ => ErrorKind::Provider,
-    };
+    let by_status = kind_of_status(status);
     let (kind, message) = match from_body {
         // The body is more specific, except that it must not turn a 429 or 401 into something milder.
         Some((kind, message))
@@ -73,6 +70,31 @@ pub(crate) fn status_error(
         Some(delay) => err.with_retry_after(delay),
         None => err,
     }
+}
+
+/// What an HTTP status says about a failure when nothing more specific is known.
+fn kind_of_status(status: u16) -> ErrorKind {
+    match status {
+        400 | 404 | 405 | 409 | 413 | 415 | 422 => ErrorKind::InvalidRequest,
+        401 | 403 => ErrorKind::Auth,
+        408 => ErrorKind::Timeout,
+        429 => ErrorKind::RateLimited,
+        500 | 502 | 503 | 504 | 529 => ErrorKind::Overloaded,
+        _ => ErrorKind::Provider,
+    }
+}
+
+/// The HTTP status an error code states, when it is one.
+fn status_in(code: &Json) -> Option<u16> {
+    let digits = match code {
+        Json::String(digits) => digits.clone(),
+        Json::Number(number) => number.to_string(),
+        _ => return None,
+    };
+    digits
+        .parse::<u16>()
+        .ok()
+        .filter(|status| (400..=599).contains(status))
 }
 
 fn lowercase_first(s: &str) -> String {

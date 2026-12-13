@@ -1,0 +1,88 @@
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043300,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":"assistant","content":"","reasoning_content":null,"tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043300,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":"We","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043300,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" need to","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" invent a new","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" holiday around the latest","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" Knicks game","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":". The user","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" didn","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":"'t specify","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" a","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" date","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":", so","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" I need to know","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" the latest","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" Knicks game","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":". As","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" of my","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" knowledge cutoff in","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" early 2025","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":", the","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" latest Knicks","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" game would","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" depend","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" on the","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" current date.","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" But","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" I","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" can't browse","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" the internet","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":".","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" I need to infer","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" the","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" latest Knicks","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" game from context","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043301,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":". Since","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043302,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" the question","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043302,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" is asked","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043302,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" now, I can","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043302,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" assume the latest","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043302,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":" game","tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043323,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":"🧡💙","reasoning_content":null,"tool_calls":null},"logprobs":null,"finish_reason":null,"matched_stop":null}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043323,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":null,"content":null,"reasoning_content":null,"tool_calls":null},"logprobs":null,"finish_reason":"stop","matched_stop":1}],"usage":null}
+
+data: {"id":"7334c29da064437e9d158710cdefbae6","object":"chat.completion.chunk","created":1781043323,"model":"deepseek-v4-pro","choices":[],"usage":{"prompt_tokens":19,"total_tokens":1739,"completion_tokens":1720,"prompt_tokens_details":null,"reasoning_tokens":0}}
+
+data: [DONE]
+

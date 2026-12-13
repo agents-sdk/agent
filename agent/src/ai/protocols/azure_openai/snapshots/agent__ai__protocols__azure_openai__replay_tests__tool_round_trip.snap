@@ -1,0 +1,36 @@
+---
+source: agent/src/ai/protocols/azure_openai/replay_tests.rs
+expression: "pretty(&openai_responses::request_body(&req, &responses_quirks()).unwrap())"
+---
+{
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "input": [
+    {
+      "content": [
+        {
+          "text": "Look up what I asked for",
+          "type": "input_text"
+        }
+      ],
+      "role": "user",
+      "type": "message"
+    },
+    {
+      "arguments": "{\"location\":\"San Francisco\"}",
+      "call_id": "call_H5DxLSFnsGhiROnUiDHmgyc8",
+      "name": "weather",
+      "type": "function_call"
+    },
+    {
+      "call_id": "call_H5DxLSFnsGhiROnUiDHmgyc8",
+      "output": "Sunny, 17°C",
+      "type": "function_call_output"
+    }
+  ],
+  "instructions": "You are a helpful assistant",
+  "model": "gpt-5.1",
+  "store": false,
+  "stream": true
+}
