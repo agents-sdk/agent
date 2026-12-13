@@ -24,6 +24,17 @@ pub mod testing;
 #[cfg(feature = "conformance")]
 pub mod conformance;
 
+pub use provider::{Error, ErrorKind, Message};
+
+#[cfg(feature = "ai")]
+pub use ai::{Model, Prompt, PromptFuture, Response, ResponseStream, TextStream};
+
+#[cfg(all(feature = "reqwest", feature = "openai"))]
+pub use ai::model;
+
+/// `Result` with this crate's [`Error`].
+pub type Result<T, E = Error> = std::result::Result<T, E>;
+
 #[cfg(feature = "macros")]
 pub use agent_macros::{tool, tools};
 

@@ -3,9 +3,23 @@
 //! Vendor differences are expressed only as [`Quirks`]; there is no vendor-specific code here. A new
 //! difference becomes a new quirk with a neutral default.
 
+#![cfg_attr(
+    not(feature = "reqwest"),
+    allow(
+        dead_code,
+        unused_imports,
+        reason = "the pure core is driven by the HTTP shell, which needs `reqwest` until the transport is public"
+    )
+)]
+
 mod error;
+#[cfg(feature = "reqwest")]
+mod provider;
 mod request;
 mod response;
+
+#[cfg(feature = "reqwest")]
+pub(crate) use provider::OpenAiChat;
 
 pub(crate) use error::status_error;
 pub(crate) use request::request_body;
@@ -153,3 +167,6 @@ pub(crate) enum StructuredOutput {
 
 #[cfg(test)]
 mod replay_tests;
+
+#[cfg(all(test, feature = "reqwest"))]
+mod http_tests;

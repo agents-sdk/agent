@@ -4,6 +4,11 @@
 //! `\n` — so bytes are buffered and only complete lines are decoded. This is where stream-parsing bugs
 //! usually live; the tests split input at every byte position.
 
+#![cfg_attr(
+    not(feature = "reqwest"),
+    allow(dead_code, reason = "driven by the HTTP shell, which needs `reqwest`")
+)]
+
 /// One dispatched SSE event.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct SseEvent {

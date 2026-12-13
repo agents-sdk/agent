@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 2f1ce59de6cacf247024c297db0814796e718fe019527b5f049d5fd42462f131 # shrinks to events = [ToolCallStart { index: 2, id: ToolCallId("c2"), name: "t", executor: Client }, BlockDone { index: 2, content: Text(Text { text: "done", annotations: [] }) }]

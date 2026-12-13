@@ -1,0 +1,203 @@
+use std::collections::VecDeque;
+use std::fmt;
+use std::pin::Pin;
+use std::task::{Context, Poll};
+
+use super::accumulate::Accumulator;
+use super::normalize::Normalizer;
+use crate::provider::{Error, ErrorKind, EventStream, Message, StopReason, StreamEvent, Usage};
+
+/// A complete model response.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct Response {
+    /// The assistant message.
+    pub message: Message,
+    /// Tokens used and cost.
+    pub usage: Usage,
+    /// Why the response ended.
+    pub stop: StopReason,
+}
+
+impl Response {
+    /// The message's text.
+    #[must_use]
+    pub fn text(&self) -> String {
+        self.message.text()
+    }
+}
+
+/// The events of a model response as they arrive.
+///
+/// Every stream follows the spec's ordering rules whatever the provider sent: one `Start`, deltas
+/// closed by `BlockDone`, one final `Stop`. An error ends the stream and carries the content received
+/// so far in [`Error::partial`].
+///
+/// Dropping the stream cancels the call.
+#[must_use = "a stream does nothing unless read"]
+pub struct ResponseStream {
+    events: EventStream,
+    normalizer: Normalizer,
+    acc: Accumulator,
+    ready: VecDeque<StreamEvent>,
+    ended: bool,
+}
+
+impl ResponseStream {
+    pub(crate) fn new(events: EventStream) -> Self {
+        Self {
+            events,
+            normalizer: Normalizer::new(),
+            acc: Accumulator::new(),
+            ready: VecDeque::new(),
+            ended: false,
+        }
+    }
+
+    /// The next event, or `None` after `Stop` or an error.
+    ///
+    /// Cancellation safe.
+    pub async fn next(&mut self) -> Option<Result<StreamEvent, Error>> {
+        std::future::poll_fn(|cx| self.poll_event(cx)).await
+    }
+
+    /// The message received so far.
+    #[must_use]
+    pub fn message(&self) -> Message {
+        self.acc.message()
+    }
+
+    /// The latest usage reported.
+    #[must_use]
+    pub fn usage(&self) -> &Usage {
+        self.acc.usage()
+    }
+
+    /// Cancels the call and returns what was received, with [`StopReason::Aborted`].
+    #[must_use]
+    pub fn abort(self) -> Response {
+        let stop = self
+            .acc
+            .stop_reason()
+            .cloned()
+            .unwrap_or(StopReason::Aborted);
+        Response {
+            message: self.acc.message(),
+            usage: self.acc.usage().clone(),
+            stop,
+        }
+    }
+
+    /// Reads to the end.
+    pub(crate) async fn collect(mut self) -> Result<Response, Error> {
+        while let Some(event) = self.next().await {
+            event?;
+        }
+        Ok(Response {
+            message: self.acc.message(),
+            usage: self.acc.usage().clone(),
+            stop: self
+                .acc
+                .stop_reason()
+                .cloned()
+                .unwrap_or(StopReason::EndTurn),
+        })
+    }
+
+    fn poll_event(&mut self, cx: &mut Context<'_>) -> Poll<Option<Result<StreamEvent, Error>>> {
+        loop {
+            if let Some(event) = self.ready.pop_front() {
+                return Poll::Ready(Some(Ok(event)));
+            }
+            if self.ended {
+                return Poll::Ready(None);
+            }
+            let item = match futures_core::Stream::poll_next(Pin::new(&mut self.events), cx) {
+                Poll::Pending => return Poll::Pending,
+                Poll::Ready(item) => item,
+            };
+            match item {
+                Some(Ok(event)) => {
+                    let (normalizer, out) = std::mem::take(&mut self.normalizer).apply(event);
+                    self.normalizer = normalizer;
+                    for event in &out {
+                        self.acc = std::mem::take(&mut self.acc).apply(event);
+                    }
+                    self.ready.extend(out);
+                    if self.normalizer.is_stopped() {
+                        self.ended = true;
+                    }
+                }
+                Some(Err(err)) => {
+                    self.ended = true;
+                    return Poll::Ready(Some(Err(self.with_partial(err))));
+                }
+                None => {
+                    self.ended = true;
+                    let err = Error::new(
+                        ErrorKind::Provider,
+                        "the provider ended the stream without a stop event",
+                    );
+                    return Poll::Ready(Some(Err(self.with_partial(err))));
+                }
+            }
+        }
+    }
+
+    fn with_partial(&self, err: Error) -> Error {
+        if err.partial().is_some() {
+            return err;
+        }
+        let partial = self.acc.message();
+        if partial.content.is_empty() {
+            err
+        } else {
+            err.with_partial(partial)
+        }
+    }
+}
+
+impl fmt::Debug for ResponseStream {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ResponseStream")
+            .field("ended", &self.ended)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Only the text of a model response, as it arrives. Dropping it cancels the call.
+#[must_use = "a stream does nothing unless read"]
+pub struct TextStream {
+    inner: ResponseStream,
+}
+
+impl TextStream {
+    pub(crate) fn new(inner: ResponseStream) -> Self {
+        Self { inner }
+    }
+
+    /// The next piece of text, or `None` at the end.
+    ///
+    /// Cancellation safe.
+    pub async fn next(&mut self) -> Option<Result<String, Error>> {
+        loop {
+            match self.inner.next().await? {
+                Ok(StreamEvent::TextDelta { text, .. }) => return Some(Ok(text)),
+                Ok(_) => {}
+                Err(err) => return Some(Err(err)),
+            }
+        }
+    }
+
+    /// Cancels the call and returns what was received.
+    #[must_use]
+    pub fn abort(self) -> Response {
+        self.inner.abort()
+    }
+}
+
+impl fmt::Debug for TextStream {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("TextStream").field(&self.inner).finish()
+    }
+}

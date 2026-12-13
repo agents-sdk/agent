@@ -1,9 +1,13 @@
 //! A tiny runtime-agnostic channel. Our own type so that no async library appears in a public
 //! signature; `futures_core::Stream` is offered as an implementation only.
+//!
+//! A producer future given to [`EventStream::new`] is driven by the consumer's own polling, so the
+//! library never spawns a task and works on any executor: dropping the stream drops the producer,
+//! which cancels the request.
 
 use std::collections::VecDeque;
 use std::fmt;
-use std::future::poll_fn;
+use std::future::{Future, poll_fn};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll, Waker};
@@ -41,7 +45,10 @@ use super::{Error, StreamEvent};
 /// ```
 pub struct EventStream {
     shared: Arc<Shared>,
+    producer: Option<Producer>,
 }
+
+type Producer = Pin<Box<dyn Future<Output = ()> + Send>>;
 
 /// The producing end of an [`EventStream`], used by provider implementations.
 ///
@@ -96,6 +103,33 @@ impl Shared {
 }
 
 impl EventStream {
+    /// A stream fed by `produce`, an async function that sends events and returns when it is done.
+    ///
+    /// The future is polled whenever the consumer polls the stream, so nothing is spawned and any
+    /// executor works. Dropping the stream drops the future, which cancels whatever it was waiting
+    /// on (typically the HTTP request).
+    ///
+    /// ```
+    /// use agent::provider::{EventStream, Meta, StopReason, StreamEvent};
+    ///
+    /// let stream = EventStream::new(|tx| async move {
+    ///     // In a real provider: send the request, then map each wire event as it arrives.
+    ///     let _ = tx.send(StreamEvent::Start { meta: Meta::default() });
+    ///     let _ = tx.send(StreamEvent::Stop { reason: StopReason::EndTurn, state: None });
+    /// });
+    /// # drop(stream);
+    /// ```
+    #[must_use]
+    pub fn new<F, Fut>(produce: F) -> Self
+    where
+        F: FnOnce(EventSender) -> Fut,
+        Fut: Future<Output = ()> + Send + 'static,
+    {
+        let (tx, mut stream) = Self::channel();
+        stream.producer = Some(Box::pin(produce(tx)));
+        stream
+    }
+
     /// Creates a connected sender and stream.
     #[must_use]
     pub fn channel() -> (EventSender, EventStream) {
@@ -104,7 +138,10 @@ impl EventStream {
             EventSender {
                 shared: Arc::clone(&shared),
             },
-            EventStream { shared },
+            EventStream {
+                shared,
+                producer: None,
+            },
         )
     }
 
@@ -114,6 +151,7 @@ impl EventStream {
     pub fn from_events(events: impl IntoIterator<Item = Result<StreamEvent, Error>>) -> Self {
         Self {
             shared: Shared::new(events.into_iter().collect(), false),
+            producer: None,
         }
     }
 
@@ -124,7 +162,17 @@ impl EventStream {
         poll_fn(|cx| self.poll_next_event(cx)).await
     }
 
-    fn poll_next_event(&self, cx: &mut Context<'_>) -> Poll<Option<Result<StreamEvent, Error>>> {
+    fn poll_next_event(
+        &mut self,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<Result<StreamEvent, Error>>> {
+        // Drive the producer first (outside the lock: it locks to send). When it finishes, the
+        // sender it owned is dropped and the stream ends after the queue drains.
+        if let Some(producer) = &mut self.producer {
+            if producer.as_mut().poll(cx).is_ready() {
+                self.producer = None;
+            }
+        }
         let mut state = self.shared.lock();
         if let Some(item) = state.queue.pop_front() {
             return Poll::Ready(Some(item));
@@ -141,7 +189,7 @@ impl futures_core::Stream for EventStream {
     type Item = Result<StreamEvent, Error>;
 
     fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
-        self.poll_next_event(cx)
+        self.get_mut().poll_next_event(cx)
     }
 }
 
@@ -165,7 +213,7 @@ impl fmt::Debug for EventStream {
         f.debug_struct("EventStream")
             .field("queued", &state.queue.len())
             .field("ended", &!state.sender_alive)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -270,7 +318,7 @@ mod tests {
 
     #[test]
     fn delivers_in_order_then_ends_when_sender_drops() {
-        let (tx, stream) = EventStream::channel();
+        let (tx, mut stream) = EventStream::channel();
         let wake = Arc::new(CountWake(AtomicUsize::new(0)));
         let waker = Waker::from(Arc::clone(&wake));
         let mut cx = Context::from_waker(&waker);
@@ -318,8 +366,47 @@ mod tests {
     }
 
     #[test]
+    fn producer_is_driven_by_polling_and_dropped_with_the_stream() {
+        struct Guard(Arc<AtomicUsize>);
+        impl Drop for Guard {
+            fn drop(&mut self) {
+                self.0.fetch_add(1, Ordering::SeqCst);
+            }
+        }
+        let dropped = Arc::new(AtomicUsize::new(0));
+        let guard = Guard(Arc::clone(&dropped));
+        let mut stream = EventStream::new(move |tx| async move {
+            let _guard = guard;
+            let _ = tx.send(start());
+            std::future::pending::<()>().await;
+        });
+        let mut cx = Context::from_waker(Waker::noop());
+        assert!(matches!(
+            stream.poll_next_event(&mut cx),
+            Poll::Ready(Some(Ok(StreamEvent::Start { .. })))
+        ));
+        assert!(stream.poll_next_event(&mut cx).is_pending());
+        assert_eq!(dropped.load(Ordering::SeqCst), 0);
+        drop(stream);
+        assert_eq!(dropped.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn stream_ends_when_the_producer_returns() {
+        let mut stream = EventStream::new(|tx| async move {
+            let _ = tx.send(start());
+        });
+        let mut cx = Context::from_waker(Waker::noop());
+        assert!(matches!(
+            stream.poll_next_event(&mut cx),
+            Poll::Ready(Some(Ok(_)))
+        ));
+        assert!(matches!(stream.poll_next_event(&mut cx), Poll::Ready(None)));
+    }
+
+    #[test]
     fn from_events_yields_all_then_ends() {
-        let stream = EventStream::from_events([
+        let mut stream = EventStream::from_events([
             Ok(start()),
             Err(Error::new(crate::provider::ErrorKind::Network, "reset")),
         ]);
