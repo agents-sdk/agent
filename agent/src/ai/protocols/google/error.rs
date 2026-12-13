@@ -7,16 +7,17 @@
 
 use std::time::Duration;
 
-use super::PROVIDER;
 use crate::provider::{Error, ErrorKind, Json};
 
 /// Classifies a non-success HTTP response. `request_id` is a response header that names the
-/// request, used when the body carries none.
+/// request, used when the body carries none. `provider` is the name of the deployment that answered,
+/// for the error.
 pub(crate) fn status_error(
     status: u16,
     body: &str,
     retry_after: Option<Duration>,
     request_id: Option<&str>,
+    provider: &str,
 ) -> Error {
     let parsed: Option<Json> = serde_json::from_str(body).ok();
     let detail = parsed
@@ -33,7 +34,7 @@ pub(crate) fn status_error(
         ),
         None => (by_status(status), format!("http status {status}")),
     };
-    let err = Error::new(kind, tidy(&message)).with_provider(PROVIDER);
+    let err = Error::new(kind, tidy(&message)).with_provider(provider);
     // A `RetryInfo` detail says how long to wait when the header is missing.
     let err = match retry_after.or_else(|| detail.and_then(retry_delay)) {
         Some(delay) => err.with_retry_after(delay),
@@ -47,12 +48,12 @@ pub(crate) fn status_error(
 }
 
 /// Classifies the error object of a data frame inside a stream.
-pub(super) fn stream_error(error: &Json) -> Error {
+pub(super) fn stream_error(error: &Json, provider: &str) -> Error {
     let kind = error["status"]
         .as_str()
         .and_then(|status| kind_of(status, error))
         .unwrap_or(ErrorKind::Provider);
-    let err = Error::new(kind, tidy(message_of(error))).with_provider(PROVIDER);
+    let err = Error::new(kind, tidy(message_of(error))).with_provider(provider);
     match retry_delay(error) {
         Some(delay) => err.with_retry_after(delay),
         None => err,
@@ -145,6 +146,7 @@ fn tidy(message: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ai::protocols::google::PROVIDER;
     use crate::provider::ErrorKind::{self, *};
     use serde_json::json;
     use std::time::Duration;
@@ -164,7 +166,7 @@ mod tests {
 
     #[test]
     fn recorded_error_responses() {
-        let err = status_error(404, NOT_FOUND, None, None);
+        let err = status_error(404, NOT_FOUND, None, None, PROVIDER);
         assert_eq!(err.kind(), InvalidRequest);
         assert_eq!(
             err.to_string(),
@@ -174,7 +176,7 @@ mod tests {
         );
 
         // A bad key arrives as a 400; its detail is what makes it an authentication failure.
-        let err = status_error(400, BAD_KEY, None, None);
+        let err = status_error(400, BAD_KEY, None, None, PROVIDER);
         assert_eq!(err.kind(), Auth);
         assert_eq!(
             err.to_string(),
@@ -200,7 +202,13 @@ mod tests {
             ("ABORTED", 409, InvalidRequest),
             ("A_STATUS_THIS_VERSION_DOES_NOT_KNOW", 507, Provider),
         ] {
-            let err = status_error(http, &body(status, "Something happened."), None, None);
+            let err = status_error(
+                http,
+                &body(status, "Something happened."),
+                None,
+                None,
+                PROVIDER,
+            );
             assert_eq!(err.kind(), expected, "{status}");
             assert_eq!(err.provider(), Some(PROVIDER));
             assert_eq!(
@@ -232,26 +240,26 @@ mod tests {
                 r#"{"error": "nope"}"#,
                 r#"{"error": {"message": "x"}}"#,
             ] {
-                let err = status_error(http, body, None, None);
+                let err = status_error(http, body, None, None, PROVIDER);
                 assert_eq!(err.kind(), expected, "{http} {body}");
                 assert_eq!(err.provider(), Some(PROVIDER));
             }
         }
         assert_eq!(
-            status_error(502, "<html>Bad Gateway</html>", None, None).to_string(),
+            status_error(502, "<html>Bad Gateway</html>", None, None, PROVIDER).to_string(),
             "http status 502 (provider: google)"
         );
     }
 
     #[test]
     fn retry_after_comes_from_the_header_then_the_body() {
-        let recorded = status_error(429, RATE_LIMIT, None, None);
+        let recorded = status_error(429, RATE_LIMIT, None, None, PROVIDER);
         assert_eq!(recorded.kind(), RateLimited);
         assert_eq!(recorded.retry_after(), Some(Duration::from_millis(34_400)));
 
         // The header says the same thing sooner; it wins.
         let header = Duration::from_secs(2);
-        let err = status_error(429, RATE_LIMIT, Some(header), None);
+        let err = status_error(429, RATE_LIMIT, Some(header), None, PROVIDER);
         assert_eq!(err.retry_after(), Some(header));
 
         let err = status_error(
@@ -259,6 +267,7 @@ mod tests {
             &body("UNAVAILABLE", "The service is currently unavailable."),
             Some(Duration::from_millis(1500)),
             None,
+            PROVIDER,
         );
         assert_eq!(err.retry_after(), Some(Duration::from_millis(1500)));
     }
@@ -291,10 +300,10 @@ mod tests {
 
     #[test]
     fn a_request_id_is_kept() {
-        let err = status_error(404, NOT_FOUND, None, Some("req_1"));
+        let err = status_error(404, NOT_FOUND, None, Some("req_1"), PROVIDER);
         assert_eq!(err.request_id(), Some("req_1"));
         assert_eq!(
-            status_error(404, NOT_FOUND, None, Some("")).request_id(),
+            status_error(404, NOT_FOUND, None, Some(""), PROVIDER).request_id(),
             None
         );
     }
@@ -316,7 +325,7 @@ mod tests {
         ] {
             assert_eq!(tidy(wire), expected, "{wire:?}");
             assert_eq!(
-                status_error(500, &body("INTERNAL", wire), None, None).to_string(),
+                status_error(500, &body("INTERNAL", wire), None, None, PROVIDER).to_string(),
                 format!("{expected} (provider: google)"),
                 "{wire:?}"
             );
@@ -327,6 +336,7 @@ mod tests {
     fn an_error_inside_a_stream_is_classified_the_same_way() {
         let err = stream_error(
             &json!({ "code": 429, "message": "Resource has been exhausted.", "status": "RESOURCE_EXHAUSTED", "details": [{ "@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "12s" }] }),
+            PROVIDER,
         );
         assert_eq!(err.kind(), RateLimited);
         assert_eq!(err.retry_after(), Some(Duration::from_secs(12)));
@@ -337,18 +347,22 @@ mod tests {
 
         let err = stream_error(
             &json!({ "code": 400, "message": "API key not valid. Please pass a valid API key.", "status": "INVALID_ARGUMENT", "details": [{ "@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "API_KEY_INVALID" }] }),
+            PROVIDER,
         );
         assert_eq!(err.kind(), Auth);
 
         // A status this version does not know is still an error, of the provider's making.
-        let err = stream_error(&json!({ "code": 500, "message": "Internal error encountered." }));
+        let err = stream_error(
+            &json!({ "code": 500, "message": "Internal error encountered." }),
+            PROVIDER,
+        );
         assert_eq!(err.kind(), Provider);
         assert_eq!(
             err.to_string(),
             "internal error encountered (provider: google)"
         );
         assert_eq!(
-            stream_error(&json!({})).to_string(),
+            stream_error(&json!({}), PROVIDER).to_string(),
             "unknown error (provider: google)"
         );
     }

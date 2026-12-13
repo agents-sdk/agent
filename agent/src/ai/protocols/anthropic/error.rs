@@ -7,16 +7,17 @@
 
 use std::time::Duration;
 
-use super::PROVIDER;
 use crate::provider::{Error, ErrorKind, Json};
 
 /// Classifies a non-success HTTP response. `request_id` is the `request-id` response header, used
-/// when the body carries none.
+/// when the body carries none. `provider` is the name of the deployment that answered, for the
+/// error.
 pub(crate) fn status_error(
     status: u16,
     body: &str,
     retry_after: Option<Duration>,
     request_id: Option<&str>,
+    provider: &str,
 ) -> Error {
     let parsed: Option<Json> = serde_json::from_str(body).ok();
     let detail = parsed
@@ -33,7 +34,7 @@ pub(crate) fn status_error(
         ),
         None => (by_status(status), format!("http status {status}")),
     };
-    let err = Error::new(kind, tidy(&message)).with_provider(PROVIDER);
+    let err = Error::new(kind, tidy(&message)).with_provider(provider);
     let err = match retry_after {
         Some(delay) => err.with_retry_after(delay),
         None => err,
@@ -48,12 +49,12 @@ pub(crate) fn status_error(
 }
 
 /// Classifies the payload of an `error` event inside a stream.
-pub(crate) fn stream_error(error: &Json) -> Error {
+pub(crate) fn stream_error(error: &Json, provider: &str) -> Error {
     let kind = error["type"]
         .as_str()
         .and_then(|kind| kind_of(kind, message_of(error)))
         .unwrap_or(ErrorKind::Provider);
-    Error::new(kind, tidy(message_of(error))).with_provider(PROVIDER)
+    Error::new(kind, tidy(message_of(error))).with_provider(provider)
 }
 
 fn message_of(error: &Json) -> &str {
@@ -112,6 +113,7 @@ fn tidy(message: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ai::protocols::anthropic::PROVIDER;
     use crate::provider::ErrorKind::{self, *};
     use serde_json::json;
 
@@ -123,12 +125,12 @@ mod tests {
 
     #[test]
     fn recorded_error_responses() {
-        let err = status_error(401, INVALID_KEY, None, None);
+        let err = status_error(401, INVALID_KEY, None, None, PROVIDER);
         assert_eq!(err.kind(), Auth);
         assert_eq!(err.to_string(), "API key is invalid (provider: anthropic)");
         assert_eq!(err.request_id(), None);
 
-        let err = status_error(400, BAD_SCHEMA, None, None);
+        let err = status_error(400, BAD_SCHEMA, None, None, PROVIDER);
         assert_eq!(err.kind(), InvalidRequest);
         assert_eq!(err.request_id(), Some("req_011CfipNVgzYTtkh327SVBkd"));
         assert_eq!(
@@ -153,9 +155,9 @@ mod tests {
             ("billing_error", Provider),
         ] {
             let body = json!({ "type": "error", "error": { "type": kind, "message": "x." } });
-            let got = status_error(400, &body.to_string(), None, None);
+            let got = status_error(400, &body.to_string(), None, None, PROVIDER);
             assert_eq!(got.kind(), expected, "{kind}");
-            let got = stream_error(&body["error"]);
+            let got = stream_error(&body["error"], PROVIDER);
             assert_eq!(got.kind(), expected, "{kind}");
             assert_eq!(got.to_string(), "x (provider: anthropic)");
         }
@@ -164,7 +166,7 @@ mod tests {
     #[test]
     fn a_too_long_prompt_is_a_context_overflow() {
         let body = r#"{"type":"error","error":{"type":"invalid_request_error","message":"prompt is too long: 213462 tokens > 200000 maximum"},"request_id":"req_1"}"#;
-        let err = status_error(400, body, None, None);
+        let err = status_error(400, body, None, None, PROVIDER);
         assert_eq!(err.kind(), ContextOverflow);
         assert_eq!(err.request_id(), Some("req_1"));
     }
@@ -176,6 +178,7 @@ mod tests {
             r#"{"type":"error","error":{"type":"rate_limit_error","message":"Number of requests too high"}}"#,
             Some(Duration::from_secs(3)),
             Some("req_from_header"),
+            PROVIDER,
         );
         assert_eq!(err.kind(), RateLimited);
         assert_eq!(err.retry_after(), Some(Duration::from_secs(3)));
@@ -199,7 +202,7 @@ mod tests {
             (529, Overloaded),
             (418, Provider),
         ] {
-            let err = status_error(status, "<html>bad gateway</html>", None, None);
+            let err = status_error(status, "<html>bad gateway</html>", None, None, PROVIDER);
             assert_eq!(err.kind(), expected, "status {status}");
             assert_eq!(
                 err.to_string(),
@@ -214,7 +217,7 @@ mod tests {
             "type": "error",
             "error": { "type": "overloaded_error", "message": "Overloaded" }
         });
-        let err = stream_error(&data["error"]);
+        let err = stream_error(&data["error"], PROVIDER);
         assert_eq!(err.kind(), Overloaded);
         assert_eq!(err.to_string(), "overloaded (provider: anthropic)");
     }
@@ -223,12 +226,16 @@ mod tests {
     fn an_unknown_error_type_is_a_provider_error() {
         let data =
             json!({ "type": "error", "error": { "type": "error", "message": "test error" } });
-        assert_eq!(stream_error(&data["error"]).kind(), ErrorKind::Provider);
+        assert_eq!(
+            stream_error(&data["error"], PROVIDER).kind(),
+            ErrorKind::Provider
+        );
         let err = status_error(
             402,
             r#"{"error":{"type":"billing_error","message":"Invalid credit card"}}"#,
             None,
             None,
+            PROVIDER,
         );
         assert_eq!(err.kind(), Provider);
     }
