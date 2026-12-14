@@ -1,0 +1,8 @@
+data: {"id":"chatcmpl-minimax","object":"chat.completion.chunk","created":1780220779,"model":"MiniMax-M4","choices":[{"index":0,"delta":{"role":"assistant","name":"MiniMax AI","content":""},"finish_reason":null}],"usage":null}
+
+data: {"id":"chatcmpl-minimax","object":"chat.completion.chunk","created":1780220779,"model":"MiniMax-M4","choices":[{"index":0,"delta":{"content":"Partial an"},"finish_reason":null}],"usage":null}
+
+data: {"error":{"message":"Internal server error","type":"server_error"}}
+
+data: [DONE]
+

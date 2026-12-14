@@ -1,0 +1,12 @@
+data: {"id":"chatcmpl-0123456789abcdef0123456789abcdef","object":"chat.completion.chunk","created":1797294000,"model":"hy4","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}],"usage":null}
+
+data: {"id":"chatcmpl-0123456789abcdef0123456789abcdef","object":"chat.completion.chunk","created":1797294000,"model":"hy4","choices":[{"index":0,"delta":{"content":"9.9"},"finish_reason":null}],"usage":null}
+
+data: {"id":"chatcmpl-0123456789abcdef0123456789abcdef","object":"chat.completion.chunk","created":1797294000,"model":"hy4","choices":[{"index":0,"delta":{"content":" is the larger."},"finish_reason":null}],"usage":null}
+
+data: {"id":"chatcmpl-0123456789abcdef0123456789abcdef","object":"chat.completion.chunk","created":1797294000,"model":"hy4","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":null,"search_info":{"search_results":[{"index":1,"url":"https://example.com","title":"Decimals"}]}}
+
+data: {"id":"chatcmpl-0123456789abcdef0123456789abcdef","object":"chat.completion.chunk","created":1797294000,"model":"hy4","choices":[],"usage":{"prompt_tokens":23,"completion_tokens":9,"total_tokens":32}}
+
+data: [DONE]
+
