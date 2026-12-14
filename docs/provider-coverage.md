@@ -29,7 +29,7 @@ One line per unit, top to bottom is the priority. Edit only the line of the unit
 - [~] moonshot — Kimi (Moonshot) — hourly-provider, PR #19, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-14
 - [ ] zhipu — Zhipu GLM
 - [ ] minimax — MiniMax
-- [~] doubao — Doubao (Volcano Ark) — hourly-provider, 2026-12-14T19:02Z
+- [~] doubao — Doubao (Volcano Ark) — hourly-provider, PR #22, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-14
 - [ ] qianfan — Baidu Qianfan
 - [ ] hunyuan — Tencent Hunyuan
 - [ ] mistral — Mistral
