@@ -28,7 +28,7 @@ One line per unit, top to bottom is the priority. Edit only the line of the unit
 - [~] qwen — Qwen (DashScope) — hourly-provider, PR #18, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-14
 - [~] moonshot — Kimi (Moonshot) — hourly-provider, PR #19, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-14
 - [ ] zhipu — Zhipu GLM
-- [~] minimax — MiniMax — hourly-provider, 2026-12-14T17:03Z
+- [~] minimax — MiniMax — hourly-provider, PR #21, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-14
 - [ ] doubao — Doubao (Volcano Ark)
 - [ ] qianfan — Baidu Qianfan
 - [ ] hunyuan — Tencent Hunyuan
