@@ -1,0 +1,38 @@
+---
+source: agent/src/ai/protocols/google_vertex/replay_tests.rs
+expression: pretty(&body)
+---
+{
+  "anthropic_version": "vertex-2023-10-16",
+  "messages": [
+    {
+      "content": "Weather in Shanghai?",
+      "role": "user"
+    },
+    {
+      "content": [
+        {
+          "id": "toolu_01GmCL1fghqcG9yf4uWRdvv4",
+          "input": {
+            "x": 2,
+            "y": 5
+          },
+          "name": "subtract",
+          "type": "tool_use"
+        }
+      ],
+      "role": "assistant"
+    },
+    {
+      "content": [
+        {
+          "content": "Sunny, 17°C",
+          "tool_use_id": "toolu_01GmCL1fghqcG9yf4uWRdvv4",
+          "type": "tool_result"
+        }
+      ],
+      "role": "user"
+    }
+  ],
+  "stream": true
+}

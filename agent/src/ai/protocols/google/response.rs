@@ -9,7 +9,7 @@
 use serde_json::json;
 
 use super::error::stream_error;
-use super::{PROVIDER, own_id};
+use super::{Quirks, own_id};
 use crate::ai::sse::SseEvent;
 use crate::provider::{
     Content, Error, ErrorKind, Executor, Json, Meta, ProviderState, Reasoning, StopReason,
@@ -36,6 +36,7 @@ struct StreamingCall {
 
 #[derive(Clone, Debug)]
 pub(crate) struct ResponseMapper {
+    provider: String,
     started: bool,
     /// An error ended the response.
     ended: bool,
@@ -57,8 +58,9 @@ pub(crate) struct ResponseMapper {
 }
 
 impl ResponseMapper {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(quirks: &Quirks) -> Self {
         Self {
+            provider: quirks.provider.clone(),
             started: false,
             ended: false,
             next: 0,
@@ -86,7 +88,7 @@ impl ResponseMapper {
             Ok(data) => data,
             Err(e) => {
                 let err = Error::new(ErrorKind::Decode, format!("invalid stream chunk: {e}"))
-                    .with_provider(PROVIDER);
+                    .with_provider(self.provider.clone());
                 return (self, Err(err));
             }
         };
@@ -99,11 +101,11 @@ impl ResponseMapper {
         if let Some(error) = data.get("error").filter(|error| error.is_object()) {
             // An error ends the response; nothing after it is translated.
             self.ended = true;
-            return Err(stream_error(error));
+            return Err(stream_error(error, &self.provider));
         }
         if !self.started {
             self.started = true;
-            let mut meta = Meta::default().with_provider(PROVIDER);
+            let mut meta = Meta::default().with_provider(self.provider.clone());
             if let Some(model) = data["modelVersion"]
                 .as_str()
                 .filter(|model| !model.is_empty())
@@ -145,7 +147,7 @@ impl ResponseMapper {
                 .filter(|token| !token.is_empty())
             {
                 self.state = Some(ProviderState::new(
-                    PROVIDER,
+                    self.provider.clone(),
                     json!({ "continuationToken": token }),
                 ));
             }
@@ -159,12 +161,17 @@ impl ResponseMapper {
             out.push(StreamEvent::Unknown(unknown(
                 "promptFeedback",
                 feedback.clone(),
+                &self.provider,
             )));
             self.finish = Some(StopReason::ContentFilter);
         }
         if !known {
             // A chunk this version does not know is kept, not dropped: a consumer may understand it.
-            out.push(StreamEvent::Unknown(unknown("chunk", data.clone())));
+            out.push(StreamEvent::Unknown(unknown(
+                "chunk",
+                data.clone(),
+                &self.provider,
+            )));
         }
         Ok(())
     }
@@ -202,7 +209,7 @@ impl ResponseMapper {
                     self.text(text, out);
                 }
                 // The signature of a text part has no field in the spec; it is kept as it came.
-                keep_signature(part, out);
+                keep_signature(part, &self.provider, out);
             }
             return;
         }
@@ -211,7 +218,7 @@ impl ResponseMapper {
         self.end_open(out);
         out.push(StreamEvent::BlockDone {
             index: self.reserve(),
-            content: Content::Unknown(unknown(&kind_of(part), part.clone())),
+            content: Content::Unknown(unknown(&kind_of(part), part.clone(), &self.provider)),
         });
     }
 
@@ -236,7 +243,7 @@ impl ResponseMapper {
             if open.signature.is_none() {
                 open.signature = signature.map(str::to_owned);
             } else {
-                keep_signature_of(signature, out);
+                keep_signature_of(signature, &self.provider, out);
             }
         }
         if !text.is_empty() {
@@ -304,10 +311,14 @@ impl ResponseMapper {
             // The empty part that ends a call whose arguments streamed.
             (None, false) if call.get("args").is_none() => self.end_call(out),
             // A call without a name: kept as it came.
-            _ => out.push(StreamEvent::Unknown(unknown("functionCall", part.clone()))),
+            _ => out.push(StreamEvent::Unknown(unknown(
+                "functionCall",
+                part.clone(),
+                &self.provider,
+            ))),
         }
         // The signature of a call has no field in the spec; it is kept as it came.
-        keep_signature(part, out);
+        keep_signature(part, &self.provider, out);
     }
 
     fn complete_call(&mut self, call: &Json, name: &str, out: &mut Vec<StreamEvent>) {
@@ -357,7 +368,11 @@ impl ResponseMapper {
         };
         let Some(mut active) = self.call.take() else {
             // Arguments of a call that never started are kept as they came.
-            out.push(StreamEvent::Unknown(unknown("functionCall", call.clone())));
+            out.push(StreamEvent::Unknown(unknown(
+                "functionCall",
+                call.clone(),
+                &self.provider,
+            )));
             return;
         };
         let mut continues = call["willContinue"].as_bool() == Some(true);
@@ -408,7 +423,7 @@ impl ResponseMapper {
             return Ok(Vec::new());
         }
         let Some(reason) = self.finish.clone() else {
-            return Err(incomplete());
+            return Err(incomplete(&self.provider));
         };
         let mut out = Vec::new();
         self.end_call(&mut out);
@@ -427,12 +442,12 @@ impl ResponseMapper {
 }
 
 /// The error for a body that ended before the model said why it stopped.
-pub(super) fn incomplete() -> Error {
+pub(super) fn incomplete(provider: &str) -> Error {
     Error::new(
         ErrorKind::Network,
         "the stream ended before the response finished",
     )
-    .with_provider(PROVIDER)
+    .with_provider(provider)
 }
 
 /// The id of a call: the one the model sent, or one made here, which keeps its result matchable.
@@ -468,15 +483,16 @@ fn signature_of(part: &Json) -> Option<&str> {
 }
 
 /// Keeps a signature the spec has no field for, as an event of its own.
-fn keep_signature(part: &Json, out: &mut Vec<StreamEvent>) {
-    keep_signature_of(signature_of(part), out);
+fn keep_signature(part: &Json, provider: &str, out: &mut Vec<StreamEvent>) {
+    keep_signature_of(signature_of(part), provider, out);
 }
 
-fn keep_signature_of(signature: Option<&str>, out: &mut Vec<StreamEvent>) {
+fn keep_signature_of(signature: Option<&str>, provider: &str, out: &mut Vec<StreamEvent>) {
     if let Some(signature) = signature {
         out.push(StreamEvent::Unknown(unknown(
             "thoughtSignature",
             json!({ "thoughtSignature": signature }),
+            provider,
         )));
     }
 }
@@ -493,8 +509,8 @@ fn kind_of(part: &Json) -> String {
         .map_or_else(|| "part".to_owned(), Clone::clone)
 }
 
-fn unknown(kind: &str, raw: Json) -> Unknown {
-    Unknown::new(kind, raw).with_provider(PROVIDER)
+fn unknown(kind: &str, raw: Json, provider: &str) -> Unknown {
+    Unknown::new(kind, raw).with_provider(provider)
 }
 
 /// Arguments that arrive as `partialArgs`: each entry is the value at a JSON path, a piece of a
@@ -740,8 +756,16 @@ fn set(node: &mut Node, steps: &[Step], value: Node) -> bool {
             if *index > items.len() {
                 return false;
             }
-            match items.get_mut(*index) {
-                Some(slot) => *slot = value,
+            match items.get(*index) {
+                // A string that arrives again continues the one there, as a member's does.
+                Some(Node::Leaf(Json::String(text))) => {
+                    let Node::Leaf(Json::String(piece)) = &value else {
+                        items[*index] = value;
+                        return true;
+                    };
+                    items[*index] = Node::Leaf(Json::String(format!("{text}{piece}")));
+                }
+                Some(_) => items[*index] = value,
                 None => items.push(value),
             }
             true
@@ -815,6 +839,7 @@ fn at<'a>(node: &'a Node, steps: &[Step]) -> Option<&'a Node> {
 mod tests {
     use super::*;
     use crate::ai::normalize::Normalizer;
+    use crate::ai::protocols::google::PROVIDER;
     use serde_json::json;
 
     fn chunk(data: &Json) -> SseEvent {
@@ -827,7 +852,7 @@ mod tests {
     /// Runs chunks through the mapper and the normalizer, as the decoder does.
     fn run(chunks: &[Json]) -> (Vec<StreamEvent>, Option<Error>) {
         let mut normalizer = Normalizer::new();
-        let mut mapper = ResponseMapper::new();
+        let mut mapper = ResponseMapper::new(&Quirks::google());
         let mut events = Vec::new();
         let mut error = None;
         for data in chunks {
@@ -1024,7 +1049,7 @@ mod tests {
 
     #[test]
     fn a_chunk_that_is_not_json_is_a_decode_error() {
-        let (_, result) = ResponseMapper::new().map(&SseEvent {
+        let (_, result) = ResponseMapper::new(&Quirks::google()).map(&SseEvent {
             event: None,
             data: "{not json".to_owned(),
         });
@@ -1227,6 +1252,36 @@ mod tests {
         assert_eq!(
             deltas.concat(),
             r#"{"recipe":{"ingredients":[{"amount":"16 oz","name":"Lasagna noodles"},{"amount":"1 lb"}]}}"#
+        );
+    }
+
+    #[test]
+    fn a_string_among_the_elements_of_an_array_grows_over_its_pieces() {
+        // The entries of the recorded reply above: two of the steps arrive in two pieces, each
+        // saying that more is coming.
+        let deltas = stream(&[
+            partial(
+                "$.recipe.steps[0]",
+                json!("Cook lasagna noodles, drain and set aside"),
+                true,
+            ),
+            partial("$.recipe.steps[0]", json!("."), true),
+            partial("$.recipe.steps[0]", json!(""), false),
+            partial(
+                "$.recipe.steps[1]",
+                json!("In a baking dish, spread a"),
+                true,
+            ),
+            partial(
+                "$.recipe.steps[1]",
+                json!(" thin layer of meat sauce."),
+                true,
+            ),
+            partial("$.recipe.steps[1]", json!(""), false),
+        ]);
+        assert_eq!(
+            deltas.concat(),
+            r#"{"recipe":{"steps":["Cook lasagna noodles, drain and set aside.","In a baking dish, spread a thin layer of meat sauce."]}}"#
         );
     }
 

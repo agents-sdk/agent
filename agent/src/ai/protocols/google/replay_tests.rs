@@ -6,7 +6,7 @@
 use proptest::prelude::*;
 use serde_json::{Map, json};
 
-use super::{GeminiDecoder, PROVIDER, request_body};
+use super::{GeminiDecoder, PROVIDER, Quirks, request_body};
 use crate::ai::accumulate::Accumulator;
 use crate::ai::normalize::check_order;
 use crate::provider::{
@@ -94,7 +94,7 @@ const RECORDED_CACHED_CONTENT: &str =
 /// Decodes a body delivered in network chunks.
 fn decode(chunks: &[&[u8]]) -> Vec<Result<StreamEvent, Error>> {
     let (decoder, mut out) = chunks.iter().fold(
-        (GeminiDecoder::new(), Vec::new()),
+        (GeminiDecoder::new(&Quirks::google()), Vec::new()),
         |(decoder, mut out), chunk| {
             let (decoder, events) = decoder.feed(chunk);
             out.extend(events);
@@ -1022,7 +1022,7 @@ fn as_this_crate_holds_it(recorded: &Json) -> Json {
 fn recorded_requests_are_rebuilt_as_rig_sent_them() {
     for (name, recorded) in recorded_requests() {
         let req = request_from_recorded(&recorded);
-        let built = request_body(&req).unwrap();
+        let built = request_body(&req, &Quirks::google()).unwrap();
         let expected = as_rig_sent_it(&as_this_crate_holds_it(&recorded));
         assert_eq!(
             as_rig_sent_it(&built),
@@ -1037,7 +1037,7 @@ fn recorded_requests_are_rebuilt_as_rig_sent_them() {
 #[test]
 fn a_conversation_captured_from_another_provider_keeps_its_call_id() {
     let recorded: Json = serde_json::from_str(RECORDED_CROSS_PROVIDER).unwrap();
-    let built = request_body(&request_from_recorded(&recorded)).unwrap();
+    let built = request_body(&request_from_recorded(&recorded), &Quirks::google()).unwrap();
     let contents = built["contents"].as_array().unwrap();
     // Messages with the same role stay apart, as they were sent.
     assert_eq!(
@@ -1066,14 +1066,14 @@ fn a_conversation_captured_from_another_provider_keeps_its_call_id() {
 #[test]
 fn a_failed_tool_result_and_one_with_an_image() {
     let recorded: Json = serde_json::from_str(RECORDED_FAILED_RESULT).unwrap();
-    let built = request_body(&request_from_recorded(&recorded)).unwrap();
+    let built = request_body(&request_from_recorded(&recorded), &Quirks::google()).unwrap();
     assert_eq!(
         built["contents"][2]["parts"][0],
         json!({ "functionResponse": { "id": "call_1370204", "name": "add", "response": { "error": "the adder is broken" } } })
     );
 
     let recorded: Json = serde_json::from_str(RECORDED_IMAGE_RESULT).unwrap();
-    let built = request_body(&request_from_recorded(&recorded)).unwrap();
+    let built = request_body(&request_from_recorded(&recorded), &Quirks::google()).unwrap();
     let result = &built["contents"][2]["parts"][0]["functionResponse"];
     assert_eq!(result["name"], "reference_snapshot");
     assert!(
@@ -1112,7 +1112,7 @@ fn the_reply_of_a_recording_becomes_the_request_sent_after_it() {
                 "record alpha: code alpha-code-7431",
             ))],
         ));
-    let built = request_body(&req).unwrap();
+    let built = request_body(&req, &Quirks::google()).unwrap();
     assert_eq!(
         as_rig_sent_it(&built),
         as_rig_sent_it(&without_call_signatures(&recorded))

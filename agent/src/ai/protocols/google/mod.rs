@@ -27,6 +27,22 @@ use response::ResponseMapper;
 /// The `provider_options` namespace, and the provider in message metadata.
 pub(crate) const PROVIDER: &str = "google";
 
+/// How a generateContent-compatible endpoint differs from Google's own. Today only its name: the
+/// `provider_options` namespace and the provider in message metadata.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Quirks {
+    pub(crate) provider: String,
+}
+
+impl Quirks {
+    /// Google's own endpoint, the Gemini Developer API.
+    pub(crate) fn google() -> Self {
+        Self {
+            provider: PROVIDER.into(),
+        }
+    }
+}
+
 /// How the id of a tool call the model sent none with begins. The API takes ids only from models
 /// that issue them, so an id made here is known at request time and is not sent back. A colon is not
 /// a character a Gemini id is made of.
@@ -54,10 +70,10 @@ pub(crate) struct GeminiDecoder {
 
 impl GeminiDecoder {
     /// A decoder for a new stream.
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(quirks: &Quirks) -> Self {
         Self {
             sse: SseDecoder::new(),
-            mapper: ResponseMapper::new(),
+            mapper: ResponseMapper::new(quirks),
             normalizer: Normalizer::new(),
             failed: false,
         }
@@ -153,7 +169,7 @@ impl GeminiDecoder {
 /// response.
 fn cut_off(err: Error) -> Error {
     if err.kind() == ErrorKind::Decode {
-        return response::incomplete();
+        return response::incomplete(err.provider().unwrap_or_default());
     }
     err
 }

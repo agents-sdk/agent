@@ -1,0 +1,95 @@
+---
+source: agent/src/ai/protocols/google_vertex/replay_tests.rs
+expression: pretty(&body)
+---
+{
+  "contents": [
+    {
+      "parts": [
+        {
+          "text": "Calculate 2 - 5."
+        }
+      ],
+      "role": "user"
+    },
+    {
+      "parts": [
+        {
+          "functionCall": {
+            "args": {
+              "x": 2,
+              "y": 5
+            },
+            "id": "tooluse_1",
+            "name": "subtract"
+          }
+        }
+      ],
+      "role": "model"
+    },
+    {
+      "parts": [
+        {
+          "functionResponse": {
+            "id": "tooluse_1",
+            "name": "subtract",
+            "response": {
+              "result": "-3"
+            }
+          }
+        }
+      ],
+      "role": "user"
+    }
+  ],
+  "generationConfig": {
+    "maxOutputTokens": 1024,
+    "temperature": 0.0
+  },
+  "labels": {
+    "team": "payments"
+  },
+  "safetySettings": [
+    {
+      "category": "HARM_CATEGORY_HARASSMENT",
+      "threshold": "BLOCK_ONLY_HIGH"
+    }
+  ],
+  "systemInstruction": {
+    "parts": [
+      {
+        "text": "You are a calculator"
+      }
+    ]
+  },
+  "toolConfig": {
+    "functionCallingConfig": {
+      "mode": "ANY"
+    }
+  },
+  "tools": [
+    {
+      "functionDeclarations": [
+        {
+          "description": "Subtract y from x",
+          "name": "subtract",
+          "parametersJsonSchema": {
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "x",
+              "y"
+            ],
+            "type": "object"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -27,6 +27,22 @@ use response::{ResponseMapper, incomplete};
 /// The `provider_options` namespace, and the provider in message metadata.
 pub(crate) const PROVIDER: &str = "anthropic";
 
+/// How a Messages-compatible endpoint differs from Anthropic's own. Today only its name: the
+/// `provider_options` namespace and the provider in message metadata.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Quirks {
+    pub(crate) provider: String,
+}
+
+impl Quirks {
+    /// Anthropic's own endpoint.
+    pub(crate) fn anthropic() -> Self {
+        Self {
+            provider: PROVIDER.into(),
+        }
+    }
+}
+
 /// Response body bytes → spec-conformant events: SSE decoding, event mapping and normalization in
 /// one pure value. The HTTP shell feeds it network chunks and forwards what comes out.
 #[derive(Clone, Debug)]
@@ -39,10 +55,10 @@ pub(crate) struct MessagesDecoder {
 
 impl MessagesDecoder {
     /// A decoder for a new stream.
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(quirks: &Quirks) -> Self {
         Self {
             sse: SseDecoder::new(),
-            mapper: ResponseMapper::new(),
+            mapper: ResponseMapper::new(quirks),
             normalizer: Normalizer::new(),
             failed: false,
         }
@@ -138,7 +154,7 @@ impl MessagesDecoder {
 /// response.
 fn cut_off(err: Error) -> Error {
     if err.kind() == ErrorKind::Decode {
-        return incomplete();
+        return incomplete(err.provider().unwrap_or_default());
     }
     err
 }

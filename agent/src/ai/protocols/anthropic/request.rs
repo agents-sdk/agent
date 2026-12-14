@@ -11,7 +11,7 @@
 
 use serde_json::{Map, json};
 
-use super::PROVIDER;
+use super::Quirks;
 use crate::provider::{
     Content, Error, ErrorKind, Executor, Json, Media, MediaSource, Message, Reasoning, Request,
     Role, ToolCall, ToolResult, Unknown,
@@ -27,18 +27,18 @@ struct Turn {
     rest: Vec<Json>,
 }
 
-/// Builds the streaming request body. Vendor options under `provider_options["anthropic"]` are merged
-/// in last, so they override anything above.
-pub(crate) fn request_body(req: &Request) -> Result<Json, Error> {
+/// Builds the streaming request body. Vendor options under the provider's namespace in
+/// `provider_options` are merged in last, so they override anything above.
+pub(crate) fn request_body(req: &Request, quirks: &Quirks) -> Result<Json, Error> {
     let invalid = |msg: String| {
         Error::new(ErrorKind::InvalidRequest, msg)
-            .with_provider(PROVIDER)
+            .with_provider(quirks.provider.clone())
             .with_model(req.model.model())
     };
-    let (system, messages) = conversation(req, &invalid)?;
+    let (system, messages) = conversation(req, &quirks.provider, &invalid)?;
     let mut body = base_body(req, system, messages);
     // Vendor options for this provider override anything above; options for others are ignored.
-    if let Some(Json::Object(options)) = req.provider_options.get(PROVIDER) {
+    if let Some(Json::Object(options)) = req.provider_options.get(&quirks.provider) {
         body.extend(
             options
                 .iter()
@@ -84,7 +84,11 @@ fn f32_to_json(x: f32) -> Json {
 }
 
 /// The conversation as the API takes it: one system prompt, and turns that alternate.
-fn conversation(req: &Request, invalid: Invalid<'_>) -> Result<(Vec<String>, Vec<Json>), Error> {
+fn conversation(
+    req: &Request,
+    provider: &str,
+    invalid: Invalid<'_>,
+) -> Result<(Vec<String>, Vec<Json>), Error> {
     let mut turns: Vec<Turn> = Vec::new();
     // The API has one system prompt, outside the conversation, so system messages join it.
     let mut system: Vec<String> = req.system.iter().cloned().collect();
@@ -100,10 +104,10 @@ fn conversation(req: &Request, invalid: Invalid<'_>) -> Result<(Vec<String>, Vec
             Role::Assistant => (
                 Role::Assistant,
                 Vec::new(),
-                assistant_blocks(message, invalid)?,
+                assistant_blocks(message, provider, invalid)?,
             ),
             Role::User | Role::Tool => {
-                let (results, rest) = user_blocks(message, invalid)?;
+                let (results, rest) = user_blocks(message, provider, invalid)?;
                 (Role::User, results, rest)
             }
         };
@@ -203,7 +207,11 @@ fn content(blocks: Vec<Json>) -> Json {
 }
 
 /// Blocks of a user or tool message: its tool results, then everything else.
-fn user_blocks(message: &Message, invalid: Invalid<'_>) -> Result<(Vec<Json>, Vec<Json>), Error> {
+fn user_blocks(
+    message: &Message,
+    provider: &str,
+    invalid: Invalid<'_>,
+) -> Result<(Vec<Json>, Vec<Json>), Error> {
     let mut results = Vec::new();
     let mut rest = Vec::new();
     // The API takes text only inside a failed tool result; the rest of its content follows
@@ -224,7 +232,7 @@ fn user_blocks(message: &Message, invalid: Invalid<'_>) -> Result<(Vec<Json>, Ve
                 rest.push(json!({ "type": "document", "source": source(media) }));
             }
             Content::Audio(_) => return Err(invalid("anthropic does not accept audio".into())),
-            Content::Unknown(unknown) if from_this_provider(unknown) => {
+            Content::Unknown(unknown) if from_this_provider(unknown, provider) => {
                 rest.push(unknown.raw.clone());
             }
             _ => {}
@@ -275,7 +283,11 @@ fn tool_result(result: &ToolResult) -> (Json, Vec<Json>) {
     (Json::Object(block), media)
 }
 
-fn assistant_blocks(message: &Message, invalid: Invalid<'_>) -> Result<Vec<Json>, Error> {
+fn assistant_blocks(
+    message: &Message,
+    provider: &str,
+    invalid: Invalid<'_>,
+) -> Result<Vec<Json>, Error> {
     let mut blocks = Vec::new();
     for content in &message.content {
         match content {
@@ -287,7 +299,7 @@ fn assistant_blocks(message: &Message, invalid: Invalid<'_>) -> Result<Vec<Json>
             Content::ToolCall(call) if call.executor == Executor::Client => {
                 blocks.push(tool_use(call));
             }
-            Content::Unknown(unknown) if from_this_provider(unknown) => {
+            Content::Unknown(unknown) if from_this_provider(unknown, provider) => {
                 blocks.push(unknown.raw.clone());
             }
             Content::Image(_) | Content::Document(_) | Content::Audio(_) => {
@@ -344,17 +356,18 @@ fn source(media: &Media) -> Json {
 }
 
 /// Blocks this version does not know go back unchanged to the provider that produced them.
-fn from_this_provider(unknown: &Unknown) -> bool {
+fn from_this_provider(unknown: &Unknown, provider: &str) -> bool {
     unknown.raw.is_object()
         && unknown
             .provider
             .as_deref()
-            .is_none_or(|provider| provider == PROVIDER)
+            .is_none_or(|origin| origin == provider)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ai::protocols::anthropic::PROVIDER;
     use crate::provider::{JsonSchema, ModelId, ToolSpec};
 
     fn pretty(json: &Json) -> String {
@@ -425,7 +438,7 @@ mod tests {
             ))
             .with_temperature(0.5)
             .with_stop("END");
-        insta::assert_snapshot!(pretty(&request_body(&req).unwrap()));
+        insta::assert_snapshot!(pretty(&request_body(&req, &Quirks::anthropic()).unwrap()));
     }
 
     #[test]
@@ -443,7 +456,7 @@ mod tests {
                 Content::text("OK"),
             ],
         ));
-        insta::assert_snapshot!(pretty(&request_body(&req).unwrap()));
+        insta::assert_snapshot!(pretty(&request_body(&req, &Quirks::anthropic()).unwrap()));
     }
 
     #[test]
@@ -508,7 +521,7 @@ mod tests {
                 ],
             ))
             .with_message(Message::user("try again"));
-        insta::assert_snapshot!(pretty(&request_body(&req).unwrap()));
+        insta::assert_snapshot!(pretty(&request_body(&req, &Quirks::anthropic()).unwrap()));
     }
 
     #[test]
@@ -533,7 +546,7 @@ mod tests {
                 Content::text("Found it."),
             ],
         ));
-        insta::assert_snapshot!(pretty(&request_body(&req).unwrap()));
+        insta::assert_snapshot!(pretty(&request_body(&req, &Quirks::anthropic()).unwrap()));
     }
 
     #[test]
@@ -552,7 +565,7 @@ mod tests {
                 }),
             )
             .with_provider_options("openai", json!({ "top_p": 0.9 }));
-        insta::assert_snapshot!(pretty(&request_body(&req).unwrap()));
+        insta::assert_snapshot!(pretty(&request_body(&req, &Quirks::anthropic()).unwrap()));
     }
 
     #[test]
@@ -566,7 +579,7 @@ mod tests {
         );
         // Wherever the temperature comes from, `top_p` gives way and `top_k` stays.
         for req in [&typed, &raw] {
-            let body = request_body(req).unwrap();
+            let body = request_body(req, &Quirks::anthropic()).unwrap();
             assert_eq!(body["temperature"], json!(0.5));
             assert_eq!(
                 (body.get("top_p"), body.get("top_k")),
@@ -574,9 +587,11 @@ mod tests {
             );
         }
         // Alone, `top_p` goes out as written.
-        let body =
-            request_body(&request().with_provider_options(PROVIDER, json!({ "top_p": 0.9 })))
-                .unwrap();
+        let body = request_body(
+            &request().with_provider_options(PROVIDER, json!({ "top_p": 0.9 })),
+            &Quirks::anthropic(),
+        )
+        .unwrap();
         assert_eq!(
             (body.get("temperature"), body.get("top_p")),
             (None, Some(&json!(0.9)))
@@ -598,7 +613,7 @@ mod tests {
                     PROVIDER,
                     json!({ "thinking": thinking, "top_p": 0.9, "top_k": 40 }),
                 );
-            let body = request_body(&req).unwrap();
+            let body = request_body(&req, &Quirks::anthropic()).unwrap();
             assert_eq!(body["thinking"]["type"], kind);
             for key in ["temperature", "top_p", "top_k"] {
                 assert!(body.get(key).is_none(), "{kind} thinking with `{key}`");
@@ -614,7 +629,7 @@ mod tests {
         let req = request()
             .with_output_schema(JsonSchema::new(json!({ "type": "object" })))
             .with_provider_options(PROVIDER, json!({ "output_config": { "effort": "high" } }));
-        insta::assert_snapshot!(pretty(&request_body(&req).unwrap()));
+        insta::assert_snapshot!(pretty(&request_body(&req, &Quirks::anthropic()).unwrap()));
     }
 
     #[test]
@@ -622,7 +637,7 @@ mod tests {
         let req = request()
             .with_message(Message::system("Second thought"))
             .with_message(Message::user("and this"));
-        let body = request_body(&req).unwrap();
+        let body = request_body(&req, &Quirks::anthropic()).unwrap();
         assert_eq!(
             body["system"],
             json!([{ "type": "text", "text": "Second thought" }])
@@ -645,20 +660,22 @@ mod tests {
             Message::user("x").with(Content::Audio(Media::base64("audio/wav", "UklGRg=="))),
         );
         assert_eq!(
-            request_body(&req).unwrap_err().kind(),
+            request_body(&req, &Quirks::anthropic()).unwrap_err().kind(),
             ErrorKind::InvalidRequest
         );
         let req = request().with_message(
             Message::user("x").with(Content::Image(Media::base64("image/svg+xml", "AAAA"))),
         );
-        let body = request_body(&req).unwrap().to_string();
+        let body = request_body(&req, &Quirks::anthropic())
+            .unwrap()
+            .to_string();
         assert!(body.contains(r#""media_type":"image/svg+xml""#), "{body}");
         let req = request().with_message(Message::new(
             Role::Assistant,
             vec![Content::Image(Media::base64("image/png", "AAAA"))],
         ));
         assert_eq!(
-            request_body(&req).unwrap_err().kind(),
+            request_body(&req, &Quirks::anthropic()).unwrap_err().kind(),
             ErrorKind::InvalidRequest
         );
     }
@@ -671,7 +688,7 @@ mod tests {
                 PROVIDER,
                 json!({ "thinking": { "type": "enabled", "budget_tokens": 10 } }),
             );
-        let body = request_body(&req).unwrap();
+        let body = request_body(&req, &Quirks::anthropic()).unwrap();
         assert_eq!(body.get("max_tokens"), None);
         assert_eq!(body["thinking"]["budget_tokens"], 10);
     }

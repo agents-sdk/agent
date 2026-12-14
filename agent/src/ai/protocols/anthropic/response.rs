@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::PROVIDER;
+use super::Quirks;
 use super::error::stream_error;
 use crate::ai::sse::SseEvent;
 use crate::provider::{
@@ -42,6 +42,7 @@ enum Block {
 
 #[derive(Clone, Debug)]
 pub(crate) struct ResponseMapper {
+    provider: String,
     started: bool,
     done: bool,
     stop: Option<StopReason>,
@@ -52,8 +53,9 @@ pub(crate) struct ResponseMapper {
 }
 
 impl ResponseMapper {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(quirks: &Quirks) -> Self {
         Self {
+            provider: quirks.provider.clone(),
             started: false,
             done: false,
             stop: None,
@@ -67,7 +69,7 @@ impl ResponseMapper {
         let message = &data["message"];
         if !self.started {
             self.started = true;
-            let mut meta = Meta::default().with_provider(PROVIDER);
+            let mut meta = Meta::default().with_provider(self.provider.clone());
             if let Some(model) = message["model"].as_str() {
                 meta = meta.with_model(model);
             }
@@ -120,7 +122,7 @@ impl ResponseMapper {
     }
 
     fn block_start(&mut self, data: &Json, out: &mut Vec<StreamEvent>) -> Result<(), Error> {
-        let index = index_of(data)?;
+        let index = index_of(data, &self.provider)?;
         let block = &data["content_block"];
         self.stopped.remove(&index);
         match block["type"].as_str().unwrap_or_default() {
@@ -205,7 +207,7 @@ impl ResponseMapper {
     }
 
     fn delta(&mut self, data: &Json, out: &mut Vec<StreamEvent>) -> Result<(), Error> {
-        let index = index_of(data)?;
+        let index = index_of(data, &self.provider)?;
         if self.stopped.contains(&index) {
             return Ok(());
         }
@@ -225,7 +227,7 @@ impl ResponseMapper {
                 }
             }
             (Some(Block::Text { annotations, .. }), "citations_delta") => {
-                annotations.push(citation(&delta["citation"]));
+                annotations.push(citation(&delta["citation"], &self.provider));
             }
             (Some(Block::Thinking { text, .. }), "thinking_delta") => {
                 if let Some(piece) = piece("thinking") {
@@ -252,13 +254,13 @@ impl ResponseMapper {
                 }
             }
             // A delta this version does not know, or one for a block it never saw start, is kept.
-            _ => out.push(StreamEvent::Unknown(unknown(kind, data))),
+            _ => out.push(StreamEvent::Unknown(unknown(kind, data, &self.provider))),
         }
         Ok(())
     }
 
     fn block_stop(&mut self, data: &Json, out: &mut Vec<StreamEvent>) -> Result<(), Error> {
-        let index = index_of(data)?;
+        let index = index_of(data, &self.provider)?;
         if !self.stopped.insert(index) {
             return Ok(());
         }
@@ -298,12 +300,17 @@ impl ResponseMapper {
                     content: Content::Unknown(unknown(
                         kind_or(raw["type"].as_str(), "unknown"),
                         &complete,
+                        &self.provider,
                     )),
                 });
             }
             Some(Block::Unknown { raw }) => out.push(StreamEvent::BlockDone {
                 index,
-                content: Content::Unknown(unknown(kind_or(raw["type"].as_str(), "unknown"), raw)),
+                content: Content::Unknown(unknown(
+                    kind_or(raw["type"].as_str(), "unknown"),
+                    raw,
+                    &self.provider,
+                )),
             }),
             _ => {}
         }
@@ -328,7 +335,7 @@ impl ResponseMapper {
             Ok(data) => data,
             Err(e) => {
                 let err = Error::new(ErrorKind::Decode, format!("invalid stream event: {e}"))
-                    .with_provider(PROVIDER);
+                    .with_provider(self.provider.clone());
                 return (self, Err(err));
             }
         };
@@ -356,11 +363,15 @@ impl ResponseMapper {
             Some("error") => {
                 // An error ends the response; nothing after it is translated.
                 self.done = true;
-                Err(stream_error(&data["error"]))
+                Err(stream_error(&data["error"], &self.provider))
             }
             // An event this version does not know is kept, not dropped: a consumer may understand it.
             _ => {
-                out.push(StreamEvent::Unknown(unknown(kind_or(kind, "event"), &data)));
+                out.push(StreamEvent::Unknown(unknown(
+                    kind_or(kind, "event"),
+                    &data,
+                    &self.provider,
+                )));
                 Ok(())
             }
         };
@@ -378,17 +389,17 @@ impl ResponseMapper {
             self.done = true;
             return Ok(vec![self.stop_event()]);
         }
-        Err(incomplete())
+        Err(incomplete(&self.provider))
     }
 }
 
 /// The error for a body that ended before the response was complete.
-pub(super) fn incomplete() -> Error {
+pub(super) fn incomplete(provider: &str) -> Error {
     Error::new(
         ErrorKind::Network,
         "the stream ended before the response finished",
     )
-    .with_provider(PROVIDER)
+    .with_provider(provider)
 }
 
 fn non_empty(text: String) -> Option<String> {
@@ -407,17 +418,17 @@ fn kind_or<'a>(kind: Option<&'a str>, fallback: &'a str) -> &'a str {
     kind.unwrap_or(fallback)
 }
 
-fn unknown(kind: &str, raw: &Json) -> Unknown {
-    Unknown::new(kind, raw.clone()).with_provider(PROVIDER)
+fn unknown(kind: &str, raw: &Json, provider: &str) -> Unknown {
+    Unknown::new(kind, raw.clone()).with_provider(provider)
 }
 
-fn index_of(data: &Json) -> Result<u32, Error> {
+fn index_of(data: &Json, provider: &str) -> Result<u32, Error> {
     data["index"]
         .as_u64()
         .and_then(|index| u32::try_from(index).ok())
         .ok_or_else(|| {
             Error::new(ErrorKind::Decode, "stream event has no content block index")
-                .with_provider(PROVIDER)
+                .with_provider(provider)
         })
 }
 
@@ -436,7 +447,7 @@ fn stop_reason(reason: &str) -> StopReason {
 
 /// A citation reduced to the fields every kind shares. Document citations point at a passage of a
 /// titled document; search citations add a URL.
-fn citation(raw: &Json) -> Annotation {
+fn citation(raw: &Json, provider: &str) -> Annotation {
     let field = |key: &str| raw[key].as_str().map(str::to_owned);
     match raw["type"].as_str() {
         Some("char_location" | "page_location" | "content_block_location") => {
@@ -451,13 +462,18 @@ fn citation(raw: &Json) -> Annotation {
             title: field("title"),
             quote: field("cited_text"),
         },
-        _ => Annotation::Unknown(unknown(kind_or(raw["type"].as_str(), "citation"), raw)),
+        _ => Annotation::Unknown(unknown(
+            kind_or(raw["type"].as_str(), "citation"),
+            raw,
+            provider,
+        )),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ai::protocols::anthropic::PROVIDER;
     use serde_json::json;
 
     fn sse(event: &str, data: &Json) -> SseEvent {
@@ -480,7 +496,7 @@ mod tests {
     #[test]
     fn usage_is_cumulative_and_never_decreases() {
         let (m, out) = run(
-            ResponseMapper::new(),
+            ResponseMapper::new(&Quirks::anthropic()),
             &[
                 sse(
                     "message_start",
@@ -531,7 +547,7 @@ mod tests {
     #[test]
     fn usage_without_new_counts_emits_nothing() {
         let (m, out) = run(
-            ResponseMapper::new(),
+            ResponseMapper::new(&Quirks::anthropic()),
             &[
                 sse(
                     "message_start",
@@ -570,7 +586,7 @@ mod tests {
 
     #[test]
     fn an_error_event_stops_the_stream() {
-        let (m, result) = ResponseMapper::new().map(&sse(
+        let (m, result) = ResponseMapper::new(&Quirks::anthropic()).map(&sse(
             "error",
             &json!({ "type": "error", "error": { "type": "overloaded_error", "message": "Overloaded" } }),
         ));
@@ -583,7 +599,7 @@ mod tests {
     #[test]
     fn events_without_their_block_are_kept_not_guessed() {
         let (_, out) = run(
-            ResponseMapper::new(),
+            ResponseMapper::new(&Quirks::anthropic()),
             &[sse(
                 "content_block_delta",
                 &json!({ "type": "content_block_delta", "index": 0, "delta": { "type": "text_delta", "text": "orphan" } }),
@@ -596,7 +612,7 @@ mod tests {
 
     #[test]
     fn an_event_without_an_index_is_a_decode_error() {
-        let (_, result) = ResponseMapper::new().map(&sse(
+        let (_, result) = ResponseMapper::new(&Quirks::anthropic()).map(&sse(
             "content_block_start",
             &json!({ "type": "content_block_start", "content_block": { "type": "text" } }),
         ));
@@ -607,6 +623,7 @@ mod tests {
     fn citations_become_annotations() {
         let document = citation(
             &json!({ "type": "char_location", "cited_text": "passage", "document_index": 0, "document_title": "Policy", "start_char_index": 1, "end_char_index": 8 }),
+            PROVIDER,
         );
         assert_eq!(
             document,
@@ -618,6 +635,7 @@ mod tests {
         );
         let web = citation(
             &json!({ "type": "web_search_result_location", "cited_text": "passage", "url": "https://example.com", "title": "Example", "encrypted_index": "Enc" }),
+            PROVIDER,
         );
         assert_eq!(
             web,
@@ -628,7 +646,7 @@ mod tests {
             }
         );
         assert!(
-            matches!(citation(&json!({ "type": "new_kind", "x": 1 })), Annotation::Unknown(u) if u.kind == "new_kind")
+            matches!(citation(&json!({ "type": "new_kind", "x": 1 }), PROVIDER), Annotation::Unknown(u) if u.kind == "new_kind")
         );
     }
 }

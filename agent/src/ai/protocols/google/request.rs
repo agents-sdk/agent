@@ -10,7 +10,7 @@
 
 use serde_json::{Map, json};
 
-use super::{PROVIDER, is_own_id};
+use super::{Quirks, is_own_id};
 use crate::provider::{
     Content, Error, ErrorKind, Executor, Json, Media, MediaSource, Message, Request, Role,
     ToolCall, ToolCallId, ToolResult, Unknown,
@@ -20,15 +20,15 @@ use crate::provider::{
 type Invalid<'a> = &'a dyn Fn(String) -> Error;
 
 /// Builds the streaming request body. The model is not in it: the request goes to the model's own
-/// URL. Vendor options under `provider_options["google"]` are merged in last, so they override
-/// anything above.
-pub(crate) fn request_body(req: &Request) -> Result<Json, Error> {
+/// URL. Vendor options under the provider's namespace in `provider_options` are merged in last, so
+/// they override anything above.
+pub(crate) fn request_body(req: &Request, quirks: &Quirks) -> Result<Json, Error> {
     let invalid = |msg: String| {
         Error::new(ErrorKind::InvalidRequest, msg)
-            .with_provider(PROVIDER)
+            .with_provider(quirks.provider.clone())
             .with_model(req.model.model())
     };
-    let (system, contents) = conversation(req, &invalid)?;
+    let (system, contents) = conversation(req, &quirks.provider, &invalid)?;
     let mut body = Map::new();
     body.insert("contents".into(), Json::Array(contents));
     if !system.is_empty() {
@@ -56,7 +56,7 @@ pub(crate) fn request_body(req: &Request) -> Result<Json, Error> {
         );
     }
     // Vendor options for this provider override anything above; options for others are ignored.
-    if let Some(Json::Object(options)) = req.provider_options.get(PROVIDER) {
+    if let Some(Json::Object(options)) = req.provider_options.get(&quirks.provider) {
         merge(&mut body, options);
     }
     Ok(Json::Object(body))
@@ -102,7 +102,11 @@ fn merge(body: &mut Map<String, Json>, options: &Map<String, Json>) {
 }
 
 /// The system instruction and the conversation.
-fn conversation(req: &Request, invalid: Invalid<'_>) -> Result<(Vec<Json>, Vec<Json>), Error> {
+fn conversation(
+    req: &Request,
+    provider: &str,
+    invalid: Invalid<'_>,
+) -> Result<(Vec<Json>, Vec<Json>), Error> {
     // The API has one system instruction, outside the conversation, so system messages join it.
     let mut system: Vec<Json> = Vec::new();
     if let Some(text) = req.system.as_deref().filter(|text| !text.is_empty()) {
@@ -112,25 +116,29 @@ fn conversation(req: &Request, invalid: Invalid<'_>) -> Result<(Vec<Json>, Vec<J
     for message in &req.messages {
         let (role, parts) = match message.role {
             Role::System => {
-                system.extend(system_parts(message, invalid)?);
+                system.extend(system_parts(message, provider, invalid)?);
                 continue;
             }
-            Role::Assistant => ("model", model_parts(message, invalid)?),
-            Role::User | Role::Tool => ("user", user_parts(req, message, invalid)?),
+            Role::Assistant => ("model", model_parts(message, provider, invalid)?),
+            Role::User | Role::Tool => ("user", user_parts(req, message, provider, invalid)?),
         };
         contents.push(json!({ "role": role, "parts": parts }));
     }
     Ok((system, contents))
 }
 
-fn system_parts(message: &Message, invalid: Invalid<'_>) -> Result<Vec<Json>, Error> {
+fn system_parts(
+    message: &Message,
+    provider: &str,
+    invalid: Invalid<'_>,
+) -> Result<Vec<Json>, Error> {
     let mut parts = Vec::new();
     for content in &message.content {
         match content {
             Content::Text(text) if !text.text.is_empty() => {
                 parts.push(json!({ "text": text.text }));
             }
-            Content::Unknown(unknown) if from_this_provider(unknown) => {
+            Content::Unknown(unknown) if from_this_provider(unknown, provider) => {
                 parts.push(unknown.raw.clone());
             }
             // Nothing is left of an empty text or a block another provider produced.
@@ -148,7 +156,11 @@ fn system_parts(message: &Message, invalid: Invalid<'_>) -> Result<Vec<Json>, Er
     Ok(parts)
 }
 
-fn model_parts(message: &Message, invalid: Invalid<'_>) -> Result<Vec<Json>, Error> {
+fn model_parts(
+    message: &Message,
+    provider: &str,
+    invalid: Invalid<'_>,
+) -> Result<Vec<Json>, Error> {
     let mut parts = Vec::new();
     for content in &message.content {
         match content {
@@ -177,7 +189,7 @@ fn model_parts(message: &Message, invalid: Invalid<'_>) -> Result<Vec<Json>, Err
             Content::ToolCall(call) if call.executor == Executor::Client => {
                 parts.push(function_call(call));
             }
-            Content::Unknown(unknown) if from_this_provider(unknown) => {
+            Content::Unknown(unknown) if from_this_provider(unknown, provider) => {
                 parts.push(unknown.raw.clone());
             }
             Content::Image(media) | Content::Document(media) | Content::Audio(media) => {
@@ -194,7 +206,12 @@ fn model_parts(message: &Message, invalid: Invalid<'_>) -> Result<Vec<Json>, Err
     Ok(parts)
 }
 
-fn user_parts(req: &Request, message: &Message, invalid: Invalid<'_>) -> Result<Vec<Json>, Error> {
+fn user_parts(
+    req: &Request,
+    message: &Message,
+    provider: &str,
+    invalid: Invalid<'_>,
+) -> Result<Vec<Json>, Error> {
     let mut parts = Vec::new();
     for content in &message.content {
         match content {
@@ -202,7 +219,7 @@ fn user_parts(req: &Request, message: &Message, invalid: Invalid<'_>) -> Result<
                 parts.push(json!({ "text": text.text }));
             }
             Content::ToolResult(result) => parts.push(function_response(req, result, invalid)?),
-            Content::Unknown(unknown) if from_this_provider(unknown) => {
+            Content::Unknown(unknown) if from_this_provider(unknown, provider) => {
                 parts.push(unknown.raw.clone());
             }
             Content::Image(media) | Content::Document(media) | Content::Audio(media) => {
@@ -312,17 +329,18 @@ fn media_part(media: &Media) -> Json {
 }
 
 /// Blocks this version does not know go back unchanged to the provider that produced them.
-fn from_this_provider(unknown: &Unknown) -> bool {
+fn from_this_provider(unknown: &Unknown, provider: &str) -> bool {
     unknown.raw.is_object()
         && unknown
             .provider
             .as_deref()
-            .is_none_or(|provider| provider == PROVIDER)
+            .is_none_or(|origin| origin == provider)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ai::protocols::google::PROVIDER;
     use crate::provider::{JsonSchema, ModelId, Reasoning, ToolSpec};
 
     fn pretty(json: &Json) -> String {
@@ -330,7 +348,7 @@ mod tests {
     }
 
     fn body(req: &Request) -> Json {
-        request_body(req).unwrap()
+        request_body(req, &Quirks::google()).unwrap()
     }
 
     fn request() -> Request {
@@ -616,7 +634,8 @@ mod tests {
                 "a tool result only in a user message",
             ),
         ] {
-            let err = request_body(&request().with_message(message)).unwrap_err();
+            let err =
+                request_body(&request().with_message(message), &Quirks::google()).unwrap_err();
             assert_eq!(err.kind(), ErrorKind::InvalidRequest, "{err}");
             assert_eq!(err.provider(), Some(PROVIDER));
             assert_eq!(err.model(), Some("gemini-3-flash-preview"));
@@ -636,7 +655,7 @@ mod tests {
                 "x",
             ))],
         ));
-        let err = request_body(&req).unwrap_err();
+        let err = request_body(&req, &Quirks::google()).unwrap_err();
         assert_eq!(err.kind(), ErrorKind::InvalidRequest);
         assert_eq!(
             err.to_string(),

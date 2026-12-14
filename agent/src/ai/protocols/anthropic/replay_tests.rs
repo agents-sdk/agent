@@ -5,7 +5,7 @@
 use proptest::prelude::*;
 use serde_json::json;
 
-use super::{MessagesDecoder, PROVIDER, request_body};
+use super::{MessagesDecoder, PROVIDER, Quirks, request_body};
 use crate::ai::accumulate::Accumulator;
 use crate::ai::normalize::check_order;
 use crate::provider::{
@@ -61,7 +61,7 @@ const EVERY: &[&str] = &[
 /// Feeds `chunks` to a fresh decoder and returns everything it produced.
 fn decode(chunks: &[&[u8]]) -> Vec<Result<StreamEvent, Error>> {
     let (current, mut out) = chunks.iter().fold(
-        (MessagesDecoder::new(), Vec::new()),
+        (MessagesDecoder::new(&Quirks::anthropic()), Vec::new()),
         |(current, mut out), chunk| {
             let (current, events) = current.feed(chunk);
             out.extend(events);
@@ -475,7 +475,7 @@ fn sent(message: Message) -> Json {
         .with_max_output_tokens(64)
         .with_message(Message::user("12 × 12?"))
         .with_message(message);
-    request_body(&req).unwrap()["messages"][1]["content"].clone()
+    request_body(&req, &Quirks::anthropic()).unwrap()["messages"][1]["content"].clone()
 }
 
 /// What went back, as blocks: a lone text block travels as a plain string.
