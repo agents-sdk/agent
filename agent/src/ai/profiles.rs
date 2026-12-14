@@ -43,6 +43,7 @@ const BUILT_IN: &[(&str, &str)] = &[
         "openai-chat",
         include_str!("../../providers/openai-chat.toml"),
     ),
+    ("minimax", include_str!("../../providers/minimax.toml")),
 ];
 
 /// A profile as its file describes it: how to reach a provider, and how it differs from the protocol.
@@ -1498,6 +1499,431 @@ structured_output   = "json_object"       # json_schema | json_object | none
             );
         }
     }
+    /// The profile of `MiniMax`, and the bodies written for it. No reference project carries a
+    /// recording of `MiniMax`, and none states the shape of its OpenAI-compatible chat stream: the
+    /// bodies follow the examples of `MiniMax`'s own reference for that API, and the test data's
+    /// README says so.
+    const MINIMAX_PROFILE: &str = include_str!("../../providers/minimax.toml");
+    const MINIMAX_TEXT: &str = include_str!("../../testdata/openai_chat/minimax_text.sse");
+    const MINIMAX_REASONING: &str =
+        include_str!("../../testdata/openai_chat/minimax_reasoning.sse");
+    const MINIMAX_TOOL_CALL: &str =
+        include_str!("../../testdata/openai_chat/minimax_tool_call.sse");
+    const MINIMAX_TOOL_CALL_STREAM: &str =
+        include_str!("../../testdata/openai_chat/minimax_tool_call_stream.sse");
+    const MINIMAX_PARALLEL: &str =
+        include_str!("../../testdata/openai_chat/minimax_parallel_tool_calls.sse");
+    const MINIMAX_LENGTH: &str =
+        include_str!("../../testdata/openai_chat/minimax_finish_length.sse");
+    const MINIMAX_FILTER: &str =
+        include_str!("../../testdata/openai_chat/minimax_finish_content_filter.sse");
+    const MINIMAX_ERROR_CHUNK: &str =
+        include_str!("../../testdata/openai_chat/minimax_error_chunk.sse");
+    const MINIMAX_CUT: &str = include_str!("../../testdata/openai_chat/minimax_cut.sse");
+    const MINIMAX_EMPTY: &str = include_str!("../../testdata/openai_chat/minimax_empty.sse");
+
+    fn minimax() -> Quirks {
+        read(MINIMAX_PROFILE).profile.quirks
+    }
+
+    /// Why a body ended.
+    fn minimax_stop(events: &[StreamEvent]) -> Option<StopReason> {
+        fold(events).stop_reason().cloned()
+    }
+
+    #[test]
+    fn the_minimax_profile_is_what_the_references_and_the_api_agree_on() {
+        let profile = read(MINIMAX_PROFILE).profile;
+        assert_eq!(
+            profile.base_url.as_deref(),
+            Some("https://api.minimax.io/v1")
+        );
+        assert_eq!(profile.base_url_env.as_deref(), Some("MINIMAX_BASE_URL"));
+        assert_eq!(
+            profile.auth,
+            Auth::Bearer {
+                env: "MINIMAX_API_KEY".into(),
+                required: true
+            }
+        );
+        assert_eq!(
+            profile.quirks,
+            Quirks {
+                provider: "minimax".into(),
+                // The API's reference names `max_completion_tokens` and calls `max_tokens` legacy;
+                // rig sends `max_tokens`, as to every compatible endpoint.
+                max_tokens_field: MaxTokensField::MaxCompletionTokens,
+                // A `developer` role is not among the API's roles.
+                developer_role: false,
+                reasoning_field: Some("reasoning_content".into()),
+                // The request schema lists no field for an assistant message's reasoning.
+                send_reasoning: SendReasoning::Never,
+                // Usage comes in the last chunk when `stream_options.include_usage` is set.
+                usage_in_stream: UsageInStream::End,
+                // `response_format` is not among the request's fields.
+                structured_output: StructuredOutput::None,
+                finish_reasons: BTreeMap::new(),
+                error_codes: BTreeMap::new(),
+            }
+        );
+    }
+
+    #[test]
+    fn a_request_to_minimax() {
+        // Two turns of tool calls: the reasoning of neither goes back, and the output limit is
+        // `max_completion_tokens`. Options of MiniMax's own go as they are written.
+        let req = Request::new(id("minimax/MiniMax-M4"))
+            .with_system("You are a weather assistant")
+            .with_messages(two_turns_of_tools().messages)
+            .with_tool(ToolSpec::new(
+                "weather",
+                "Look up the weather for a city",
+                JsonSchema::new(serde_json::json!({
+                    "type": "object",
+                    "properties": { "city": { "type": "string" } },
+                    "required": ["city"]
+                })),
+            ))
+            .with_max_output_tokens(1024)
+            .with_provider_options(
+                "minimax",
+                serde_json::json!({ "thinking": { "type": "adaptive" }, "reasoning_effort": "high" }),
+            );
+        let body = request_body(&req, &minimax()).unwrap();
+        insta::assert_snapshot!(pretty(&body));
+        let assistants: Vec<_> = body["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|message| message["role"] == "assistant")
+            .collect();
+        assert_eq!(assistants.len(), 3);
+        for message in assistants {
+            assert!(
+                message.get("reasoning_content").is_none(),
+                "the request schema lists no field for it: {message}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_plain_request_to_minimax() {
+        let req = Request::new(id("minimax/MiniMax-M3"))
+            .with_message(Message::user("Which is larger, 9.9 or 9.11?"))
+            .with_max_output_tokens(256)
+            .with_provider_options(
+                "minimax",
+                serde_json::json!({ "thinking": { "type": "disabled" } }),
+            );
+        insta::assert_snapshot!(pretty(&request_body(&req, &minimax()).unwrap()));
+    }
+
+    #[test]
+    fn an_image_goes_to_minimax_as_a_url_part() {
+        let req = Request::new(id("minimax/MiniMax-M3.1-Flash")).with_message(
+            Message::user("What is in this picture?").with(Content::Image(
+                crate::provider::Media::url("image/png", "https://example.com/a.png"),
+            )),
+        );
+        insta::assert_snapshot!(pretty(&request_body(&req, &minimax()).unwrap()));
+    }
+
+    #[test]
+    fn parallel_tool_calls_go_back_to_minimax_in_order() {
+        let call = |id: &str, name: &str, args: serde_json::Value| {
+            Content::ToolCall(ToolCall::new(id, name, args))
+        };
+        let req = Request::new(id("minimax/MiniMax-M4"))
+            .with_message(Message::user("Paris and UTC"))
+            .with_message(Message::new(
+                Role::Assistant,
+                vec![
+                    call("call_1", "weather", serde_json::json!({ "city": "Paris" })),
+                    call("call_2", "get_time", serde_json::json!({ "zone": "UTC" })),
+                ],
+            ))
+            .with_message(Message::new(
+                Role::Tool,
+                vec![
+                    Content::ToolResult(ToolResult::text("call_1", "15°C")),
+                    Content::ToolResult(ToolResult::error("call_2", "no clock")),
+                ],
+            ));
+        insta::assert_snapshot!(pretty(&request_body(&req, &minimax()).unwrap()));
+    }
+
+    #[test]
+    fn structured_output_is_refused_for_minimax() {
+        let req = Request::new(id("minimax/MiniMax-M4"))
+            .with_message(Message::user("hi"))
+            .with_output_schema(JsonSchema::new(serde_json::json!({ "type": "object" })));
+        let err = request_body(&req, &minimax()).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::InvalidRequest);
+        assert_eq!(
+            err.to_string(),
+            "`minimax` does not support structured output (provider: minimax, model: MiniMax-M4)"
+        );
+    }
+
+    #[test]
+    fn the_minimax_text_reply_reads_through_the_profile() {
+        let (events, failure) = run(MINIMAX_TEXT, &minimax());
+        assert!(failure.is_none(), "{failure:?}");
+        let message = fold(&events).message();
+        assert_eq!(message.text(), "9.9 is the larger.");
+        assert_eq!(message.meta.provider.as_deref(), Some("minimax"));
+        assert_eq!(message.meta.model.as_deref(), Some("MiniMax-M4"));
+        // Every chunk says `"usage": null`; only the last chunk's is read.
+        assert_eq!(usages_of(&events), [(12, 0, 0, 5, 0)]);
+        assert_eq!(minimax_stop(&events), Some(StopReason::EndTurn));
+        assert_eq!(fold(&events).usage().cost, None);
+    }
+
+    #[test]
+    fn the_minimax_reasoning_reads_through_the_profile() {
+        let (events, failure) = run(MINIMAX_REASONING, &minimax());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(text_of(&events, true), "Compare 9.9 and 9.11 by decimals.");
+        assert_eq!(text_of(&events, false), "9.9 is larger than 9.11.");
+        // The API reports cache reads in a top-level `cached_tokens`: not input.
+        assert_eq!(usages_of(&events), [(13, 159, 0, 312, 0)]);
+        assert_eq!(minimax_stop(&events), Some(StopReason::EndTurn));
+    }
+
+    #[test]
+    fn a_minimax_tool_call_comes_whole_or_in_pieces() {
+        for text in [MINIMAX_TOOL_CALL, MINIMAX_TOOL_CALL_STREAM] {
+            let (events, failure) = run(text, &minimax());
+            assert!(failure.is_none(), "{failure:?}");
+            assert_eq!(
+                calls_of(&events),
+                [("get_weather".into(), serde_json::json!({ "city": "Paris" }))]
+            );
+            let ids: Vec<String> = fold(&events)
+                .message()
+                .tool_calls()
+                .map(|call| call.id.as_str().to_owned())
+                .collect();
+            assert_eq!(ids, ["call_1"]);
+            assert_eq!(minimax_stop(&events), Some(StopReason::ToolUse));
+            assert_eq!(usages_of(&events), [(61, 0, 0, 14, 0)]);
+        }
+    }
+
+    #[test]
+    fn parallel_tool_calls_of_minimax_read_apart() {
+        let (events, failure) = run(MINIMAX_PARALLEL, &minimax());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(
+            calls_of(&events),
+            [
+                ("get_weather".into(), serde_json::json!({ "city": "Paris" })),
+                ("get_time".into(), serde_json::json!({ "zone": "UTC" }))
+            ]
+        );
+        assert_eq!(minimax_stop(&events), Some(StopReason::ToolUse));
+        assert_eq!(usages_of(&events), [(74, 0, 0, 26, 0)]);
+    }
+
+    #[test]
+    fn the_minimax_stop_reasons_read_as_the_protocols_own() {
+        // `length` is the output limit of `max_completion_tokens`.
+        let (events, failure) = run(MINIMAX_LENGTH, &minimax());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(text_of(&events, false), "The answer begins and");
+        assert_eq!(minimax_stop(&events), Some(StopReason::MaxTokens));
+        assert_eq!(usages_of(&events), [(9, 0, 0, 1024, 0)]);
+
+        let (events, failure) = run(MINIMAX_FILTER, &minimax());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(minimax_stop(&events), Some(StopReason::ContentFilter));
+    }
+
+    #[test]
+    fn an_error_chunk_ends_a_minimax_stream_with_what_arrived() {
+        let (events, failure) = run(MINIMAX_ERROR_CHUNK, &minimax());
+        let err = failure.unwrap();
+        assert_eq!(err.kind(), ErrorKind::Overloaded);
+        assert_eq!(err.to_string(), "internal server error (provider: minimax)");
+        assert_eq!(text_of(&events, false), "Partial an");
+        assert!(!events.iter().any(|e| matches!(e, StreamEvent::Stop { .. })));
+    }
+
+    #[test]
+    fn a_cut_minimax_body_is_a_network_error_with_what_arrived() {
+        let (events, failure) = run(MINIMAX_CUT, &minimax());
+        assert_eq!(failure.unwrap().kind(), ErrorKind::Network);
+        assert_eq!(text_of(&events, false), "This answer never");
+    }
+
+    #[test]
+    fn an_empty_minimax_reply_is_a_reply() {
+        let (events, failure) = run(MINIMAX_EMPTY, &minimax());
+        assert!(failure.is_none(), "{failure:?}");
+        let message = fold(&events).message();
+        assert_eq!(message.text(), "");
+        assert_eq!(message.tool_calls().count(), 0);
+        assert_eq!(minimax_stop(&events), Some(StopReason::EndTurn));
+        assert_eq!(usages_of(&events), [(9, 0, 0, 1, 0)]);
+    }
+
+    /// The status and the body of a failure. How `MiniMax` answers a failed chat request over HTTP
+    /// is not documented in what the references state; these are the shapes of the compatible
+    /// wire, read as they are for every profile.
+    #[test]
+    fn minimax_failures_by_status_and_body() {
+        use crate::ai::protocols::openai_chat::status_error;
+        use std::time::Duration;
+        for (status, body, expected, message) in [
+            (
+                400u16,
+                r#"{"error":{"message":"`max_completion_tokens` must be positive"}}"#,
+                ErrorKind::InvalidRequest,
+                "`max_completion_tokens` must be positive (provider: minimax)",
+            ),
+            (
+                400,
+                r#"{"error":{"message":"Prompt exceeds the context window","code":"context_length_exceeded"}}"#,
+                ErrorKind::ContextOverflow,
+                "prompt exceeds the context window (provider: minimax)",
+            ),
+            (
+                401,
+                r#"{"error":{"message":"Authentication failed"}}"#,
+                ErrorKind::Auth,
+                "authentication failed (provider: minimax)",
+            ),
+            (
+                403,
+                "not json",
+                ErrorKind::Auth,
+                "http status 403 (provider: minimax)",
+            ),
+            (
+                429,
+                r#"{"error":{"message":"Rate limit triggered"}}"#,
+                ErrorKind::RateLimited,
+                "rate limit triggered (provider: minimax)",
+            ),
+            (
+                500,
+                r#"{"error":{"message":"Internal server error"}}"#,
+                ErrorKind::Overloaded,
+                "internal server error (provider: minimax)",
+            ),
+            (
+                503,
+                "",
+                ErrorKind::Overloaded,
+                "http status 503 (provider: minimax)",
+            ),
+            (
+                408,
+                "",
+                ErrorKind::Timeout,
+                "http status 408 (provider: minimax)",
+            ),
+            (
+                400,
+                "{not json",
+                ErrorKind::InvalidRequest,
+                "http status 400 (provider: minimax)",
+            ),
+        ] {
+            let err = status_error(status, body, None, &minimax());
+            assert_eq!(err.kind(), expected, "{status} {body}");
+            assert_eq!(err.to_string(), message, "{status} {body}");
+            assert_eq!(err.provider(), Some("minimax"));
+        }
+        let err = status_error(
+            429,
+            r#"{"error":{"message":"Rate limit triggered"}}"#,
+            Some(Duration::from_secs(3)),
+            &minimax(),
+        );
+        assert_eq!(err.retry_after(), Some(Duration::from_secs(3)));
+    }
+
+    #[test]
+    fn the_minimax_bodies_read_the_same_however_the_network_splits_them() {
+        for text in [
+            MINIMAX_TEXT,
+            MINIMAX_REASONING,
+            MINIMAX_TOOL_CALL,
+            MINIMAX_TOOL_CALL_STREAM,
+            MINIMAX_PARALLEL,
+            MINIMAX_LENGTH,
+            MINIMAX_FILTER,
+            MINIMAX_EMPTY,
+        ] {
+            let quirks = &minimax();
+            let (whole, _) = decode([text.len()], text, quirks);
+            let (bytewise, failure) = decode(std::iter::repeat_n(1, text.len()), text, quirks);
+            assert!(failure.is_none(), "{} bytes: {failure:?}", text.len());
+            assert_eq!(bytewise, whole, "{} bytes", text.len());
+            // Stopping anywhere leaves a prefix of the reply.
+            for reasoning in [false, true] {
+                let len = text.len();
+                for cut in [0, 1, 61, len / 2, len - 1] {
+                    let (part, failure) = decode([cut], &text[..cut], quirks);
+                    assert!(
+                        whole_text_startswith(&whole, &part, reasoning),
+                        "{} bytes, cut at {cut}",
+                        text.len()
+                    );
+                    assert!(
+                        failure
+                            .as_ref()
+                            .is_none_or(|e| e.kind() == ErrorKind::Network),
+                        "{} bytes, cut at {cut}: {failure:?}",
+                        text.len()
+                    );
+                }
+            }
+        }
+    }
+
+    /// Whether what a part of a reply says starts what the whole reply says.
+    fn whole_text_startswith(whole: &[StreamEvent], part: &[StreamEvent], reasoning: bool) -> bool {
+        text_of(whole, reasoning).starts_with(&text_of(part, reasoning))
+    }
+
+    proptest! {
+        /// Every body reads the same however the network splits it, the ones that fail included.
+        #[test]
+        fn the_minimax_bodies_read_the_same_at_any_split(
+            body in prop::sample::select(vec![
+                MINIMAX_TEXT,
+                MINIMAX_REASONING,
+                MINIMAX_TOOL_CALL,
+                MINIMAX_TOOL_CALL_STREAM,
+                MINIMAX_PARALLEL,
+                MINIMAX_LENGTH,
+                MINIMAX_FILTER,
+                MINIMAX_ERROR_CHUNK,
+                MINIMAX_CUT,
+                MINIMAX_EMPTY,
+            ]),
+            cuts in prop::collection::vec(any::<prop::sample::Index>(), 0..40),
+        ) {
+            let quirks = minimax();
+            let whole = read_at([body.len()], body, &quirks);
+            let len = body.len();
+            let mut points: Vec<usize> = cuts.iter().map(|cut| cut.index(len + 1)).collect();
+            points.sort_unstable();
+            points.dedup();
+            let sizes = points
+                .into_iter()
+                .chain([len])
+                .scan(0, |last, point| {
+                    let size = point - *last;
+                    *last = point;
+                    Some(size)
+                });
+            prop_assert_eq!(read_at(sizes, body, &quirks), whole);
+        }
+    }
+
     /// The profile of Kimi on Moonshot, and the bodies the AI SDK wrote for it. No reference
     /// project carries a recording of Moonshot: these are the AI SDK's own fixtures, shaped like
     /// its replies and made to show what is particular about them.

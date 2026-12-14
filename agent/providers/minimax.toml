@@ -1,0 +1,20 @@
+# MiniMax, in MiniMax's OpenAI-compatible API (the global endpoint; the China one is reached
+# through `base_url_env`). MiniMax answers the Anthropic Messages format too, which a profile
+# cannot say yet.
+schema       = 1
+id           = "minimax"
+protocol     = "openai-chat"
+base_url     = "https://api.minimax.io/v1"
+base_url_env = "MINIMAX_BASE_URL"
+auth         = { env = "MINIMAX_API_KEY", scheme = "bearer" }
+
+[quirks]
+# The API's reference lists `max_completion_tokens` and calls `max_tokens` legacy.
+max_tokens_field  = "max_completion_tokens"
+developer_role    = false
+reasoning_field   = "reasoning_content"
+# The request schema lists no field for an assistant message's reasoning.
+send_reasoning    = "never"
+usage_in_stream   = "end"
+# `response_format` is not among the request's fields.
+structured_output = "none"

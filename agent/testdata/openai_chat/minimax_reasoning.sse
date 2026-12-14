@@ -1,0 +1,14 @@
+data: {"id":"chatcmpl-minimax","object":"chat.completion.chunk","created":1780220779,"model":"MiniMax-M4","choices":[{"index":0,"delta":{"role":"assistant","name":"MiniMax AI","content":""},"finish_reason":null}],"usage":null}
+
+data: {"id":"chatcmpl-minimax","object":"chat.completion.chunk","created":1780220779,"model":"MiniMax-M4","choices":[{"index":0,"delta":{"reasoning_content":"Compare 9.9"},"finish_reason":null}],"usage":null}
+
+data: {"id":"chatcmpl-minimax","object":"chat.completion.chunk","created":1780220779,"model":"MiniMax-M4","choices":[{"index":0,"delta":{"reasoning_content":" and 9.11 by decimals.","content":"9.9"},"finish_reason":null}],"usage":null}
+
+data: {"id":"chatcmpl-minimax","object":"chat.completion.chunk","created":1780220779,"model":"MiniMax-M4","choices":[{"index":0,"delta":{"content":" is larger than 9.11."},"finish_reason":null}],"usage":null}
+
+data: {"id":"chatcmpl-minimax","object":"chat.completion.chunk","created":1780220779,"model":"MiniMax-M4","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":null}
+
+data: {"id":"chatcmpl-minimax","object":"chat.completion.chunk","created":1780220779,"model":"MiniMax-M4","choices":[],"usage":{"total_tokens":484,"total_characters":0,"prompt_tokens":172,"completion_tokens":312,"cached_tokens":159}}
+
+data: [DONE]
+

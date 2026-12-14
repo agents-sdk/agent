@@ -21,6 +21,29 @@ sends, and the JSON of every event is byte-identical to its line.
 The replay test that reads it is in `src/ai/profiles.rs`: the stream goes through the chat core with
 the quirks of the profile compiled in from `agent/providers/deepseek.toml`.
 
+## Bodies written for MiniMax (`.sse`)
+
+No reference project carries a recording of MiniMax — a test of rig's says so ("because no MiniMax
+recording exists") — and none of them states the shape of its OpenAI-compatible chat stream: the AI
+SDK and pi reach MiniMax through its Anthropic-compatible endpoint, and the clients of rig and
+adk-rust say nothing of the reply's shape. These bodies were written for this repository after the
+examples of MiniMax's own reference for that API, read on 2026-12-14: a `usage` of `null` on every
+chunk, a `name` on the first delta, `reasoning_content` beside `content`, and the usage in a last
+chunk of its own. The replay tests that read them are in `src/ai/profiles.rs`.
+
+| File | What it shows | Where what it shows is stated |
+| --- | --- | --- |
+| `minimax_text.sse` | text in two deltas, `"usage": null` on every chunk, usage of 12 in and 5 out in a last chunk | `platform.minimax.io/docs/api-reference/text-chat` (the streaming example; `stream_options.include_usage`, "Whether to include token usage in the streaming response") |
+| `minimax_reasoning.sse` | reasoning in `reasoning_content`, one chunk carrying it beside `content`; the usage of the reference's example of a reply, 172 in with 159 read from the cache and 312 out | the same (the streaming example; the deep-thinking reply, `cached_tokens: 159`) |
+| `minimax_tool_call.sse` | a call whole in one delta, with `finish_reason: "tool_calls"` in the same chunk | the same (its tool-use example is a reply, not a stream) |
+| `minimax_tool_call_stream.sse` | the same call in pieces of its arguments, by their index | Chat Completions' own shape; no MiniMax example shows it |
+| `minimax_parallel_tool_calls.sse` | two calls, told apart by their index | the same |
+| `minimax_finish_length.sse` | `finish_reason: "length"`, a chunk's "reached `max_completion_tokens` limit" | the reference (`finish_reason` of a chunk) |
+| `minimax_finish_content_filter.sse` | `finish_reason: "content_filter"` | the reference (`finish_reason` of a reply) |
+| `minimax_error_chunk.sse` | an error object as a chunk of the stream | Chat Completions' own shape |
+| `minimax_cut.sse` | a body that ends before the finish reason | — |
+| `minimax_empty.sse` | a reply that says nothing | — |
+
 ## A reference's own fixtures (`.sse`)
 
 No reference project carries a recording of Moonshot. What the AI SDK keeps for it are bodies it

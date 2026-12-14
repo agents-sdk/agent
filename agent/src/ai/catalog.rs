@@ -341,10 +341,13 @@ mod tests {
     fn the_built_in_catalog_reads_clean() {
         let catalog = read(BUILT_IN);
         assert!(catalog.warnings.is_empty(), "{:?}", catalog.warnings);
-        assert_eq!(catalog.models.len(), 56);
+        assert_eq!(catalog.models.len(), 67);
         for entry in &catalog.models {
             assert!(
-                ["deepseek", "qwen", "moonshot", "zhipu", "hunyuan"].contains(&entry.id.provider()),
+                [
+                    "deepseek", "qwen", "moonshot", "zhipu", "hunyuan", "minimax",
+                ]
+                .contains(&entry.id.provider()),
                 "{entry:?}"
             );
             assert_eq!(entry.checked, "2026-12-14");
@@ -363,10 +366,17 @@ mod tests {
                 entry.id.provider() != "qwen",
                 "{entry:?}"
             );
-            assert!(!entry.retired);
-            // Limits are stated for every model of TokenHub, and for one GLM model: what one of
-            // pi's tests states.
-            let limits = entry.id.provider() == "hunyuan" || entry.id.model() == "glm-5.3-flash";
+            // The M2 generation of MiniMax is gone from MiniMax's matrix, and stays retired.
+            assert_eq!(
+                entry.retired,
+                entry.id.provider() == "minimax" && entry.id.model().starts_with("MiniMax-M2"),
+                "{entry:?}"
+            );
+            // Limits are stated for every model of TokenHub and of MiniMax, and for one GLM model:
+            // what one of pi's tests states.
+            let limits = entry.id.provider() == "hunyuan"
+                || entry.id.provider() == "minimax"
+                || entry.id.model() == "glm-5.3-flash";
             assert_eq!(entry.context_window.is_some(), limits, "{entry:?}");
             assert_eq!(entry.max_output_tokens.is_some(), limits, "{entry:?}");
         }
@@ -605,7 +615,8 @@ mod tests {
                 | "DASHSCOPE_API_KEY"
                 | "MOONSHOT_API_KEY"
                 | "ZHIPU_API_KEY"
-                | "TENCENT_TOKENHUB_API_KEY" => Some("sk".into()),
+                | "TENCENT_TOKENHUB_API_KEY"
+                | "MINIMAX_API_KEY" => Some("sk".into()),
                 _ => None,
             });
             assert!(found.is_ok(), "{entry:?}: {:?}", found.err());
@@ -657,6 +668,17 @@ mod tests {
             .unwrap()
             .map(|entry| entry.id.model().to_owned());
         assert_eq!(by_alias.as_deref(), Some("hy-mt3-pro"));
+        // MiniMax's M3 and M4 models take images; its M2 generation did not, and is retired.
+        let facts = |model: &str| {
+            lookup(&id(&format!("minimax/{model}")))
+                .unwrap()
+                .map(|entry| (entry.reasoning, entry.image, entry.retired))
+        };
+        assert_eq!(facts("MiniMax-M4"), Some((Some(true), Some(true), false)));
+        assert_eq!(facts("MiniMax-M2"), Some((Some(true), Some(false), true)));
+        let info = lookup(&id("minimax/MiniMax-M4")).unwrap().unwrap().info();
+        assert_eq!(info.context_window, Some(1_000_000));
+        assert_eq!(info.max_output_tokens, Some(262_144));
         assert_eq!(lookup(&id("deepseek/deepseek-chat")).unwrap(), None);
         let unknown =
             crate::ai::profiles::resolve(&id("deepseek/deepseek-chat"), &|_| Some("sk".into()));
