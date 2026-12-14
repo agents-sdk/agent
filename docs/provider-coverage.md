@@ -23,7 +23,7 @@ One line per unit, top to bottom is the priority. Edit only the line of the unit
 
 ## Stage 2 — compatible endpoints (profiles)
 
-- [~] profile-infra — profile TOML (`schema = 1`) -> `Quirks`, generic profile for unknown models, catalog skeleton — hourly-provider, 2026-12-14T03:02Z
+- [~] profile-infra — profile TOML (`schema = 1`) -> `Quirks`, generic profile for unknown models, catalog skeleton — hourly-provider, 2026-12-14T03:02Z; profiles read from TOML and the built-in ones as files, pushed, no PR yet; next: the catalog skeleton, then the PR
 - [ ] deepseek — DeepSeek
 - [ ] qwen — Qwen (DashScope)
 - [ ] moonshot — Kimi (Moonshot)
