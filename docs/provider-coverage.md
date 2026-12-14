@@ -23,7 +23,7 @@ One line per unit, top to bottom is the priority. Edit only the line of the unit
 
 ## Stage 2 — compatible endpoints (profiles)
 
-- [ ] profile-infra — profile TOML (`schema = 1`) -> `Quirks`, generic profile for unknown models, catalog skeleton
+- [~] profile-infra — profile TOML (`schema = 1`) -> `Quirks`, generic profile for unknown models, catalog skeleton — hourly-provider, PR #17, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-14
 - [ ] deepseek — DeepSeek
 - [ ] qwen — Qwen (DashScope)
 - [ ] moonshot — Kimi (Moonshot)

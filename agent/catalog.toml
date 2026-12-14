@@ -1,0 +1,44 @@
+# The model catalog: what is known about a model, and when that was last checked.
+#
+# An entry is never deleted: a model that is gone is marked `retired`, and its aliases stay valid.
+# There are no prices here: `Usage.cost` is None unless the provider reports a cost.
+#
+# What an entry may carry, all optional except `provider`, `id` and `checked`:
+#   aliases           other names the model answers to
+#   context_window    tokens
+#   max_output_tokens tokens
+#   reasoning         whether the model reasons
+#   image             whether the model takes images
+#   retired           whether the model is gone
+# A key this version does not know is warned about and ignored.
+
+schema = 1
+
+# DeepSeek. Where each fact comes from is in README.md, next to the profiles.
+[[model]]
+provider  = "deepseek"
+id        = "deepseek-flash"
+reasoning = true
+image     = false
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "deepseek"
+id        = "deepseek-v4-flash"
+reasoning = true
+image     = false
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "deepseek"
+id        = "deepseek-v4-pro"
+reasoning = true
+image     = false
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "deepseek"
+id        = "deepseek-v4-flash-vision-exp"
+reasoning = true
+image     = true
+checked   = "2026-12-14"

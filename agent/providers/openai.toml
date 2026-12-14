@@ -1,0 +1,7 @@
+# OpenAI's own endpoint: the reference the compatible endpoints' profiles differ from.
+schema       = 1
+id           = "openai"
+protocol     = "openai-chat"
+base_url     = "https://api.openai.com/v1"
+base_url_env = "OPENAI_BASE_URL"
+auth         = { env = "OPENAI_API_KEY", scheme = "bearer" }

@@ -5,12 +5,14 @@
 //! back in line.
 
 pub(crate) mod accumulate;
+#[cfg(feature = "openai")]
+mod catalog;
 #[cfg(all(feature = "openai", feature = "reqwest"))]
 mod http;
 pub mod middleware;
 mod model;
 mod normalize;
-#[cfg(all(feature = "openai", feature = "reqwest"))]
+#[cfg(feature = "openai")]
 mod profiles;
 mod prompt;
 pub(crate) mod protocols;
