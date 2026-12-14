@@ -11,6 +11,9 @@
 //! Most programs only need [`prelude`]. The module map and the inventory of public items are in
 //! `docs/design/modules.md`.
 
+// docs.rs labels every item with the feature it needs.
+#![cfg_attr(docsrs, feature(doc_cfg))]
+
 pub mod provider;
 
 #[cfg(feature = "ai")]

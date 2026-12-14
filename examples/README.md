@@ -1,6 +1,17 @@
 # Examples
 
-Runnable reference apps. Planned:
+Runnable reference apps, in a workspace member of their own (`publish = false`), so their
+dependencies never reach the `agent` crate.
+
+```sh
+cargo run -p examples --example hello -- <provider/model> "<question>"
+```
+
+| Example | Shows |
+| --- | --- |
+| [`hello`](hello.rs) | a model, an agent, one prompt |
+
+Planned:
 
 1. Structured extraction CLI (`parse::<T>()`, batching)
 2. Support service with tools (axum + AI SDK UI frontend)

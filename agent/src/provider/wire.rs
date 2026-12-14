@@ -2,7 +2,7 @@
 //!
 //! Read leniently: unknown fields are ignored and unknown content types become
 //! [`Content::Unknown`]. Write strictly: only fields defined by v1. The samples in
-//! `fixtures/wire/v1/` must keep reading back forever.
+//! `agent/testdata/wire/v1/` must keep reading back forever.
 //!
 //! [`Content::Unknown`] is written so that a newer version can still read it natively: content that
 //! was read from the wire (no provider recorded, `raw.type` equal to `kind`) is written back verbatim;
