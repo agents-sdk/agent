@@ -30,9 +30,11 @@ value.
 | `max_tokens_field` | `max_completion_tokens` or `max_tokens` |
 | `developer_role` | `true` or `false` |
 | `reasoning_field` | The delta field that carries reasoning text, such as `reasoning_content` |
-| `send_reasoning` | `never`, or `current_turn`: the reasoning of the current turn's assistant messages goes back in `reasoning_field` with the next request. A thinking model that calls tools needs it there (Qwen on DashScope). |
+| `send_reasoning` | `never`, `current_turn` or `always`: the reasoning of the current turn's assistant messages — or of every one — goes back in `reasoning_field` with the next request. A thinking model that calls tools needs it there (Qwen on DashScope); an endpoint that reads back what it sent takes every turn's (Zhipu). |
 | `usage_in_stream` | `end` (a last chunk, when asked) or `none` |
 | `structured_output` | `json_schema`, `json_object` or `none` |
+| `finish_reasons` | A table of the finish reasons the endpoint sends beyond the protocol's own (`stop`, `tool_calls`, `length`, `content_filter`) to what each means here: `end_turn`, `tool_use`, `max_tokens`, `stop_sequence` or `content_filter`. A reason not named is kept as written. |
+| `error_codes` | A table of the error codes the endpoint sends beyond the protocol's own to what each means here: `rate_limited`, `overloaded`, `auth`, `invalid_request`, `context_overflow`, `content_filter` or `timeout`. A code not named is read from the HTTP status. |
 
 A quirk this version does not know is left out and reported as a warning. To say that a version
 which does not know it must refuse the profile instead, mark it:
@@ -40,6 +42,14 @@ which does not know it must refuse the profile instead, mark it:
 ```toml
 [quirks]
 tool_args_streaming = { value = true, required = true }
+```
+
+The two table quirks are written as an inline table, or as the `value` of one marked
+required:
+
+```toml
+[quirks]
+error_codes = { value = { "1261" = "context_overflow" }, required = true }
 ```
 
 ## Adding a provider
@@ -60,10 +70,14 @@ entry is never deleted; a model that is gone is marked `retired`.
 | --- | --- | --- |
 | `deepseek-flash`, `deepseek-v4-flash`, `deepseek-v4-pro`, `deepseek-v4-flash-vision-exp` | the models reason; only the last one takes images | vercel-ai@2c6308e `packages/deepseek/src/deepseek-model-catalog.ts` (`languageModelDefinitions`: `reasoningEfforts`, `image`) |
 | `qwen4-max`, `qwen3.7-max`, `qwen3-max`, `qwen3-max-preview`, `qwen-plus`, `qwen-plus-latest`, `qwen-flash`, `qwen-turbo` | the models reason | vercel-ai@2c6308e `packages/alibaba/src/alibaba-model-catalog.ts` (`languageModelDefinitions`: `reasoningEfforts`) |
-| `MiniMax-M4`, `MiniMax-M4-Highspeed`, `MiniMax-M3.1-Flash`, `MiniMax-M3`, `DeepSeek-Flash`, `MiniMax-M2.7`, `MiniMax-M2.7-highspeed`, `MiniMax-M2.5`, `MiniMax-M2.5-highspeed`, `MiniMax-M2.1`, `MiniMax-M2` | every model reasons; the models of MiniMax's matrix take images (`DeepSeek-Flash` among them) with a context window of 1,000,000 and an output limit of 262,144 (`MiniMax-M4`, `MiniMax-M4-Highspeed`), 524,288 (`MiniMax-M3.1-Flash`, `MiniMax-M3`) or 393,216 (`DeepSeek-Flash`); the M2 generation takes no images, has 204,800 and 131,072, and is retired | MiniMax's matrix for its chat API, `platform.minimax.io/docs/guides/text-models-matrix` (read 2026-12-14); rig@a57157e `crates/rig-core/src/catalog/models.json` (`minimax`: `limit`, `modalities`, `status`); vercel-ai@4fd8bd6 `packages/minimax/src/minimax-model-catalog.ts` (`languageModelDefinitions`: `image`) |
 | `kimi-k2.5`, `kimi-k2.6`, `kimi-k2.7-code`, `kimi-k2.7-code-highspeed`, `kimi-k3`, `kimi-k3.1-pro`, `kimi-k3.1-pro-highspeed`, `moonshot-v1-auto`, `moonshot-v1-8k`, `moonshot-v1-32k`, `moonshot-v1-128k`, `moonshot-v1-8k-vision-preview`, `moonshot-v1-32k-vision-preview`, `moonshot-v1-128k-vision-preview` | the `kimi` models reason and take images; the `moonshot-v1` models do not reason, and only the vision previews take images | vercel-ai@2c6308e `packages/moonshotai/src/moonshotai-model-catalog.ts` (`languageModelDefinitions`: `reasoning`, `image`) |
+| `glm-4.5`, `glm-4.5-air`, `glm-4.5-flash`, `glm-4.5v`, `glm-4.5-airx`, `glm-4.6`, `glm-4.6-air`, `glm-4.6-x`, `glm-4.6v`, `glm-4.6v-flash`, `glm-4.7`, `glm-4.7-flash`, `glm-4.7-flashx`, `glm-5`, `glm-5.1`, `glm-5.2`, `glm-5.3`, `glm-5.3-flash`, `glm-5.3-flashx`, `glm-5.3-flashx-legal`, `glm-5.3-highspeed`, `glm-5.4`, `glm-5v-turbo` | the models reason, and the vision ones take images (`glm-4.5v`, `glm-4.6v`, `glm-4.6v-flash`, `glm-5.3-flash`, `glm-5.3-flashx`, `glm-5.3-flashx-legal`, `glm-5.4`, `glm-5v-turbo`); `glm-4.5-airx`, `glm-4.6-air` and `glm-4.6-x` say only that they take no images; `glm-5.3-flash` has a context window of 1,000,000 and an output limit of 131,072 | aisdk@e040467 `src/providers/zhipuai/capabilities.rs` and `src/providers/zhipuai-coding-plan/capabilities.rs` (`model_capabilities!`: `ReasoningSupport`, `ImageInputSupport`); rig@a57157e `crates/rig-core/src/providers/zai.rs` (`reads_images`); pi-mono@4123da5 `packages/ai/test/zai-coding-plan-models.test.ts` (`glm-5.3-flash`: `contextWindow`, `maxTokens`) |
+| `hy4-flash`, `hy4`, `hy4-preview`, `hy3`, `hy-mt3-pro`, `hy-mt3-plus`, `hy-mt3-lite` | Hunyuan's models on TokenHub: the four chat models reason and the two `hy4`s take images; the three translation models do neither, and answer to the names `hy-mt2-pro`, `hy-mt2-plus` and `hy-mt2-lite`; context windows of 8,192 to 1,048,576 and output limits of 4,096 to 131,072 | the model list of TokenHub, `tencentcloud.com/document/product/1300/78934` (read 2026-12-14), `k` and `M` read as 1,024 and 1,024 squared; vercel-ai@cb446fc `packages/tencent/src/tencent-model-catalog.ts` (`tencentLanguageModelIds`) |
+| `MiniMax-M4`, `MiniMax-M4-Highspeed`, `MiniMax-M3.1-Flash`, `MiniMax-M3`, `DeepSeek-Flash`, `MiniMax-M2.7`, `MiniMax-M2.7-highspeed`, `MiniMax-M2.5`, `MiniMax-M2.5-highspeed`, `MiniMax-M2.1`, `MiniMax-M2` | every model reasons; the models of MiniMax's matrix take images (`DeepSeek-Flash` among them) with a context window of 1,000,000 and an output limit of 262,144 (`MiniMax-M4`, `MiniMax-M4-Highspeed`), 524,288 (`MiniMax-M3.1-Flash`, `MiniMax-M3`) or 393,216 (`DeepSeek-Flash`); the M2 generation takes no images, has 204,800 and 131,072, and is retired | MiniMax's matrix for its chat API, `platform.minimax.io/docs/guides/text-models-matrix` (read 2026-12-14); rig@a57157e `crates/rig-core/src/catalog/models.json` (`minimax`: `limit`, `modalities`, `status`); vercel-ai@4fd8bd6 `packages/minimax/src/minimax-model-catalog.ts` (`languageModelDefinitions`: `image`) |
 
-Context windows and output limits are stated for some models only: by one of pi's tests for
-`glm-5.3-flash`, and for MiniMax's models by MiniMax's own matrix, which rig's catalog carries too.
-pi keeps the rest of its model data out of the repository, and the AI SDK's catalogs describe
-capabilities, not limits — so the other entries leave them out rather than guess.
+No reference project carries context windows or output limits for the models of DeepSeek, Qwen
+and Kimi, nor for Zhipu's beyond one — pi keeps its model data out of the repository, and the AI
+SDK's catalogs describe capabilities, not limits — so those entries leave them out rather than
+guess. The one is `glm-5.3-flash`, whose limits one of pi's tests states. For the models of
+TokenHub they are the platform's own, read on 2026-12-14, and for MiniMax's they are MiniMax's own
+matrix, which rig's catalog carries too.

@@ -27,11 +27,11 @@ One line per unit, top to bottom is the priority. Edit only the line of the unit
 - [ ] deepseek — DeepSeek
 - [~] qwen — Qwen (DashScope) — hourly-provider, PR #18, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-14
 - [~] moonshot — Kimi (Moonshot) — hourly-provider, PR #19, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-14
-- [ ] zhipu — Zhipu GLM
+- [~] zhipu — Zhipu GLM — hourly-provider, PR #20, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-14
 - [~] minimax — MiniMax — hourly-provider, PR #21, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-14
 - [ ] doubao — Doubao (Volcano Ark)
 - [ ] qianfan — Baidu Qianfan
-- [ ] hunyuan — Tencent Hunyuan
+- [~] hunyuan — Tencent Hunyuan — hourly-provider, PR #24, implemented; the pull request conflicts with main since #20 merged (catalog test, catalog, two READMEs), so GitHub runs no checks on it and the merge of main was aborted as the rule asks; next step is the merge of main with those four files resolved, 2026-12-14
 - [ ] mistral — Mistral
 - [ ] xai — xAI
 - [ ] groq — Groq

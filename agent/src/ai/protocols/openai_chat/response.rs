@@ -36,6 +36,10 @@ struct Tool {
 pub(crate) struct ResponseMapper {
     provider: String,
     reasoning_field: Option<String>,
+    /// What the endpoint's finish reasons mean beyond the protocol's own.
+    finish_reasons: BTreeMap<String, StopReason>,
+    /// What the endpoint's error codes mean beyond the protocol's own.
+    error_codes: BTreeMap<String, ErrorKind>,
     started: bool,
     done: bool,
     next_index: u32,
@@ -56,6 +60,8 @@ impl ResponseMapper {
         Self {
             provider: quirks.provider.clone(),
             reasoning_field: quirks.reasoning_field.clone(),
+            finish_reasons: quirks.finish_reasons.clone(),
+            error_codes: quirks.error_codes.clone(),
             started: false,
             done: false,
             next_index: 0,
@@ -86,7 +92,7 @@ impl ResponseMapper {
             }
         };
         if let Some(err) = chunk.get("error").filter(|e| e.is_object()) {
-            let err = error_object(err, &self.provider);
+            let err = error_object(err, &self.provider, &self.error_codes);
             return (self, Err(err));
         }
         let mut out = Vec::new();
@@ -121,7 +127,7 @@ impl ResponseMapper {
                 return (self, Err(err));
             }
             if let Some(reason) = choice["finish_reason"].as_str() {
-                self.finish = Some(stop_reason(reason));
+                self.finish = Some(self.stop_reason(reason));
                 // No delta of a choice follows its finish reason: the tool calls that waited
                 // for the one being streamed can go out.
                 out.extend(self.release());
@@ -320,15 +326,22 @@ impl ResponseMapper {
         )
         .with_provider(self.provider.clone())
     }
-}
 
-fn stop_reason(reason: &str) -> StopReason {
-    match reason {
-        "stop" => StopReason::EndTurn,
-        "tool_calls" | "function_call" => StopReason::ToolUse,
-        "length" => StopReason::MaxTokens,
-        "content_filter" => StopReason::ContentFilter,
-        other => StopReason::Unknown(other.to_owned()),
+    /// Why the choice ended, from the reason the endpoint states for it.
+    fn stop_reason(&self, reason: &str) -> StopReason {
+        match reason {
+            "stop" => StopReason::EndTurn,
+            "tool_calls" | "function_call" => StopReason::ToolUse,
+            "length" => StopReason::MaxTokens,
+            "content_filter" => StopReason::ContentFilter,
+            // What the endpoint calls it when the protocol has no word for it: the profile's
+            // word, else the reason as written.
+            other => self
+                .finish_reasons
+                .get(other)
+                .cloned()
+                .unwrap_or_else(|| StopReason::Unknown(other.to_owned())),
+        }
     }
 }
 

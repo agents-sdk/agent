@@ -26,15 +26,18 @@ pub(crate) fn request_body(req: &Request, quirks: &Quirks) -> Result<Json, Error
     if let Some(system) = &req.system {
         messages.push(json!({ "role": system_role(quirks), "content": system }));
     }
-    if quirks.send_reasoning == SendReasoning::CurrentTurn && quirks.reasoning_field.is_none() {
+    if quirks.send_reasoning != SendReasoning::Never && quirks.reasoning_field.is_none() {
         return Err(invalid(
             "the endpoint takes reasoning back, but no field is named to send it in".into(),
         ));
     }
     let last_user = req.messages.iter().rposition(|m| m.role == Role::User);
     for (at, message) in req.messages.iter().enumerate() {
-        let send = quirks.send_reasoning == SendReasoning::CurrentTurn
-            && last_user.is_some_and(|last| at > last);
+        let send = match quirks.send_reasoning {
+            SendReasoning::Never => false,
+            SendReasoning::Always => true,
+            SendReasoning::CurrentTurn => last_user.is_some_and(|last| at > last),
+        };
         messages.extend(convert_message(message, quirks, send).map_err(invalid)?);
     }
 
@@ -312,6 +315,8 @@ fn tool_message(result: &ToolResult) -> Json {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use super::*;
     use crate::provider::{JsonSchema, ModelId, Reasoning, ToolSpec, Unknown};
 
@@ -377,6 +382,8 @@ mod tests {
             send_reasoning: SendReasoning::Never,
             usage_in_stream: UsageInStream::None,
             structured_output: StructuredOutput::JsonObject,
+            finish_reasons: BTreeMap::new(),
+            error_codes: BTreeMap::new(),
         };
         let req = Request::new(ModelId::parse("deepseek/deepseek-chat").unwrap())
             .with_system("be brief")
@@ -433,6 +440,8 @@ mod tests {
     fn structured_output_unsupported_is_an_error() {
         let quirks = Quirks {
             structured_output: StructuredOutput::None,
+            finish_reasons: BTreeMap::new(),
+            error_codes: BTreeMap::new(),
             ..Quirks::openai()
         };
         let req = Request::new(ModelId::parse("openai/gpt-5").unwrap())

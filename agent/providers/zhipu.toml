@@ -1,0 +1,23 @@
+# Zhipu AI's GLM models, in Zhipu's OpenAI-compatible API. Z.AI's international endpoint
+# speaks the same; `base_url_env` reaches it.
+schema       = 1
+id           = "zhipu"
+protocol     = "openai-chat"
+base_url     = "https://open.bigmodel.cn/api/paas/v4"
+base_url_env = "ZHIPU_BASE_URL"
+auth         = { env = "ZHIPU_API_KEY", scheme = "bearer" }
+
+[quirks]
+max_tokens_field  = "max_tokens"
+developer_role    = false
+reasoning_field   = "reasoning_content"
+# The reasoning of every assistant message goes back: the endpoint reads what it sent.
+send_reasoning    = "always"
+usage_in_stream   = "end"
+# `json_schema` is not for every model; `json_object` is.
+structured_output = "json_object"
+# Finish reasons of Zhipu's own: a context window reached is a stop at a limit, `sensitive` is
+# its content filter's.
+finish_reasons    = { model_context_window_exceeded = "max_tokens", sensitive = "content_filter" }
+# Error codes of Zhipu's own: 1261 is a prompt that does not fit the context window.
+error_codes       = { "1261" = "context_overflow" }

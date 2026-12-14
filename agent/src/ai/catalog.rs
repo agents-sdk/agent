@@ -341,22 +341,42 @@ mod tests {
     fn the_built_in_catalog_reads_clean() {
         let catalog = read(BUILT_IN);
         assert!(catalog.warnings.is_empty(), "{:?}", catalog.warnings);
-        assert_eq!(catalog.models.len(), 37);
+        assert_eq!(catalog.models.len(), 67);
         for entry in &catalog.models {
             assert!(
-                ["deepseek", "qwen", "moonshot", "minimax"].contains(&entry.id.provider()),
+                [
+                    "deepseek", "qwen", "moonshot", "zhipu", "hunyuan", "minimax",
+                ]
+                .contains(&entry.id.provider()),
                 "{entry:?}"
             );
             assert_eq!(entry.checked, "2026-12-14");
-            assert!(entry.reasoning.is_some(), "{entry:?}");
+            // The three models only rig names say whether they take images, not whether they reason.
+            assert_eq!(
+                entry.reasoning.is_none(),
+                matches!(
+                    entry.id.model(),
+                    "glm-4.5-airx" | "glm-4.6-air" | "glm-4.6-x"
+                ),
+                "{entry:?}"
+            );
+            // Whether Qwen takes images is not said; every other model says it.
+            assert_eq!(
+                entry.image.is_some(),
+                entry.id.provider() != "qwen",
+                "{entry:?}"
+            );
             // The M2 generation of MiniMax is gone from MiniMax's matrix, and stays retired.
             assert_eq!(
                 entry.retired,
                 entry.id.provider() == "minimax" && entry.id.model().starts_with("MiniMax-M2"),
                 "{entry:?}"
             );
-            // Limits are stated for MiniMax's models alone.
-            let limits = entry.id.provider() == "minimax";
+            // Limits are stated for every model of TokenHub and of MiniMax, and for one GLM model:
+            // what one of pi's tests states.
+            let limits = entry.id.provider() == "hunyuan"
+                || entry.id.provider() == "minimax"
+                || entry.id.model() == "glm-5.3-flash";
             assert_eq!(entry.context_window.is_some(), limits, "{entry:?}");
             assert_eq!(entry.max_output_tokens.is_some(), limits, "{entry:?}");
         }
@@ -591,7 +611,11 @@ mod tests {
     fn every_built_in_entry_is_served_by_a_built_in_profile() {
         for entry in &read(BUILT_IN).models {
             let found = crate::ai::profiles::resolve(&entry.id, &|name| match name {
-                "DEEPSEEK_API_KEY" | "DASHSCOPE_API_KEY" | "MOONSHOT_API_KEY"
+                "DEEPSEEK_API_KEY"
+                | "DASHSCOPE_API_KEY"
+                | "MOONSHOT_API_KEY"
+                | "ZHIPU_API_KEY"
+                | "TENCENT_TOKENHUB_API_KEY"
                 | "MINIMAX_API_KEY" => Some("sk".into()),
                 _ => None,
             });
@@ -615,6 +639,35 @@ mod tests {
             facts("moonshot-v1-128k-vision-preview"),
             Some((Some(false), Some(true)))
         );
+        // The GLM models reason; the vision ones, a `v` in their name, take images.
+        let facts = |model: &str| {
+            lookup(&id(&format!("zhipu/{model}")))
+                .unwrap()
+                .map(|entry| (entry.reasoning, entry.image))
+        };
+        assert_eq!(facts("glm-4.6"), Some((Some(true), Some(false))));
+        assert_eq!(facts("glm-4.5v"), Some((Some(true), Some(true))));
+        assert_eq!(facts("glm-4.6-air"), Some((None, Some(false))));
+        let info = lookup(&id("zhipu/glm-5.3-flash")).unwrap().unwrap().info();
+        assert_eq!(info.context_window, Some(1_000_000));
+        assert_eq!(info.max_output_tokens, Some(131_072));
+        // Hunyuan's models say whether they reason and take images, and how far they go.
+        let hunyuan = |model: &str| {
+            lookup(&id(&format!("hunyuan/{model}")))
+                .unwrap()
+                .map(|entry| (entry.reasoning, entry.image))
+        };
+        assert_eq!(hunyuan("hy4"), Some((Some(true), Some(true))));
+        assert_eq!(hunyuan("hy3"), Some((Some(true), Some(false))));
+        assert_eq!(hunyuan("hy-mt3-lite"), Some((Some(false), Some(false))));
+        let info = lookup(&id("hunyuan/hy4")).unwrap().unwrap().info();
+        assert_eq!(info.context_window, Some(1_048_576));
+        assert_eq!(info.max_output_tokens, Some(65_536));
+        // The translation models answer to the names of the generation before too.
+        let by_alias = lookup(&id("hunyuan/hy-mt2-pro"))
+            .unwrap()
+            .map(|entry| entry.id.model().to_owned());
+        assert_eq!(by_alias.as_deref(), Some("hy-mt3-pro"));
         // MiniMax's M3 and M4 models take images; its M2 generation did not, and is retired.
         let facts = |model: &str| {
             lookup(&id(&format!("minimax/{model}")))
