@@ -14,7 +14,7 @@ keywords.workspace = true
 categories = ["api-bindings", "asynchronous", "web-programming::http-client"]
 # Only what users compile: the source and the profile files it includes. Test data, snapshots and the
 # public-API snapshot stay in the repository.
-include = ["/src/**/*.rs", "/providers/*.toml", "/README.md", "/LICENSE"]
+include = ["/src/**/*.rs", "/providers/*.toml", "/catalog.toml", "/README.md", "/LICENSE"]
 publish = false # until the first release
 
 [features]

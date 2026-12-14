@@ -47,3 +47,18 @@ One file here, registered in the list of built-in profiles in `ai/profiles.rs`, 
 reads clean, and recorded replies from the vendor next to the protocol's replay tests. A difference
 no quirk can say is a new quirk in the protocol implementation, with a neutral default — never a
 special case for the vendor in code.
+
+## The catalog
+
+`../catalog.toml` lists what is known about a model: the names it answers to, its limits, whether it
+reasons and takes images, and the date those facts were last checked (`ai/catalog.rs` reads it). It
+describes models and decides nothing: a model that is not in it still runs through its profile. An
+entry is never deleted; a model that is gone is marked `retired`.
+
+| Entries | What they say | Source |
+| --- | --- | --- |
+| `deepseek-flash`, `deepseek-v4-flash`, `deepseek-v4-pro`, `deepseek-v4-flash-vision-exp` | the models reason; only the last one takes images | vercel-ai@2c6308e `packages/deepseek/src/deepseek-model-catalog.ts` (`languageModelDefinitions`: `reasoningEfforts`, `image`) |
+
+No reference project carries context windows or output limits for these models — pi keeps its
+model data out of the repository, and the AI SDK's catalogs describe capabilities, not limits — so
+the entries leave them out rather than guess.

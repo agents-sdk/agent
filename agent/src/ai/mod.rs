@@ -5,6 +5,8 @@
 //! back in line.
 
 pub(crate) mod accumulate;
+#[cfg(feature = "openai")]
+mod catalog;
 #[cfg(all(feature = "openai", feature = "reqwest"))]
 mod http;
 pub mod middleware;
