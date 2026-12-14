@@ -31,7 +31,7 @@ One line per unit, top to bottom is the priority. Edit only the line of the unit
 - [ ] minimax — MiniMax
 - [ ] doubao — Doubao (Volcano Ark)
 - [ ] qianfan — Baidu Qianfan
-- [ ] hunyuan — Tencent Hunyuan
+- [~] hunyuan — Tencent Hunyuan — hourly-provider, 2026-12-14T23:03Z
 - [ ] mistral — Mistral
 - [ ] xai — xAI
 - [ ] groq — Groq
