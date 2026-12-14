@@ -30,6 +30,7 @@ const SCHEMA: i64 = 1;
 /// The profiles compiled in, in the order an unknown provider lists them.
 const BUILT_IN: &[(&str, &str)] = &[
     ("openai", include_str!("../../providers/openai.toml")),
+    ("hunyuan", include_str!("../../providers/hunyuan.toml")),
     ("deepseek", include_str!("../../providers/deepseek.toml")),
     (
         "openrouter",
@@ -960,7 +961,10 @@ structured_output   = "json_object"       # json_schema | json_object | none
     fn unknown_provider_lists_the_known_ones() {
         let err = resolve(&id("nope/x"), &env(&[])).unwrap_err();
         assert_eq!(err.kind(), ErrorKind::InvalidRequest);
-        assert!(err.to_string().contains("openai, deepseek"), "{err}");
+        assert!(
+            err.to_string().contains("openai, hunyuan, deepseek"),
+            "{err}"
+        );
     }
 
     #[test]
@@ -1775,6 +1779,520 @@ structured_output   = "json_object"       # json_schema | json_object | none
     ) -> (Vec<StreamEvent>, Option<ErrorKind>) {
         let (events, failure) = decode(sizes, text, quirks);
         (events, failure.map(|err| err.kind()))
+    }
+
+    /// The profile of Hunyuan on `TokenHub`, and the bodies written for it. The AI SDK's Tencent
+    /// provider speaks to the endpoint as to any OpenAI-compatible one and tests it with a stub of
+    /// a reply alone; no reference carries a recording of it. The bodies follow the reference of
+    /// the platform's own API, and the test data's README says so.
+    const HUNYUAN_PROFILE: &str = include_str!("../../providers/hunyuan.toml");
+    const HUNYUAN_TEXT: &str = include_str!("../../testdata/openai_chat/hunyuan_text.sse");
+    const HUNYUAN_REASONING: &str =
+        include_str!("../../testdata/openai_chat/hunyuan_reasoning.sse");
+    const HUNYUAN_TOOL_CALL: &str =
+        include_str!("../../testdata/openai_chat/hunyuan_tool_call.sse");
+    const HUNYUAN_TOOL_CALL_STREAM: &str =
+        include_str!("../../testdata/openai_chat/hunyuan_tool_call_stream.sse");
+    const HUNYUAN_PARALLEL: &str =
+        include_str!("../../testdata/openai_chat/hunyuan_parallel_tool_calls.sse");
+    const HUNYUAN_LENGTH: &str =
+        include_str!("../../testdata/openai_chat/hunyuan_finish_length.sse");
+    const HUNYUAN_FILTER: &str =
+        include_str!("../../testdata/openai_chat/hunyuan_finish_content_filter.sse");
+    const HUNYUAN_ERROR_CHUNK: &str =
+        include_str!("../../testdata/openai_chat/hunyuan_error_frame.sse");
+    const HUNYUAN_CUT: &str = include_str!("../../testdata/openai_chat/hunyuan_cut.sse");
+    const HUNYUAN_EMPTY: &str = include_str!("../../testdata/openai_chat/hunyuan_empty.sse");
+
+    fn hunyuan() -> Quirks {
+        read(HUNYUAN_PROFILE).profile.quirks
+    }
+
+    /// Why a body ended.
+    fn hunyuan_stop(events: &[StreamEvent]) -> Option<StopReason> {
+        fold(events).stop_reason().cloned()
+    }
+
+    #[test]
+    fn the_hunyuan_profile_is_what_the_references_and_the_platform_agree_on() {
+        let profile = read(HUNYUAN_PROFILE).profile;
+        assert_eq!(
+            profile.base_url.as_deref(),
+            Some("https://tokenhub-intl.tencentcloudmaas.com/v1")
+        );
+        assert_eq!(profile.base_url_env.as_deref(), Some("HUNYUAN_BASE_URL"));
+        assert_eq!(
+            profile.auth,
+            Auth::Bearer {
+                env: "TENCENT_TOKENHUB_API_KEY".into(),
+                required: true
+            }
+        );
+        assert_eq!(
+            profile.quirks,
+            Quirks {
+                provider: "hunyuan".into(),
+                // The reference names `max_tokens` and `max_completion_tokens`, and gives the
+                // latter priority.
+                max_tokens_field: MaxTokensField::MaxCompletionTokens,
+                // The roles of a message are `system`, `user`, `assistant` and `tool`.
+                developer_role: false,
+                reasoning_field: Some("reasoning_content".into()),
+                // The reference asks that an assistant message's reasoning go back as it came.
+                send_reasoning: SendReasoning::CurrentTurn,
+                // Usage comes in the last chunk; the others say null.
+                usage_in_stream: UsageInStream::End,
+                // `response_format` is `text`, `json_object` or `json_schema`.
+                structured_output: StructuredOutput::JsonSchema,
+                finish_reasons: BTreeMap::new(),
+                error_codes: BTreeMap::new(),
+            }
+        );
+    }
+
+    #[test]
+    fn a_request_to_hunyuan() {
+        // Two turns of tool calls: the reasoning of the current turn goes back, as the reference
+        // asks, and the output limit is `max_completion_tokens`. The options are the ones the AI
+        // SDK's test sends: `reasoning_effort`, and a `thinking` it forwards as it is written.
+        let req = Request::new(id("hunyuan/hy4"))
+            .with_system("You are a weather assistant")
+            .with_messages(two_turns_of_tools().messages)
+            .with_tool(ToolSpec::new(
+                "weather",
+                "Look up the weather for a city",
+                JsonSchema::new(serde_json::json!({
+                    "type": "object",
+                    "properties": { "city": { "type": "string" } },
+                    "required": ["city"]
+                })),
+            ))
+            .with_max_output_tokens(1024)
+            .with_provider_options(
+                "hunyuan",
+                serde_json::json!({ "reasoning_effort": "high", "thinking": { "type": "enabled" } }),
+            );
+        let body = request_body(&req, &hunyuan()).unwrap();
+        insta::assert_snapshot!(pretty(&body));
+        assert_eq!(body["max_completion_tokens"], 1024);
+        assert_eq!(body["messages"][0]["role"], "system");
+        // Each message with a tool call becomes the assistant's message and a `tool` message.
+        // The turn a user message closed does not send its reasoning back; the current one does.
+        assert_eq!(body["messages"][2].get("reasoning_content"), None);
+        assert_eq!(body["messages"][5]["reasoning_content"], "look up Shanghai");
+        assert_eq!(
+            body["messages"][7]["reasoning_content"],
+            "the answer is in hand"
+        );
+    }
+
+    #[test]
+    fn a_plain_request_to_hunyuan() {
+        let req = Request::new(id("hunyuan/hy3"))
+            .with_message(Message::user("Which is larger, 9.9 or 9.11?"))
+            .with_max_output_tokens(256)
+            .with_provider_options(
+                "hunyuan",
+                serde_json::json!({ "thinking": { "type": "disabled" } }),
+            );
+        insta::assert_snapshot!(pretty(&request_body(&req, &hunyuan()).unwrap()));
+    }
+
+    #[test]
+    fn an_image_goes_to_hunyuan_as_a_url_part() {
+        let req = Request::new(id("hunyuan/hy4-flash")).with_message(
+            Message::user("What is in this picture?").with(Content::Image(
+                crate::provider::Media::url("image/png", "https://example.com/a.png"),
+            )),
+        );
+        insta::assert_snapshot!(pretty(&request_body(&req, &hunyuan()).unwrap()));
+    }
+
+    #[test]
+    fn parallel_tool_calls_go_back_to_hunyuan_in_order() {
+        let call = |id: &str, name: &str, args: serde_json::Value| {
+            Content::ToolCall(ToolCall::new(id, name, args))
+        };
+        let req = Request::new(id("hunyuan/hy4"))
+            .with_message(Message::user("Paris and UTC"))
+            .with_message(Message::new(
+                Role::Assistant,
+                vec![
+                    call("call_1", "weather", serde_json::json!({ "city": "Paris" })),
+                    call("call_2", "get_time", serde_json::json!({ "zone": "UTC" })),
+                ],
+            ))
+            .with_message(Message::new(
+                Role::Tool,
+                vec![
+                    Content::ToolResult(ToolResult::text("call_1", "15°C")),
+                    Content::ToolResult(ToolResult::error("call_2", "no clock")),
+                ],
+            ));
+        insta::assert_snapshot!(pretty(&request_body(&req, &hunyuan()).unwrap()));
+    }
+
+    #[test]
+    fn structured_output_of_hunyuan_is_json_schema() {
+        let req = Request::new(id("hunyuan/hy4"))
+            .with_message(Message::user("hi"))
+            .with_output_schema(JsonSchema::new(serde_json::json!({ "type": "object" })));
+        let body = request_body(&req, &hunyuan()).unwrap();
+        insta::assert_snapshot!(pretty(&body));
+        assert_eq!(body["response_format"]["type"], "json_schema");
+    }
+
+    #[test]
+    fn the_hunyuan_text_reply_reads_through_the_profile() {
+        let (events, failure) = run(HUNYUAN_TEXT, &hunyuan());
+        assert!(failure.is_none(), "{failure:?}");
+        let message = fold(&events).message();
+        assert_eq!(message.text(), "9.9 is the larger.");
+        assert_eq!(message.meta.provider.as_deref(), Some("hunyuan"));
+        assert_eq!(message.meta.model.as_deref(), Some("hy4"));
+        // Every chunk says `"usage": null`; only the last chunk has a usage.
+        assert_eq!(usages_of(&events), [(23, 0, 0, 9, 0)]);
+        assert_eq!(hunyuan_stop(&events), Some(StopReason::EndTurn));
+        assert_eq!(fold(&events).usage().cost, None);
+    }
+
+    #[test]
+    fn the_hunyuan_reasoning_reads_through_the_profile() {
+        let (events, failure) = run(HUNYUAN_REASONING, &hunyuan());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(text_of(&events, true), "Compare 9.9 and 9.11 by decimals.");
+        assert_eq!(text_of(&events, false), "9.9 is larger than 9.11.");
+        // The usage of the guide's example: 221 of output with 175 reasoning tokens, and 32 of
+        // the 48 prompt tokens read from the cache, which the platform reports in a field of
+        // OpenAI's and in one of its own.
+        assert_eq!(usages_of(&events), [(16, 32, 0, 221, 175)]);
+        assert_eq!(hunyuan_stop(&events), Some(StopReason::EndTurn));
+    }
+
+    #[test]
+    fn a_hunyuan_tool_call_comes_whole_or_in_pieces() {
+        for text in [HUNYUAN_TOOL_CALL, HUNYUAN_TOOL_CALL_STREAM] {
+            let (events, failure) = run(text, &hunyuan());
+            assert!(failure.is_none(), "{failure:?}");
+            assert_eq!(
+                calls_of(&events),
+                [("get_weather".into(), serde_json::json!({ "city": "Paris" }))]
+            );
+            let ids: Vec<String> = fold(&events)
+                .message()
+                .tool_calls()
+                .map(|call| call.id.as_str().to_owned())
+                .collect();
+            assert_eq!(ids, ["call_0123456789abcdef"]);
+            assert_eq!(hunyuan_stop(&events), Some(StopReason::ToolUse));
+            assert_eq!(usages_of(&events), [(61, 0, 0, 14, 0)]);
+        }
+    }
+
+    #[test]
+    fn parallel_tool_calls_of_hunyuan_read_apart() {
+        let (events, failure) = run(HUNYUAN_PARALLEL, &hunyuan());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(
+            calls_of(&events),
+            [
+                ("get_weather".into(), serde_json::json!({ "city": "Paris" })),
+                ("get_time".into(), serde_json::json!({ "zone": "UTC" }))
+            ]
+        );
+        assert_eq!(hunyuan_stop(&events), Some(StopReason::ToolUse));
+        assert_eq!(usages_of(&events), [(74, 0, 0, 26, 0)]);
+    }
+
+    #[test]
+    fn the_hunyuan_stop_reasons_read_as_the_protocols_own() {
+        let (events, failure) = run(HUNYUAN_LENGTH, &hunyuan());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(text_of(&events, false), "The answer begins and");
+        assert_eq!(hunyuan_stop(&events), Some(StopReason::MaxTokens));
+        assert_eq!(usages_of(&events), [(9, 0, 0, 1024, 0)]);
+
+        let (events, failure) = run(HUNYUAN_FILTER, &hunyuan());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(text_of(&events, false), "The answer begins and");
+        assert_eq!(hunyuan_stop(&events), Some(StopReason::ContentFilter));
+    }
+
+    #[test]
+    fn an_error_frame_ends_a_hunyuan_stream_with_what_arrived() {
+        let (events, failure) = run(HUNYUAN_ERROR_CHUNK, &hunyuan());
+        let err = failure.unwrap();
+        // The platform's types of failure are its own, so the core knows the error by its
+        // status alone — and a frame of a stream has none.
+        assert_eq!(err.kind(), ErrorKind::Provider);
+        assert_eq!(
+            err.to_string(),
+            "the model is at capacity. Please retry later (provider: hunyuan)"
+        );
+        assert_eq!(text_of(&events, false), "Partial an");
+        assert!(!events.iter().any(|e| matches!(e, StreamEvent::Stop { .. })));
+    }
+
+    #[test]
+    fn a_cut_hunyuan_body_is_a_network_error_with_what_arrived() {
+        let (events, failure) = run(HUNYUAN_CUT, &hunyuan());
+        assert_eq!(failure.unwrap().kind(), ErrorKind::Network);
+        assert_eq!(text_of(&events, false), "This answer never");
+    }
+
+    #[test]
+    fn an_empty_hunyuan_reply_is_a_reply() {
+        let (events, failure) = run(HUNYUAN_EMPTY, &hunyuan());
+        assert!(failure.is_none(), "{failure:?}");
+        let message = fold(&events).message();
+        assert_eq!(message.text(), "");
+        assert_eq!(message.tool_calls().count(), 0);
+        assert_eq!(hunyuan_stop(&events), Some(StopReason::EndTurn));
+        assert_eq!(usages_of(&events), [(9, 0, 0, 1, 0)]);
+    }
+
+    /// What a failure says, one by one.
+    fn assert_hunyuan_failure(status: u16, body: &str, expected: ErrorKind, message: &str) {
+        let err = crate::ai::protocols::openai_chat::status_error(status, body, None, &hunyuan());
+        assert_eq!(err.kind(), expected, "{status} {body}");
+        assert_eq!(err.to_string(), message, "{status} {body}");
+        assert_eq!(err.provider(), Some("hunyuan"));
+    }
+
+    /// The status and the body of a failed request, in the shape of the platform's error: `code`
+    /// is six digits whose first three are the status, and `type` is `gateway_error` for what the
+    /// gateway stops and `invalid_request_error` for what the handler refuses. The core reads
+    /// OpenAI's names alone, so an input too long is an invalid request, a content filtered is the
+    /// provider's error and a quota spent on a 402 is too; a table of codes on the profile is
+    /// where that goes.
+    #[test]
+    fn hunyuan_failures_of_the_request_by_status_and_body() {
+        for (status, body, expected, message) in [
+            (
+                400u16,
+                r#"{"error":{"message":"Parameter `messages` must be a non-empty array.","message_zh":"参数 messages 必须是非空数组","code":"400002","type":"gateway_error","request_id":"req-7d2c4a11"}}"#,
+                ErrorKind::InvalidRequest,
+                "parameter `messages` must be a non-empty array (provider: hunyuan)",
+            ),
+            (
+                400,
+                r#"{"error":{"message":"temperature must be [0.0, 2.0]","message_zh":"temperature 必须在 [0.0, 2.0] 之间","code":"400001","type":"invalid_request_error","source":"client","request_id":"req-7d2c4a11"}}"#,
+                ErrorKind::InvalidRequest,
+                "temperature must be [0.0, 2.0] (provider: hunyuan)",
+            ),
+            (
+                400,
+                r#"{"error":{"message":"The input tokens exceed the model context limit.","message_zh":"输入 token 超出模型上下文长度","code":"400003","type":"gateway_error","request_id":"req-7d2c4a11"}}"#,
+                ErrorKind::InvalidRequest,
+                "the input tokens exceed the model context limit (provider: hunyuan)",
+            ),
+            (
+                400,
+                r#"{"error":{"message":"The model `gpt-9-turbo` does not exist.","message_zh":"模型 gpt-9-turbo 不存在","code":"400004","type":"gateway_error","request_id":"req-7d2c4a11"}}"#,
+                ErrorKind::InvalidRequest,
+                "the model `gpt-9-turbo` does not exist (provider: hunyuan)",
+            ),
+            (
+                400,
+                r#"{"error":{"message":"The model does not support the response_format json_schema.","message_zh":"模型不支持 response_format json_schema","code":"400006","type":"gateway_error","request_id":"req-7d2c4a11"}}"#,
+                ErrorKind::InvalidRequest,
+                "the model does not support the response_format json_schema (provider: hunyuan)",
+            ),
+            (
+                401,
+                r#"{"error":{"message":"The API key is invalid.","message_zh":"API Key 无效","code":"401002","type":"gateway_error","request_id":"req-7d2c4a11"}}"#,
+                ErrorKind::Auth,
+                "the API key is invalid (provider: hunyuan)",
+            ),
+            (
+                401,
+                r#"{"error":{"message":"The API key has expired.","message_zh":"API Key 已过期","code":"401003","type":"gateway_error","request_id":"req-7d2c4a11"}}"#,
+                ErrorKind::Auth,
+                "the API key has expired (provider: hunyuan)",
+            ),
+            (
+                402,
+                r#"{"error":{"message":"No free trial quota left; enable postpaid in the console.","message_zh":"免费额度已用完","code":"401007","type":"gateway_error","request_id":"req-7d2c4a11"}}"#,
+                ErrorKind::Provider,
+                "no free trial quota left; enable postpaid in the console (provider: hunyuan)",
+            ),
+            (
+                402,
+                r#"{"error":{"message":"The account is overdue.","message_zh":"账户已欠费","code":"403004","type":"gateway_error","request_id":"req-7d2c4a11"}}"#,
+                ErrorKind::Provider,
+                "the account is overdue (provider: hunyuan)",
+            ),
+            (
+                403,
+                r#"{"error":{"message":"The API key cannot access the model hy4.","message_zh":"API Key 无权访问该模型","code":"403002","type":"gateway_error","request_id":"req-7d2c4a11"}}"#,
+                ErrorKind::Auth,
+                "the API key cannot access the model hy4 (provider: hunyuan)",
+            ),
+            (
+                413,
+                r#"{"error":{"message":"The request body is too large.","message_zh":"请求体过大","code":"413001","type":"gateway_error","request_id":"req-7d2c4a11"}}"#,
+                ErrorKind::InvalidRequest,
+                "the request body is too large (provider: hunyuan)",
+            ),
+            (
+                451,
+                r#"{"error":{"message":"The content triggered a security policy.","message_zh":"内容触发安全策略","code":"451001","type":"gateway_error","request_id":"req-7d2c4a11"}}"#,
+                ErrorKind::Provider,
+                "the content triggered a security policy (provider: hunyuan)",
+            ),
+        ] {
+            assert_hunyuan_failure(status, body, expected, message);
+        }
+    }
+
+    /// The status and the body of a failure of the service: the limits and an upstream at
+    /// capacity are a 429, as the platform's table says, and the `code` may come as a number.
+    #[test]
+    fn hunyuan_failures_of_the_service_by_status_and_body() {
+        use crate::ai::protocols::openai_chat::status_error;
+        use std::time::Duration;
+        for (status, body, expected, message) in [
+            (
+                429,
+                r#"{"error":{"message":"Rate limit reached for the model hy4: 60 RPM.","message_zh":"达到模型限流","code":429001,"request_id":"req-16c2ae01"}}"#,
+                ErrorKind::RateLimited,
+                "rate limit reached for the model hy4: 60 RPM (provider: hunyuan)",
+            ),
+            (
+                429,
+                r#"{"error":{"message":"Rate limit reached for TPM.","message_zh":"达到 TPM 限流","code":"429003","type":"gateway_error","request_id":"req-16c2ae01"}}"#,
+                ErrorKind::RateLimited,
+                "rate limit reached for TPM (provider: hunyuan)",
+            ),
+            (
+                429,
+                r#"{"error":{"message":"The model is at capacity. Please retry later.","message_zh":"模型繁忙","code":"429006","type":"upstream_error","source":"upstream","request_id":"req-16c2ae01"}}"#,
+                ErrorKind::RateLimited,
+                "the model is at capacity. Please retry later (provider: hunyuan)",
+            ),
+            (
+                500,
+                r#"{"error":{"message":"Internal error.","message_zh":"内部错误","code":"500001","type":"gateway_error","request_id":"req-16c2ae01"}}"#,
+                ErrorKind::Overloaded,
+                "internal error (provider: hunyuan)",
+            ),
+            (
+                502,
+                r#"{"error":{"message":"The upstream service is unreachable.","message_zh":"上游服务不可达","code":"502001","type":"upstream_error","source":"upstream","upstream_status":502,"request_id":"req-7d2c4a11"}}"#,
+                ErrorKind::Overloaded,
+                "the upstream service is unreachable (provider: hunyuan)",
+            ),
+            (
+                504,
+                r#"{"error":{"message":"The upstream timed out.","message_zh":"上游超时","code":"504001","type":"upstream_error","source":"upstream","request_id":"req-16c2ae01"}}"#,
+                ErrorKind::Overloaded,
+                "the upstream timed out (provider: hunyuan)",
+            ),
+            (
+                503,
+                "service unavailable",
+                ErrorKind::Overloaded,
+                "http status 503 (provider: hunyuan)",
+            ),
+        ] {
+            assert_hunyuan_failure(status, body, expected, message);
+        }
+        let err = status_error(
+            429,
+            r#"{"error":{"message":"Rate limit reached for the model hy4: 60 RPM.","message_zh":"达到模型限流","code":429001,"request_id":"req-16c2ae01"}}"#,
+            Some(Duration::from_secs(3)),
+            &hunyuan(),
+        );
+        assert_eq!(err.kind(), ErrorKind::RateLimited);
+        assert_eq!(err.retry_after(), Some(Duration::from_secs(3)));
+    }
+
+    #[test]
+    fn the_hunyuan_bodies_read_the_same_however_the_network_splits_them() {
+        for text in [
+            HUNYUAN_TEXT,
+            HUNYUAN_REASONING,
+            HUNYUAN_TOOL_CALL,
+            HUNYUAN_TOOL_CALL_STREAM,
+            HUNYUAN_PARALLEL,
+            HUNYUAN_LENGTH,
+            HUNYUAN_FILTER,
+            HUNYUAN_EMPTY,
+        ] {
+            let quirks = &hunyuan();
+            let (whole, _) = decode([text.len()], text, quirks);
+            let (bytewise, failure) = decode(std::iter::repeat_n(1, text.len()), text, quirks);
+            assert!(failure.is_none(), "{} bytes: {failure:?}", text.len());
+            assert_eq!(bytewise, whole, "{} bytes", text.len());
+            // Stopping anywhere leaves a prefix of the reply.
+            for reasoning in [false, true] {
+                let len = text.len();
+                for at in [0, 1, 61, len / 2, len - 1] {
+                    let mut cut = at;
+                    while !text.is_char_boundary(cut) {
+                        cut -= 1;
+                    }
+                    let (part, failure) = decode([cut], &text[..cut], quirks);
+                    assert!(
+                        hunyuan_part_starts_whole(&whole, &part, reasoning),
+                        "{} bytes, cut at {cut}",
+                        text.len()
+                    );
+                    assert!(
+                        failure
+                            .as_ref()
+                            .is_none_or(|e| e.kind() == ErrorKind::Network),
+                        "{} bytes, cut at {cut}: {failure:?}",
+                        text.len()
+                    );
+                }
+            }
+        }
+    }
+
+    /// Whether what a part of a reply says starts what the whole reply says.
+    fn hunyuan_part_starts_whole(
+        whole: &[StreamEvent],
+        part: &[StreamEvent],
+        reasoning: bool,
+    ) -> bool {
+        text_of(whole, reasoning).starts_with(&text_of(part, reasoning))
+    }
+
+    proptest! {
+        /// Every body reads the same however the network splits it, the ones that fail included.
+        #[test]
+        fn the_hunyuan_bodies_read_the_same_at_any_split(
+            body in prop::sample::select(vec![
+                HUNYUAN_TEXT,
+                HUNYUAN_REASONING,
+                HUNYUAN_TOOL_CALL,
+                HUNYUAN_TOOL_CALL_STREAM,
+                HUNYUAN_PARALLEL,
+                HUNYUAN_LENGTH,
+                HUNYUAN_FILTER,
+                HUNYUAN_ERROR_CHUNK,
+                HUNYUAN_CUT,
+                HUNYUAN_EMPTY,
+            ]),
+            cuts in prop::collection::vec(any::<prop::sample::Index>(), 0..40),
+        ) {
+            let quirks = hunyuan();
+            let whole = read_at([body.len()], body, &quirks);
+            let len = body.len();
+            let mut points: Vec<usize> = cuts.iter().map(|cut| cut.index(len + 1)).collect();
+            points.sort_unstable();
+            points.dedup();
+            let sizes = points
+                .into_iter()
+                .chain([len])
+                .scan(0, |last, point| {
+                    let size = point - *last;
+                    *last = point;
+                    Some(size)
+                });
+            prop_assert_eq!(read_at(sizes, body, &quirks), whole);
+        }
     }
 
     proptest! {

@@ -341,10 +341,10 @@ mod tests {
     fn the_built_in_catalog_reads_clean() {
         let catalog = read(BUILT_IN);
         assert!(catalog.warnings.is_empty(), "{:?}", catalog.warnings);
-        assert_eq!(catalog.models.len(), 49);
+        assert_eq!(catalog.models.len(), 56);
         for entry in &catalog.models {
             assert!(
-                ["deepseek", "qwen", "moonshot", "zhipu"].contains(&entry.id.provider()),
+                ["deepseek", "qwen", "moonshot", "zhipu", "hunyuan"].contains(&entry.id.provider()),
                 "{entry:?}"
             );
             assert_eq!(entry.checked, "2026-12-14");
@@ -364,8 +364,9 @@ mod tests {
                 "{entry:?}"
             );
             assert!(!entry.retired);
-            // Limits are known for one model only: what one of pi's tests states.
-            let limits = entry.id.model() == "glm-5.3-flash";
+            // Limits are stated for every model of TokenHub, and for one GLM model: what one of
+            // pi's tests states.
+            let limits = entry.id.provider() == "hunyuan" || entry.id.model() == "glm-5.3-flash";
             assert_eq!(entry.context_window.is_some(), limits, "{entry:?}");
             assert_eq!(entry.max_output_tokens.is_some(), limits, "{entry:?}");
         }
@@ -600,9 +601,11 @@ mod tests {
     fn every_built_in_entry_is_served_by_a_built_in_profile() {
         for entry in &read(BUILT_IN).models {
             let found = crate::ai::profiles::resolve(&entry.id, &|name| match name {
-                "DEEPSEEK_API_KEY" | "DASHSCOPE_API_KEY" | "MOONSHOT_API_KEY" | "ZHIPU_API_KEY" => {
-                    Some("sk".into())
-                }
+                "DEEPSEEK_API_KEY"
+                | "DASHSCOPE_API_KEY"
+                | "MOONSHOT_API_KEY"
+                | "ZHIPU_API_KEY"
+                | "TENCENT_TOKENHUB_API_KEY" => Some("sk".into()),
                 _ => None,
             });
             assert!(found.is_ok(), "{entry:?}: {:?}", found.err());
@@ -637,6 +640,23 @@ mod tests {
         let info = lookup(&id("zhipu/glm-5.3-flash")).unwrap().unwrap().info();
         assert_eq!(info.context_window, Some(1_000_000));
         assert_eq!(info.max_output_tokens, Some(131_072));
+        // Hunyuan's models say whether they reason and take images, and how far they go.
+        let hunyuan = |model: &str| {
+            lookup(&id(&format!("hunyuan/{model}")))
+                .unwrap()
+                .map(|entry| (entry.reasoning, entry.image))
+        };
+        assert_eq!(hunyuan("hy4"), Some((Some(true), Some(true))));
+        assert_eq!(hunyuan("hy3"), Some((Some(true), Some(false))));
+        assert_eq!(hunyuan("hy-mt3-lite"), Some((Some(false), Some(false))));
+        let info = lookup(&id("hunyuan/hy4")).unwrap().unwrap().info();
+        assert_eq!(info.context_window, Some(1_048_576));
+        assert_eq!(info.max_output_tokens, Some(65_536));
+        // The translation models answer to the names of the generation before too.
+        let by_alias = lookup(&id("hunyuan/hy-mt2-pro"))
+            .unwrap()
+            .map(|entry| entry.id.model().to_owned());
+        assert_eq!(by_alias.as_deref(), Some("hy-mt3-pro"));
         assert_eq!(lookup(&id("deepseek/deepseek-chat")).unwrap(), None);
         let unknown =
             crate::ai::profiles::resolve(&id("deepseek/deepseek-chat"), &|_| Some("sk".into()));

@@ -355,3 +355,74 @@ id        = "glm-5v-turbo"
 reasoning = true
 image     = true
 checked   = "2026-12-14"
+
+# Hunyuan on TokenHub, Tencent Cloud's model platform. Every limit is the platform's own model list
+# (tencentcloud.com/document/product/1300/78934, read 2026-12-14), with `k` read as 1,024 and `M`
+# as 1,024 squared.
+[[model]]
+provider          = "hunyuan"
+id                = "hy4-flash"
+context_window    = 1048576
+max_output_tokens = 65536
+reasoning         = true
+image             = true
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "hunyuan"
+id                = "hy4"
+context_window    = 1048576
+max_output_tokens = 65536
+reasoning         = true
+image             = true
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "hunyuan"
+id                = "hy4-preview"
+context_window    = 1048576
+max_output_tokens = 65536
+reasoning         = true
+image             = false
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "hunyuan"
+id                = "hy3"
+context_window    = 262144
+max_output_tokens = 131072
+reasoning         = true
+image             = false
+checked           = "2026-12-14"
+
+# The translation models, under the names of their current generation; those of the one before
+# stay valid.
+[[model]]
+provider          = "hunyuan"
+id                = "hy-mt3-pro"
+aliases           = ["hy-mt2-pro"]
+context_window    = 8192
+max_output_tokens = 4096
+reasoning         = false
+image             = false
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "hunyuan"
+id                = "hy-mt3-plus"
+aliases           = ["hy-mt2-plus"]
+context_window    = 8192
+max_output_tokens = 4096
+reasoning         = false
+image             = false
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "hunyuan"
+id                = "hy-mt3-lite"
+aliases           = ["hy-mt2-lite"]
+context_window    = 8192
+max_output_tokens = 4096
+reasoning         = false
+image             = false
+checked           = "2026-12-14"
