@@ -1,0 +1,12 @@
+data: {"choices":[{"index":0,"delta":{"reasoning_content":"正在整理常见植物。"}}],"usage":null}
+
+data: {"choices":[{"index":0,"delta":{"reasoning_content":"先列出常见的，再按科归类。"}}],"usage":null}
+
+data: {"choices":[{"index":0,"delta":{"content":"常见的十字花科植物包括白菜、甘蓝和油菜。"}}],"usage":null}
+
+data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":null}
+
+data: {"choices":[],"usage":{"prompt_tokens":31,"completion_tokens":58,"total_tokens":89,"prompt_tokens_details":{"cached_tokens":17},"completion_tokens_details":{"reasoning_tokens":40}}}
+
+data: [DONE]
+

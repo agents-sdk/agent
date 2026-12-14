@@ -341,17 +341,19 @@ mod tests {
     fn the_built_in_catalog_reads_clean() {
         let catalog = read(BUILT_IN);
         assert!(catalog.warnings.is_empty(), "{:?}", catalog.warnings);
-        assert_eq!(catalog.models.len(), 26);
+        assert_eq!(catalog.models.len(), 46);
         for entry in &catalog.models {
             assert!(
-                ["deepseek", "qwen", "moonshot"].contains(&entry.id.provider()),
+                ["deepseek", "qwen", "moonshot", "doubao"].contains(&entry.id.provider()),
                 "{entry:?}"
             );
             assert_eq!(entry.checked, "2026-12-14");
             assert!(entry.reasoning.is_some(), "{entry:?}");
             assert!(!entry.retired);
-            assert_eq!(entry.context_window, None);
-            assert_eq!(entry.max_output_tokens, None);
+            // Limits are stated for the models of Volcano Ark alone.
+            let limits = entry.id.provider() == "doubao";
+            assert_eq!(entry.context_window.is_some(), limits, "{entry:?}");
+            assert_eq!(entry.max_output_tokens.is_some(), limits, "{entry:?}");
         }
         assert_eq!(
             lookup(&id("deepseek/deepseek-v4-flash-vision-exp"))
@@ -584,7 +586,9 @@ mod tests {
     fn every_built_in_entry_is_served_by_a_built_in_profile() {
         for entry in &read(BUILT_IN).models {
             let found = crate::ai::profiles::resolve(&entry.id, &|name| match name {
-                "DEEPSEEK_API_KEY" | "DASHSCOPE_API_KEY" | "MOONSHOT_API_KEY" => Some("sk".into()),
+                "DEEPSEEK_API_KEY" | "DASHSCOPE_API_KEY" | "MOONSHOT_API_KEY" | "ARK_API_KEY" => {
+                    Some("sk".into())
+                }
                 _ => None,
             });
             assert!(found.is_ok(), "{entry:?}: {:?}", found.err());
@@ -607,6 +611,26 @@ mod tests {
             facts("moonshot-v1-128k-vision-preview"),
             Some((Some(false), Some(true)))
         );
+        // The models of Volcano Ark say whether they reason and how far they go.
+        let ark = |model: &str| {
+            lookup(&id(&format!("doubao/{model}")))
+                .unwrap()
+                .map(|entry| (entry.reasoning, entry.image))
+        };
+        assert_eq!(
+            ark("doubao-seed-2-1-lite-260915"),
+            Some((Some(true), Some(true)))
+        );
+        assert_eq!(
+            ark("doubao-seed-translation-250915"),
+            Some((Some(false), Some(false)))
+        );
+        let info = lookup(&id("doubao/doubao-seed-2-1-pro-260915"))
+            .unwrap()
+            .unwrap()
+            .info();
+        assert_eq!(info.context_window, Some(1_048_576));
+        assert_eq!(info.max_output_tokens, Some(262_144));
         assert_eq!(lookup(&id("deepseek/deepseek-chat")).unwrap(), None);
         let unknown =
             crate::ai::profiles::resolve(&id("deepseek/deepseek-chat"), &|_| Some("sk".into()));

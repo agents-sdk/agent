@@ -1,0 +1,24 @@
+# Doubao on Volcano Ark, ByteDance's model platform, in its OpenAI-compatible Chat Completions API.
+# BytePlus ModelArk, the same platform outside China, answers the same API and is one base URL away
+# (`base_url_env`).
+schema       = 1
+id           = "doubao"
+protocol     = "openai-chat"
+base_url     = "https://ark.cn-beijing.volces.com/api/v3"
+base_url_env = "ARK_BASE_URL"
+auth         = { env = "ARK_API_KEY", scheme = "bearer" }
+
+[quirks]
+# The API names `max_tokens`, and a model's thinking counts toward it.
+max_tokens_field  = "max_tokens"
+# The roles of a message are `system`, `user`, `assistant` and `tool`.
+developer_role    = false
+reasoning_field   = "reasoning_content"
+# The request has no field for an assistant message's reasoning, and the platform says the
+# reasoning of an earlier turn is not part of the context of the next one.
+send_reasoning    = "never"
+# Usage comes in a chunk of its own before `[DONE]` when `stream_options.include_usage` is set.
+usage_in_stream   = "end"
+# The model list recommends `json_schema` for some models and withholds it from the Chat API for
+# others; `json_object` is the mode none is said to lack.
+structured_output = "json_object"

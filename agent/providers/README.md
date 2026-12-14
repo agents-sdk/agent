@@ -59,9 +59,11 @@ entry is never deleted; a model that is gone is marked `retired`.
 | Entries | What they say | Source |
 | --- | --- | --- |
 | `deepseek-flash`, `deepseek-v4-flash`, `deepseek-v4-pro`, `deepseek-v4-flash-vision-exp` | the models reason; only the last one takes images | vercel-ai@2c6308e `packages/deepseek/src/deepseek-model-catalog.ts` (`languageModelDefinitions`: `reasoningEfforts`, `image`) |
+| `doubao-seed-evolving`, `doubao-seed-2-1-pro-260915`, `doubao-seed-2-1-pro-260628`, `doubao-seed-2-1-lite-260915`, `doubao-seed-2-1-turbo-260628`, `doubao-seed-2-0-lite-260428`, `doubao-seed-2-0-mini-260428`, `doubao-seed-2-0-pro-260215`, `doubao-seed-character-260628`, `doubao-seed-character-251128`, `doubao-seed-translation-250915`, `deepseek-v4-1-flash-261017`, `deepseek-v4-1-flash-260910`, `deepseek-v4-1-flash-economy-261017`, `deepseek-v4-pro-ga-260813`, `deepseek-v4-flash-ga-260731`, `glm-5-4-261123`, `glm-5-3-flash-260828`, `glm-5-2-260617`, `kimi-k3-1-pro-261024` | the models of Doubao and of the makers Volcano Ark hosts: every one reasons but `doubao-seed-character-251128` and `doubao-seed-translation-250915`, which take no images either; `deepseek-v4-pro-ga-260813`, `deepseek-v4-flash-ga-260731` and `glm-5-2-260617` take none; context windows of 4,096 to 1,048,576, output limits of 3,072 to 1,048,576 | the model list of Volcano Ark, `docs.volcengine.com/docs/ark/model-list` (read 2026-12-14), its `K` read as 1,024 |
 | `qwen4-max`, `qwen3.7-max`, `qwen3-max`, `qwen3-max-preview`, `qwen-plus`, `qwen-plus-latest`, `qwen-flash`, `qwen-turbo` | the models reason | vercel-ai@2c6308e `packages/alibaba/src/alibaba-model-catalog.ts` (`languageModelDefinitions`: `reasoningEfforts`) |
 | `kimi-k2.5`, `kimi-k2.6`, `kimi-k2.7-code`, `kimi-k2.7-code-highspeed`, `kimi-k3`, `kimi-k3.1-pro`, `kimi-k3.1-pro-highspeed`, `moonshot-v1-auto`, `moonshot-v1-8k`, `moonshot-v1-32k`, `moonshot-v1-128k`, `moonshot-v1-8k-vision-preview`, `moonshot-v1-32k-vision-preview`, `moonshot-v1-128k-vision-preview` | the `kimi` models reason and take images; the `moonshot-v1` models do not reason, and only the vision previews take images | vercel-ai@2c6308e `packages/moonshotai/src/moonshotai-model-catalog.ts` (`languageModelDefinitions`: `reasoning`, `image`) |
 
-No reference project carries context windows or output limits for these models — pi keeps its
-model data out of the repository, and the AI SDK's catalogs describe capabilities, not limits — so
-the entries leave them out rather than guess.
+No reference project carries context windows or output limits for the models of DeepSeek, Qwen
+and Kimi — pi keeps its model data out of the repository, and the AI SDK's catalogs describe
+capabilities, not limits — so those entries leave them out rather than guess. For the models of
+Volcano Ark they are the platform's own, read on 2026-12-14.
