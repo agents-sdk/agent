@@ -25,7 +25,7 @@ One line per unit, top to bottom is the priority. Edit only the line of the unit
 
 - [~] profile-infra — profile TOML (`schema = 1`) -> `Quirks`, generic profile for unknown models, catalog skeleton — hourly-provider, PR #17, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-14
 - [ ] deepseek — DeepSeek
-- [ ] qwen — Qwen (DashScope)
+- [~] qwen — Qwen (DashScope) — hourly-provider, PR #18, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-14
 - [~] moonshot — Kimi (Moonshot) — hourly-provider, 2026-12-14T09:01Z
 - [ ] zhipu — Zhipu GLM
 - [ ] minimax — MiniMax
