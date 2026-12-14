@@ -18,7 +18,9 @@
 
 use std::fmt::Display;
 
-use super::protocols::openai_chat::{MaxTokensField, Quirks, StructuredOutput, UsageInStream};
+use super::protocols::openai_chat::{
+    MaxTokensField, Quirks, SendReasoning, StructuredOutput, UsageInStream,
+};
 use crate::provider::{Error, ErrorKind, ModelId};
 
 /// The profile format this version reads. A file written for another version is refused whole.
@@ -32,6 +34,7 @@ const BUILT_IN: &[(&str, &str)] = &[
         "openrouter",
         include_str!("../../providers/openrouter.toml"),
     ),
+    ("qwen", include_str!("../../providers/qwen.toml")),
     (
         "openai-chat",
         include_str!("../../providers/openai-chat.toml"),
@@ -294,6 +297,17 @@ fn read_quirks(table: toml::Table, id: &str, warnings: &mut Vec<String>) -> Resu
                     ],
                 )?;
             }
+            "send_reasoning" => {
+                quirks.send_reasoning = one_of(
+                    &value_of(value, &key, id)?,
+                    &key,
+                    id,
+                    &[
+                        ("never", SendReasoning::Never),
+                        ("current_turn", SendReasoning::CurrentTurn),
+                    ],
+                )?;
+            }
             _ if required => {
                 return Err(bad(
                     id,
@@ -302,6 +316,13 @@ fn read_quirks(table: toml::Table, id: &str, warnings: &mut Vec<String>) -> Resu
             }
             _ => warnings.push(format!("profile `{id}`: unknown quirk `{key}` left out")),
         }
+    }
+    // Reasoning can go back only where a field is named for it.
+    if quirks.send_reasoning == SendReasoning::CurrentTurn && quirks.reasoning_field.is_none() {
+        return Err(bad(
+            id,
+            "quirk `send_reasoning` is `current_turn`, which needs `reasoning_field`, the field the reasoning goes back in",
+        ));
     }
     Ok(quirks)
 }
@@ -404,9 +425,13 @@ fn bad(id: &str, what: impl Display) -> Error {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ai::accumulate::Accumulator;
     use crate::ai::normalize::check_order;
     use crate::ai::protocols::openai_chat::{StreamDecoder, request_body};
-    use crate::provider::{JsonSchema, Message, ModelId, Request, StopReason, StreamEvent};
+    use crate::provider::{
+        Content, JsonSchema, Message, ModelId, Reasoning, Request, Role, StopReason, StreamEvent,
+        ToolCall, ToolResult,
+    };
 
     /// The example profile of `docs/design/providers.md`, as it stands there.
     const OF_THE_DESIGN: &str = r#"
@@ -752,6 +777,7 @@ structured_output   = "json_object"       # json_schema | json_object | none
                 max_tokens_field: MaxTokensField::MaxTokens,
                 developer_role: false,
                 reasoning_field: Some("reasoning".into()),
+                send_reasoning: SendReasoning::Never,
                 usage_in_stream: UsageInStream::End,
                 structured_output: StructuredOutput::JsonSchema,
             }
@@ -763,6 +789,7 @@ structured_output   = "json_object"       # json_schema | json_object | none
                 max_tokens_field: MaxTokensField::MaxTokens,
                 developer_role: false,
                 reasoning_field: None,
+                send_reasoning: SendReasoning::Never,
                 usage_in_stream: UsageInStream::None,
                 structured_output: StructuredOutput::None,
             }
@@ -1068,5 +1095,269 @@ structured_output   = "json_object"       # json_schema | json_object | none
         let body = request_body(&req, &parsed.profile.quirks).unwrap();
         assert_eq!(body["top_p"], serde_json::json!(0.9));
         assert_eq!(body.get("store"), None);
+    }
+    /// The profile of Qwen on `DashScope`, and the three replies the AI SDK recorded from it.
+    const QWEN_PROFILE: &str = include_str!("../../providers/qwen.toml");
+    const QWEN_TEXT: &str = include_str!("../../testdata/openai_chat/qwen_text.recorded.sse");
+    const QWEN_TOOL_CALL: &str =
+        include_str!("../../testdata/openai_chat/qwen_tool_call.recorded.sse");
+    const QWEN_REASONING: &str =
+        include_str!("../../testdata/openai_chat/qwen_reasoning.recorded.sse");
+
+    fn qwen() -> Quirks {
+        read(QWEN_PROFILE).profile.quirks
+    }
+
+    /// Decodes a whole body through the chat core and folds what comes out.
+    fn whole(text: &str, quirks: &Quirks) -> Accumulator {
+        let (events, failure) = decode([text.len()], text, quirks);
+        assert!(failure.is_none(), "{failure:?}");
+        check_order(&events).unwrap();
+        events.iter().fold(Accumulator::new(), Accumulator::apply)
+    }
+
+    #[test]
+    fn the_qwen_profile_is_what_the_references_agree_on() {
+        let profile = read(QWEN_PROFILE).profile;
+        assert_eq!(
+            profile.base_url.as_deref(),
+            Some("https://dashscope-intl.aliyuncs.com/compatible-mode/v1")
+        );
+        assert_eq!(profile.base_url_env.as_deref(), Some("DASHSCOPE_BASE_URL"));
+        assert_eq!(
+            profile.auth,
+            Auth::Bearer {
+                env: "DASHSCOPE_API_KEY".into(),
+                required: true
+            }
+        );
+        assert_eq!(
+            profile.quirks,
+            Quirks {
+                provider: "qwen".into(),
+                max_tokens_field: MaxTokensField::MaxTokens,
+                developer_role: false,
+                reasoning_field: Some("reasoning_content".into()),
+                send_reasoning: SendReasoning::CurrentTurn,
+                usage_in_stream: UsageInStream::End,
+                structured_output: StructuredOutput::JsonObject,
+            }
+        );
+    }
+
+    #[test]
+    fn reasoning_goes_back_only_where_a_field_is_named_for_it() {
+        let err = refusal(&profile("x", "send_reasoning = \"current_turn\"\n"));
+        assert_eq!(
+            err.to_string(),
+            "invalid profile `x`: quirk `send_reasoning` is `current_turn`, which needs `reasoning_field`, the field the reasoning goes back in (provider: x)"
+        );
+        let both = read(&profile(
+            "x",
+            "send_reasoning = \"current_turn\"\nreasoning_field = \"reasoning\"\n",
+        ));
+        assert_eq!(
+            both.profile.quirks.send_reasoning,
+            SendReasoning::CurrentTurn
+        );
+        assert_eq!(
+            refusal(&profile("x", "send_reasoning = \"always\"\n")).to_string(),
+            "invalid profile `x`: quirk `send_reasoning` is `always`; one of never, current_turn (provider: x)"
+        );
+    }
+
+    /// Two turns of tool calls. The first is over: a user message follows it. The second is the
+    /// current turn: its tool results are in, and the request goes out again.
+    fn two_turns_of_tools() -> Request {
+        let weather = |city: &str| {
+            ToolCall::new(
+                format!("call_{city}"),
+                "weather",
+                serde_json::json!({ "city": city }),
+            )
+        };
+        Request::new(id("qwen/qwen3-max"))
+            .with_system("You are a weather assistant")
+            .with_message(Message::user("Weather in Paris?"))
+            .with_message(Message::new(
+                Role::Assistant,
+                vec![
+                    Content::Reasoning(Reasoning::new("Paris first")),
+                    Content::ToolCall(weather("Paris")),
+                ],
+            ))
+            .with_message(Message::new(
+                Role::Tool,
+                vec![Content::ToolResult(ToolResult::text("call_Paris", "15°C"))],
+            ))
+            .with_message(Message::user("And in Shanghai?"))
+            .with_message(Message::new(
+                Role::Assistant,
+                vec![
+                    Content::Reasoning(Reasoning::new("look up Shanghai")),
+                    Content::ToolCall(weather("Shanghai")),
+                ],
+            ))
+            .with_message(Message::new(
+                Role::Tool,
+                vec![Content::ToolResult(ToolResult::text(
+                    "call_Shanghai",
+                    "22°C",
+                ))],
+            ))
+            .with_message(Message::new(
+                Role::Assistant,
+                vec![
+                    Content::Reasoning(Reasoning::new("the answer is in hand")),
+                    Content::text("Shanghai is at 22°C."),
+                ],
+            ))
+    }
+
+    #[test]
+    fn the_reasoning_of_the_current_turn_goes_back_to_qwen() {
+        let body = request_body(&two_turns_of_tools(), &qwen()).unwrap();
+        insta::assert_snapshot!(pretty(&body));
+        let messages = body["messages"].as_array().unwrap();
+        // Each message with a tool call becomes the assistant's message and a `tool` message.
+        // The turn a user message closed does not send its reasoning back; the current one does.
+        assert_eq!(messages[2].get("reasoning_content"), None);
+        assert_eq!(messages[5]["reasoning_content"], "look up Shanghai");
+        assert_eq!(messages[7]["reasoning_content"], "the answer is in hand");
+    }
+
+    #[test]
+    fn where_nothing_goes_back_no_reasoning_is_on_the_wire() {
+        let never = Quirks {
+            send_reasoning: SendReasoning::Never,
+            ..qwen()
+        };
+        let body = request_body(&two_turns_of_tools(), &never).unwrap();
+        insta::assert_snapshot!(pretty(&body));
+        let text = body.to_string();
+        assert!(!text.contains("reasoning"), "{text}");
+    }
+
+    #[test]
+    fn reasoning_can_go_back_nowhere_without_a_field() {
+        let quirks = Quirks {
+            send_reasoning: SendReasoning::CurrentTurn,
+            reasoning_field: None,
+            ..qwen()
+        };
+        let err = request_body(&two_turns_of_tools(), &quirks).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::InvalidRequest);
+        assert_eq!(
+            err.to_string(),
+            "the endpoint takes reasoning back, but no field is named to send it in (provider: qwen, model: qwen3-max)"
+        );
+    }
+
+    #[test]
+    fn the_recorded_qwen_text_reply_reads_through_the_profile() {
+        let acc = whole(QWEN_TEXT, &qwen());
+        let text = acc.message().text();
+        assert!(
+            text.starts_with("## The Festival of Shared Stories"),
+            "{text}"
+        );
+        assert!(
+            text.ends_with("story matters. We are woven together.\"*"),
+            "{}",
+            &text[..60]
+        );
+        assert_eq!((acc.usage().input, acc.usage().output), (18, 779));
+        assert_eq!((acc.usage().cache_read, acc.usage().reasoning), (0, 0));
+        assert_eq!(acc.usage().cost, None);
+        assert_eq!(acc.stop_reason(), Some(&StopReason::EndTurn));
+        assert_eq!(acc.message().meta.provider.as_deref(), Some("qwen"));
+        assert_eq!(acc.message().meta.model.as_deref(), Some("qwen3-max"));
+    }
+
+    #[test]
+    fn the_recorded_qwen_tool_call_reads_through_the_profile() {
+        let acc = whole(QWEN_TOOL_CALL, &qwen());
+        let message = acc.message();
+        let calls: Vec<_> = message.tool_calls().collect();
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].name, "weather");
+        assert_eq!(calls[0].id.as_str(), "call_eee11723464a4b9eb8cee71d");
+        assert_eq!(
+            calls[0].args,
+            serde_json::json!({ "location": "San Francisco" })
+        );
+        assert_eq!(message.text(), "");
+        assert_eq!(acc.stop_reason(), Some(&StopReason::ToolUse));
+        assert_eq!((acc.usage().input, acc.usage().output), (295, 22));
+
+        // However the network splits the body, the events are the same.
+        let (events, _) = decode([QWEN_TOOL_CALL.len()], QWEN_TOOL_CALL, &qwen());
+        let (bytewise, failure) = decode(
+            std::iter::repeat_n(1, QWEN_TOOL_CALL.len()),
+            QWEN_TOOL_CALL,
+            &qwen(),
+        );
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(bytewise, events);
+    }
+
+    #[test]
+    fn the_recorded_qwen_reasoning_reads_through_the_profile() {
+        let acc = whole(QWEN_REASONING, &qwen());
+        let message = acc.message();
+        let reasoning: String = message
+            .content
+            .iter()
+            .filter_map(|c| match c {
+                Content::Reasoning(r) => Some(r.text.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            reasoning.starts_with("We are asked: \"How many 'r'"),
+            "{reasoning}"
+        );
+        assert!(
+            message
+                .text()
+                .starts_with("The word **\"strawberry\"** contains **3**"),
+            "{}",
+            message.text()
+        );
+        assert!(
+            message.text().ends_with("**Answer: 3**"),
+            "{}",
+            message.text()
+        );
+        assert_eq!((acc.usage().input, acc.usage().output), (24, 1355));
+        // Reasoning is inside the output tokens on the wire; the spec counts it in both places.
+        assert_eq!(acc.usage().reasoning, 1084);
+        assert_eq!(acc.usage().cache_read, 0);
+        assert_eq!(acc.stop_reason(), Some(&StopReason::EndTurn));
+
+        // What goes back to Qwen with the next request is the reasoning it sent.
+        let next = Request::new(id("qwen/qwen3-max"))
+            .with_message(Message::user("How many r's are in strawberry?"))
+            .with_message(message.clone());
+        let body = request_body(&next, &qwen()).unwrap();
+        let sent = body["messages"][1]["reasoning_content"].as_str().unwrap();
+        assert_eq!(sent, reasoning);
+    }
+
+    #[test]
+    fn stopping_the_recorded_qwen_reasoning_anywhere_leaves_a_prefix() {
+        let text = whole(QWEN_REASONING, &qwen()).message().text();
+        let len = QWEN_REASONING.len();
+        for cut in [0, 1, 1024, len / 2, len - 1] {
+            let (events, failure) = decode([cut], &QWEN_REASONING[..cut], &qwen());
+            let part = events.iter().fold(Accumulator::new(), Accumulator::apply);
+            assert!(text.starts_with(&part.message().text()), "cut at {cut}");
+            assert!(
+                failure
+                    .as_ref()
+                    .is_none_or(|e| e.kind() == ErrorKind::Network),
+                "cut at {cut}"
+            );
+        }
     }
 }

@@ -6,7 +6,7 @@
 //! a value; sending it is the transport's.
 
 use crate::ai::protocols::openai_chat::{
-    MaxTokensField, Quirks as ChatQuirks, StructuredOutput, UsageInStream,
+    MaxTokensField, Quirks as ChatQuirks, SendReasoning, StructuredOutput, UsageInStream,
 };
 use crate::ai::protocols::openai_responses::Quirks as ResponsesQuirks;
 
@@ -23,6 +23,7 @@ pub(crate) fn chat_quirks() -> ChatQuirks {
         max_tokens_field: MaxTokensField::MaxCompletionTokens,
         developer_role: false,
         reasoning_field: Some("reasoning_content".into()),
+        send_reasoning: SendReasoning::Never,
         usage_in_stream: UsageInStream::End,
         structured_output: StructuredOutput::JsonSchema,
     }

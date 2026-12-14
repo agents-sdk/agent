@@ -42,3 +42,53 @@ id        = "deepseek-v4-flash-vision-exp"
 reasoning = true
 image     = true
 checked   = "2026-12-14"
+
+# Qwen on DashScope. Every model reasons; whether it takes JSON Schema is per model, and is
+# not something this version of the catalog says.
+[[model]]
+provider  = "qwen"
+id        = "qwen4-max"
+reasoning = true
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "qwen"
+id        = "qwen3.7-max"
+reasoning = true
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "qwen"
+id        = "qwen3-max"
+reasoning = true
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "qwen"
+id        = "qwen3-max-preview"
+reasoning = true
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "qwen"
+id        = "qwen-plus"
+reasoning = true
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "qwen"
+id        = "qwen-plus-latest"
+reasoning = true
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "qwen"
+id        = "qwen-flash"
+reasoning = true
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "qwen"
+id        = "qwen-turbo"
+reasoning = true
+checked   = "2026-12-14"

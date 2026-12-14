@@ -124,6 +124,8 @@ pub(crate) struct Quirks {
     pub(crate) developer_role: bool,
     /// The delta field carrying reasoning text (`reasoning_content`, `reasoning`), if any.
     pub(crate) reasoning_field: Option<String>,
+    /// Whether the reasoning of an assistant message goes back with the next request.
+    pub(crate) send_reasoning: SendReasoning,
     /// Whether the endpoint reports usage in the stream when asked to.
     pub(crate) usage_in_stream: UsageInStream,
     /// Which structured-output mode the endpoint supports.
@@ -147,6 +149,7 @@ impl Quirks {
             max_tokens_field: MaxTokensField::MaxCompletionTokens,
             developer_role: false,
             reasoning_field: None,
+            send_reasoning: SendReasoning::Never,
             usage_in_stream: UsageInStream::End,
             structured_output: StructuredOutput::JsonSchema,
         }
@@ -157,6 +160,17 @@ impl Quirks {
 pub(crate) enum MaxTokensField {
     MaxCompletionTokens,
     MaxTokens,
+}
+
+/// Whether an assistant message's reasoning goes back to the endpoint with the next request.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SendReasoning {
+    /// Never: Chat Completions has no field for it, and OpenAI's own endpoint drops it.
+    Never,
+    /// The reasoning of the current turn — the assistant messages after the last user
+    /// message — goes back in the reasoning field. A thinking model that calls tools needs
+    /// it there to go on where it left off.
+    CurrentTurn,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

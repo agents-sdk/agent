@@ -1,0 +1,17 @@
+# Qwen on DashScope, Alibaba Cloud's model service, in its OpenAI-compatible mode.
+schema       = 1
+id           = "qwen"
+protocol     = "openai-chat"
+base_url     = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
+base_url_env = "DASHSCOPE_BASE_URL"
+auth         = { env = "DASHSCOPE_API_KEY", scheme = "bearer" }
+
+[quirks]
+max_tokens_field  = "max_tokens"
+developer_role    = false
+reasoning_field   = "reasoning_content"
+# A thinking model that calls tools needs the reasoning of the turn sent back with the call.
+send_reasoning    = "current_turn"
+usage_in_stream   = "end"
+# `json_schema` is for some models only; `json_object` is for all of them.
+structured_output = "json_object"

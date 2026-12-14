@@ -341,9 +341,12 @@ mod tests {
     fn the_built_in_catalog_reads_clean() {
         let catalog = read(BUILT_IN);
         assert!(catalog.warnings.is_empty(), "{:?}", catalog.warnings);
-        assert_eq!(catalog.models.len(), 4);
+        assert_eq!(catalog.models.len(), 12);
         for entry in &catalog.models {
-            assert_eq!(entry.id.provider(), "deepseek");
+            assert!(
+                ["deepseek", "qwen"].contains(&entry.id.provider()),
+                "{entry:?}"
+            );
             assert_eq!(entry.checked, "2026-12-14");
             assert_eq!(entry.reasoning, Some(true));
             assert!(!entry.retired);
@@ -581,12 +584,16 @@ mod tests {
     fn every_built_in_entry_is_served_by_a_built_in_profile() {
         for entry in &read(BUILT_IN).models {
             let found = crate::ai::profiles::resolve(&entry.id, &|name| match name {
-                "DEEPSEEK_API_KEY" => Some("sk".into()),
+                "DEEPSEEK_API_KEY" | "DASHSCOPE_API_KEY" => Some("sk".into()),
                 _ => None,
             });
             assert!(found.is_ok(), "{entry:?}: {:?}", found.err());
         }
         // A model the catalog does not know still resolves: the catalog decides nothing.
+        assert_eq!(
+            lookup(&id("qwen/qwen3-max")).unwrap().map(|e| e.reasoning),
+            Some(Some(true))
+        );
         assert_eq!(lookup(&id("deepseek/deepseek-chat")).unwrap(), None);
         let unknown =
             crate::ai::profiles::resolve(&id("deepseek/deepseek-chat"), &|_| Some("sk".into()));
