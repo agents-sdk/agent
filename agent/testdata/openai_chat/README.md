@@ -20,3 +20,20 @@ sends, and the JSON of every event is byte-identical to its line.
 
 The replay test that reads it is in `src/ai/profiles.rs`: the stream goes through the chat core with
 the quirks of the profile compiled in from `agent/providers/deepseek.toml`.
+
+## A reference's own fixtures (`.sse`)
+
+No reference project carries a recording of Moonshot. What the AI SDK keeps for it are bodies it
+wrote itself, in the shape of Moonshot's replies, each made to show one thing about them; they are
+framed here as the API would send them, one JSON chunk per `data:` frame, and nothing else is
+changed. The replay tests that read them are in `src/ai/profiles.rs`.
+
+| File | Model | What it shows | Source |
+| --- | --- | --- | --- |
+| `moonshot_stream.sse` | `kimi-k3` | reasoning in two deltas, then text; usage of 9 in and 12 out with `reasoning_tokens: 7` on the last chunk | vercel-ai@2c6308e `packages/moonshotai/src/__fixtures__/moonshotai-stream.chunks.txt` |
+| `moonshot_tool_call.sse` | `kimi-k3` | one call of `get_weather`, its arguments whole, and `finish_reason: "tool_calls"` in the same chunk as the usage | vercel-ai@2c6308e `packages/moonshotai/src/__fixtures__/moonshotai-tool-call.chunks.txt` |
+| `moonshot_indexless_tool_calls.sse` | `kimi-k2.5` | two calls in one delta with no `index`, told apart by their place; the arguments that follow carry neither an index nor an id; the usage on the choice and on the chunk | vercel-ai@2c6308e `packages/moonshotai/src/__fixtures__/moonshotai-stream-indexless-tool-calls.chunks.txt` |
+| `moonshot_choice_usage.sse` | `kimi-k2.5` | the usage on the choice only, with no usage on the chunk | vercel-ai@2c6308e `packages/moonshotai/src/__fixtures__/moonshotai-stream-choice-usage.chunks.txt` |
+| `moonshot_usage_precedence.sse` | `kimi-k2.5` | a usage on the choice (12 in, 5 out) and a larger one on the last chunk (99 in, 33 out) | vercel-ai@2c6308e `packages/moonshotai/src/__fixtures__/moonshotai-stream-usage-precedence.chunks.txt` |
+| `moonshot_malformed_tool_call_index.sse` | `kimi-k2.5` | a tool call whose `index` is `"not-a-number"` | vercel-ai@2c6308e `packages/moonshotai/src/__fixtures__/moonshotai-stream-malformed-tool-call-index.chunks.txt` |
+| `moonshot_error.sse` | — | a stream that is one error object: `{"error": {"message": "Internal server error", "type": "server_error", "code": "upstream_failure"}}` | vercel-ai@2c6308e `packages/moonshotai/src/__fixtures__/moonshotai-error.chunks.txt` |

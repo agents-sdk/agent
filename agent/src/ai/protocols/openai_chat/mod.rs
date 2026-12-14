@@ -79,6 +79,12 @@ impl StreamDecoder {
                 (m, result)
             })
         });
+        // The tool calls that waited for the one being streamed are part of what arrived, whether
+        // or not the body says that the reply finished.
+        let (this, out) = this.map(out, |mut mapper| {
+            let held = mapper.release();
+            (mapper, Ok(held))
+        });
         this.map(out, |mapper| {
             let result = mapper.clone().finish();
             (mapper, result)
@@ -96,18 +102,18 @@ impl StreamDecoder {
         }
         let (mapper, result) = step(self.mapper);
         self.mapper = mapper;
-        match result {
-            Ok(events) => {
-                for event in events {
-                    let (normalizer, emitted) = self.normalizer.apply(event);
-                    self.normalizer = normalizer;
-                    out.extend(emitted.into_iter().map(Ok));
-                }
-            }
-            Err(err) => {
-                self.failed = true;
-                out.push(Err(err));
-            }
+        let (events, failure) = match result {
+            Ok(events) => (events, None),
+            Err(err) => (self.mapper.release(), Some(err)),
+        };
+        for event in events {
+            let (normalizer, emitted) = self.normalizer.apply(event);
+            self.normalizer = normalizer;
+            out.extend(emitted.into_iter().map(Ok));
+        }
+        if let Some(err) = failure {
+            self.failed = true;
+            out.push(Err(err));
         }
         (self, out)
     }
