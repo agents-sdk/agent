@@ -30,6 +30,7 @@ value.
 | `max_tokens_field` | `max_completion_tokens` or `max_tokens` |
 | `developer_role` | `true` or `false` |
 | `reasoning_field` | The delta field that carries reasoning text, such as `reasoning_content` |
+| `send_reasoning` | `never`, or `current_turn`: the reasoning of the current turn's assistant messages goes back in `reasoning_field` with the next request. A thinking model that calls tools needs it there (Qwen on DashScope). |
 | `usage_in_stream` | `end` (a last chunk, when asked) or `none` |
 | `structured_output` | `json_schema`, `json_object` or `none` |
 
@@ -58,6 +59,7 @@ entry is never deleted; a model that is gone is marked `retired`.
 | Entries | What they say | Source |
 | --- | --- | --- |
 | `deepseek-flash`, `deepseek-v4-flash`, `deepseek-v4-pro`, `deepseek-v4-flash-vision-exp` | the models reason; only the last one takes images | vercel-ai@2c6308e `packages/deepseek/src/deepseek-model-catalog.ts` (`languageModelDefinitions`: `reasoningEfforts`, `image`) |
+| `qwen4-max`, `qwen3.7-max`, `qwen3-max`, `qwen3-max-preview`, `qwen-plus`, `qwen-plus-latest`, `qwen-flash`, `qwen-turbo` | the models reason | vercel-ai@2c6308e `packages/alibaba/src/alibaba-model-catalog.ts` (`languageModelDefinitions`: `reasoningEfforts`) |
 
 No reference project carries context windows or output limits for these models — pi keeps its
 model data out of the repository, and the AI SDK's catalogs describe capabilities, not limits — so

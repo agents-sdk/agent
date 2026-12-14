@@ -2,7 +2,7 @@
 
 use serde_json::{Map, json};
 
-use super::{MaxTokensField, Quirks, StructuredOutput, UsageInStream};
+use super::{MaxTokensField, Quirks, SendReasoning, StructuredOutput, UsageInStream};
 use crate::provider::{
     Content, Error, ErrorKind, Executor, Json, Media, MediaSource, Message, Request, Role,
     ToolCall, ToolResult,
@@ -10,8 +10,9 @@ use crate::provider::{
 
 /// Builds the streaming request body.
 ///
-/// Content the protocol cannot carry is handled by rule: reasoning and `Unknown` content are not sent
-/// (Chat Completions has no field for them); provider-executed tool calls are not sent (the provider
+/// Content the protocol cannot carry is handled by rule: `Unknown` content is not sent (Chat
+/// Completions has no field for it), nor is reasoning unless the quirks say the endpoint takes it
+/// back; provider-executed tool calls are not sent (the provider
 /// already has them); media the endpoint cannot accept is an `InvalidRequest` error, never silently
 /// dropped.
 pub(crate) fn request_body(req: &Request, quirks: &Quirks) -> Result<Json, Error> {
@@ -25,8 +26,16 @@ pub(crate) fn request_body(req: &Request, quirks: &Quirks) -> Result<Json, Error
     if let Some(system) = &req.system {
         messages.push(json!({ "role": system_role(quirks), "content": system }));
     }
-    for message in &req.messages {
-        messages.extend(convert_message(message, quirks).map_err(invalid)?);
+    if quirks.send_reasoning == SendReasoning::CurrentTurn && quirks.reasoning_field.is_none() {
+        return Err(invalid(
+            "the endpoint takes reasoning back, but no field is named to send it in".into(),
+        ));
+    }
+    let last_user = req.messages.iter().rposition(|m| m.role == Role::User);
+    for (at, message) in req.messages.iter().enumerate() {
+        let send = quirks.send_reasoning == SendReasoning::CurrentTurn
+            && last_user.is_some_and(|last| at > last);
+        messages.extend(convert_message(message, quirks, send).map_err(invalid)?);
     }
 
     let mut body = Map::new();
@@ -106,7 +115,11 @@ fn system_role(quirks: &Quirks) -> &'static str {
 
 /// One `Message` can become several Chat Completions messages: each tool result is its own `tool`
 /// message, sent before the rest of the content.
-fn convert_message(message: &Message, quirks: &Quirks) -> Result<Vec<Json>, String> {
+fn convert_message(
+    message: &Message,
+    quirks: &Quirks,
+    send_reasoning: bool,
+) -> Result<Vec<Json>, String> {
     let mut out: Vec<Json> = message
         .content
         .iter()
@@ -131,6 +144,11 @@ fn convert_message(message: &Message, quirks: &Quirks) -> Result<Vec<Json>, Stri
         }
         Role::Assistant => {
             let text = joined_text(&rest);
+            let reasoning = if send_reasoning {
+                joined_reasoning(&rest)
+            } else {
+                String::new()
+            };
             let calls: Vec<Json> = rest
                 .iter()
                 .filter_map(|c| match c {
@@ -140,7 +158,7 @@ fn convert_message(message: &Message, quirks: &Quirks) -> Result<Vec<Json>, Stri
                     _ => None,
                 })
                 .collect();
-            if !text.is_empty() || !calls.is_empty() {
+            if !text.is_empty() || !calls.is_empty() || !reasoning.is_empty() {
                 let mut m = Map::new();
                 m.insert("role".into(), "assistant".into());
                 m.insert(
@@ -154,6 +172,12 @@ fn convert_message(message: &Message, quirks: &Quirks) -> Result<Vec<Json>, Stri
                 if !calls.is_empty() {
                     m.insert("tool_calls".into(), Json::Array(calls));
                 }
+                if !reasoning.is_empty() {
+                    // Checked before: where reasoning goes back, a field is named for it.
+                    if let Some(field) = &quirks.reasoning_field {
+                        m.insert(field.clone(), reasoning.into());
+                    }
+                }
                 out.push(Json::Object(m));
             }
         }
@@ -165,6 +189,17 @@ fn convert_message(message: &Message, quirks: &Quirks) -> Result<Vec<Json>, Stri
         }
     }
     Ok(out)
+}
+
+fn joined_reasoning(content: &[&Content]) -> String {
+    content
+        .iter()
+        .filter_map(|c| match c {
+            Content::Reasoning(r) => Some(r.text.as_str()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn joined_text(content: &[&Content]) -> String {
@@ -339,6 +374,7 @@ mod tests {
             max_tokens_field: MaxTokensField::MaxTokens,
             developer_role: false,
             reasoning_field: Some("reasoning_content".into()),
+            send_reasoning: SendReasoning::Never,
             usage_in_stream: UsageInStream::None,
             structured_output: StructuredOutput::JsonObject,
         };

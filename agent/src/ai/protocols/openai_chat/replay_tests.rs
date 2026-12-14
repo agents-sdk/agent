@@ -4,7 +4,9 @@
 
 use proptest::prelude::*;
 
-use super::{MaxTokensField, Quirks, StreamDecoder, StructuredOutput, UsageInStream};
+use super::{
+    MaxTokensField, Quirks, SendReasoning, StreamDecoder, StructuredOutput, UsageInStream,
+};
 use crate::ai::accumulate::Accumulator;
 use crate::ai::normalize::check_order;
 use crate::provider::{Error, ErrorKind, Executor, StopReason, StreamEvent};
@@ -21,6 +23,7 @@ fn deepseek() -> Quirks {
         max_tokens_field: MaxTokensField::MaxTokens,
         developer_role: false,
         reasoning_field: Some("reasoning_content".into()),
+        send_reasoning: SendReasoning::Never,
         usage_in_stream: UsageInStream::End,
         structured_output: StructuredOutput::JsonObject,
     }
