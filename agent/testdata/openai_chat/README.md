@@ -37,3 +37,29 @@ changed. The replay tests that read them are in `src/ai/profiles.rs`.
 | `moonshot_usage_precedence.sse` | `kimi-k2.5` | a usage on the choice (12 in, 5 out) and a larger one on the last chunk (99 in, 33 out) | vercel-ai@2c6308e `packages/moonshotai/src/__fixtures__/moonshotai-stream-usage-precedence.chunks.txt` |
 | `moonshot_malformed_tool_call_index.sse` | `kimi-k2.5` | a tool call whose `index` is `"not-a-number"` | vercel-ai@2c6308e `packages/moonshotai/src/__fixtures__/moonshotai-stream-malformed-tool-call-index.chunks.txt` |
 | `moonshot_error.sse` | — | a stream that is one error object: `{"error": {"message": "Internal server error", "type": "server_error", "code": "upstream_failure"}}` | vercel-ai@2c6308e `packages/moonshotai/src/__fixtures__/moonshotai-error.chunks.txt` |
+
+## Bodies written for Qianfan (`.sse`)
+
+No reference project carries a recording of Qianfan's, and none of them states the shape of its
+OpenAI-compatible chat stream: adk-rust's client speaks to the endpoint as to any compatible one and
+says nothing of a reply's shape, ERNIE's models are in aisdk's lists of what other hosts serve, and
+vercel-ai, rig, pi-mono and async-openai have nothing of Baidu. These bodies were written for this
+repository after the reference of the platform's own API of version 2
+(`cloud.baidu.com/doc/qianfan-api/s/3m7of64lb`, read on 2026-12-14) — `role` on the first delta
+alone, `reasoning_content` before `content`, `flag` on a choice, the usage in the last chunk when
+the others say null, and `[DONE]` — and after its doc on deep thinking for the usage of a thinking
+model. The replay tests that read them are in `src/ai/profiles.rs`.
+
+| File | What it shows | Where what it shows is stated |
+| --- | --- | --- |
+| `qianfan_text.sse` | text in two deltas, `"usage": null` on every chunk, usage of 23 in and 9 out in a last chunk of `choices: []`, `flag: 0` on the chunk that finishes | the reference (`stream_options.include_usage`: the last chunk carries the usage; `flag`) |
+| `qianfan_reasoning.sse` | reasoning in two deltas before the text; the usage of the doc's example of a thinking model, 544 of output with 446 reasoning tokens | the doc on deep thinking (`delta.reasoning_content`, `completion_tokens_details.reasoning_tokens`) |
+| `qianfan_cache.sse` | cache reads in `prompt_tokens_details.cached_tokens`, reported by the one model the reference names for them | the reference (`usage`) |
+| `qianfan_tool_call.sse` | a call whole in one delta, with `finish_reason: "tool_calls"` in the same chunk | the reference (`tool_calls`, `finish_reason`) |
+| `qianfan_tool_call_stream.sse` | the same call in pieces of its arguments, by their index | Chat Completions' own shape; no example of the platform shows it |
+| `qianfan_parallel_tool_calls.sse` | two calls, told apart by their index | the reference (`parallel_tool_calls`, on by default) |
+| `qianfan_finish_length.sse` | `finish_reason: "length"` | the reference (`finish_reason`) |
+| `qianfan_finish_content_filter.sse` | `finish_reason: "content_filter"`, the reply replaced with `**` | the reference (`finish_reason`) |
+| `qianfan_error_chunk.sse` | an error object as a chunk of the stream: the reference's own example of a failure's body | the table of error codes; that it comes as a chunk is Chat Completions' own shape |
+| `qianfan_cut.sse` | a body that ends before the finish reason | — |
+| `qianfan_empty.sse` | a reply that says nothing | — |

@@ -58,10 +58,12 @@ entry is never deleted; a model that is gone is marked `retired`.
 
 | Entries | What they say | Source |
 | --- | --- | --- |
+| `ernie-5.5-flash-preview`, `ernie-light-dt-1.0`, `ernie-5.1`, `deepseek-v4.1-flash-1214`, `deepseek-v4.1-flash-1017`, `deepseek-v4.1-flash`, `deepseek-v4-pro-0813`, `deepseek-v4-pro`, `minimax-m4`, `qwen3.5-397b-a17b`, `qwen3.5-122b-a10b`, `qwen3.5-27b`, `qwen3.5-35b-a3b`, `glm-5.4`, `glm-5.3-flash`, `glm-5.3`, `kimi-k2.6` | the models of Qianfan ModelBuilder, ERNIE's and the ones of other makers it hosts: every one reasons, as its doc on deep thinking lists them or their maker says of them; only the three `deepseek-v4.1-flash` ids are said to take images; context windows of 131,072 to 1,048,576 and output limits of 65,536 to 1,048,576 | the model list of Qianfan ModelBuilder, `cloud.baidu.com/doc/qianfan/s/rmh4stp0j`, and its doc on deep thinking, `cloud.baidu.com/doc/qianfan-docs/s/Wm95lyynv` (read 2026-12-14), `k` and `M` read as 1,024 and 1,024 squared; MiniMax's matrix for `minimax-m4` |
 | `deepseek-flash`, `deepseek-v4-flash`, `deepseek-v4-pro`, `deepseek-v4-flash-vision-exp` | the models reason; only the last one takes images | vercel-ai@2c6308e `packages/deepseek/src/deepseek-model-catalog.ts` (`languageModelDefinitions`: `reasoningEfforts`, `image`) |
 | `qwen4-max`, `qwen3.7-max`, `qwen3-max`, `qwen3-max-preview`, `qwen-plus`, `qwen-plus-latest`, `qwen-flash`, `qwen-turbo` | the models reason | vercel-ai@2c6308e `packages/alibaba/src/alibaba-model-catalog.ts` (`languageModelDefinitions`: `reasoningEfforts`) |
 | `kimi-k2.5`, `kimi-k2.6`, `kimi-k2.7-code`, `kimi-k2.7-code-highspeed`, `kimi-k3`, `kimi-k3.1-pro`, `kimi-k3.1-pro-highspeed`, `moonshot-v1-auto`, `moonshot-v1-8k`, `moonshot-v1-32k`, `moonshot-v1-128k`, `moonshot-v1-8k-vision-preview`, `moonshot-v1-32k-vision-preview`, `moonshot-v1-128k-vision-preview` | the `kimi` models reason and take images; the `moonshot-v1` models do not reason, and only the vision previews take images | vercel-ai@2c6308e `packages/moonshotai/src/moonshotai-model-catalog.ts` (`languageModelDefinitions`: `reasoning`, `image`) |
 
-No reference project carries context windows or output limits for these models — pi keeps its
-model data out of the repository, and the AI SDK's catalogs describe capabilities, not limits — so
-the entries leave them out rather than guess.
+No reference project carries context windows or output limits for the models of DeepSeek, Qwen
+and Kimi — pi keeps its model data out of the repository, and the AI SDK's catalogs describe
+capabilities, not limits — so those entries leave them out rather than guess. For the models of
+Qianfan ModelBuilder they are the platform's own, read on 2026-12-14.

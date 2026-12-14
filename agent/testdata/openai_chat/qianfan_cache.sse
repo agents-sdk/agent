@@ -1,0 +1,10 @@
+data: {"id":"as-qianfan0123456789abcdef","object":"chat.completion.chunk","created":1797289200,"model":"ernie-4.0-turbo-8k","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}],"usage":null}
+
+data: {"id":"as-qianfan0123456789abcdef","object":"chat.completion.chunk","created":1797289200,"model":"ernie-4.0-turbo-8k","choices":[{"index":0,"delta":{"content":"9.9 is the larger."},"finish_reason":null}],"usage":null}
+
+data: {"id":"as-qianfan0123456789abcdef","object":"chat.completion.chunk","created":1797289200,"model":"ernie-4.0-turbo-8k","choices":[{"index":0,"delta":{},"finish_reason":"stop","flag":0}],"usage":null}
+
+data: {"id":"as-qianfan0123456789abcdef","object":"chat.completion.chunk","created":1797289200,"model":"ernie-4.0-turbo-8k","choices":[],"usage":{"prompt_tokens":172,"completion_tokens":5,"total_tokens":177,"prompt_tokens_details":{"cached_tokens":159}}}
+
+data: [DONE]
+

@@ -1,0 +1,14 @@
+data: {"id":"as-qianfan0123456789abcdef","object":"chat.completion.chunk","created":1797289200,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}],"usage":null}
+
+data: {"id":"as-qianfan0123456789abcdef","object":"chat.completion.chunk","created":1797289200,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"reasoning_content":"Compare 9.9"},"finish_reason":null}],"usage":null}
+
+data: {"id":"as-qianfan0123456789abcdef","object":"chat.completion.chunk","created":1797289200,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"reasoning_content":" and 9.11 by decimals.","content":"9.9"},"finish_reason":null}],"usage":null}
+
+data: {"id":"as-qianfan0123456789abcdef","object":"chat.completion.chunk","created":1797289200,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{"content":" is larger than 9.11."},"finish_reason":null}],"usage":null}
+
+data: {"id":"as-qianfan0123456789abcdef","object":"chat.completion.chunk","created":1797289200,"model":"deepseek-v4-pro","choices":[{"index":0,"delta":{},"finish_reason":"stop","flag":0}],"usage":null}
+
+data: {"id":"as-qianfan0123456789abcdef","object":"chat.completion.chunk","created":1797289200,"model":"deepseek-v4-pro","choices":[],"usage":{"prompt_tokens":31,"completion_tokens":544,"total_tokens":575,"completion_tokens_details":{"reasoning_tokens":446}}}
+
+data: [DONE]
+

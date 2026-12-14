@@ -14,6 +14,149 @@
 
 schema = 1
 
+# ERNIE on Baidu Qianfan ModelBuilder: its own models, then the models of other makers it hosts.
+# Every limit is the platform's own model list (cloud.baidu.com/doc/qianfan/s/rmh4stp0j, read
+# 2026-12-14), with `k` read as 1,024 and `M` as 1,024 squared.
+[[model]]
+provider          = "qianfan"
+id                = "ernie-5.5-flash-preview"
+context_window    = 1048576
+max_output_tokens = 1048576
+reasoning         = true
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "qianfan"
+id                = "ernie-light-dt-1.0"
+context_window    = 1048576
+max_output_tokens = 131072
+reasoning         = true
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "qianfan"
+id                = "ernie-5.1"
+context_window    = 131072
+max_output_tokens = 65536
+reasoning         = true
+checked           = "2026-12-14"
+
+# Models of other makers that the platform hosts, on the same endpoint and the same wire.
+[[model]]
+provider          = "qianfan"
+id                = "deepseek-v4.1-flash-1214"
+context_window    = 1048576
+max_output_tokens = 393216
+reasoning         = true
+image             = true
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "qianfan"
+id                = "deepseek-v4.1-flash-1017"
+context_window    = 1048576
+max_output_tokens = 393216
+reasoning         = true
+image             = true
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "qianfan"
+id                = "deepseek-v4.1-flash"
+context_window    = 1048576
+max_output_tokens = 393216
+reasoning         = true
+image             = true
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "qianfan"
+id                = "deepseek-v4-pro-0813"
+context_window    = 1048576
+max_output_tokens = 393216
+reasoning         = true
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "qianfan"
+id                = "deepseek-v4-pro"
+context_window    = 1048576
+max_output_tokens = 393216
+reasoning         = true
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "qianfan"
+id                = "minimax-m4"
+context_window    = 1048576
+max_output_tokens = 262144
+reasoning         = true
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "qianfan"
+id                = "qwen3.5-397b-a17b"
+context_window    = 262144
+max_output_tokens = 65536
+reasoning         = true
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "qianfan"
+id                = "qwen3.5-122b-a10b"
+context_window    = 262144
+max_output_tokens = 65536
+reasoning         = true
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "qianfan"
+id                = "qwen3.5-27b"
+context_window    = 262144
+max_output_tokens = 65536
+reasoning         = true
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "qianfan"
+id                = "qwen3.5-35b-a3b"
+context_window    = 262144
+max_output_tokens = 65536
+reasoning         = true
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "qianfan"
+id                = "glm-5.4"
+context_window    = 1048576
+max_output_tokens = 131072
+reasoning         = true
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "qianfan"
+id                = "glm-5.3-flash"
+context_window    = 1048576
+max_output_tokens = 131072
+reasoning         = true
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "qianfan"
+id                = "glm-5.3"
+context_window    = 1048576
+max_output_tokens = 131072
+reasoning         = true
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "qianfan"
+id                = "kimi-k2.6"
+context_window    = 262144
+max_output_tokens = 262144
+reasoning         = true
+checked           = "2026-12-14"
+
 # DeepSeek. Where each fact comes from is in README.md, next to the profiles.
 [[model]]
 provider  = "deepseek"

@@ -34,6 +34,7 @@ const BUILT_IN: &[(&str, &str)] = &[
         "openrouter",
         include_str!("../../providers/openrouter.toml"),
     ),
+    ("qianfan", include_str!("../../providers/qianfan.toml")),
     ("qwen", include_str!("../../providers/qwen.toml")),
     ("moonshot", include_str!("../../providers/moonshot.toml")),
     (
@@ -942,6 +943,522 @@ structured_output   = "json_object"       # json_schema | json_object | none
     }
 
     /// The one real recording of a compatible endpoint the references carry: the reasoning of
+    /// The profile of ERNIE on Baidu Qianfan `ModelBuilder`, and the bodies written for it. No
+    /// reference project carries a recording of Qianfan's, and none states the shape of its
+    /// OpenAI-compatible chat stream: the bodies follow the reference of the platform's own API of
+    /// version 2, and the test data's README says so.
+    const QIANFAN_PROFILE: &str = include_str!("../../providers/qianfan.toml");
+    const QIANFAN_TEXT: &str = include_str!("../../testdata/openai_chat/qianfan_text.sse");
+    const QIANFAN_REASONING: &str =
+        include_str!("../../testdata/openai_chat/qianfan_reasoning.sse");
+    const QIANFAN_CACHE: &str = include_str!("../../testdata/openai_chat/qianfan_cache.sse");
+    const QIANFAN_TOOL_CALL: &str =
+        include_str!("../../testdata/openai_chat/qianfan_tool_call.sse");
+    const QIANFAN_TOOL_CALL_STREAM: &str =
+        include_str!("../../testdata/openai_chat/qianfan_tool_call_stream.sse");
+    const QIANFAN_PARALLEL: &str =
+        include_str!("../../testdata/openai_chat/qianfan_parallel_tool_calls.sse");
+    const QIANFAN_LENGTH: &str =
+        include_str!("../../testdata/openai_chat/qianfan_finish_length.sse");
+    const QIANFAN_FILTER: &str =
+        include_str!("../../testdata/openai_chat/qianfan_finish_content_filter.sse");
+    const QIANFAN_ERROR_CHUNK: &str =
+        include_str!("../../testdata/openai_chat/qianfan_error_chunk.sse");
+    const QIANFAN_CUT: &str = include_str!("../../testdata/openai_chat/qianfan_cut.sse");
+    const QIANFAN_EMPTY: &str = include_str!("../../testdata/openai_chat/qianfan_empty.sse");
+
+    fn qianfan() -> Quirks {
+        read(QIANFAN_PROFILE).profile.quirks
+    }
+
+    /// Why a body ended.
+    fn qianfan_stop(events: &[StreamEvent]) -> Option<StopReason> {
+        fold(events).stop_reason().cloned()
+    }
+
+    #[test]
+    fn the_qianfan_profile_is_what_the_references_and_the_platform_agree_on() {
+        let profile = read(QIANFAN_PROFILE).profile;
+        assert_eq!(
+            profile.base_url.as_deref(),
+            Some("https://qianfan.baidubce.com/v2")
+        );
+        assert_eq!(profile.base_url_env.as_deref(), Some("QIANFAN_BASE_URL"));
+        assert_eq!(
+            profile.auth,
+            Auth::Bearer {
+                env: "QIANFAN_API_KEY".into(),
+                required: true
+            }
+        );
+        assert_eq!(
+            profile.quirks,
+            Quirks {
+                provider: "qianfan".into(),
+                // The reference names `max_tokens` and `max_completion_tokens`, and the latter
+                // wins; adk-rust's client speaks the reference implementation's own.
+                max_tokens_field: MaxTokensField::MaxCompletionTokens,
+                // The roles of a message are `user`, `assistant`, `system` and `tool`.
+                developer_role: false,
+                reasoning_field: Some("reasoning_content".into()),
+                // The request has no field for an assistant message's reasoning.
+                send_reasoning: SendReasoning::Never,
+                // Usage comes in the last chunk; the others say null.
+                usage_in_stream: UsageInStream::End,
+                // `response_format` is `json_object`, `json_schema` or `text`.
+                structured_output: StructuredOutput::JsonSchema,
+            }
+        );
+    }
+
+    #[test]
+    fn a_request_to_qianfan() {
+        // Two turns of tool calls: the reasoning of neither goes back, and the output limit is
+        // `max_completion_tokens`. Options of the platform's own go as they are written.
+        let req = Request::new(id("qianfan/ernie-5.1"))
+            .with_system("You are a weather assistant")
+            .with_messages(two_turns_of_tools().messages)
+            .with_tool(ToolSpec::new(
+                "weather",
+                "Look up the weather for a city",
+                JsonSchema::new(serde_json::json!({
+                    "type": "object",
+                    "properties": { "city": { "type": "string" } },
+                    "required": ["city"]
+                })),
+            ))
+            .with_max_output_tokens(1024)
+            .with_provider_options(
+                "qianfan",
+                serde_json::json!({ "thinking": { "type": "disabled" }, "reasoning_effort": "high" }),
+            );
+        let body = request_body(&req, &qianfan()).unwrap();
+        insta::assert_snapshot!(pretty(&body));
+        assert_eq!(body["max_completion_tokens"], 1024);
+        assert_eq!(body["messages"][0]["role"], "system");
+        let assistants: Vec<_> = body["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|message| message["role"] == "assistant")
+            .collect();
+        assert_eq!(assistants.len(), 3);
+        for message in assistants {
+            assert!(
+                message.get("reasoning_content").is_none(),
+                "the request has no field for it: {message}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_plain_request_to_qianfan() {
+        let req = Request::new(id("qianfan/ernie-light-dt-1.0"))
+            .with_message(Message::user("Which is larger, 9.9 or 9.11?"))
+            .with_max_output_tokens(256)
+            .with_provider_options(
+                "qianfan",
+                serde_json::json!({ "thinking": { "type": "enabled" } }),
+            );
+        insta::assert_snapshot!(pretty(&request_body(&req, &qianfan()).unwrap()));
+    }
+
+    #[test]
+    fn an_image_goes_to_qianfan_as_a_url_part() {
+        let req = Request::new(id("qianfan/deepseek-v4.1-flash")).with_message(
+            Message::user("What is in this picture?").with(Content::Image(
+                crate::provider::Media::url("image/png", "https://example.com/a.png"),
+            )),
+        );
+        insta::assert_snapshot!(pretty(&request_body(&req, &qianfan()).unwrap()));
+    }
+
+    #[test]
+    fn parallel_tool_calls_go_back_to_qianfan_in_order() {
+        let call = |id: &str, name: &str, args: serde_json::Value| {
+            Content::ToolCall(ToolCall::new(id, name, args))
+        };
+        let req = Request::new(id("qianfan/ernie-5.1"))
+            .with_message(Message::user("Paris and UTC"))
+            .with_message(Message::new(
+                Role::Assistant,
+                vec![
+                    call("call_1", "weather", serde_json::json!({ "city": "Paris" })),
+                    call("call_2", "get_time", serde_json::json!({ "zone": "UTC" })),
+                ],
+            ))
+            .with_message(Message::new(
+                Role::Tool,
+                vec![
+                    Content::ToolResult(ToolResult::text("call_1", "15°C")),
+                    Content::ToolResult(ToolResult::error("call_2", "no clock")),
+                ],
+            ));
+        insta::assert_snapshot!(pretty(&request_body(&req, &qianfan()).unwrap()));
+    }
+
+    #[test]
+    fn structured_output_of_qianfan_is_json_schema() {
+        let req = Request::new(id("qianfan/ernie-5.1"))
+            .with_message(Message::user("hi"))
+            .with_output_schema(JsonSchema::new(serde_json::json!({ "type": "object" })));
+        let body = request_body(&req, &qianfan()).unwrap();
+        insta::assert_snapshot!(pretty(&body));
+        assert_eq!(body["response_format"]["type"], "json_schema");
+    }
+
+    #[test]
+    fn the_qianfan_text_reply_reads_through_the_profile() {
+        let (events, failure) = run(QIANFAN_TEXT, &qianfan());
+        assert!(failure.is_none(), "{failure:?}");
+        let message = fold(&events).message();
+        assert_eq!(message.text(), "9.9 is the larger.");
+        assert_eq!(message.meta.provider.as_deref(), Some("qianfan"));
+        assert_eq!(message.meta.model.as_deref(), Some("ernie-5.1"));
+        // Every chunk says `"usage": null`; only the last chunk has a usage.
+        assert_eq!(usages_of(&events), [(23, 0, 0, 9, 0)]);
+        assert_eq!(qianfan_stop(&events), Some(StopReason::EndTurn));
+        assert_eq!(fold(&events).usage().cost, None);
+    }
+
+    #[test]
+    fn the_qianfan_reasoning_reads_through_the_profile() {
+        let (events, failure) = run(QIANFAN_REASONING, &qianfan());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(text_of(&events, true), "Compare 9.9 and 9.11 by decimals.");
+        assert_eq!(text_of(&events, false), "9.9 is larger than 9.11.");
+        assert_eq!(
+            fold(&events).message().meta.model.as_deref(),
+            Some("deepseek-v4-pro")
+        );
+        // The reasoning tokens are part of the output, as the doc on deep thinking counts them.
+        assert_eq!(usages_of(&events), [(31, 0, 0, 544, 446)]);
+        assert_eq!(qianfan_stop(&events), Some(StopReason::EndTurn));
+    }
+
+    #[test]
+    fn the_cache_reads_of_qianfan_are_not_input() {
+        // `prompt_tokens_details.cached_tokens` is reported for one model of the reference.
+        let (events, failure) = run(QIANFAN_CACHE, &qianfan());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(text_of(&events, false), "9.9 is the larger.");
+        assert_eq!(usages_of(&events), [(13, 159, 0, 5, 0)]);
+        assert_eq!(qianfan_stop(&events), Some(StopReason::EndTurn));
+    }
+
+    #[test]
+    fn a_qianfan_tool_call_comes_whole_or_in_pieces() {
+        for text in [QIANFAN_TOOL_CALL, QIANFAN_TOOL_CALL_STREAM] {
+            let (events, failure) = run(text, &qianfan());
+            assert!(failure.is_none(), "{failure:?}");
+            assert_eq!(
+                calls_of(&events),
+                [("get_weather".into(), serde_json::json!({ "city": "Paris" }))]
+            );
+            let ids: Vec<String> = fold(&events)
+                .message()
+                .tool_calls()
+                .map(|call| call.id.as_str().to_owned())
+                .collect();
+            assert_eq!(ids, ["call_1"]);
+            assert_eq!(qianfan_stop(&events), Some(StopReason::ToolUse));
+            assert_eq!(usages_of(&events), [(61, 0, 0, 14, 0)]);
+        }
+    }
+
+    #[test]
+    fn parallel_tool_calls_of_qianfan_read_apart() {
+        let (events, failure) = run(QIANFAN_PARALLEL, &qianfan());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(
+            calls_of(&events),
+            [
+                ("get_weather".into(), serde_json::json!({ "city": "Paris" })),
+                ("get_time".into(), serde_json::json!({ "zone": "UTC" }))
+            ]
+        );
+        assert_eq!(qianfan_stop(&events), Some(StopReason::ToolUse));
+        assert_eq!(usages_of(&events), [(74, 0, 0, 26, 0)]);
+    }
+
+    #[test]
+    fn the_qianfan_stop_reasons_read_as_the_protocols_own() {
+        // `length` is the output limit, the thinking included.
+        let (events, failure) = run(QIANFAN_LENGTH, &qianfan());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(text_of(&events, false), "The answer begins and");
+        assert_eq!(qianfan_stop(&events), Some(StopReason::MaxTokens));
+        assert_eq!(usages_of(&events), [(9, 0, 0, 1024, 0)]);
+
+        // The reference says a reply the filter stops is truncated or replaced with `**`.
+        let (events, failure) = run(QIANFAN_FILTER, &qianfan());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(text_of(&events, false), "**");
+        assert_eq!(qianfan_stop(&events), Some(StopReason::ContentFilter));
+    }
+
+    #[test]
+    fn an_error_chunk_ends_a_qianfan_stream_with_what_arrived() {
+        let (events, failure) = run(QIANFAN_ERROR_CHUNK, &qianfan());
+        let err = failure.unwrap();
+        // The type of the failure is OpenAI's own, so the core reads it by name.
+        assert_eq!(err.kind(), ErrorKind::InvalidRequest);
+        assert_eq!(err.to_string(), "invalid Argument (provider: qianfan)");
+        assert_eq!(text_of(&events, false), "Partial an");
+        assert!(!events.iter().any(|e| matches!(e, StreamEvent::Stop { .. })));
+    }
+
+    #[test]
+    fn a_cut_qianfan_body_is_a_network_error_with_what_arrived() {
+        let (events, failure) = run(QIANFAN_CUT, &qianfan());
+        assert_eq!(failure.unwrap().kind(), ErrorKind::Network);
+        assert_eq!(text_of(&events, false), "This answer never");
+    }
+
+    #[test]
+    fn an_empty_qianfan_reply_is_a_reply() {
+        let (events, failure) = run(QIANFAN_EMPTY, &qianfan());
+        assert!(failure.is_none(), "{failure:?}");
+        let message = fold(&events).message();
+        assert_eq!(message.text(), "");
+        assert_eq!(message.tool_calls().count(), 0);
+        assert_eq!(qianfan_stop(&events), Some(StopReason::EndTurn));
+        assert_eq!(usages_of(&events), [(9, 0, 0, 1, 0)]);
+    }
+
+    /// What a failure says, one by one.
+    fn assert_qianfan_failure(status: u16, body: &str, expected: ErrorKind, message: &str) {
+        let err = crate::ai::protocols::openai_chat::status_error(status, body, None, "qianfan");
+        assert_eq!(err.kind(), expected, "{status} {body}");
+        assert_eq!(err.to_string(), message, "{status} {body}");
+        assert_eq!(err.provider(), Some("qianfan"));
+    }
+
+    /// The status and the body of a failed request, in the shapes of the platform's table of
+    /// error codes: the body's `error` carries `code`, `message` and `type`. The core reads
+    /// OpenAI's names, so a 400 that says the prompt is too long is an invalid request and an
+    /// unsafe field on a 403 is an auth failure; a table of codes on the profile is where that
+    /// goes.
+    #[test]
+    fn qianfan_failures_of_the_request_by_status_and_body() {
+        for (status, body, expected, message) in [
+            (
+                400u16,
+                r#"{"error":{"code":"malformed_json","message":"Invalid Argument","type":"invalid_request_error"},"id":"as-****xi6mm8"}"#,
+                ErrorKind::InvalidRequest,
+                "invalid Argument (provider: qianfan)",
+            ),
+            (
+                400,
+                r#"{"error":{"code":"tokens_too_long","message":"Prompt tokens too long","type":"invalid_request_error"}}"#,
+                ErrorKind::InvalidRequest,
+                "prompt tokens too long (provider: qianfan)",
+            ),
+            (
+                400,
+                r#"{"error":{"code":"characters_too_long","message":"the max input characters is 114688","type":"invalid_request_error"}}"#,
+                ErrorKind::InvalidRequest,
+                "the max input characters is 114688 (provider: qianfan)",
+            ),
+            (
+                400,
+                r#"{"error":{"code":"image_url_unsafe","message":"the content of image_url.url field is unsafe","type":"unsafe_request"}}"#,
+                ErrorKind::InvalidRequest,
+                "the content of image_url.url field is unsafe (provider: qianfan)",
+            ),
+            (
+                401,
+                r#"{"error":{"code":"invalid_iam_token","message":"IAM Certification failed","type":"invalid_request_error"}}"#,
+                ErrorKind::Auth,
+                "iAM Certification failed (provider: qianfan)",
+            ),
+            (
+                401,
+                r#"{"error":{"code":"invalid_model","message":"The model does not exist or you do not have access to it.","type":"invalid_request_error"}}"#,
+                ErrorKind::Auth,
+                "the model does not exist or you do not have access to it (provider: qianfan)",
+            ),
+            (
+                403,
+                r#"{"error":{"code":"system_unsafe","message":"the content of system field is unsafe","type":"unsafe_request"}}"#,
+                ErrorKind::Auth,
+                "the content of system field is unsafe (provider: qianfan)",
+            ),
+            (
+                403,
+                r#"{"error":{"code":"account_overdue","message":"Access denied due to overdue account","type":"access_denied"}}"#,
+                ErrorKind::Auth,
+                "access denied due to overdue account (provider: qianfan)",
+            ),
+            (
+                403,
+                r#"{"error":{"code":"model_offline","message":"The model is offline","type":"access_denied"}}"#,
+                ErrorKind::Auth,
+                "the model is offline (provider: qianfan)",
+            ),
+            (
+                405,
+                r#"{"error":{"code":"method_not_supported","message":"Only POST requests are accepted","type":"invalid_request_error"}}"#,
+                ErrorKind::InvalidRequest,
+                "only POST requests are accepted (provider: qianfan)",
+            ),
+        ] {
+            assert_qianfan_failure(status, body, expected, message);
+        }
+    }
+
+    /// The status and the body of a failure of the service: the limits are a 429, as the
+    /// platform's table says.
+    #[test]
+    fn qianfan_failures_of_the_service_by_status_and_body() {
+        use crate::ai::protocols::openai_chat::status_error;
+        use std::time::Duration;
+        for (status, body, expected, message) in [
+            (
+                429,
+                r#"{"error":{"code":"rpm_rate_limit_exceeded","message":"Rate limit reached for RPM","type":"rate_limit_exceeded"}}"#,
+                ErrorKind::RateLimited,
+                "rate limit reached for RPM (provider: qianfan)",
+            ),
+            (
+                429,
+                r#"{"error":{"code":"tpm_rate_limit_exceeded","message":"Rate limit reached for TPM","type":"rate_limit_exceeded"}}"#,
+                ErrorKind::RateLimited,
+                "rate limit reached for TPM (provider: qianfan)",
+            ),
+            (
+                429,
+                r#"{"error":{"code":"coding_plan_hour_quota_exceeded","message":"Coding Plan hour quota has been exceeded","type":"quota_exceeded"}}"#,
+                ErrorKind::RateLimited,
+                "coding Plan hour quota has been exceeded (provider: qianfan)",
+            ),
+            (
+                500,
+                r#"{"error":{"code":"internal_error","message":"Internal error","type":"Internal_error"}}"#,
+                ErrorKind::Overloaded,
+                "internal error (provider: qianfan)",
+            ),
+            (
+                500,
+                r#"{"error":{"code":"dispatch_internal_error","message":"Internal error","type":"Internal_error"}}"#,
+                ErrorKind::Overloaded,
+                "internal error (provider: qianfan)",
+            ),
+            (
+                503,
+                "service unavailable",
+                ErrorKind::Overloaded,
+                "http status 503 (provider: qianfan)",
+            ),
+            (
+                400,
+                "{not json",
+                ErrorKind::InvalidRequest,
+                "http status 400 (provider: qianfan)",
+            ),
+        ] {
+            assert_qianfan_failure(status, body, expected, message);
+        }
+        let err = status_error(
+            429,
+            r#"{"error":{"code":"rpm_rate_limit_exceeded","message":"Rate limit reached for RPM","type":"rate_limit_exceeded"}}"#,
+            Some(Duration::from_secs(3)),
+            "qianfan",
+        );
+        assert_eq!(err.kind(), ErrorKind::RateLimited);
+        assert_eq!(err.retry_after(), Some(Duration::from_secs(3)));
+    }
+
+    #[test]
+    fn the_qianfan_bodies_read_the_same_however_the_network_splits_them() {
+        for text in [
+            QIANFAN_TEXT,
+            QIANFAN_REASONING,
+            QIANFAN_TOOL_CALL,
+            QIANFAN_TOOL_CALL_STREAM,
+            QIANFAN_PARALLEL,
+            QIANFAN_LENGTH,
+            QIANFAN_FILTER,
+            QIANFAN_CACHE,
+            QIANFAN_EMPTY,
+        ] {
+            let quirks = &qianfan();
+            let (whole, _) = decode([text.len()], text, quirks);
+            let (bytewise, failure) = decode(std::iter::repeat_n(1, text.len()), text, quirks);
+            assert!(failure.is_none(), "{} bytes: {failure:?}", text.len());
+            assert_eq!(bytewise, whole, "{} bytes", text.len());
+            // Stopping anywhere leaves a prefix of the reply.
+            for reasoning in [false, true] {
+                let len = text.len();
+                for at in [0, 1, 61, len / 2, len - 1] {
+                    let mut cut = at;
+                    while !text.is_char_boundary(cut) {
+                        cut -= 1;
+                    }
+                    let (part, failure) = decode([cut], &text[..cut], quirks);
+                    assert!(
+                        qianfan_part_starts_whole(&whole, &part, reasoning),
+                        "{} bytes, cut at {cut}",
+                        text.len()
+                    );
+                    assert!(
+                        failure
+                            .as_ref()
+                            .is_none_or(|e| e.kind() == ErrorKind::Network),
+                        "{} bytes, cut at {cut}: {failure:?}",
+                        text.len()
+                    );
+                }
+            }
+        }
+    }
+
+    /// Whether what a part of a reply says starts what the whole reply says.
+    fn qianfan_part_starts_whole(
+        whole: &[StreamEvent],
+        part: &[StreamEvent],
+        reasoning: bool,
+    ) -> bool {
+        text_of(whole, reasoning).starts_with(&text_of(part, reasoning))
+    }
+
+    proptest! {
+        /// Every body reads the same however the network splits it, the ones that fail included.
+        #[test]
+        fn the_qianfan_bodies_read_the_same_at_any_split(
+            body in prop::sample::select(vec![
+                QIANFAN_TEXT,
+                QIANFAN_REASONING,
+                QIANFAN_TOOL_CALL,
+                QIANFAN_TOOL_CALL_STREAM,
+                QIANFAN_PARALLEL,
+                QIANFAN_LENGTH,
+                QIANFAN_FILTER,
+                QIANFAN_CACHE,
+                QIANFAN_ERROR_CHUNK,
+                QIANFAN_CUT,
+                QIANFAN_EMPTY,
+            ]),
+            cuts in prop::collection::vec(any::<prop::sample::Index>(), 0..40),
+        ) {
+            let quirks = qianfan();
+            let whole = read_at([body.len()], body, &quirks);
+            let len = body.len();
+            let mut points: Vec<usize> = cuts.iter().map(|cut| cut.index(len + 1)).collect();
+            points.sort_unstable();
+            points.dedup();
+            let sizes = points
+                .into_iter()
+                .chain([len])
+                .scan(0, |last, point| {
+                    let size = point - *last;
+                    *last = point;
+                    Some(size)
+                });
+            prop_assert_eq!(read_at(sizes, body, &quirks), whole);
+        }
+    }
+
     /// `deepseek-v4-pro`, as Azure served it. Its provenance is in the test data's README.
     const DEEPSEEK: &str =
         include_str!("../../testdata/openai_chat/deepseek_reasoning.recorded.sse");

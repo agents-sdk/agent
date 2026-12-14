@@ -341,17 +341,27 @@ mod tests {
     fn the_built_in_catalog_reads_clean() {
         let catalog = read(BUILT_IN);
         assert!(catalog.warnings.is_empty(), "{:?}", catalog.warnings);
-        assert_eq!(catalog.models.len(), 26);
+        assert_eq!(catalog.models.len(), 43);
         for entry in &catalog.models {
             assert!(
-                ["deepseek", "qwen", "moonshot"].contains(&entry.id.provider()),
+                ["deepseek", "qwen", "moonshot", "qianfan"].contains(&entry.id.provider()),
                 "{entry:?}"
             );
             assert_eq!(entry.checked, "2026-12-14");
             assert!(entry.reasoning.is_some(), "{entry:?}");
             assert!(!entry.retired);
-            assert_eq!(entry.context_window, None);
-            assert_eq!(entry.max_output_tokens, None);
+            // Limits are stated for the models of Qianfan ModelBuilder alone. Whether a
+            // model takes images is said for every model but Qwen's, and on the platform
+            // for three of them alone.
+            let limits = entry.id.provider() == "qianfan";
+            assert_eq!(entry.context_window.is_some(), limits, "{entry:?}");
+            assert_eq!(entry.max_output_tokens.is_some(), limits, "{entry:?}");
+            let said = match entry.id.provider() {
+                "qwen" => false,
+                "qianfan" => entry.id.model().starts_with("deepseek-v4.1-flash"),
+                _ => true,
+            };
+            assert_eq!(entry.image.is_some(), said, "{entry:?}");
         }
         assert_eq!(
             lookup(&id("deepseek/deepseek-v4-flash-vision-exp"))
@@ -584,7 +594,8 @@ mod tests {
     fn every_built_in_entry_is_served_by_a_built_in_profile() {
         for entry in &read(BUILT_IN).models {
             let found = crate::ai::profiles::resolve(&entry.id, &|name| match name {
-                "DEEPSEEK_API_KEY" | "DASHSCOPE_API_KEY" | "MOONSHOT_API_KEY" => Some("sk".into()),
+                "DEEPSEEK_API_KEY" | "DASHSCOPE_API_KEY" | "MOONSHOT_API_KEY"
+                | "QIANFAN_API_KEY" => Some("sk".into()),
                 _ => None,
             });
             assert!(found.is_ok(), "{entry:?}: {:?}", found.err());
@@ -607,6 +618,20 @@ mod tests {
             facts("moonshot-v1-128k-vision-preview"),
             Some((Some(false), Some(true)))
         );
+        // The models of Qianfan ModelBuilder say whether they reason and how far they go.
+        let qianfan = |model: &str| {
+            lookup(&id(&format!("qianfan/{model}")))
+                .unwrap()
+                .map(|entry| (entry.reasoning, entry.image))
+        };
+        assert_eq!(qianfan("ernie-5.1"), Some((Some(true), None)));
+        assert_eq!(
+            qianfan("deepseek-v4.1-flash"),
+            Some((Some(true), Some(true)))
+        );
+        let info = lookup(&id("qianfan/ernie-5.1")).unwrap().unwrap().info();
+        assert_eq!(info.context_window, Some(131_072));
+        assert_eq!(info.max_output_tokens, Some(65_536));
         assert_eq!(lookup(&id("deepseek/deepseek-chat")).unwrap(), None);
         let unknown =
             crate::ai::profiles::resolve(&id("deepseek/deepseek-chat"), &|_| Some("sk".into()));

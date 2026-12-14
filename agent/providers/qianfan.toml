@@ -1,0 +1,22 @@
+# ERNIE on Baidu Qianfan ModelBuilder, in the OpenAI-compatible API of its second version. The
+# platform's own API of the first version, with its token exchange, is not spoken here.
+schema       = 1
+id           = "qianfan"
+protocol     = "openai-chat"
+base_url     = "https://qianfan.baidubce.com/v2"
+base_url_env = "QIANFAN_BASE_URL"
+auth         = { env = "QIANFAN_API_KEY", scheme = "bearer" }
+
+[quirks]
+# The API names `max_tokens` and `max_completion_tokens`; the latter wins when both are set.
+max_tokens_field  = "max_completion_tokens"
+# The roles of a message are `user`, `assistant`, `system` and `tool`.
+developer_role    = false
+reasoning_field   = "reasoning_content"
+# The request has no field for an assistant message's reasoning, and the platform asks that
+# only the answer of a turn go back.
+send_reasoning    = "never"
+# Usage comes in the last chunk when `stream_options.include_usage` is set; the others say null.
+usage_in_stream   = "end"
+# `response_format` is `json_object`, `json_schema` or `text`.
+structured_output = "json_schema"
