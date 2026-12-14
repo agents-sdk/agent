@@ -1,8 +1,11 @@
 //! Chat Completions stream chunks → `StreamEvent`s. Pure.
 //!
-//! The mapper only translates. It does not close blocks or emit `BlockDone`; the normalizer does.
+//! The mapper only translates. It does not close blocks or emit `BlockDone`; the normalizer does,
+//! and it closes a block when the next one starts. The wire has no end for a tool call, so a call
+//! that starts while another is being streamed waits for the finish reason; it is let out by
+//! `release` when the body ends or fails first.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::Quirks;
 use super::error::error_object;
@@ -15,6 +18,18 @@ use crate::provider::{
 enum Kind {
     Text,
     Reasoning,
+    Tool,
+}
+
+/// A tool call the wire started.
+#[derive(Clone, Debug)]
+struct Tool {
+    /// Our block index.
+    index: u32,
+    /// The id the wire gave the call, if any.
+    id: Option<String>,
+    /// The name the wire gave the call; empty when it gave none.
+    name: String,
 }
 
 #[derive(Clone, Debug)]
@@ -24,10 +39,15 @@ pub(crate) struct ResponseMapper {
     started: bool,
     done: bool,
     next_index: u32,
-    /// The text or reasoning block receiving deltas, if the last delta was text or reasoning.
+    /// The block receiving deltas, if it is a text, reasoning or tool call block.
     current: Option<(Kind, u32)>,
-    /// OpenAI's tool-call index → our block index.
-    tools: BTreeMap<u64, u32>,
+    /// The tool calls by the index the wire gives them, or by their place in the delta when it
+    /// gives none. An endpoint that leaves the index out may start several calls at one place.
+    tools: BTreeMap<u64, Vec<Tool>>,
+    /// The tool calls whose events wait for the one whose block is open, and their events, in
+    /// the order they arrived.
+    waiting: BTreeSet<u32>,
+    held: Vec<StreamEvent>,
     finish: Option<StopReason>,
 }
 
@@ -41,6 +61,8 @@ impl ResponseMapper {
             next_index: 0,
             current: None,
             tools: BTreeMap::new(),
+            held: Vec::new(),
+            waiting: BTreeSet::new(),
             finish: None,
         }
     }
@@ -69,7 +91,17 @@ impl ResponseMapper {
         }
         let mut out = Vec::new();
         let choice = chunk["choices"].get(0);
-        let has_usage = chunk["usage"].is_object();
+        // Usage comes on the chunk. Some endpoints (Moonshot's among them) put it on the
+        // choice instead; the chunk's own is read when both carry one.
+        let reported = chunk
+            .get("usage")
+            .filter(|usage| usage.is_object())
+            .or_else(|| {
+                choice
+                    .and_then(|choice| choice.get("usage"))
+                    .filter(|usage| usage.is_object())
+            });
+        let has_usage = reported.is_some();
         // A frame with neither a choice nor usage says nothing of the reply: Azure opens a stream
         // with one that holds the prompt's filter results and an empty id and model. The stream
         // starts with the first frame that has either, so `Start` carries what the API states.
@@ -85,15 +117,28 @@ impl ResponseMapper {
             out.push(StreamEvent::Start { meta });
         }
         if let Some(choice) = choice {
-            self.delta(&choice["delta"], &mut out);
+            if let Err(err) = self.delta(&choice["delta"], &mut out) {
+                return (self, Err(err));
+            }
             if let Some(reason) = choice["finish_reason"].as_str() {
                 self.finish = Some(stop_reason(reason));
+                // No delta of a choice follows its finish reason: the tool calls that waited
+                // for the one being streamed can go out.
+                out.extend(self.release());
             }
         }
-        if has_usage {
-            out.push(StreamEvent::Usage(usage(&chunk["usage"])));
+        if let Some(reported) = reported {
+            out.push(StreamEvent::Usage(usage(reported)));
         }
         (self, Ok(out))
+    }
+
+    /// The tool calls that waited for the one being streamed, for a body that will not say
+    /// whether the reply finished: they are part of what arrived all the same.
+    pub(crate) fn release(&mut self) -> Vec<StreamEvent> {
+        self.current = None;
+        self.waiting.clear();
+        std::mem::take(&mut self.held)
     }
 
     /// The body ended. Without `[DONE]` the response is complete only if a finish reason arrived;
@@ -114,7 +159,7 @@ impl ResponseMapper {
     }
 
     fn stop(&mut self) -> Vec<StreamEvent> {
-        let mut out = Vec::new();
+        let mut out = self.release();
         // A reply that said nothing is still one, and it names its provider.
         if !self.started {
             self.started = true;
@@ -129,7 +174,7 @@ impl ResponseMapper {
         out
     }
 
-    fn delta(&mut self, delta: &Json, out: &mut Vec<StreamEvent>) {
+    fn delta(&mut self, delta: &Json, out: &mut Vec<StreamEvent>) -> Result<(), Error> {
         if let Some(field) = &self.reasoning_field {
             if let Some(text) = delta[field.as_str()].as_str().filter(|t| !t.is_empty()) {
                 let index = self.block(Kind::Reasoning);
@@ -147,14 +192,15 @@ impl ResponseMapper {
             });
         }
         if let Some(calls) = delta["tool_calls"].as_array() {
-            for call in calls {
-                self.tool_call(call, out);
+            for (place, call) in calls.iter().enumerate() {
+                self.tool_call(call, place as u64, out)?;
             }
         }
+        Ok(())
     }
 
     /// The block index for a text or reasoning delta: the current block if it is the same kind,
-    /// otherwise a new one.
+    /// otherwise a new one, which ends the tool call block that was open, if any.
     fn block(&mut self, kind: Kind) -> u32 {
         match self.current {
             Some((k, index)) if k == kind => index,
@@ -172,39 +218,107 @@ impl ResponseMapper {
         index
     }
 
-    fn tool_call(&mut self, call: &Json, out: &mut Vec<StreamEvent>) {
-        let wire_index = call["index"].as_u64().unwrap_or(0);
-        let index = if let Some(&index) = self.tools.get(&wire_index) {
-            index
-        } else {
+    /// A tool call is told from the others by its index. An endpoint that leaves the index out
+    /// (Moonshot's does) lines the calls up by their place in the delta instead: there a new id,
+    /// or another name, starts a call, and a delta with neither continues the last one started.
+    fn tool_call(
+        &mut self,
+        call: &Json,
+        place: u64,
+        out: &mut Vec<StreamEvent>,
+    ) -> Result<(), Error> {
+        let key = match call.get("index") {
+            None | Some(Json::Null) => None,
+            Some(Json::Number(number)) => match number.as_u64() {
+                Some(index) => Some(index),
+                None => return Err(self.bad_index(&call["index"])),
+            },
+            Some(other) => return Err(self.bad_index(other)),
+        };
+        let id = call["id"].as_str().filter(|id| !id.is_empty());
+        let name = call["function"]["name"].as_str().unwrap_or_default();
+        let last = |key: u64| {
+            self.tools
+                .get(&key)
+                .and_then(|calls| calls.last())
+                .map(|tool| (tool.index, tool.name.as_str()))
+        };
+        let by_id = || {
+            id.and_then(|id| {
+                self.tools
+                    .values()
+                    .flatten()
+                    .rev()
+                    .find(|tool| tool.id.as_deref() == Some(id))
+                    .map(|tool| tool.index)
+            })
+        };
+        // What the delta continues: the call of its index; without one, the call of its id, or
+        // else the last call started at its place unless the delta names another function.
+        let known = match key {
+            Some(key) => last(key).map(|call| call.0),
+            None if id.is_some() => by_id(),
+            None => match last(place) {
+                Some((index, started)) if name.is_empty() || name == started => Some(index),
+                _ => None,
+            },
+        };
+        let mut events = Vec::with_capacity(2);
+        let index = known.unwrap_or_else(|| {
             let index = self.take_index();
-            self.tools.insert(wire_index, index);
-            self.current = None;
-            // Some endpoints omit the ID; a deterministic one keeps results matchable.
-            let id = call["id"].as_str().map_or_else(
-                || ToolCallId::new(format!("call_{wire_index}")),
-                ToolCallId::new,
-            );
-            out.push(StreamEvent::ToolCallStart {
+            self.tools
+                .entry(key.unwrap_or(place))
+                .or_default()
+                .push(Tool {
+                    index,
+                    id: id.map(str::to_owned),
+                    name: name.to_owned(),
+                });
+            events.push(StreamEvent::ToolCallStart {
                 index,
-                id,
-                name: call["function"]["name"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .to_owned(),
+                // Some endpoints omit the ID; a deterministic one keeps results matchable.
+                id: id.map_or_else(|| ToolCallId::new(format!("call_{index}")), ToolCallId::new),
+                name: name.to_owned(),
                 executor: Executor::Client,
             });
             index
-        };
+        });
         if let Some(json) = call["function"]["arguments"]
             .as_str()
             .filter(|a| !a.is_empty())
         {
-            out.push(StreamEvent::ToolCallDelta {
+            events.push(StreamEvent::ToolCallDelta {
                 index,
                 json: json.to_owned(),
             });
         }
+        // The wire has no end for a tool call: a block opened for another call would close the
+        // one being streamed before the rest of its deltas arrived. So the other calls wait for
+        // the finish reason, and a call that waits keeps waiting: its block is not open yet, and
+        // a delta let out before its start would be dropped.
+        if self.waiting.contains(&index)
+            || matches!(self.current, Some((Kind::Tool, open)) if open != index)
+        {
+            self.waiting.insert(index);
+            self.held.append(&mut events);
+        } else {
+            self.current = Some((Kind::Tool, index));
+            out.append(&mut events);
+        }
+        Ok(())
+    }
+
+    /// A tool call whose index is neither a number nor left out cannot be lined up with the
+    /// others; the chunk is malformed.
+    fn bad_index(&self, index: &Json) -> Error {
+        let written = index
+            .as_str()
+            .map_or_else(|| index.to_string(), str::to_owned);
+        Error::new(
+            ErrorKind::Decode,
+            format!("invalid tool call index `{written}`"),
+        )
+        .with_provider(self.provider.clone())
     }
 }
 
@@ -219,29 +333,36 @@ fn stop_reason(reason: &str) -> StopReason {
 }
 
 /// Chat Completions counts cached tokens inside `prompt_tokens` and reasoning tokens inside
-/// `completion_tokens`; the spec counts cache reads separately and reasoning inside output.
+/// `completion_tokens`; the spec counts cache reads and writes separately and reasoning inside
+/// output. Where the endpoints put the cache reads differs: OpenAI inside
+/// `prompt_tokens_details`, `DeepSeek` in `prompt_cache_hit_tokens`, Kimi in a top-level
+/// `cached_tokens`. A cache write is reported by OpenRouter-compatible endpoints only.
 fn usage(u: &Json) -> Usage {
-    let prompt = u["prompt_tokens"].as_u64().unwrap_or(0);
+    let count = |value: &Json| value.as_u64().unwrap_or(0);
+    let prompt = count(&u["prompt_tokens"]);
     let cached = u["prompt_tokens_details"]["cached_tokens"]
         .as_u64()
         .or_else(|| u["prompt_cache_hit_tokens"].as_u64())
+        .or_else(|| u["cached_tokens"].as_u64())
         .unwrap_or(0)
         .min(prompt);
-    Usage::new(
-        prompt - cached,
-        u["completion_tokens"].as_u64().unwrap_or(0),
-    )
-    .with_cache(cached, 0)
-    .with_reasoning(
-        u["completion_tokens_details"]["reasoning_tokens"]
-            .as_u64()
-            .unwrap_or(0),
-    )
+    let written = count(&u["prompt_tokens_details"]["cache_write_tokens"]).min(prompt - cached);
+    Usage::new(prompt - cached - written, count(&u["completion_tokens"]))
+        .with_cache(cached, written)
+        .with_reasoning(
+            u["completion_tokens_details"]["reasoning_tokens"]
+                .as_u64()
+                .or_else(|| u["reasoning_tokens"].as_u64())
+                .unwrap_or(0),
+        )
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::StreamDecoder;
     use super::*;
+    use crate::ai::accumulate::Accumulator;
+    use crate::ai::normalize::check_order;
     use serde_json::json;
 
     fn sse(data: &Json) -> SseEvent {
@@ -343,5 +464,257 @@ mod tests {
         assert_eq!(meta.provider.as_deref(), Some("openai"));
         assert_eq!(meta.model, None);
         assert!(matches!(stop, StreamEvent::Stop { .. }), "{stop:?}");
+    }
+    /// The tool calls a chunk started: block, id and name.
+    fn starts(out: &[StreamEvent]) -> Vec<(u32, &str, &str)> {
+        out.iter()
+            .filter_map(|event| match event {
+                StreamEvent::ToolCallStart {
+                    index, id, name, ..
+                } => Some((*index, id.as_str(), name.as_str())),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The argument pieces a chunk carried: block and piece.
+    fn deltas(out: &[StreamEvent]) -> Vec<(u32, &str)> {
+        out.iter()
+            .filter_map(|event| match event {
+                StreamEvent::ToolCallDelta { index, json } => Some((*index, json.as_str())),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Feeds a body through the decoder as the shell does and hands back what came out, the
+    /// failure last if there was one.
+    fn decode(chunks: &[Json]) -> (Vec<StreamEvent>, Option<Error>) {
+        let mut text = String::new();
+        for chunk in chunks {
+            text.push_str("data: ");
+            text.push_str(&chunk.to_string());
+            text.push_str("\n\n");
+        }
+        let (decoder, mut items) = StreamDecoder::new(&Quirks::openai()).feed(text.as_bytes());
+        items.extend(decoder.finish());
+        let failure = match items.pop() {
+            Some(Err(err)) => Some(err),
+            other => {
+                items.extend(other);
+                None
+            }
+        };
+        let events = items.into_iter().map(|item| item.unwrap()).collect();
+        (events, failure)
+    }
+
+    /// A tool call whose delta carries no index is told from the others by its place. The wire
+    /// interleaves the two calls; the second waits for the first, whose deltas stay together.
+    #[test]
+    fn a_tool_call_without_an_index_is_told_by_its_place() {
+        let chunk = |delta: Json| json!({ "choices": [{ "index": 0, "delta": delta }] });
+        let (mapper, out) = ResponseMapper::new(&Quirks::openai()).map(&sse(&chunk(json!({
+            "tool_calls": [
+                { "id": "a", "type": "function", "function": { "name": "weather", "arguments": "" } },
+                { "id": "b", "type": "function", "function": { "name": "time", "arguments": "" } }
+            ]
+        }))));
+        assert_eq!(starts(&out.unwrap()), [(0, "a", "weather")]);
+        // The arguments that follow carry neither an index nor an id: the place says which call.
+        let (mapper, out) = mapper.map(&sse(&chunk(json!({
+            "tool_calls": [
+                { "function": { "arguments": "{\"city\":\"Paris\"}" } },
+                { "function": { "arguments": "{\"zone\":\"UTC\"}" } }
+            ]
+        }))));
+        assert_eq!(deltas(&out.unwrap()), [(0, "{\"city\":\"Paris\"}")]);
+        // The finish reason lets the second call go, whole.
+        let (_, out) = mapper.map(&sse(&json!({
+            "choices": [{ "index": 0, "delta": {}, "finish_reason": "tool_calls" }]
+        })));
+        let out = out.unwrap();
+        assert_eq!(starts(&out), [(1, "b", "time")]);
+        assert_eq!(deltas(&out), [(1, "{\"zone\":\"UTC\"}")]);
+    }
+
+    /// An endpoint that leaves the index out starts a second call where the first one was when
+    /// the calls come one after the other: its id, or another name, tells it from a continuation.
+    #[test]
+    fn an_indexless_call_that_starts_where_another_ended_is_another_call() {
+        let (events, failure) = decode(&[
+            json!({ "choices": [{ "index": 0, "delta": { "tool_calls": [
+                { "id": "a", "type": "function", "function": { "name": "weather", "arguments": "" } }
+            ] } }] }),
+            json!({ "choices": [{ "index": 0, "delta": { "tool_calls": [
+                { "function": { "arguments": "{\"city\":\"Paris\"}" } }
+            ] } }] }),
+            json!({ "choices": [{ "index": 0, "delta": { "tool_calls": [
+                { "id": "b", "type": "function", "function": { "name": "time", "arguments": "" } }
+            ] } }] }),
+            json!({ "choices": [{ "index": 0, "delta": { "tool_calls": [
+                { "function": { "arguments": "{\"zone\":\"UTC\"}" } }
+            ] } }] }),
+            json!({ "choices": [{ "index": 0, "delta": {}, "finish_reason": "tool_calls" }] }),
+        ]);
+        assert!(failure.is_none(), "{failure:?}");
+        check_order(&events).unwrap();
+        let calls: Vec<_> = events
+            .iter()
+            .fold(Accumulator::new(), Accumulator::apply)
+            .message()
+            .tool_calls()
+            .map(|call| {
+                (
+                    call.id.as_str().to_owned(),
+                    call.name.clone(),
+                    call.args.clone(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            calls,
+            [
+                ("a".into(), "weather".into(), json!({ "city": "Paris" })),
+                ("b".into(), "time".into(), json!({ "zone": "UTC" }))
+            ]
+        );
+    }
+
+    /// The calls that waited for the one being streamed are not lost with a body that is cut:
+    /// they go out before the error, with whatever of their arguments arrived.
+    #[test]
+    fn a_body_that_is_cut_hands_over_the_calls_that_waited() {
+        let (events, failure) = decode(&[
+            json!({ "choices": [{ "index": 0, "delta": { "tool_calls": [
+                { "id": "a", "type": "function", "function": { "name": "weather", "arguments": "" } },
+                { "id": "b", "type": "function", "function": { "name": "time", "arguments": "" } }
+            ] } }] }),
+            json!({ "choices": [{ "index": 0, "delta": { "tool_calls": [
+                { "function": { "arguments": "{\"city\":\"Paris\"}" } },
+                { "function": { "arguments": "{\"zone\":\"UT" } }
+            ] } }] }),
+        ]);
+        assert_eq!(failure.unwrap().kind(), ErrorKind::Network);
+        assert_eq!(starts(&events), [(0, "a", "weather"), (1, "b", "time")]);
+        assert_eq!(
+            deltas(&events),
+            [(0, "{\"city\":\"Paris\"}"), (1, "{\"zone\":\"UT")]
+        );
+    }
+
+    /// The same when a chunk cannot be read: the calls that waited go out before the failure.
+    #[test]
+    fn the_calls_that_waited_go_out_before_a_failed_chunk() {
+        let (events, failure) = decode(&[
+            json!({ "choices": [{ "index": 0, "delta": { "tool_calls": [
+                { "id": "a", "type": "function", "function": { "name": "weather", "arguments": "{}" } },
+                { "id": "b", "type": "function", "function": { "name": "time", "arguments": "{}" } }
+            ] } }] }),
+            json!({ "error": { "message": "Slow down.", "type": "rate_limit_error" } }),
+        ]);
+        assert_eq!(failure.unwrap().kind(), ErrorKind::RateLimited);
+        assert_eq!(starts(&events), [(0, "a", "weather"), (1, "b", "time")]);
+    }
+
+    #[test]
+    fn a_tool_call_index_that_is_not_a_number_is_a_malformed_chunk() {
+        let err = ResponseMapper::new(&Quirks::openai())
+            .map(&sse(&json!({ "choices": [{ "index": 0, "delta": { "tool_calls": [
+                { "index": "not-a-number", "id": "a", "function": { "name": "weather", "arguments": "{}" } }
+            ] } }] })))
+            .1
+            .err()
+            .unwrap();
+        assert_eq!(err.kind(), ErrorKind::Decode);
+        assert_eq!(
+            err.to_string(),
+            "invalid tool call index `not-a-number` (provider: openai)"
+        );
+    }
+
+    /// A call that waits keeps waiting while text comes in between: the text opens a block of
+    /// its own, and the call's deltas that follow are not let out before its start.
+    #[test]
+    fn a_call_that_waits_keeps_waiting_through_text_in_between() {
+        let (events, failure) = decode(&[
+            json!({ "choices": [{ "index": 0, "delta": { "tool_calls": [
+                { "index": 0, "id": "a", "type": "function", "function": { "name": "weather", "arguments": "" } },
+                { "index": 1, "id": "b", "type": "function", "function": { "name": "time", "arguments": "" } }
+            ] } }] }),
+            json!({ "choices": [{ "index": 0, "delta": { "tool_calls": [
+                { "index": 0, "function": { "arguments": "{\"city\":\"Paris\"}" } }
+            ] } }] }),
+            json!({ "choices": [{ "index": 0, "delta": { "content": "Checking." } }] }),
+            json!({ "choices": [{ "index": 0, "delta": { "tool_calls": [
+                { "index": 1, "function": { "arguments": "{\"zone\":\"UTC\"}" } }
+            ] } }] }),
+            json!({ "choices": [{ "index": 0, "delta": {}, "finish_reason": "tool_calls" }] }),
+        ]);
+        assert!(failure.is_none(), "{failure:?}");
+        check_order(&events).unwrap();
+        let message = events
+            .iter()
+            .fold(Accumulator::new(), Accumulator::apply)
+            .message();
+        assert_eq!(message.text(), "Checking.");
+        let calls: Vec<_> = message
+            .tool_calls()
+            .map(|call| (call.id.as_str().to_owned(), call.args.clone()))
+            .collect();
+        assert_eq!(
+            calls,
+            [
+                ("a".into(), json!({ "city": "Paris" })),
+                ("b".into(), json!({ "zone": "UTC" }))
+            ]
+        );
+    }
+
+    /// Some endpoints put the usage on the choice instead of the chunk; the chunk's own wins.
+    #[test]
+    fn usage_is_read_from_the_chunk_or_else_from_the_choice() {
+        let usage_of = |chunk: &Json| -> Vec<(u64, u64)> {
+            let out = ResponseMapper::new(&Quirks::openai())
+                .map(&sse(chunk))
+                .1
+                .unwrap();
+            out.iter()
+                .filter_map(|event| match event {
+                    StreamEvent::Usage(usage) => Some((usage.input, usage.output)),
+                    _ => None,
+                })
+                .collect()
+        };
+        let on_the_choice = json!({ "choices": [{ "index": 0, "delta": {}, "finish_reason": "stop",
+            "usage": { "prompt_tokens": 12, "completion_tokens": 5 } }] });
+        assert_eq!(usage_of(&on_the_choice), [(12, 5)]);
+        let mut on_both = on_the_choice.clone();
+        on_both["usage"] = json!({ "prompt_tokens": 99, "completion_tokens": 33 });
+        assert_eq!(usage_of(&on_both), [(99, 33)]);
+        assert_eq!(
+            usage_of(&json!({ "choices": [{ "index": 0, "delta": { "content": "a" } }] })),
+            []
+        );
+    }
+
+    #[test]
+    fn usage_counts_cache_reads_and_writes_as_the_endpoints_report_them() {
+        // A top-level `cached_tokens` (Kimi), a cache write in the details, reasoning at the top.
+        let read = usage(&json!({
+            "prompt_tokens": 100, "completion_tokens": 40, "cached_tokens": 30,
+            "prompt_tokens_details": { "cache_write_tokens": 20 }, "reasoning_tokens": 10
+        }));
+        assert_eq!((read.input, read.output), (50, 40));
+        assert_eq!((read.cache_read, read.cache_write), (30, 20));
+        assert_eq!(read.reasoning, 10);
+        // The details' `cached_tokens` come before the top-level one; a write cannot exceed what
+        // is left of the prompt.
+        let read = usage(&json!({
+            "prompt_tokens": 100, "completion_tokens": 40,
+            "prompt_tokens_details": { "cached_tokens": 80, "cache_write_tokens": 40 }
+        }));
+        assert_eq!(read.input, 0);
+        assert_eq!((read.cache_read, read.cache_write), (80, 20));
     }
 }

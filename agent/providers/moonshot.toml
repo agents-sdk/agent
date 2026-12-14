@@ -1,0 +1,17 @@
+# Kimi on Moonshot, in Moonshot's OpenAI-compatible API.
+schema       = 1
+id           = "moonshot"
+protocol     = "openai-chat"
+base_url     = "https://api.moonshot.ai/v1"
+base_url_env = "MOONSHOT_BASE_URL"
+auth         = { env = "MOONSHOT_API_KEY", scheme = "bearer" }
+
+[quirks]
+max_tokens_field  = "max_tokens"
+developer_role    = false
+reasoning_field   = "reasoning_content"
+# A thinking model that calls tools needs the reasoning of the turn sent back with the call.
+send_reasoning    = "current_turn"
+usage_in_stream   = "end"
+# `json_schema` is for some models only; `json_object` is for all of them.
+structured_output = "json_object"

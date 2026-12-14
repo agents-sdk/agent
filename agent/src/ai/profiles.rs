@@ -35,6 +35,7 @@ const BUILT_IN: &[(&str, &str)] = &[
         include_str!("../../providers/openrouter.toml"),
     ),
     ("qwen", include_str!("../../providers/qwen.toml")),
+    ("moonshot", include_str!("../../providers/moonshot.toml")),
     (
         "openai-chat",
         include_str!("../../providers/openai-chat.toml"),
@@ -430,8 +431,9 @@ mod tests {
     use crate::ai::protocols::openai_chat::{StreamDecoder, request_body};
     use crate::provider::{
         Content, JsonSchema, Message, ModelId, Reasoning, Request, Role, StopReason, StreamEvent,
-        ToolCall, ToolResult,
+        ToolCall, ToolResult, ToolSpec,
     };
+    use proptest::prelude::*;
 
     /// The example profile of `docs/design/providers.md`, as it stands there.
     const OF_THE_DESIGN: &str = r#"
@@ -1358,6 +1360,319 @@ structured_output   = "json_object"       # json_schema | json_object | none
                     .is_none_or(|e| e.kind() == ErrorKind::Network),
                 "cut at {cut}"
             );
+        }
+    }
+    /// The profile of Kimi on Moonshot, and the bodies the AI SDK wrote for it. No reference
+    /// project carries a recording of Moonshot: these are the AI SDK's own fixtures, shaped like
+    /// its replies and made to show what is particular about them.
+    const MOONSHOT_PROFILE: &str = include_str!("../../providers/moonshot.toml");
+    const MOONSHOT_STREAM: &str = include_str!("../../testdata/openai_chat/moonshot_stream.sse");
+    const MOONSHOT_TOOL_CALL: &str =
+        include_str!("../../testdata/openai_chat/moonshot_tool_call.sse");
+    const MOONSHOT_INDEXLESS: &str =
+        include_str!("../../testdata/openai_chat/moonshot_indexless_tool_calls.sse");
+    const MOONSHOT_CHOICE_USAGE: &str =
+        include_str!("../../testdata/openai_chat/moonshot_choice_usage.sse");
+    const MOONSHOT_PRECEDENCE: &str =
+        include_str!("../../testdata/openai_chat/moonshot_usage_precedence.sse");
+    const MOONSHOT_MALFORMED: &str =
+        include_str!("../../testdata/openai_chat/moonshot_malformed_tool_call_index.sse");
+    const MOONSHOT_ERROR: &str = include_str!("../../testdata/openai_chat/moonshot_error.sse");
+
+    fn moonshot() -> Quirks {
+        read(MOONSHOT_PROFILE).profile.quirks
+    }
+
+    #[test]
+    fn the_moonshot_profile_is_what_the_references_agree_on() {
+        let profile = read(MOONSHOT_PROFILE).profile;
+        assert_eq!(
+            profile.base_url.as_deref(),
+            Some("https://api.moonshot.ai/v1")
+        );
+        assert_eq!(profile.base_url_env.as_deref(), Some("MOONSHOT_BASE_URL"));
+        assert_eq!(
+            profile.auth,
+            Auth::Bearer {
+                env: "MOONSHOT_API_KEY".into(),
+                required: true
+            }
+        );
+        assert_eq!(
+            profile.quirks,
+            Quirks {
+                provider: "moonshot".into(),
+                max_tokens_field: MaxTokensField::MaxTokens,
+                developer_role: false,
+                reasoning_field: Some("reasoning_content".into()),
+                send_reasoning: SendReasoning::CurrentTurn,
+                usage_in_stream: UsageInStream::End,
+                structured_output: StructuredOutput::JsonObject,
+            }
+        );
+    }
+
+    #[test]
+    fn a_request_to_moonshot() {
+        // One turn of tool calls: the reasoning of the call goes back with it, and usage is asked for.
+        let req = Request::new(id("moonshot/kimi-k2.5"))
+            .with_system("You are a weather assistant")
+            .with_message(Message::user("Weather in Paris?"))
+            .with_message(Message::new(
+                Role::Assistant,
+                vec![
+                    Content::Reasoning(Reasoning::new("look up Paris")),
+                    Content::ToolCall(ToolCall::new(
+                        "call_paris",
+                        "weather",
+                        serde_json::json!({ "city": "Paris" }),
+                    )),
+                ],
+            ))
+            .with_message(Message::new(
+                Role::Tool,
+                vec![Content::ToolResult(ToolResult::text("call_paris", "15°C"))],
+            ))
+            .with_tool(ToolSpec::new(
+                "weather",
+                "Look up the weather for a city",
+                JsonSchema::new(serde_json::json!({
+                    "type": "object",
+                    "properties": { "city": { "type": "string" } },
+                    "required": ["city"]
+                })),
+            ))
+            .with_max_output_tokens(1024)
+            .with_provider_options("moonshot", serde_json::json!({ "temperature": 0.3 }));
+        insta::assert_snapshot!(pretty(&request_body(&req, &moonshot()).unwrap()));
+    }
+
+    /// Decodes a whole body through the chat core and hands back what came out, error included.
+    /// A body that reads through comes out in the order the spec asks for.
+    fn run(text: &str, quirks: &Quirks) -> (Vec<StreamEvent>, Option<Error>) {
+        let (events, failure) = decode([text.len()], text, quirks);
+        if failure.is_none() {
+            check_order(&events).unwrap();
+        }
+        (events, failure)
+    }
+
+    fn fold(events: &[StreamEvent]) -> Accumulator {
+        events.iter().fold(Accumulator::new(), Accumulator::apply)
+    }
+
+    /// The calls of a reply: their names and their arguments, in order.
+    fn calls_of(events: &[StreamEvent]) -> Vec<(String, serde_json::Value)> {
+        let message = fold(events).message();
+        message
+            .tool_calls()
+            .map(|call| (call.name.clone(), call.args.clone()))
+            .collect()
+    }
+
+    fn usages_of(events: &[StreamEvent]) -> Vec<(u64, u64, u64, u64, u64)> {
+        events
+            .iter()
+            .filter_map(|event| match event {
+                StreamEvent::Usage(usage) => Some((
+                    usage.input,
+                    usage.cache_read,
+                    usage.cache_write,
+                    usage.output,
+                    usage.reasoning,
+                )),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_moonshot_stream_with_reasoning_reads_through_the_profile() {
+        let (events, failure) = run(MOONSHOT_STREAM, &moonshot());
+        assert!(failure.is_none(), "{failure:?}");
+        let message = fold(&events).message();
+        let reasoning: String = message
+            .content
+            .iter()
+            .filter_map(|c| match c {
+                Content::Reasoning(r) => Some(r.text.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(reasoning, "Thinking aloud. ");
+        assert_eq!(message.text(), "Hello!");
+        assert_eq!(message.meta.provider.as_deref(), Some("moonshot"));
+        assert_eq!(message.meta.model.as_deref(), Some("kimi-k3"));
+        assert_eq!(
+            usages_of(&events),
+            [(9, 0, 0, 12, 7)],
+            "reasoning is inside the output tokens"
+        );
+        assert_eq!(fold(&events).stop_reason(), Some(&StopReason::EndTurn));
+        assert_eq!(fold(&events).usage().cost, None);
+    }
+
+    #[test]
+    fn the_moonshot_tool_call_reads_through_the_profile() {
+        let (events, failure) = run(MOONSHOT_TOOL_CALL, &moonshot());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(
+            calls_of(&events),
+            [("get_weather".into(), serde_json::json!({ "city": "Paris" }))]
+        );
+        assert_eq!(fold(&events).stop_reason(), Some(&StopReason::ToolUse));
+        assert_eq!(usages_of(&events), [(30, 0, 0, 12, 0)]);
+    }
+
+    #[test]
+    fn tool_calls_without_an_index_are_told_apart_by_their_place() {
+        let (events, failure) = run(MOONSHOT_INDEXLESS, &moonshot());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(
+            calls_of(&events),
+            [
+                (
+                    "weather".into(),
+                    serde_json::json!({ "location": "San Francisco" })
+                ),
+                ("time".into(), serde_json::json!({ "zone": "UTC" }))
+            ]
+        );
+        let ids: Vec<String> = fold(&events)
+            .message()
+            .tool_calls()
+            .map(|call| call.id.as_str().to_owned())
+            .collect();
+        assert_eq!(ids, ["weather_0", "time_1"]);
+        assert_eq!(fold(&events).stop_reason(), Some(&StopReason::ToolUse));
+        // The usage comes on the choice and then again on the chunk, the same both times. Both
+        // are reported; the last one is the final one.
+        assert_eq!(usages_of(&events), [(61, 0, 0, 25, 0), (61, 0, 0, 25, 0)]);
+    }
+
+    #[test]
+    fn usage_that_comes_on_the_choice_is_read() {
+        let (events, failure) = run(MOONSHOT_CHOICE_USAGE, &moonshot());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(usages_of(&events), [(12, 0, 0, 5, 1)]);
+        assert_eq!(fold(&events).stop_reason(), Some(&StopReason::EndTurn));
+    }
+
+    #[test]
+    fn the_usage_of_the_chunk_wins_over_the_usage_of_the_choice() {
+        let (events, failure) = run(MOONSHOT_PRECEDENCE, &moonshot());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(
+            usages_of(&events),
+            [(12, 0, 0, 5, 0), (99, 0, 0, 33, 0)],
+            "usage never decreases; the last one is the final one"
+        );
+        let acc = fold(&events);
+        assert_eq!((acc.usage().input, acc.usage().output), (99, 33));
+    }
+
+    #[test]
+    fn a_tool_call_index_that_is_not_a_number_fails_the_stream() {
+        let (events, failure) = run(MOONSHOT_MALFORMED, &moonshot());
+        let err = failure.unwrap();
+        assert_eq!(err.kind(), ErrorKind::Decode);
+        assert_eq!(err.provider(), Some("moonshot"));
+        assert_eq!(
+            err.to_string(),
+            "invalid tool call index `not-a-number` (provider: moonshot)"
+        );
+        assert_eq!(calls_of(&events), [] as [(String, serde_json::Value); 0]);
+    }
+
+    #[test]
+    fn an_error_object_as_the_whole_stream_is_an_error_of_moonshot() {
+        let (events, failure) = run(MOONSHOT_ERROR, &moonshot());
+        let err = failure.unwrap();
+        assert_eq!(err.kind(), ErrorKind::Overloaded);
+        assert_eq!(err.provider(), Some("moonshot"));
+        assert_eq!(
+            err.to_string(),
+            "internal server error (provider: moonshot)"
+        );
+        assert!(events.is_empty(), "{events:?}");
+    }
+
+    #[test]
+    fn the_moonshot_bodies_read_the_same_however_the_network_splits_them() {
+        for text in [
+            MOONSHOT_STREAM,
+            MOONSHOT_TOOL_CALL,
+            MOONSHOT_INDEXLESS,
+            MOONSHOT_CHOICE_USAGE,
+            MOONSHOT_PRECEDENCE,
+        ] {
+            let quirks = &moonshot();
+            let (whole, _) = decode([text.len()], text, quirks);
+            let (bytewise, failure) = decode(std::iter::repeat_n(1, text.len()), text, quirks);
+            assert!(failure.is_none(), "{} bytes: {failure:?}", text.len());
+            assert_eq!(bytewise, whole, "{} bytes", text.len());
+            // Stopping anywhere leaves a prefix of the reply.
+            let text_of_whole = text_of(&whole, false);
+            let len = text.len();
+            for cut in [0, 1, 61, len / 2, len - 1] {
+                let (part, failure) = decode([cut], &text[..cut], quirks);
+                assert!(
+                    text_of_whole.starts_with(&text_of(&part, false)),
+                    "{} bytes, cut at {cut}",
+                    text.len()
+                );
+                assert!(
+                    failure
+                        .as_ref()
+                        .is_none_or(|e| e.kind() == ErrorKind::Network),
+                    "{} bytes, cut at {cut}: {failure:?}",
+                    text.len()
+                );
+            }
+        }
+    }
+
+    /// What a body reads to, in network chunks of the given sizes: the events, and the kind of the
+    /// error it ended with if it ended with one.
+    fn read_at(
+        sizes: impl IntoIterator<Item = usize>,
+        text: &str,
+        quirks: &Quirks,
+    ) -> (Vec<StreamEvent>, Option<ErrorKind>) {
+        let (events, failure) = decode(sizes, text, quirks);
+        (events, failure.map(|err| err.kind()))
+    }
+
+    proptest! {
+        /// Every body reads the same however the network splits it, the ones that fail included.
+        #[test]
+        fn the_moonshot_bodies_read_the_same_at_any_split(
+            body in prop::sample::select(vec![
+                MOONSHOT_STREAM,
+                MOONSHOT_TOOL_CALL,
+                MOONSHOT_INDEXLESS,
+                MOONSHOT_CHOICE_USAGE,
+                MOONSHOT_PRECEDENCE,
+                MOONSHOT_MALFORMED,
+                MOONSHOT_ERROR,
+            ]),
+            cuts in prop::collection::vec(any::<prop::sample::Index>(), 0..40),
+        ) {
+            let quirks = moonshot();
+            let whole = read_at([body.len()], body, &quirks);
+            let len = body.len();
+            let mut points: Vec<usize> = cuts.iter().map(|cut| cut.index(len + 1)).collect();
+            points.sort_unstable();
+            points.dedup();
+            let sizes = points
+                .into_iter()
+                .chain([len])
+                .scan(0, |last, point| {
+                    let size = point - *last;
+                    *last = point;
+                    Some(size)
+                });
+            prop_assert_eq!(read_at(sizes, body, &quirks), whole);
         }
     }
 }
