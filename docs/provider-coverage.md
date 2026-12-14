@@ -30,7 +30,7 @@ One line per unit, top to bottom is the priority. Edit only the line of the unit
 - [ ] zhipu — Zhipu GLM
 - [ ] minimax — MiniMax
 - [ ] doubao — Doubao (Volcano Ark)
-- [~] qianfan — Baidu Qianfan — hourly-provider, 2026-12-14T21:02Z
+- [~] qianfan — Baidu Qianfan — hourly-provider, PR #23, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-14
 - [ ] hunyuan — Tencent Hunyuan
 - [ ] mistral — Mistral
 - [ ] xai — xAI
