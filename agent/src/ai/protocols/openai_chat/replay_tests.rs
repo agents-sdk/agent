@@ -2,6 +2,8 @@
 //! accumulation. Each body is also replayed split at random byte positions, which is where stream
 //! parsers usually break.
 
+use std::collections::BTreeMap;
+
 use proptest::prelude::*;
 
 use super::{
@@ -26,6 +28,8 @@ fn deepseek() -> Quirks {
         send_reasoning: SendReasoning::Never,
         usage_in_stream: UsageInStream::End,
         structured_output: StructuredOutput::JsonObject,
+        finish_reasons: BTreeMap::new(),
+        error_codes: BTreeMap::new(),
     }
 }
 

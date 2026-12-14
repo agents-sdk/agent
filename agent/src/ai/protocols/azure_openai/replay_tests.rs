@@ -5,6 +5,7 @@
 
 use proptest::prelude::*;
 use serde_json::json;
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use super::{PROVIDER, chat_quirks, responses_quirks};
@@ -745,7 +746,8 @@ fn azure_error_bodies() {
             ErrorKind::Overloaded,
         ),
     ] {
-        let err = openai_chat::status_error(status, body, None, PROVIDER);
+        let err =
+            openai_chat::status_error(status, body, None, &openai_chat::Quirks::neutral(PROVIDER));
         assert_eq!(err.kind(), expected, "{status} {body}");
         assert_eq!(err.provider(), Some(PROVIDER));
         assert!(
@@ -757,7 +759,7 @@ fn azure_error_bodies() {
         429,
         r#"{"error":{"code":"429","message":"Please retry after 36 seconds."}}"#,
         Some(Duration::from_secs(36)),
-        PROVIDER,
+        &openai_chat::Quirks::neutral(PROVIDER),
     );
     assert_eq!(err.retry_after(), Some(Duration::from_secs(36)));
 }
@@ -777,6 +779,7 @@ fn an_error_chunk_reads_the_status_from_its_code() {
         let err = openai_chat::error_object(
             &json!({ "code": code, "message": "Something happened." }),
             PROVIDER,
+            &BTreeMap::new(),
         );
         assert_eq!(err.kind(), expected, "{code}");
     }
@@ -784,6 +787,7 @@ fn an_error_chunk_reads_the_status_from_its_code() {
     let err = openai_chat::error_object(
         &json!({ "code": "DeploymentNotFound", "message": "The API deployment does not exist." }),
         PROVIDER,
+        &BTreeMap::new(),
     );
     assert_eq!(err.kind(), ErrorKind::Provider);
     assert_eq!(

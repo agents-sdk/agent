@@ -16,12 +16,13 @@
     )
 )]
 
+use std::collections::BTreeMap;
 use std::fmt::Display;
 
 use super::protocols::openai_chat::{
     MaxTokensField, Quirks, SendReasoning, StructuredOutput, UsageInStream,
 };
-use crate::provider::{Error, ErrorKind, ModelId};
+use crate::provider::{Error, ErrorKind, ModelId, StopReason};
 
 /// The profile format this version reads. A file written for another version is refused whole.
 const SCHEMA: i64 = 1;
@@ -37,6 +38,7 @@ const BUILT_IN: &[(&str, &str)] = &[
     ),
     ("qwen", include_str!("../../providers/qwen.toml")),
     ("moonshot", include_str!("../../providers/moonshot.toml")),
+    ("zhipu", include_str!("../../providers/zhipu.toml")),
     (
         "openai-chat",
         include_str!("../../providers/openai-chat.toml"),
@@ -307,8 +309,12 @@ fn read_quirks(table: toml::Table, id: &str, warnings: &mut Vec<String>) -> Resu
                     &[
                         ("never", SendReasoning::Never),
                         ("current_turn", SendReasoning::CurrentTurn),
+                        ("always", SendReasoning::Always),
                     ],
                 )?;
+            }
+            "finish_reasons" | "error_codes" => {
+                read_vocabulary(&mut quirks, &key, value, id)?;
             }
             _ if required => {
                 return Err(bad(
@@ -320,13 +326,120 @@ fn read_quirks(table: toml::Table, id: &str, warnings: &mut Vec<String>) -> Resu
         }
     }
     // Reasoning can go back only where a field is named for it.
-    if quirks.send_reasoning == SendReasoning::CurrentTurn && quirks.reasoning_field.is_none() {
+    let sends = match quirks.send_reasoning {
+        SendReasoning::Never => None,
+        SendReasoning::CurrentTurn => Some("current_turn"),
+        SendReasoning::Always => Some("always"),
+    };
+    if let Some(written) = sends.filter(|_| quirks.reasoning_field.is_none()) {
         return Err(bad(
             id,
-            "quirk `send_reasoning` is `current_turn`, which needs `reasoning_field`, the field the reasoning goes back in",
+            format!(
+                "quirk `send_reasoning` is `{written}`, which needs `reasoning_field`, the field the reasoning goes back in"
+            ),
         ));
     }
     Ok(quirks)
+}
+
+/// The two quirks that are tables of the endpoint's own words: what a finish reason or an error
+/// code means here when the protocol has no word for it.
+fn read_vocabulary(
+    quirks: &mut Quirks,
+    key: &str,
+    value: toml::Value,
+    id: &str,
+) -> Result<(), Error> {
+    match key {
+        "finish_reasons" => {
+            quirks.finish_reasons = vocabulary(
+                value,
+                key,
+                id,
+                &[
+                    ("end_turn", StopReason::EndTurn),
+                    ("tool_use", StopReason::ToolUse),
+                    ("max_tokens", StopReason::MaxTokens),
+                    ("stop_sequence", StopReason::StopSequence),
+                    ("content_filter", StopReason::ContentFilter),
+                ],
+                &[
+                    "stop",
+                    "tool_calls",
+                    "function_call",
+                    "length",
+                    "content_filter",
+                ],
+            )?;
+        }
+        _ => {
+            quirks.error_codes = vocabulary(
+                value,
+                key,
+                id,
+                &[
+                    ("rate_limited", ErrorKind::RateLimited),
+                    ("overloaded", ErrorKind::Overloaded),
+                    ("auth", ErrorKind::Auth),
+                    ("invalid_request", ErrorKind::InvalidRequest),
+                    ("context_overflow", ErrorKind::ContextOverflow),
+                    ("content_filter", ErrorKind::ContentFilter),
+                    ("timeout", ErrorKind::Timeout),
+                ],
+                SHARED_ERROR_CODES,
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// The codes every Chat Completions endpoint's errors are read by; a profile's `error_codes` is
+/// for the others.
+const SHARED_ERROR_CODES: &[&str] = &[
+    "context_length_exceeded",
+    "rate_limit_exceeded",
+    "insufficient_quota",
+    "content_filter",
+    "content_policy_violation",
+    "server_overloaded",
+    "invalid_api_key",
+];
+
+/// A quirk that is a table of what the endpoint writes to what it means here: `{ sensitive =
+/// "content_filter" }`, in the plain form or as the `value` of a quirk marked `required`. A word
+/// the protocol already reads is refused: it would be written for nothing.
+fn vocabulary<T: Clone>(
+    value: toml::Value,
+    key: &str,
+    id: &str,
+    choices: &[(&str, T)],
+    shared: &[&str],
+) -> Result<BTreeMap<String, T>, Error> {
+    let table = match value {
+        toml::Value::Table(table)
+            if table.contains_key("value") || table.contains_key("required") =>
+        {
+            value_of(toml::Value::Table(table), key, id)?
+        }
+        table @ toml::Value::Table(_) => table,
+        _ => return Err(bad(id, format!("quirk `{key}` must be a table"))),
+    };
+    let Some(table) = table.as_table() else {
+        return Err(bad(id, format!("quirk `{key}` must be a table")));
+    };
+    table
+        .iter()
+        .map(|(written, meaning)| {
+            if shared.contains(&written.as_str()) {
+                return Err(bad(
+                    id,
+                    format!("quirk `{key}.{written}`: the protocol already reads `{written}`"),
+                ));
+            }
+            let meaning = one_of(meaning, &format!("{key}.{written}"), id, choices)?;
+            Ok((written.clone(), meaning))
+        })
+        .collect()
 }
 
 /// Whether a quirk's entry is marked `required`: a version that does not know the quirk must then
@@ -380,7 +493,7 @@ fn flag(value: &toml::Value, key: &str, id: &str) -> Result<bool, Error> {
         .ok_or_else(|| bad(id, format!("quirk `{key}` must be a boolean")))
 }
 
-fn one_of<T: Copy>(
+fn one_of<T: Clone>(
     value: &toml::Value,
     key: &str,
     id: &str,
@@ -390,7 +503,7 @@ fn one_of<T: Copy>(
     choices
         .iter()
         .find(|(name, _)| *name == written)
-        .map(|(_, choice)| *choice)
+        .map(|(_, choice)| choice.clone())
         .ok_or_else(|| {
             let names: Vec<&str> = choices.iter().map(|(name, _)| *name).collect();
             bad(
@@ -426,13 +539,15 @@ fn bad(id: &str, what: impl Display) -> Error {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::*;
     use crate::ai::accumulate::Accumulator;
     use crate::ai::normalize::check_order;
-    use crate::ai::protocols::openai_chat::{StreamDecoder, request_body};
+    use crate::ai::protocols::openai_chat::{StreamDecoder, request_body, status_error};
     use crate::provider::{
-        Content, JsonSchema, Message, ModelId, Reasoning, Request, Role, StopReason, StreamEvent,
-        ToolCall, ToolResult, ToolSpec,
+        Content, JsonSchema, Media, Message, ModelId, Reasoning, Request, Role, StopReason,
+        StreamEvent, ToolCall, ToolResult, ToolSpec,
     };
     use proptest::prelude::*;
 
@@ -783,6 +898,8 @@ structured_output   = "json_object"       # json_schema | json_object | none
                 send_reasoning: SendReasoning::Never,
                 usage_in_stream: UsageInStream::End,
                 structured_output: StructuredOutput::JsonSchema,
+                finish_reasons: BTreeMap::new(),
+                error_codes: BTreeMap::new(),
             }
         );
         assert_eq!(
@@ -795,6 +912,8 @@ structured_output   = "json_object"       # json_schema | json_object | none
                 send_reasoning: SendReasoning::Never,
                 usage_in_stream: UsageInStream::None,
                 structured_output: StructuredOutput::None,
+                finish_reasons: BTreeMap::new(),
+                error_codes: BTreeMap::new(),
             }
         );
         assert_eq!(
@@ -1147,6 +1266,8 @@ structured_output   = "json_object"       # json_schema | json_object | none
                 send_reasoning: SendReasoning::CurrentTurn,
                 usage_in_stream: UsageInStream::End,
                 structured_output: StructuredOutput::JsonObject,
+                finish_reasons: BTreeMap::new(),
+                error_codes: BTreeMap::new(),
             }
         );
     }
@@ -1166,9 +1287,20 @@ structured_output   = "json_object"       # json_schema | json_object | none
             both.profile.quirks.send_reasoning,
             SendReasoning::CurrentTurn
         );
+        // Every turn's reasoning goes back on the same condition.
+        let always = refusal(&profile("x", "send_reasoning = \"always\"\n"));
         assert_eq!(
-            refusal(&profile("x", "send_reasoning = \"always\"\n")).to_string(),
-            "invalid profile `x`: quirk `send_reasoning` is `always`; one of never, current_turn (provider: x)"
+            always.to_string(),
+            "invalid profile `x`: quirk `send_reasoning` is `always`, which needs `reasoning_field`, the field the reasoning goes back in (provider: x)"
+        );
+        let always = read(&profile(
+            "x",
+            "send_reasoning = \"always\"\nreasoning_field = \"reasoning\"\n",
+        ));
+        assert_eq!(always.profile.quirks.send_reasoning, SendReasoning::Always);
+        assert_eq!(
+            refusal(&profile("x", "send_reasoning = \"sometimes\"\n")).to_string(),
+            "invalid profile `x`: quirk `send_reasoning` is `sometimes`; one of never, current_turn, always (provider: x)"
         );
     }
 
@@ -1412,6 +1544,8 @@ structured_output   = "json_object"       # json_schema | json_object | none
                 send_reasoning: SendReasoning::CurrentTurn,
                 usage_in_stream: UsageInStream::End,
                 structured_output: StructuredOutput::JsonObject,
+                finish_reasons: BTreeMap::new(),
+                error_codes: BTreeMap::new(),
             }
         );
     }
@@ -1710,6 +1844,8 @@ structured_output   = "json_object"       # json_schema | json_object | none
                 usage_in_stream: UsageInStream::End,
                 // `response_format` is `text`, `json_object` or `json_schema`.
                 structured_output: StructuredOutput::JsonSchema,
+                finish_reasons: BTreeMap::new(),
+                error_codes: BTreeMap::new(),
             }
         );
     }
@@ -1917,7 +2053,7 @@ structured_output   = "json_object"       # json_schema | json_object | none
 
     /// What a failure says, one by one.
     fn assert_hunyuan_failure(status: u16, body: &str, expected: ErrorKind, message: &str) {
-        let err = crate::ai::protocols::openai_chat::status_error(status, body, None, "hunyuan");
+        let err = crate::ai::protocols::openai_chat::status_error(status, body, None, &hunyuan());
         assert_eq!(err.kind(), expected, "{status} {body}");
         assert_eq!(err.to_string(), message, "{status} {body}");
         assert_eq!(err.provider(), Some("hunyuan"));
@@ -2065,7 +2201,7 @@ structured_output   = "json_object"       # json_schema | json_object | none
             429,
             r#"{"error":{"message":"Rate limit reached for the model hy4: 60 RPM.","message_zh":"达到模型限流","code":429001,"request_id":"req-16c2ae01"}}"#,
             Some(Duration::from_secs(3)),
-            "hunyuan",
+            &hunyuan(),
         );
         assert_eq!(err.kind(), ErrorKind::RateLimited);
         assert_eq!(err.retry_after(), Some(Duration::from_secs(3)));
@@ -2175,6 +2311,528 @@ structured_output   = "json_object"       # json_schema | json_object | none
             cuts in prop::collection::vec(any::<prop::sample::Index>(), 0..40),
         ) {
             let quirks = moonshot();
+            let whole = read_at([body.len()], body, &quirks);
+            let len = body.len();
+            let mut points: Vec<usize> = cuts.iter().map(|cut| cut.index(len + 1)).collect();
+            points.sort_unstable();
+            points.dedup();
+            let sizes = points
+                .into_iter()
+                .chain([len])
+                .scan(0, |last, point| {
+                    let size = point - *last;
+                    *last = point;
+                    Some(size)
+                });
+            prop_assert_eq!(read_at(sizes, body, &quirks), whole);
+        }
+    }
+
+    /// The profile of Zhipu, and the bodies written for it. No reference project carries a
+    /// recording of Zhipu's replies: the bodies were written from what pi, rig and aisdk say of
+    /// its wire, and the test data's README says which says what.
+    const ZHIPU_PROFILE: &str = include_str!("../../providers/zhipu.toml");
+    const ZHIPU_TEXT: &str = include_str!("../../testdata/openai_chat/zhipu_text.sse");
+    const ZHIPU_REASONING: &str = include_str!("../../testdata/openai_chat/zhipu_reasoning.sse");
+    const ZHIPU_TOOL_CALL: &str = include_str!("../../testdata/openai_chat/zhipu_tool_call.sse");
+    const ZHIPU_TOOL_CALL_STREAM: &str =
+        include_str!("../../testdata/openai_chat/zhipu_tool_call_stream.sse");
+    const ZHIPU_PARALLEL: &str =
+        include_str!("../../testdata/openai_chat/zhipu_parallel_tool_calls.sse");
+    const ZHIPU_SENSITIVE: &str =
+        include_str!("../../testdata/openai_chat/zhipu_finish_sensitive.sse");
+    const ZHIPU_CONTEXT_WINDOW: &str =
+        include_str!("../../testdata/openai_chat/zhipu_finish_context_window.sse");
+    const ZHIPU_NETWORK_ERROR: &str =
+        include_str!("../../testdata/openai_chat/zhipu_finish_network_error.sse");
+    const ZHIPU_ERROR_CHUNK: &str =
+        include_str!("../../testdata/openai_chat/zhipu_error_chunk.sse");
+    const ZHIPU_CUT: &str = include_str!("../../testdata/openai_chat/zhipu_cut.sse");
+    const ZHIPU_EMPTY: &str = include_str!("../../testdata/openai_chat/zhipu_empty.sse");
+    const ZHIPU_ERROR_BODY: &str = include_str!("../../testdata/openai_chat/zhipu_error_1261.json");
+
+    fn zhipu() -> Quirks {
+        read(ZHIPU_PROFILE).profile.quirks
+    }
+
+    /// Why a body ended.
+    fn stop_of(events: &[StreamEvent]) -> Option<StopReason> {
+        fold(events).stop_reason().cloned()
+    }
+
+    #[test]
+    fn the_zhipu_profile_is_what_the_references_agree_on() {
+        let profile = read(ZHIPU_PROFILE).profile;
+        assert_eq!(
+            profile.base_url.as_deref(),
+            Some("https://open.bigmodel.cn/api/paas/v4")
+        );
+        assert_eq!(profile.base_url_env.as_deref(), Some("ZHIPU_BASE_URL"));
+        assert_eq!(
+            profile.auth,
+            Auth::Bearer {
+                env: "ZHIPU_API_KEY".into(),
+                required: true
+            }
+        );
+        let quirks = profile.quirks;
+        assert_eq!(quirks.provider, "zhipu");
+        assert_eq!(quirks.max_tokens_field, MaxTokensField::MaxTokens);
+        assert!(!quirks.developer_role);
+        assert_eq!(quirks.reasoning_field.as_deref(), Some("reasoning_content"));
+        assert_eq!(quirks.send_reasoning, SendReasoning::Always);
+        assert_eq!(quirks.usage_in_stream, UsageInStream::End);
+        assert_eq!(quirks.structured_output, StructuredOutput::JsonObject);
+        assert_eq!(
+            quirks.finish_reasons,
+            BTreeMap::from([
+                (
+                    "model_context_window_exceeded".to_owned(),
+                    StopReason::MaxTokens
+                ),
+                ("sensitive".to_owned(), StopReason::ContentFilter),
+            ])
+        );
+        assert_eq!(
+            quirks.error_codes,
+            BTreeMap::from([("1261".to_owned(), ErrorKind::ContextOverflow)])
+        );
+    }
+
+    /// The two vocabulary quirks are tables of the endpoint's word to one of ours, plain or as
+    /// the `value` of a quirk marked required. A word the protocol already reads is refused, and
+    /// so is a meaning this version does not have.
+    #[test]
+    fn a_vocabulary_says_what_the_endpoints_own_words_mean() {
+        let both = read(&profile(
+            "x",
+            "finish_reasons = { eos = \"end_turn\" }\nerror_codes = { value = { 1261 = \"context_overflow\" }, required = true }\n",
+        ));
+        assert_eq!(both.warnings, [] as [String; 0]);
+        assert_eq!(
+            both.profile.quirks.finish_reasons["eos"],
+            StopReason::EndTurn
+        );
+        assert_eq!(
+            both.profile.quirks.error_codes["1261"],
+            ErrorKind::ContextOverflow
+        );
+        for (written, message) in [
+            (
+                "finish_reasons = \"sensitive\"\n",
+                "quirk `finish_reasons` must be a table",
+            ),
+            (
+                "finish_reasons = { sensitive = \"filtered\" }\n",
+                "quirk `finish_reasons.sensitive` is `filtered`; one of end_turn, tool_use, max_tokens, stop_sequence, content_filter",
+            ),
+            (
+                "finish_reasons = { sensitive = 1 }\n",
+                "quirk `finish_reasons.sensitive` must be a string",
+            ),
+            (
+                "finish_reasons = { stop = \"end_turn\" }\n",
+                "quirk `finish_reasons.stop`: the protocol already reads `stop`",
+            ),
+            (
+                "error_codes = { \"1261\" = \"quota\" }\n",
+                "quirk `error_codes.1261` is `quota`; one of rate_limited, overloaded, auth, invalid_request, context_overflow, content_filter, timeout",
+            ),
+            (
+                "error_codes = { context_length_exceeded = \"context_overflow\" }\n",
+                "quirk `error_codes.context_length_exceeded`: the protocol already reads `context_length_exceeded`",
+            ),
+            (
+                "finish_reasons = { required = true }\n",
+                "quirk `finish_reasons` is a table without `value`",
+            ),
+        ] {
+            let err = refusal(&profile("x", written));
+            assert_eq!(
+                err.to_string(),
+                format!("invalid profile `x`: {message} (provider: x)"),
+                "{written}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_request_to_zhipu() {
+        // Two turns of tool calls. The reasoning of both goes back: Zhipu reads what it sent.
+        let req = Request::new(id("zhipu/glm-5.4"))
+            .with_system("You are a weather assistant")
+            .with_messages(two_turns_of_tools().messages)
+            .with_tool(ToolSpec::new(
+                "weather",
+                "Look up the weather for a city",
+                JsonSchema::new(serde_json::json!({
+                    "type": "object",
+                    "properties": { "city": { "type": "string" } },
+                    "required": ["city"]
+                })),
+            ))
+            .with_max_output_tokens(1024)
+            // Options of Zhipu's own go as they are written.
+            .with_provider_options(
+                "zhipu",
+                serde_json::json!({
+                    "thinking": { "type": "enabled", "clear_thinking": false },
+                    "tool_stream": true
+                }),
+            );
+        insta::assert_snapshot!(pretty(&request_body(&req, &zhipu()).unwrap()));
+    }
+
+    #[test]
+    fn a_plain_request_to_zhipu() {
+        let req = Request::new(id("zhipu/glm-5.4"))
+            .with_message(Message::user("Weather in Paris?"))
+            .with_max_output_tokens(256)
+            .with_provider_options(
+                "zhipu",
+                serde_json::json!({ "thinking": { "type": "disabled" }, "top_p": 0.9 }),
+            );
+        insta::assert_snapshot!(pretty(&request_body(&req, &zhipu()).unwrap()));
+    }
+
+    #[test]
+    fn an_image_goes_to_zhipu_as_a_url_part() {
+        let req = Request::new(id("zhipu/glm-5.3-flash")).with_message(
+            Message::user("What is in this picture?").with(Content::Image(Media::url(
+                "image/png",
+                "https://example.com/a.png",
+            ))),
+        );
+        insta::assert_snapshot!(pretty(&request_body(&req, &zhipu()).unwrap()));
+    }
+
+    #[test]
+    fn parallel_tool_calls_go_back_to_zhipu_in_order() {
+        let call = |id: &str, name: &str, args: serde_json::Value| {
+            Content::ToolCall(ToolCall::new(id, name, args))
+        };
+        let req = Request::new(id("zhipu/glm-5.4"))
+            .with_message(Message::user("Paris and UTC"))
+            .with_message(Message::new(
+                Role::Assistant,
+                vec![
+                    call("call_1", "weather", serde_json::json!({ "city": "Paris" })),
+                    call("call_2", "get_time", serde_json::json!({ "zone": "UTC" })),
+                ],
+            ))
+            .with_message(Message::new(
+                Role::Tool,
+                vec![
+                    Content::ToolResult(ToolResult::text("call_1", "15°C")),
+                    Content::ToolResult(ToolResult::error("call_2", "no clock")),
+                ],
+            ));
+        insta::assert_snapshot!(pretty(&request_body(&req, &zhipu()).unwrap()));
+    }
+
+    /// What the assistant messages carry as reasoning, in order.
+    fn reasoning_of(req: &Request, quirks: &Quirks) -> Vec<String> {
+        let body = request_body(req, quirks).unwrap();
+        body["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|message| message["role"] == "assistant")
+            .map(|message| {
+                message["reasoning_content"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_owned()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_reasoning_of_a_closed_turn_goes_back_too() {
+        let turns = Request::new(id("zhipu/glm-5.4")).with_messages(two_turns_of_tools().messages);
+        // pi and rig send the reasoning of every assistant message that has some.
+        assert_eq!(
+            reasoning_of(&turns, &zhipu()),
+            ["Paris first", "look up Shanghai", "the answer is in hand"]
+        );
+        // The other value of the quirk keeps the closed turn's out, as it does for Qwen.
+        let current = Quirks {
+            send_reasoning: SendReasoning::CurrentTurn,
+            ..zhipu()
+        };
+        assert_eq!(
+            reasoning_of(&turns, &current),
+            ["", "look up Shanghai", "the answer is in hand"]
+        );
+    }
+
+    #[test]
+    fn the_zhipu_text_reply_reads_through_the_profile() {
+        let (events, failure) = run(ZHIPU_TEXT, &zhipu());
+        assert!(failure.is_none(), "{failure:?}");
+        let message = fold(&events).message();
+        assert_eq!(message.text(), "Hello from GLM");
+        assert_eq!(message.meta.provider.as_deref(), Some("zhipu"));
+        assert_eq!(message.meta.model.as_deref(), Some("glm-5.4"));
+        assert_eq!(usages_of(&events), [(12, 0, 0, 5, 0)]);
+        assert_eq!(stop_of(&events), Some(StopReason::EndTurn));
+        assert_eq!(fold(&events).usage().cost, None);
+    }
+
+    #[test]
+    fn the_zhipu_reasoning_reads_through_the_profile() {
+        let (events, failure) = run(ZHIPU_REASONING, &zhipu());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(text_of(&events, true), "The user greets me. Reply briefly.");
+        assert_eq!(text_of(&events, false), "Hi!");
+        // Cache reads are not input; reasoning is inside the output.
+        assert_eq!(usages_of(&events), [(12, 8, 0, 15, 12)]);
+        assert_eq!(stop_of(&events), Some(StopReason::EndTurn));
+    }
+
+    #[test]
+    fn a_tool_call_comes_whole_or_in_pieces() {
+        // Without `tool_stream` the call is whole, with its finish reason; with it, in pieces.
+        for text in [ZHIPU_TOOL_CALL, ZHIPU_TOOL_CALL_STREAM] {
+            let (events, failure) = run(text, &zhipu());
+            assert!(failure.is_none(), "{failure:?}");
+            assert_eq!(
+                calls_of(&events),
+                [("get_weather".into(), serde_json::json!({ "city": "Paris" }))]
+            );
+            let ids: Vec<String> = fold(&events)
+                .message()
+                .tool_calls()
+                .map(|call| call.id.as_str().to_owned())
+                .collect();
+            assert_eq!(ids, ["call_1"]);
+            assert_eq!(stop_of(&events), Some(StopReason::ToolUse));
+            assert_eq!(usages_of(&events), [(30, 0, 0, 12, 0)]);
+        }
+    }
+
+    #[test]
+    fn parallel_tool_calls_of_zhipu_read_apart() {
+        let (events, failure) = run(ZHIPU_PARALLEL, &zhipu());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(
+            calls_of(&events),
+            [
+                ("get_weather".into(), serde_json::json!({ "city": "Paris" })),
+                ("get_time".into(), serde_json::json!({ "zone": "UTC" }))
+            ]
+        );
+        assert_eq!(stop_of(&events), Some(StopReason::ToolUse));
+        assert_eq!(usages_of(&events), [(61, 0, 0, 25, 0)]);
+    }
+
+    #[test]
+    fn zhipus_own_finish_reasons_read_as_the_profile_says() {
+        let (events, failure) = run(ZHIPU_SENSITIVE, &zhipu());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(stop_of(&events), Some(StopReason::ContentFilter));
+        assert_eq!(usages_of(&events), [(9, 0, 0, 2, 0)]);
+
+        let (events, failure) = run(ZHIPU_CONTEXT_WINDOW, &zhipu());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(text_of(&events, false), "Partial an");
+        assert_eq!(stop_of(&events), Some(StopReason::MaxTokens));
+
+        // A reason neither the protocol nor the profile has a word for is kept as written.
+        let (events, failure) = run(ZHIPU_NETWORK_ERROR, &zhipu());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(
+            stop_of(&events),
+            Some(StopReason::Unknown("network_error".into()))
+        );
+        assert_eq!(text_of(&events, false), "partial");
+
+        // Without the profile's word the two are kept as written too.
+        let plain = Quirks::neutral("zhipu");
+        let (events, _) = run(ZHIPU_SENSITIVE, &plain);
+        assert_eq!(
+            stop_of(&events),
+            Some(StopReason::Unknown("sensitive".into()))
+        );
+        let (events, _) = run(ZHIPU_CONTEXT_WINDOW, &plain);
+        assert_eq!(
+            stop_of(&events),
+            Some(StopReason::Unknown("model_context_window_exceeded".into()))
+        );
+    }
+
+    #[test]
+    fn an_error_chunk_names_zhipus_code() {
+        let (events, failure) = run(ZHIPU_ERROR_CHUNK, &zhipu());
+        let err = failure.unwrap();
+        assert_eq!(err.kind(), ErrorKind::ContextOverflow);
+        assert_eq!(err.to_string(), "prompt too long (provider: zhipu)");
+        // What came before the error is kept.
+        assert_eq!(text_of(&events, false), "Partial an");
+        assert!(!events.iter().any(|e| matches!(e, StreamEvent::Stop { .. })));
+    }
+
+    #[test]
+    fn a_cut_zhipu_body_is_a_network_error_with_what_arrived() {
+        let (events, failure) = run(ZHIPU_CUT, &zhipu());
+        assert_eq!(failure.unwrap().kind(), ErrorKind::Network);
+        assert_eq!(text_of(&events, false), "This answer never");
+    }
+
+    #[test]
+    fn an_empty_zhipu_reply_is_a_reply() {
+        let (events, failure) = run(ZHIPU_EMPTY, &zhipu());
+        assert!(failure.is_none(), "{failure:?}");
+        let message = fold(&events).message();
+        assert_eq!(message.text(), "");
+        assert_eq!(message.tool_calls().count(), 0);
+        assert_eq!(stop_of(&events), Some(StopReason::EndTurn));
+        assert_eq!(usages_of(&events), [(9, 0, 0, 1, 0)]);
+    }
+
+    /// The status and the body of a failure, for what Zhipu is known to answer.
+    #[test]
+    fn zhipus_failures_by_status_and_body() {
+        let quirks = zhipu();
+        for (status, body, expected, message) in [
+            (
+                400u16,
+                ZHIPU_ERROR_BODY,
+                ErrorKind::ContextOverflow,
+                "prompt too long (provider: zhipu)",
+            ),
+            (
+                400,
+                r#"{"error":{"message":"`max_tokens` must be positive"}}"#,
+                ErrorKind::InvalidRequest,
+                "`max_tokens` must be positive (provider: zhipu)",
+            ),
+            (
+                401,
+                r#"{"error":{"message":"Authentication failed"}}"#,
+                ErrorKind::Auth,
+                "authentication failed (provider: zhipu)",
+            ),
+            (
+                403,
+                "not json",
+                ErrorKind::Auth,
+                "http status 403 (provider: zhipu)",
+            ),
+            // The plan's usage limit: a 429 like any other here.
+            (
+                429,
+                r#"{"error":{"code":"1308","message":"The plan's usage limit is reached"}}"#,
+                ErrorKind::RateLimited,
+                "the plan's usage limit is reached (provider: zhipu)",
+            ),
+            (
+                500,
+                r#"{"error":{"message":"Internal server error"}}"#,
+                ErrorKind::Overloaded,
+                "internal server error (provider: zhipu)",
+            ),
+            (
+                503,
+                "",
+                ErrorKind::Overloaded,
+                "http status 503 (provider: zhipu)",
+            ),
+            (
+                408,
+                "",
+                ErrorKind::Timeout,
+                "http status 408 (provider: zhipu)",
+            ),
+            (
+                413,
+                "",
+                ErrorKind::InvalidRequest,
+                "http status 413 (provider: zhipu)",
+            ),
+            // A body that is not JSON says nothing more than the status.
+            (
+                400,
+                "{not json",
+                ErrorKind::InvalidRequest,
+                "http status 400 (provider: zhipu)",
+            ),
+        ] {
+            let err = status_error(status, body, None, &quirks);
+            assert_eq!(err.kind(), expected, "{status} {body}");
+            assert_eq!(err.to_string(), message, "{status} {body}");
+            assert_eq!(err.provider(), Some("zhipu"));
+        }
+        let err = status_error(
+            429,
+            r#"{"error":{"code":"1308","message":"The plan's usage limit is reached"}}"#,
+            Some(Duration::from_secs(3)),
+            &quirks,
+        );
+        assert_eq!(err.retry_after(), Some(Duration::from_secs(3)));
+    }
+
+    #[test]
+    fn the_zhipu_bodies_read_the_same_however_the_network_splits_them() {
+        for text in [
+            ZHIPU_TEXT,
+            ZHIPU_REASONING,
+            ZHIPU_TOOL_CALL,
+            ZHIPU_TOOL_CALL_STREAM,
+            ZHIPU_PARALLEL,
+            ZHIPU_SENSITIVE,
+            ZHIPU_CONTEXT_WINDOW,
+            ZHIPU_NETWORK_ERROR,
+            ZHIPU_EMPTY,
+        ] {
+            let quirks = &zhipu();
+            let whole = decode([text.len()], text, quirks);
+            let (bytewise, failure) = decode(std::iter::repeat_n(1, text.len()), text, quirks);
+            assert!(failure.is_none(), "{} bytes: {failure:?}", text.len());
+            assert_eq!(bytewise, whole.0, "{} bytes", text.len());
+            // Stopping anywhere leaves a prefix of the reply.
+            for reasoning in [false, true] {
+                let whole_text = text_of(&whole.0, reasoning);
+                let len = text.len();
+                for cut in [0, 1, 61, len / 2, len - 1] {
+                    let (part, failure) = decode([cut], &text[..cut], quirks);
+                    assert!(
+                        whole_text.starts_with(&text_of(&part, reasoning)),
+                        "{} bytes, cut at {cut}",
+                        text.len()
+                    );
+                    assert!(
+                        failure
+                            .as_ref()
+                            .is_none_or(|e| e.kind() == ErrorKind::Network),
+                        "{} bytes, cut at {cut}: {failure:?}",
+                        text.len()
+                    );
+                }
+            }
+        }
+    }
+
+    proptest! {
+        /// Every body reads the same however the network splits it, the ones that fail included.
+        #[test]
+        fn the_zhipu_bodies_read_the_same_at_any_split(
+            body in prop::sample::select(vec![
+                ZHIPU_TEXT,
+                ZHIPU_REASONING,
+                ZHIPU_TOOL_CALL,
+                ZHIPU_TOOL_CALL_STREAM,
+                ZHIPU_PARALLEL,
+                ZHIPU_SENSITIVE,
+                ZHIPU_CONTEXT_WINDOW,
+                ZHIPU_NETWORK_ERROR,
+                ZHIPU_ERROR_CHUNK,
+                ZHIPU_CUT,
+                ZHIPU_EMPTY,
+            ]),
+            cuts in prop::collection::vec(any::<prop::sample::Index>(), 0..40),
+        ) {
+            let quirks = zhipu();
             let whole = read_at([body.len()], body, &quirks);
             let len = body.len();
             let mut points: Vec<usize> = cuts.iter().map(|cut| cut.index(len + 1)).collect();

@@ -1,0 +1,14 @@
+data: {"id":"chatcmpl-zhipu","object":"chat.completion.chunk","created":1787685025,"model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-zhipu","object":"chat.completion.chunk","created":1787685025,"model":"glm-5.4","choices":[{"index":0,"delta":{"reasoning_content":"The user greets me. "},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-zhipu","object":"chat.completion.chunk","created":1787685025,"model":"glm-5.4","choices":[{"index":0,"delta":{"reasoning_content":"Reply briefly."},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-zhipu","object":"chat.completion.chunk","created":1787685025,"model":"glm-5.4","choices":[{"index":0,"delta":{"content":"Hi!"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-zhipu","object":"chat.completion.chunk","created":1787685025,"model":"glm-5.4","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}
+
+data: {"id":"chatcmpl-zhipu","object":"chat.completion.chunk","created":1787685025,"model":"glm-5.4","choices":[],"usage":{"prompt_tokens":20,"completion_tokens":15,"total_tokens":35,"prompt_tokens_details":{"cached_tokens":8},"completion_tokens_details":{"reasoning_tokens":12}}}
+
+data: [DONE]
+

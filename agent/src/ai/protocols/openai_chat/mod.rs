@@ -24,9 +24,11 @@ pub(crate) use provider::OpenAiChat;
 pub(crate) use error::{error_object, status_error};
 pub(crate) use request::request_body;
 
+use std::collections::BTreeMap;
+
 use crate::ai::normalize::Normalizer;
 use crate::ai::sse::SseDecoder;
-use crate::provider::{Error, ErrorKind, StreamEvent};
+use crate::provider::{Error, ErrorKind, StopReason, StreamEvent};
 use response::ResponseMapper;
 
 /// Response body bytes → spec-conformant events: SSE decoding, chunk mapping and normalization in
@@ -136,6 +138,12 @@ pub(crate) struct Quirks {
     pub(crate) usage_in_stream: UsageInStream,
     /// Which structured-output mode the endpoint supports.
     pub(crate) structured_output: StructuredOutput,
+    /// The finish reasons the endpoint sends beyond the protocol's own (`stop`, `tool_calls`,
+    /// `length`, `content_filter`), and what each one means here.
+    pub(crate) finish_reasons: BTreeMap<String, StopReason>,
+    /// The codes the endpoint's errors carry beyond the protocol's own, and what each one means
+    /// here.
+    pub(crate) error_codes: BTreeMap<String, ErrorKind>,
 }
 
 impl Quirks {
@@ -158,6 +166,8 @@ impl Quirks {
             send_reasoning: SendReasoning::Never,
             usage_in_stream: UsageInStream::End,
             structured_output: StructuredOutput::JsonSchema,
+            finish_reasons: BTreeMap::new(),
+            error_codes: BTreeMap::new(),
         }
     }
 }
@@ -177,6 +187,9 @@ pub(crate) enum SendReasoning {
     /// message — goes back in the reasoning field. A thinking model that calls tools needs
     /// it there to go on where it left off.
     CurrentTurn,
+    /// The reasoning of every assistant message goes back in the reasoning field, closed turns
+    /// included: the endpoint reads what it sent, under the field it sent it in.
+    Always,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

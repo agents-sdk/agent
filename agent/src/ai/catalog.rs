@@ -341,25 +341,34 @@ mod tests {
     fn the_built_in_catalog_reads_clean() {
         let catalog = read(BUILT_IN);
         assert!(catalog.warnings.is_empty(), "{:?}", catalog.warnings);
-        assert_eq!(catalog.models.len(), 33);
+        assert_eq!(catalog.models.len(), 56);
         for entry in &catalog.models {
             assert!(
-                ["deepseek", "qwen", "moonshot", "hunyuan"].contains(&entry.id.provider()),
+                ["deepseek", "qwen", "moonshot", "zhipu", "hunyuan"].contains(&entry.id.provider()),
                 "{entry:?}"
             );
             assert_eq!(entry.checked, "2026-12-14");
-            assert!(entry.reasoning.is_some(), "{entry:?}");
-            assert!(!entry.retired);
-            // Limits are stated for the models of TokenHub alone. Whether a model takes
-            // images is said for every model but Qwen's.
-            let limits = entry.id.provider() == "hunyuan";
-            assert_eq!(entry.context_window.is_some(), limits, "{entry:?}");
-            assert_eq!(entry.max_output_tokens.is_some(), limits, "{entry:?}");
+            // The three models only rig names say whether they take images, not whether they reason.
+            assert_eq!(
+                entry.reasoning.is_none(),
+                matches!(
+                    entry.id.model(),
+                    "glm-4.5-airx" | "glm-4.6-air" | "glm-4.6-x"
+                ),
+                "{entry:?}"
+            );
+            // Whether Qwen takes images is not said; every other model says it.
             assert_eq!(
                 entry.image.is_some(),
                 entry.id.provider() != "qwen",
                 "{entry:?}"
             );
+            assert!(!entry.retired);
+            // Limits are stated for every model of TokenHub, and for one GLM model: what one of
+            // pi's tests states.
+            let limits = entry.id.provider() == "hunyuan" || entry.id.model() == "glm-5.3-flash";
+            assert_eq!(entry.context_window.is_some(), limits, "{entry:?}");
+            assert_eq!(entry.max_output_tokens.is_some(), limits, "{entry:?}");
         }
         assert_eq!(
             lookup(&id("deepseek/deepseek-v4-flash-vision-exp"))
@@ -595,6 +604,7 @@ mod tests {
                 "DEEPSEEK_API_KEY"
                 | "DASHSCOPE_API_KEY"
                 | "MOONSHOT_API_KEY"
+                | "ZHIPU_API_KEY"
                 | "TENCENT_TOKENHUB_API_KEY" => Some("sk".into()),
                 _ => None,
             });
@@ -618,6 +628,18 @@ mod tests {
             facts("moonshot-v1-128k-vision-preview"),
             Some((Some(false), Some(true)))
         );
+        // The GLM models reason; the vision ones, a `v` in their name, take images.
+        let facts = |model: &str| {
+            lookup(&id(&format!("zhipu/{model}")))
+                .unwrap()
+                .map(|entry| (entry.reasoning, entry.image))
+        };
+        assert_eq!(facts("glm-4.6"), Some((Some(true), Some(false))));
+        assert_eq!(facts("glm-4.5v"), Some((Some(true), Some(true))));
+        assert_eq!(facts("glm-4.6-air"), Some((None, Some(false))));
+        let info = lookup(&id("zhipu/glm-5.3-flash")).unwrap().unwrap().info();
+        assert_eq!(info.context_window, Some(1_000_000));
+        assert_eq!(info.max_output_tokens, Some(131_072));
         // Hunyuan's models say whether they reason and take images, and how far they go.
         let hunyuan = |model: &str| {
             lookup(&id(&format!("hunyuan/{model}")))

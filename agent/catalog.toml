@@ -192,6 +192,170 @@ id        = "moonshot-v1-128k-vision-preview"
 reasoning = false
 image     = true
 checked   = "2026-12-14"
+
+# Zhipu AI's GLM. Whether a model reasons and takes images is aisdk's word for it
+# (`src/providers/zhipuai/capabilities.rs`), pi's for `glm-5.3-flash`; the three models only rig
+# names say that they take no images, by its rule for vision models, and nothing of reasoning.
+[[model]]
+provider  = "zhipu"
+id        = "glm-4.5"
+reasoning = true
+image     = false
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "zhipu"
+id        = "glm-4.5-air"
+reasoning = true
+image     = false
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "zhipu"
+id        = "glm-4.5-flash"
+reasoning = true
+image     = false
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "zhipu"
+id        = "glm-4.5v"
+reasoning = true
+image     = true
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "zhipu"
+id        = "glm-4.5-airx"
+image     = false
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "zhipu"
+id        = "glm-4.6"
+reasoning = true
+image     = false
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "zhipu"
+id        = "glm-4.6-air"
+image     = false
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "zhipu"
+id        = "glm-4.6-x"
+image     = false
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "zhipu"
+id        = "glm-4.6v"
+reasoning = true
+image     = true
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "zhipu"
+id        = "glm-4.6v-flash"
+reasoning = true
+image     = true
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "zhipu"
+id        = "glm-4.7"
+reasoning = true
+image     = false
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "zhipu"
+id        = "glm-4.7-flash"
+reasoning = true
+image     = false
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "zhipu"
+id        = "glm-4.7-flashx"
+reasoning = true
+image     = false
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "zhipu"
+id        = "glm-5"
+reasoning = true
+image     = false
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "zhipu"
+id        = "glm-5.1"
+reasoning = true
+image     = false
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "zhipu"
+id        = "glm-5.2"
+reasoning = true
+image     = false
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "zhipu"
+id        = "glm-5.3"
+reasoning = true
+image     = false
+checked   = "2026-12-14"
+
+[[model]]
+provider        = "zhipu"
+id              = "glm-5.3-flash"
+reasoning       = true
+image           = true
+context_window  = 1000000
+max_output_tokens = 131072
+checked         = "2026-12-14"
+
+[[model]]
+provider  = "zhipu"
+id        = "glm-5.3-flashx"
+reasoning = true
+image     = true
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "zhipu"
+id        = "glm-5.3-flashx-legal"
+reasoning = true
+image     = true
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "zhipu"
+id        = "glm-5.3-highspeed"
+reasoning = true
+image     = false
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "zhipu"
+id        = "glm-5.4"
+reasoning = true
+image     = true
+checked   = "2026-12-14"
+
+[[model]]
+provider  = "zhipu"
+id        = "glm-5v-turbo"
+reasoning = true
+image     = true
+checked   = "2026-12-14"
+
 # Hunyuan on TokenHub, Tencent Cloud's model platform. Every limit is the platform's own model list
 # (tencentcloud.com/document/product/1300/78934, read 2026-12-14), with `k` read as 1,024 and `M`
 # as 1,024 squared.
