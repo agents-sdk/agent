@@ -31,22 +31,6 @@ expression: events
         index: 0,
         json: "ty\": \"Shanghai\"}",
     },
-    ToolCallEnd {
-        index: 0,
-    },
-    BlockDone {
-        index: 0,
-        content: ToolCall(
-            ToolCall {
-                id: ToolCallId("call_a"),
-                name: "weather",
-                args: Object {
-                    "city": String("Shanghai"),
-                },
-                executor: Client,
-            },
-        ),
-    },
     ToolCallStart {
         index: 1,
         id: ToolCallId("call_b"),
@@ -67,6 +51,22 @@ expression: events
             cost: None,
         },
     ),
+    ToolCallEnd {
+        index: 0,
+    },
+    BlockDone {
+        index: 0,
+        content: ToolCall(
+            ToolCall {
+                id: ToolCallId("call_a"),
+                name: "weather",
+                args: Object {
+                    "city": String("Shanghai"),
+                },
+                executor: Client,
+            },
+        ),
+    },
     ToolCallEnd {
         index: 1,
     },

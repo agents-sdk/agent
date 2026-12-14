@@ -47,15 +47,6 @@ expression: reply.events
         index: 0,
         text: "!",
     },
-    BlockDone {
-        index: 0,
-        content: Text(
-            Text {
-                text: "I'll call both tools simultaneously right now!",
-                annotations: [],
-            },
-        ),
-    },
     ToolCallStart {
         index: 1,
         id: ToolCallId("toolu_01LP4kcWedzFsZ8qpaqTTvYf"),
@@ -64,17 +55,6 @@ expression: reply.events
     },
     ToolCallEnd {
         index: 1,
-    },
-    BlockDone {
-        index: 1,
-        content: ToolCall(
-            ToolCall {
-                id: ToolCallId("toolu_01LP4kcWedzFsZ8qpaqTTvYf"),
-                name: "lookup_harbor_label",
-                args: Object {},
-                executor: Client,
-            },
-        ),
     },
     ToolCallStart {
         index: 2,
@@ -95,6 +75,26 @@ expression: reply.events
             cost: None,
         },
     ),
+    BlockDone {
+        index: 0,
+        content: Text(
+            Text {
+                text: "I'll call both tools simultaneously right now!",
+                annotations: [],
+            },
+        ),
+    },
+    BlockDone {
+        index: 1,
+        content: ToolCall(
+            ToolCall {
+                id: ToolCallId("toolu_01LP4kcWedzFsZ8qpaqTTvYf"),
+                name: "lookup_harbor_label",
+                args: Object {},
+                executor: Client,
+            },
+        ),
+    },
     BlockDone {
         index: 2,
         content: ToolCall(

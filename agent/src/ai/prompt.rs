@@ -59,7 +59,7 @@ impl Prompt {
 
     /// Sends the call and returns its events as they arrive.
     pub fn stream(self) -> ResponseStream {
-        self.model.send(self.request)
+        self.model.stream(self.request)
     }
 
     /// Sends the call and returns only its text as it arrives.

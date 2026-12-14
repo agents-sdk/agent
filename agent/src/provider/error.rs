@@ -1,7 +1,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use super::Message;
+use super::{Message, Usage};
 
 /// The one error type of the crate.
 ///
@@ -30,6 +30,7 @@ struct Inner {
     message: String,
     retry_after: Option<Duration>,
     partial: Option<Message>,
+    partial_usage: Option<Usage>,
     provider: Option<String>,
     model: Option<String>,
     request_id: Option<String>,
@@ -45,6 +46,7 @@ impl Error {
                 message: message.into(),
                 retry_after: None,
                 partial: None,
+                partial_usage: None,
                 provider: None,
                 model: None,
                 request_id: None,
@@ -68,6 +70,12 @@ impl Error {
     #[must_use]
     pub fn partial(&self) -> Option<&Message> {
         self.inner.partial.as_ref()
+    }
+
+    /// The usage reported before the failure, when the provider supplied it.
+    #[must_use]
+    pub fn partial_usage(&self) -> Option<&Usage> {
+        self.inner.partial_usage.as_ref()
     }
 
     /// The provider involved.
@@ -99,6 +107,13 @@ impl Error {
     #[must_use]
     pub fn with_partial(mut self, partial: Message) -> Self {
         self.inner.partial = Some(partial);
+        self
+    }
+
+    /// Attaches usage reported before the failure.
+    #[must_use]
+    pub fn with_partial_usage(mut self, usage: Usage) -> Self {
+        self.inner.partial_usage = Some(usage);
         self
     }
 

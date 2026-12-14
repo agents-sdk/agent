@@ -10,16 +10,21 @@ use crate::provider::{
     ToolCall, ToolCallId, Unknown, Usage,
 };
 
+const NO_USAGE: Usage = Usage {
+    input: 0,
+    cache_read: 0,
+    cache_write: 0,
+    output: 0,
+    reasoning: 0,
+    cost: None,
+};
+
 /// The state of one response being received.
-#[allow(
-    dead_code,
-    reason = "used by agent::core, which is not implemented yet"
-)]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Accumulator {
     meta: Meta,
     blocks: BTreeMap<u32, Block>,
-    usage: Usage,
+    usage: Option<Usage>,
     stop: Option<StopReason>,
     unknown: Vec<Unknown>,
 }
@@ -38,10 +43,6 @@ enum Block {
     Done(Content),
 }
 
-#[allow(
-    dead_code,
-    reason = "used by agent::core, which is not implemented yet"
-)]
 impl Accumulator {
     pub(crate) fn new() -> Self {
         Self::default()
@@ -96,7 +97,7 @@ impl Accumulator {
             StreamEvent::BlockDone { index, content } => {
                 self.blocks.insert(*index, Block::Done(content.clone()));
             }
-            StreamEvent::Usage(usage) => self.usage = usage.clone(),
+            StreamEvent::Usage(usage) => self.usage = Some(usage.clone()),
             StreamEvent::Stop { reason, state } => {
                 self.stop = Some(reason.clone());
                 if state.is_some() {
@@ -108,8 +109,7 @@ impl Accumulator {
         self
     }
 
-    /// The message received so far. Valid at any point: after an abort it is a prefix of what was
-    /// streamed.
+    /// The message folded from the events seen so far, with blocks ordered by index.
     pub(crate) fn message(&self) -> Message {
         let content = self.blocks.values().filter_map(block_content).collect();
         Message::new(Role::Assistant, content).with_meta(self.meta.clone())
@@ -126,7 +126,11 @@ impl Accumulator {
 
     /// The latest usage reported.
     pub(crate) fn usage(&self) -> &Usage {
-        &self.usage
+        self.usage.as_ref().unwrap_or(&NO_USAGE)
+    }
+
+    pub(crate) fn reported_usage(&self) -> Option<&Usage> {
+        self.usage.as_ref()
     }
 
     /// Why the response ended, once it has.
@@ -135,6 +139,7 @@ impl Accumulator {
     }
 
     /// Events this version did not recognize, in arrival order.
+    #[cfg(all(test, any(feature = "openai", feature = "google")))]
     pub(crate) fn unknown_events(&self) -> &[Unknown] {
         &self.unknown
     }

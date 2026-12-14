@@ -9,11 +9,11 @@ expression: shape(&replay(REASONING_THEN_TOOL_CALL.as_bytes()).0)
     "Usage(in 159, cache 0, out 86, reasoning 86)",
     "Reasoning(0) \"**Beginning Alpha Processing**\\n\\nI've kicked off the \\\"alpha\\\" lookup. My current focus is executing the initial `lookup_record` call and extracting its returned `code`. Once I have that, I'll move on to the `verify_code` step. After verification, I intend to report both the code and its verification status as requested. I’m ensuring these steps are handled in sequence for efficiency.\\n\\n\\n\"",
     "Usage(in 159, cache 0, out 99, reasoning 86)",
-    "Done(0, Reasoning, 710 chars, signature None)",
     "Call(1, call:1, lookup_record, Client)",
     "Args(1) {\"record\":\"alpha\"}",
     "CallEnd(1)",
     "Unknown(thoughtSignature)",
+    "Done(0, Reasoning, 710 chars, signature None)",
     "Done(1, ToolCall, call:1, lookup_record, {\"record\":\"alpha\"}, Client)",
     "Stop(ToolUse, state )",
 ]

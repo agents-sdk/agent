@@ -9,7 +9,7 @@
 )]
 
 use agent::provider::{
-    Content, Error, ErrorKind, EventStream, Meta, ModelId, Provider, Request, StopReason,
+    Content, Error, ErrorKind, EventStream, Executor, Meta, ModelId, Provider, Request, StopReason,
     StreamEvent, Usage,
 };
 use agent::{Model, Response};
@@ -111,6 +111,139 @@ async fn stream_is_normalized_whatever_the_provider_sent() {
     assert!(events.iter().any(
         |e| matches!(e, StreamEvent::BlockDone { content: Content::Text(t), .. } if t.text == "Hello, world")
     ));
+}
+
+#[tokio::test]
+async fn external_provider_streams_interleaved_tool_arguments_through_an_explicit_request() {
+    let start = |index, id: &str| {
+        Ok(StreamEvent::ToolCallStart {
+            index,
+            id: id.into(),
+            name: "lookup".into(),
+            executor: Executor::Client,
+        })
+    };
+    let delta = |index, json: &str| {
+        Ok(StreamEvent::ToolCallDelta {
+            index,
+            json: json.into(),
+        })
+    };
+    let model = model(vec![
+        start(1, "b"),
+        delta(1, r#"{"key":"#),
+        start(0, "a"),
+        delta(0, r#"{"key":"#),
+        delta(1, "2}"),
+        delta(0, "1}"),
+        stop(StopReason::ToolUse),
+    ]);
+    let mut stream = model.stream(Request::new(model.id().clone()));
+    let mut indices = Vec::new();
+    let mut reason = None;
+    while let Some(item) = stream.next().await {
+        match item.unwrap() {
+            StreamEvent::ToolCallDelta { index, .. } => indices.push(index),
+            StreamEvent::Stop { reason: stop, .. } => reason = Some(stop),
+            _ => {}
+        }
+    }
+    assert_eq!(indices, [1, 0, 1, 0]);
+    assert_eq!(reason, Some(StopReason::ToolUse));
+    let message = stream.message();
+    let calls: Vec<_> = message
+        .tool_calls()
+        .map(|call| (call.id.as_str(), &call.args))
+        .collect();
+    assert_eq!(
+        calls,
+        [
+            ("a", &serde_json::json!({"key": 1})),
+            ("b", &serde_json::json!({"key": 2}))
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_provider_violation_terminates_with_delivered_content_and_usage() {
+    let usage = Usage::new(7, 4);
+    let model = model(vec![
+        text(0, "partial"),
+        Ok(StreamEvent::Usage(usage.clone())),
+        Ok(StreamEvent::Usage(Usage::new(7, 2))),
+        stop(StopReason::EndTurn),
+    ]);
+    let mut stream = model.prompt("hi").stream();
+    assert!(matches!(
+        stream.next().await,
+        Some(Ok(StreamEvent::Start { .. }))
+    ));
+    assert!(matches!(
+        stream.next().await,
+        Some(Ok(StreamEvent::TextDelta { .. }))
+    ));
+    assert!(matches!(
+        stream.next().await,
+        Some(Ok(StreamEvent::Usage(_)))
+    ));
+    let error = stream.next().await.unwrap().unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Provider);
+    assert_eq!(error.partial().unwrap().text(), "partial");
+    assert_eq!(error.partial_usage(), Some(&usage));
+    assert!(stream.next().await.is_none());
+}
+
+#[tokio::test]
+async fn a_delivered_stop_releases_the_provider_even_while_the_response_handle_is_kept() {
+    struct Channel(std::sync::Mutex<Option<EventStream>>);
+    impl Provider for Channel {
+        fn stream(&self, _: Request) -> EventStream {
+            self.0.lock().unwrap().take().unwrap()
+        }
+    }
+
+    let (send, receive) = EventStream::channel();
+    send.send(StreamEvent::Stop {
+        reason: StopReason::EndTurn,
+        state: None,
+    })
+    .unwrap();
+    let provider = Channel(std::sync::Mutex::new(Some(receive)));
+    let model = Model::new(provider, ModelId::parse("test/channel").unwrap());
+    let mut stream = model.prompt("hi").stream();
+    assert!(matches!(
+        stream.next().await,
+        Some(Ok(StreamEvent::Start { .. }))
+    ));
+    assert!(matches!(
+        stream.next().await,
+        Some(Ok(StreamEvent::Stop { .. }))
+    ));
+    assert!(send.is_closed());
+    assert!(stream.next().await.is_none());
+}
+
+#[tokio::test]
+async fn abort_uses_the_delivered_terminal_state() {
+    let model = model(vec![text(0, "partial"), stop(StopReason::MaxTokens)]);
+    let mut stream = model.prompt("hi").stream();
+    assert!(matches!(
+        stream.next().await,
+        Some(Ok(StreamEvent::Start { .. }))
+    ));
+    assert!(matches!(
+        stream.next().await,
+        Some(Ok(StreamEvent::TextDelta { .. }))
+    ));
+    assert!(matches!(
+        stream.next().await,
+        Some(Ok(StreamEvent::BlockDone { .. }))
+    ));
+    assert_eq!(stream.abort().stop, StopReason::Aborted);
+
+    let mut stream = model.prompt("hi").stream();
+    while stream.next().await.is_some() {}
+    assert_eq!(stream.abort().stop, StopReason::MaxTokens);
 }
 
 #[tokio::test]

@@ -6,9 +6,9 @@ use super::{EventStream, ModelId, Request};
 /// implementation, and new capabilities (embeddings, …) get new traits, so existing implementations
 /// never break.
 ///
-/// A provider only maps its wire events to [`StreamEvent`](super::StreamEvent)s. Accumulating them,
-/// parsing partial tool-argument JSON, computing usage and cost, and handling cancellation are the
-/// library's job.
+/// Implementors map wire events to [`StreamEvent`](super::StreamEvent)s and supply stable block
+/// indices within the response. Deltas for different indices can interleave. The stream ends with
+/// one stop event or an error. The SDK normalizes events and folds the response for callers.
 ///
 /// ```
 /// use agent::provider::{EventStream, Meta, Provider, Request, StopReason, StreamEvent};

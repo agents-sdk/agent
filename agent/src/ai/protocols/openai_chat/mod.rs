@@ -24,19 +24,16 @@ pub(crate) use provider::OpenAiChat;
 pub(crate) use error::{error_object, status_error};
 pub(crate) use request::request_body;
 
-use crate::ai::normalize::Normalizer;
 use crate::ai::sse::SseDecoder;
 use crate::provider::{Error, ErrorKind, StreamEvent};
 use response::ResponseMapper;
 
-/// Response body bytes → spec-conformant events: SSE decoding, chunk mapping and normalization in
-/// one pure value. The HTTP shell feeds it network chunks and forwards what comes out.
+/// Decodes SSE body chunks and maps them to provider events. The model layer normalizes them.
 #[derive(Clone, Debug)]
 pub(crate) struct StreamDecoder {
     sse: SseDecoder,
     mapper: ResponseMapper,
-    normalizer: Normalizer,
-    failed: bool,
+    ended: bool,
 }
 
 impl StreamDecoder {
@@ -44,8 +41,7 @@ impl StreamDecoder {
         Self {
             sse: SseDecoder::new(),
             mapper: ResponseMapper::new(quirks),
-            normalizer: Normalizer::new(),
-            failed: false,
+            ended: false,
         }
     }
 
@@ -91,21 +87,20 @@ impl StreamDecoder {
         mut out: Vec<Result<StreamEvent, Error>>,
         step: impl FnOnce(ResponseMapper) -> (ResponseMapper, Result<Vec<StreamEvent>, Error>),
     ) -> (Self, Vec<Result<StreamEvent, Error>>) {
-        if self.failed || self.normalizer.is_stopped() {
+        if self.ended {
             return (self, out);
         }
         let (mapper, result) = step(self.mapper);
         self.mapper = mapper;
         match result {
             Ok(events) => {
-                for event in events {
-                    let (normalizer, emitted) = self.normalizer.apply(event);
-                    self.normalizer = normalizer;
-                    out.extend(emitted.into_iter().map(Ok));
-                }
+                self.ended = events
+                    .iter()
+                    .any(|event| matches!(event, StreamEvent::Stop { .. }));
+                out.extend(events.into_iter().map(Ok));
             }
             Err(err) => {
-                self.failed = true;
+                self.ended = true;
                 out.push(Err(err));
             }
         }

@@ -18,6 +18,7 @@ impl agent::Model
 pub fn agent::Model::id(&self) -> &agent::provider::ModelId
 pub fn agent::Model::new(impl agent::provider::Provider, agent::provider::ModelId) -> Self
 pub fn agent::Model::prompt(&self, impl core::convert::Into<agent::Message>) -> agent::Prompt
+pub fn agent::Model::stream(&self, agent::provider::Request) -> agent::ResponseStream
 pub fn agent::Model::with(self, impl agent::ai::middleware::Middleware) -> Self
 impl core::clone::Clone for agent::Model
 pub fn agent::Model::clone(&self) -> Self
@@ -63,12 +64,18 @@ pub async fn agent::ResponseStream::next(&mut self) -> core::option::Option<core
 pub fn agent::ResponseStream::usage(&self) -> &agent::provider::Usage
 impl core::fmt::Debug for agent::ResponseStream
 pub fn agent::ResponseStream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl futures_core::stream::Stream for agent::ResponseStream
+pub type agent::ResponseStream::Item = core::result::Result<agent::provider::StreamEvent, agent::Error>
+pub fn agent::ResponseStream::poll_next(core::pin::Pin<&mut Self>, &mut core::task::wake::Context<'_>) -> core::task::poll::Poll<core::option::Option<Self::Item>>
 pub struct agent::ai::TextStream
 impl agent::TextStream
 pub fn agent::TextStream::abort(self) -> agent::Response
 pub async fn agent::TextStream::next(&mut self) -> core::option::Option<core::result::Result<alloc::string::String, agent::Error>>
 impl core::fmt::Debug for agent::TextStream
 pub fn agent::TextStream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl futures_core::stream::Stream for agent::TextStream
+pub type agent::TextStream::Item = core::result::Result<alloc::string::String, agent::Error>
+pub fn agent::TextStream::poll_next(core::pin::Pin<&mut Self>, &mut core::task::wake::Context<'_>) -> core::task::poll::Poll<core::option::Option<Self::Item>>
 pub fn agent::ai::model(&str) -> core::result::Result<agent::Model, agent::Error>
 pub mod agent::conformance
 pub mod agent::core
@@ -175,8 +182,12 @@ pub async fn agent::RunStream::next(&mut self) -> core::option::Option<core::res
 pub fn agent::RunStream::summary(&self) -> &agent::Summary
 impl core::fmt::Debug for agent::RunStream
 pub fn agent::RunStream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl futures_core::stream::Stream for agent::RunStream
+pub type agent::RunStream::Item = core::result::Result<agent::Event, agent::Error>
+pub fn agent::RunStream::poll_next(core::pin::Pin<&mut Self>, &mut core::task::wake::Context<'_>) -> core::task::poll::Poll<core::option::Option<Self::Item>>
 #[non_exhaustive] pub struct agent::core::Summary
 pub agent::core::Summary::message: agent::Message
+pub agent::core::Summary::model_stop: core::option::Option<agent::provider::StopReason>
 pub agent::core::Summary::outcome: agent::core::Outcome
 pub agent::core::Summary::turns: u32
 pub agent::core::Summary::usage: agent::provider::Usage
@@ -289,11 +300,13 @@ pub fn agent::Error::kind(&self) -> agent::ErrorKind
 pub fn agent::Error::model(&self) -> core::option::Option<&str>
 pub fn agent::Error::new(agent::ErrorKind, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Error::partial(&self) -> core::option::Option<&agent::Message>
+pub fn agent::Error::partial_usage(&self) -> core::option::Option<&agent::provider::Usage>
 pub fn agent::Error::provider(&self) -> core::option::Option<&str>
 pub fn agent::Error::request_id(&self) -> core::option::Option<&str>
 pub fn agent::Error::retry_after(&self) -> core::option::Option<core::time::Duration>
 pub fn agent::Error::with_model(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Error::with_partial(self, agent::Message) -> Self
+pub fn agent::Error::with_partial_usage(self, agent::provider::Usage) -> Self
 pub fn agent::Error::with_provider(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Error::with_request_id(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Error::with_retry_after(self, core::time::Duration) -> Self
@@ -339,6 +352,7 @@ impl agent::Model
 pub fn agent::Model::id(&self) -> &agent::provider::ModelId
 pub fn agent::Model::new(impl agent::provider::Provider, agent::provider::ModelId) -> Self
 pub fn agent::Model::prompt(&self, impl core::convert::Into<agent::Message>) -> agent::Prompt
+pub fn agent::Model::stream(&self, agent::provider::Request) -> agent::ResponseStream
 pub fn agent::Model::with(self, impl agent::ai::middleware::Middleware) -> Self
 impl core::clone::Clone for agent::Model
 pub fn agent::Model::clone(&self) -> Self
@@ -397,6 +411,9 @@ pub async fn agent::ResponseStream::next(&mut self) -> core::option::Option<core
 pub fn agent::ResponseStream::usage(&self) -> &agent::provider::Usage
 impl core::fmt::Debug for agent::ResponseStream
 pub fn agent::ResponseStream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl futures_core::stream::Stream for agent::ResponseStream
+pub type agent::ResponseStream::Item = core::result::Result<agent::provider::StreamEvent, agent::Error>
+pub fn agent::ResponseStream::poll_next(core::pin::Pin<&mut Self>, &mut core::task::wake::Context<'_>) -> core::task::poll::Poll<core::option::Option<Self::Item>>
 pub struct agent::prelude::RunStream
 impl agent::RunStream
 pub fn agent::RunStream::abort(self) -> agent::Summary
@@ -404,8 +421,12 @@ pub async fn agent::RunStream::next(&mut self) -> core::option::Option<core::res
 pub fn agent::RunStream::summary(&self) -> &agent::Summary
 impl core::fmt::Debug for agent::RunStream
 pub fn agent::RunStream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl futures_core::stream::Stream for agent::RunStream
+pub type agent::RunStream::Item = core::result::Result<agent::Event, agent::Error>
+pub fn agent::RunStream::poll_next(core::pin::Pin<&mut Self>, &mut core::task::wake::Context<'_>) -> core::task::poll::Poll<core::option::Option<Self::Item>>
 #[non_exhaustive] pub struct agent::prelude::Summary
 pub agent::prelude::Summary::message: agent::Message
+pub agent::prelude::Summary::model_stop: core::option::Option<agent::provider::StopReason>
 pub agent::prelude::Summary::outcome: agent::core::Outcome
 pub agent::prelude::Summary::turns: u32
 pub agent::prelude::Summary::usage: agent::provider::Usage
@@ -426,6 +447,9 @@ pub fn agent::TextStream::abort(self) -> agent::Response
 pub async fn agent::TextStream::next(&mut self) -> core::option::Option<core::result::Result<alloc::string::String, agent::Error>>
 impl core::fmt::Debug for agent::TextStream
 pub fn agent::TextStream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl futures_core::stream::Stream for agent::TextStream
+pub type agent::TextStream::Item = core::result::Result<alloc::string::String, agent::Error>
+pub fn agent::TextStream::poll_next(core::pin::Pin<&mut Self>, &mut core::task::wake::Context<'_>) -> core::task::poll::Poll<core::option::Option<Self::Item>>
 pub struct agent::prelude::ToolCx
 impl agent::ToolCx
 pub fn agent::ToolCx::call_id(&self) -> &agent::provider::ToolCallId
@@ -602,11 +626,13 @@ pub fn agent::Error::kind(&self) -> agent::ErrorKind
 pub fn agent::Error::model(&self) -> core::option::Option<&str>
 pub fn agent::Error::new(agent::ErrorKind, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Error::partial(&self) -> core::option::Option<&agent::Message>
+pub fn agent::Error::partial_usage(&self) -> core::option::Option<&agent::provider::Usage>
 pub fn agent::Error::provider(&self) -> core::option::Option<&str>
 pub fn agent::Error::request_id(&self) -> core::option::Option<&str>
 pub fn agent::Error::retry_after(&self) -> core::option::Option<core::time::Duration>
 pub fn agent::Error::with_model(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Error::with_partial(self, agent::Message) -> Self
+pub fn agent::Error::with_partial_usage(self, agent::provider::Usage) -> Self
 pub fn agent::Error::with_provider(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Error::with_request_id(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Error::with_retry_after(self, core::time::Duration) -> Self
@@ -1022,11 +1048,13 @@ pub fn agent::Error::kind(&self) -> agent::ErrorKind
 pub fn agent::Error::model(&self) -> core::option::Option<&str>
 pub fn agent::Error::new(agent::ErrorKind, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Error::partial(&self) -> core::option::Option<&agent::Message>
+pub fn agent::Error::partial_usage(&self) -> core::option::Option<&agent::provider::Usage>
 pub fn agent::Error::provider(&self) -> core::option::Option<&str>
 pub fn agent::Error::request_id(&self) -> core::option::Option<&str>
 pub fn agent::Error::retry_after(&self) -> core::option::Option<core::time::Duration>
 pub fn agent::Error::with_model(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Error::with_partial(self, agent::Message) -> Self
+pub fn agent::Error::with_partial_usage(self, agent::provider::Usage) -> Self
 pub fn agent::Error::with_provider(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Error::with_request_id(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Error::with_retry_after(self, core::time::Duration) -> Self
@@ -1072,6 +1100,7 @@ impl agent::Model
 pub fn agent::Model::id(&self) -> &agent::provider::ModelId
 pub fn agent::Model::new(impl agent::provider::Provider, agent::provider::ModelId) -> Self
 pub fn agent::Model::prompt(&self, impl core::convert::Into<agent::Message>) -> agent::Prompt
+pub fn agent::Model::stream(&self, agent::provider::Request) -> agent::ResponseStream
 pub fn agent::Model::with(self, impl agent::ai::middleware::Middleware) -> Self
 impl core::clone::Clone for agent::Model
 pub fn agent::Model::clone(&self) -> Self
@@ -1130,6 +1159,9 @@ pub async fn agent::ResponseStream::next(&mut self) -> core::option::Option<core
 pub fn agent::ResponseStream::usage(&self) -> &agent::provider::Usage
 impl core::fmt::Debug for agent::ResponseStream
 pub fn agent::ResponseStream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl futures_core::stream::Stream for agent::ResponseStream
+pub type agent::ResponseStream::Item = core::result::Result<agent::provider::StreamEvent, agent::Error>
+pub fn agent::ResponseStream::poll_next(core::pin::Pin<&mut Self>, &mut core::task::wake::Context<'_>) -> core::task::poll::Poll<core::option::Option<Self::Item>>
 pub struct agent::Run
 impl agent::Run
 pub fn agent::Run::stream(self) -> agent::RunStream
@@ -1152,8 +1184,12 @@ pub async fn agent::RunStream::next(&mut self) -> core::option::Option<core::res
 pub fn agent::RunStream::summary(&self) -> &agent::Summary
 impl core::fmt::Debug for agent::RunStream
 pub fn agent::RunStream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl futures_core::stream::Stream for agent::RunStream
+pub type agent::RunStream::Item = core::result::Result<agent::Event, agent::Error>
+pub fn agent::RunStream::poll_next(core::pin::Pin<&mut Self>, &mut core::task::wake::Context<'_>) -> core::task::poll::Poll<core::option::Option<Self::Item>>
 #[non_exhaustive] pub struct agent::Summary
 pub agent::Summary::message: agent::Message
+pub agent::Summary::model_stop: core::option::Option<agent::provider::StopReason>
 pub agent::Summary::outcome: agent::core::Outcome
 pub agent::Summary::turns: u32
 pub agent::Summary::usage: agent::provider::Usage
@@ -1174,6 +1210,9 @@ pub fn agent::TextStream::abort(self) -> agent::Response
 pub async fn agent::TextStream::next(&mut self) -> core::option::Option<core::result::Result<alloc::string::String, agent::Error>>
 impl core::fmt::Debug for agent::TextStream
 pub fn agent::TextStream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl futures_core::stream::Stream for agent::TextStream
+pub type agent::TextStream::Item = core::result::Result<alloc::string::String, agent::Error>
+pub fn agent::TextStream::poll_next(core::pin::Pin<&mut Self>, &mut core::task::wake::Context<'_>) -> core::task::poll::Poll<core::option::Option<Self::Item>>
 pub struct agent::ToolCx
 impl agent::ToolCx
 pub fn agent::ToolCx::call_id(&self) -> &agent::provider::ToolCallId

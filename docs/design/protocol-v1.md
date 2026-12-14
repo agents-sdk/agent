@@ -59,6 +59,8 @@ others ignore it. Stateful sessions therefore need no change to the core types.
 
 ## Stream events and ordering
 
+This contract follows [RFC 0001](../../rfcs/0001-provider-stream-contract.md).
+
 ```rust
 #[non_exhaustive]
 pub enum StreamEvent {
@@ -78,17 +80,35 @@ pub enum StreamEvent {
 pub enum StopReason { EndTurn, ToolUse, MaxTokens, StopSequence, ContentFilter, Aborted, Unknown(String) }
 ```
 
-Ordering rules, each asserted by the conformance suite:
+**Provider stream (C1).** Emit at most one initial `Start`. Emit one terminal item, either `Ok(Stop)`
+for a response or `Err(Error)` for a failure. EOF alone is a protocol violation. A provider can omit
+`ToolCallEnd` and `BlockDone` when the SDK can derive them. Supply `BlockDone` for complete values
+that deltas cannot express, such as annotations or signed reasoning.
 
-- The first event is `Start`; the last is the single `Stop`.
-- Deltas for one `index` are contiguous and end with `BlockDone`.
-- Every `ToolCallStart` has a matching `ToolCallEnd`.
-- At any moment the partial tool-argument JSON parses to a prefix structure; at the end it parses to a
-  complete object.
-- `Usage` may appear several times; values never decrease; the last one is final.
-- After abort there is still a `Stop { reason: Aborted }`, and the content is a complete prefix of what
-  was streamed.
-- Dropping an in-flight stream leaks no task or connection.
+**Normalized stream (C2).** The SDK provides these guarantees to applications and middleware:
+
+- A completed response starts with `Start` and terminates at its only `Stop`. A failure terminates
+  with an error and has no `Stop`. It can occur before `Start` or before blocks are closed. Contract
+  violations are `ErrorKind::Provider`.
+- A block index identifies one block for the entire call. Events for different indices may
+  interleave. Deltas within a block retain their arrival order. The final message orders blocks by
+  ascending index, independent of the order in which blocks close.
+- A completed block has exactly one `BlockDone`. The SDK supplies missing closures before `Stop`.
+  For a streamed tool block, the sequence at its index is `ToolCallStart`, zero or more
+  `ToolCallDelta`, `ToolCallEnd`, and `BlockDone`. A provider can supply a complete tool block
+  directly. A provider-executed tool may finish with opaque provider content. A block cannot change
+  its executor or reuse a closed index. Client tool IDs must be unique within a response.
+- Tool argument deltas are raw JSON fragments and can end inside a token. A completed client call
+  requires a JSON object to execute. Malformed fragments are retained as raw text in a JSON string.
+  At the same index, a provider's authoritative `BlockDone` overrides assembled fragments.
+- `Usage` contains cumulative snapshots. Total input (including cache reads and writes) and output
+  cannot decrease. The input/cache split can be revised without changing the total. The last
+  snapshot before a terminal item is the latest reported usage.
+- On failure, `Error::partial()` and `Error::partial_usage()` convey delivered content and reported
+  usage, when available. `ResponseStream::abort()` returns the fold of what it has delivered with
+  reason `Aborted`, unless it already delivered `Stop`. Consuming `abort()` or dropping the stream
+  releases the upstream producer. A provider-originated cancellation can itself report
+  `Stop { reason: Aborted }`.
 
 ## Usage accounting
 
@@ -141,6 +161,7 @@ impl Error {
     pub fn kind(&self) -> ErrorKind;
     pub fn retry_after(&self) -> Option<Duration>;
     pub fn partial(&self) -> Option<&Message>;          // content generated before the failure
+    pub fn partial_usage(&self) -> Option<&Usage>;     // reported usage before the failure
     pub fn provider(&self) -> Option<&str>;
     pub fn request_id(&self) -> Option<&str>;
 }

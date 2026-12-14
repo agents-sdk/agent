@@ -250,9 +250,10 @@ fn known_content(v: &Json) -> Option<Content> {
             id: ToolCallId::new(obj.get("id")?.as_str()?),
             name: obj.get("name")?.as_str()?.to_owned(),
             args: obj.get("args").cloned().unwrap_or(Json::Object(Obj::new())),
-            executor: match obj.get("executor").and_then(Json::as_str) {
-                None | Some("client") => Executor::Client,
-                Some("provider") => Executor::Provider,
+            executor: match obj.get("executor") {
+                None => Executor::Client,
+                Some(Json::String(value)) if value == "client" => Executor::Client,
+                Some(Json::String(value)) if value == "provider" => Executor::Provider,
                 Some(_) => return None,
             },
         }),

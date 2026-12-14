@@ -2,16 +2,12 @@ use super::{Content, Executor, Meta, ProviderState, ToolCallId, Unknown};
 
 /// One event in a model's response stream.
 ///
-/// Ordering, asserted by the conformance suite:
+/// Provider streams may omit `Start` and derivable block closures. Both provider and normalized
+/// streams preserve the order of deltas at each index. Events for different indices may interleave.
 ///
-/// - the first event is [`Start`](Self::Start) and the last is the single [`Stop`](Self::Stop);
-/// - deltas for one `index` are contiguous and end with [`BlockDone`](Self::BlockDone);
-/// - every [`ToolCallStart`](Self::ToolCallStart) has a matching [`ToolCallEnd`](Self::ToolCallEnd);
-/// - [`Usage`](Self::Usage) may appear several times, never decreases, and the last value is final;
-/// - after an abort the stream still ends with `Stop { reason: StopReason::Aborted, .. }`.
-///
-/// Providers only emit these; accumulating them into a [`Message`](super::Message) is the library's
-/// job.
+/// A normalized successful response begins with [`Start`](Self::Start), closes all blocks with
+/// [`BlockDone`](Self::BlockDone), and ends with [`Stop`](Self::Stop). Failure ends with an error.
+/// Dropping or consuming an abort method cancels the stream without publishing another event.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub enum StreamEvent {
@@ -52,7 +48,7 @@ pub enum StreamEvent {
         /// The JSON fragment.
         json: String,
     },
-    /// The tool call at `index` has all its arguments.
+    /// No more argument deltas follow for this tool call. The completed block supplies its value.
     ToolCallEnd {
         /// The content block index.
         index: u32,
@@ -65,7 +61,7 @@ pub enum StreamEvent {
         /// The complete block.
         content: Content,
     },
-    /// Usage so far. Values never decrease; the last one is final.
+    /// Cumulative usage. Total input including cache and total output never decrease.
     Usage(Usage),
     /// The response ended.
     Stop {
@@ -92,7 +88,7 @@ pub enum StopReason {
     StopSequence,
     /// The provider's content filter stopped the response.
     ContentFilter,
-    /// The response was cancelled; the content is a prefix of what was streamed.
+    /// The response was cancelled.
     Aborted,
     /// A reason this version does not recognize, as the provider wrote it.
     Unknown(String),
@@ -108,7 +104,7 @@ pub enum StopReason {
 /// | `cache_read` / `cache_write` | input tokens read from / written to the prompt cache |
 /// | `output` | output tokens, **including** reasoning tokens |
 /// | `reasoning` | the part of `output` that is reasoning; informational, never billed twice |
-/// | `cost` | US dollars from catalog prices; `None` when a price is unknown — never guessed |
+/// | `cost` | US dollars reported by the provider or supplied by pricing middleware |
 ///
 /// Total input is `input + cache_read + cache_write`.
 ///

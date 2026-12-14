@@ -78,6 +78,7 @@ enum Effect<M> {
 | Calling | `Model(BlockDone` with a tool call`)` | Calling | `Emit(ToolCall)` |
 | Calling | `Model(Unknown)` | Calling | `Emit(Raw)` |
 | Calling | `Model(Start, Usage, other)` | Calling | — (accumulated) |
+| Calling | `Model(Stop)`, aborted or client calls without a `ToolUse` stop | Done | retain the response in the summary, leave history unchanged for this turn |
 | Calling | `Model(Stop)`, client tool calls, approval on | Approving | `AskApproval(calls)` |
 | Calling | `Model(Stop)`, client tool calls, approval off | RunningTools | `RunTools(calls)` |
 | Calling | `Model(Stop)`, no client tool calls | *end of turn* | |
@@ -119,6 +120,10 @@ enum Effect<M> {
   Results are emitted in completion order and committed in request order.
 - **Errors defined away**: an unknown tool name or a tool returning `Err` becomes an error
   `ToolResult` the model sees; a denied call likewise. Only a failed model call fails the run.
+- **Tool readiness**: only a `ToolUse` stop authorizes processing of completed client calls.
+  Non-object arguments become tool errors before approval or execution. A duplicate client call ID
+  is a provider-stream error. `Summary::model_stop` preserves the model's reason alongside the run
+  outcome.
 - **One run per agent at a time.** Starting a run while another is active fails with
   `InvalidRequest`; use `steer` or `follow_up` to talk to the active run. With no active run, `steer`
   and `follow_up` append to the history, so the next run sees them.

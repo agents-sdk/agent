@@ -11,8 +11,8 @@ use super::event::{Event, Outcome, Summary};
 use super::message::AppMessage;
 use crate::ai::accumulate::Accumulator;
 use crate::provider::{
-    Content, Error, Executor, Message, ModelId, Request, Role, StreamEvent, ToolCall, ToolCallId,
-    ToolResult, ToolSpec, Usage,
+    Content, Error, Executor, Message, ModelId, Request, Role, StopReason, StreamEvent, ToolCall,
+    ToolCallId, ToolResult, ToolSpec, Usage,
 };
 
 /// Fixed for the whole run.
@@ -80,6 +80,7 @@ pub(crate) struct RunState<M> {
     usage: Usage,
     /// The last complete assistant message.
     last: Message,
+    model_stop: Option<StopReason>,
 }
 
 impl<M: AppMessage> RunState<M> {
@@ -97,6 +98,7 @@ impl<M: AppMessage> RunState<M> {
             turns: 0,
             usage: Usage::default(),
             last: Message::new(Role::Assistant, Vec::new()),
+            model_stop: None,
         }
     }
 
@@ -159,14 +161,37 @@ impl<M: AppMessage> RunState<M> {
                 ..
             } => fx.push(Effect::Emit(Event::ToolCall(call))),
             StreamEvent::Unknown(unknown) => fx.push(Effect::Emit(Event::Raw(unknown))),
-            StreamEvent::Stop { .. } => self.on_model_stop(fx),
+            StreamEvent::Stop { reason, .. } => self.on_model_stop(reason, fx),
             _ => {}
         }
     }
 
-    fn on_model_stop(&mut self, fx: &mut Vec<Effect<M>>) {
+    fn on_model_stop(&mut self, reason: StopReason, fx: &mut Vec<Effect<M>>) {
         self.turns += 1;
         self.last = self.response.message();
+        let tool_use = reason == StopReason::ToolUse;
+        let aborted = reason == StopReason::Aborted;
+        self.model_stop = Some(reason);
+        if aborted
+            || (!tool_use
+                && self
+                    .last
+                    .tool_calls()
+                    .any(|c| c.executor == Executor::Client))
+        {
+            // A stopped response can contain unfinished calls. Keep it in the summary, but
+            // committing it would leave conversation history with tool calls we won't answer.
+            self.record_turn_usage(fx);
+            self.finish(
+                if aborted {
+                    Outcome::Aborted
+                } else {
+                    Outcome::Completed
+                },
+                fx,
+            );
+            return;
+        }
         self.calls = self
             .last
             .tool_calls()
@@ -175,19 +200,33 @@ impl<M: AppMessage> RunState<M> {
             .collect();
         self.results.clear();
         self.decided.clear();
-        if self.calls.is_empty() {
+        let mut valid = Vec::new();
+        for call in &self.calls {
+            if call.args.is_object() {
+                valid.push(call.clone());
+            } else {
+                let result =
+                    ToolResult::error(call.id.clone(), "tool arguments must be a JSON object");
+                fx.push(Effect::Emit(Event::ToolResult(result.clone())));
+                self.results.insert(call.id.clone(), result);
+            }
+        }
+        if valid.is_empty() {
             self.end_of_turn(fx);
         } else if self.config.approval {
             self.phase = Phase::Approving;
-            fx.push(Effect::AskApproval(self.calls.clone()));
+            fx.push(Effect::AskApproval(valid));
         } else {
             self.phase = Phase::RunningTools;
-            fx.push(Effect::RunTools(self.calls.clone()));
+            fx.push(Effect::RunTools(valid));
         }
     }
 
     fn on_approval(&mut self, id: ToolCallId, decision: Approval, fx: &mut Vec<Effect<M>>) {
-        if !self.calls.iter().any(|c| c.id == id) || self.decided.contains_key(&id) {
+        if !self.calls.iter().any(|c| c.id == id)
+            || self.decided.contains_key(&id)
+            || self.results.contains_key(&id)
+        {
             return;
         }
         if let Approval::Deny { reason } = &decision {
@@ -196,7 +235,11 @@ impl<M: AppMessage> RunState<M> {
             self.results.insert(id.clone(), result);
         }
         self.decided.insert(id, decision);
-        if self.decided.len() < self.calls.len() {
+        if self
+            .calls
+            .iter()
+            .any(|c| !self.decided.contains_key(&c.id) && !self.results.contains_key(&c.id))
+        {
             return;
         }
         let allowed: Vec<ToolCall> = self
@@ -237,9 +280,7 @@ impl<M: AppMessage> RunState<M> {
             committed.push(M::from(Message::new(Role::Tool, results)));
         }
         self.commit(committed, fx);
-        let turn_usage = self.response.usage().clone();
-        self.usage = std::mem::take(&mut self.usage) + turn_usage.clone();
-        fx.push(Effect::Emit(Event::TurnDone { usage: turn_usage }));
+        self.record_turn_usage(fx);
 
         let tools_ran = !self.calls.is_empty();
         let proceed = tools_ran || !self.steer.is_empty() || !self.follow_up.is_empty();
@@ -259,6 +300,16 @@ impl<M: AppMessage> RunState<M> {
             self.commit(queued, fx);
         }
         self.call_model(fx);
+    }
+
+    fn record_turn_usage(&mut self, fx: &mut Vec<Effect<M>>) {
+        let turn_usage = self.response.usage().clone();
+        self.usage = if self.turns == 1 {
+            turn_usage.clone()
+        } else {
+            std::mem::take(&mut self.usage) + turn_usage.clone()
+        };
+        fx.push(Effect::Emit(Event::TurnDone { usage: turn_usage }));
     }
 
     fn call_model(&mut self, fx: &mut Vec<Effect<M>>) {
@@ -308,6 +359,7 @@ impl<M: AppMessage> RunState<M> {
             },
             turns: self.turns,
             outcome,
+            model_stop: self.model_stop.clone(),
         }
     }
 }

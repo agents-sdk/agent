@@ -8,10 +8,10 @@ expression: shape(&replay(PARALLEL_TOOL_CALLS.as_bytes()).0)
     "Call(0, call:0, lookup_harbor_label, Client)",
     "Args(0) {}",
     "CallEnd(0)",
-    "Done(0, ToolCall, call:0, lookup_harbor_label, {}, Client)",
     "Call(1, call:1, lookup_orchard_label, Client)",
     "Args(1) {}",
     "CallEnd(1)",
+    "Done(0, ToolCall, call:0, lookup_harbor_label, {}, Client)",
     "Done(1, ToolCall, call:1, lookup_orchard_label, {}, Client)",
     "Stop(ToolUse, state )",
 ]

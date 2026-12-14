@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use super::{PROVIDER, chat_quirks, responses_quirks};
 use crate::ai::accumulate::Accumulator;
-use crate::ai::normalize::check_order;
+use crate::ai::normalize::{check_order, normalize_recording};
 use crate::ai::protocols::openai_chat::{self, StreamDecoder};
 use crate::ai::protocols::openai_responses::{self, ResponsesDecoder};
 use crate::provider::{
@@ -66,7 +66,7 @@ macro_rules! decode_with {
 /// Decodes a body delivered in network chunks.
 fn decode(wire: Wire, chunks: &[&[u8]]) -> Vec<Result<StreamEvent, Error>> {
     match wire {
-        Wire::Chat => decode_with!(StreamDecoder::new(&chat_quirks()), chunks),
+        Wire::Chat => normalize_recording(decode_with!(StreamDecoder::new(&chat_quirks()), chunks)),
         Wire::Responses => decode_with!(ResponsesDecoder::new(&responses_quirks()), chunks),
     }
 }

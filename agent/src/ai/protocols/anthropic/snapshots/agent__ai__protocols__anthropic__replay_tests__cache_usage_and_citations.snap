@@ -35,15 +35,6 @@ expression: reply.events
         index: 0,
         text: "s, part 2), ",
     },
-    BlockDone {
-        index: 0,
-        content: Text(
-            Text {
-                text: "Under section 15 (customs, part 2), ",
-                annotations: [],
-            },
-        ),
-    },
     TextDelta {
         index: 1,
         text: "the store answers every custom",
@@ -93,6 +84,15 @@ expression: reply.events
             cost: None,
         },
     ),
+    BlockDone {
+        index: 0,
+        content: Text(
+            Text {
+                text: "Under section 15 (customs, part 2), ",
+                annotations: [],
+            },
+        ),
+    },
     Stop {
         reason: EndTurn,
         state: None,

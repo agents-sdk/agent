@@ -277,6 +277,10 @@ let snapshot = agent.snapshot();                                   // serializab
 
 ## Provider authors
 
+Gateways and application-owned runtimes can send a full `provider::Request` with
+`Model::stream(request)`. The model supplies the request's model ID before middleware runs and
+returns the normalized stream. See [provider and model-stream responsibilities](protocol-v1.md#stream-events-and-ordering).
+
 ```rust
 impl Provider for MyGateway {
     fn stream(&self, req: Request) -> EventStream {

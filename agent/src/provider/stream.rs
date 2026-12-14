@@ -142,7 +142,7 @@ impl EventSender {
         self.tx.send(Ok(event)).map_err(|_| StreamClosed)
     }
 
-    /// Sends an error. The stream yields it and the consumer decides whether to continue reading.
+    /// Sends the terminal error for this response. Providers finish producing items after this call.
     ///
     /// # Errors
     ///

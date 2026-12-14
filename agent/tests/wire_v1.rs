@@ -71,3 +71,24 @@ fn samples_mean_what_they_say() {
         if a.kind == "hologram" && b.kind == "server_tool_use" && b.provider.as_deref() == Some("anthropic"))
     );
 }
+
+#[test]
+fn unrecognized_executor_values_roundtrip_without_becoming_client_calls() {
+    for value in [
+        serde_json::json!("future_executor"),
+        serde_json::json!({"kind": "worker"}),
+        serde_json::Value::Null,
+    ] {
+        let wire = serde_json::json!({
+            "v": 1,
+            "role": "assistant",
+            "content": [{
+                "type": "tool_call", "id": "a", "name": "test", "args": {}, "executor": value
+            }],
+        });
+        let message: Message = serde_json::from_value(wire.clone()).unwrap();
+        assert!(message.tool_calls().next().is_none());
+        assert!(matches!(&message.content[..], [Content::Unknown(_)]));
+        assert_eq!(serde_json::to_value(message).unwrap(), wire);
+    }
+}

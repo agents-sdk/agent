@@ -58,7 +58,7 @@ pub(crate) async fn drive<M: AppMessage>(
         state = next;
         for effect in effects {
             match effect {
-                Effect::CallModel(request) => sources.model = Some(env.model.send(request)),
+                Effect::CallModel(request) => sources.model = Some(env.model.stream(request)),
                 Effect::AskApproval(calls) => {
                     for call in calls {
                         let id = call.id.clone();

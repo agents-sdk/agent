@@ -1,7 +1,8 @@
 //! The items of channel C3 and their fold. Pure.
 
 use crate::provider::{
-    Content, Json, Message, Reasoning, Role, ToolCall, ToolCallId, ToolResult, Unknown, Usage,
+    Content, Json, Message, Reasoning, Role, StopReason, ToolCall, ToolCallId, ToolResult, Unknown,
+    Usage,
 };
 
 /// What happens in a run, in order. The only outward interface of a run: UIs, logs, persistence and
@@ -63,6 +64,8 @@ pub struct Summary {
     pub turns: u32,
     /// How the run ended.
     pub outcome: Outcome,
+    /// The last model stop reason observed by the run, if a model response ended.
+    pub model_stop: Option<StopReason>,
 }
 
 impl Summary {
@@ -77,7 +80,7 @@ impl Summary {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Outcome {
-    /// The model finished without asking for more tool calls.
+    /// The run finished with no further turn to perform. See [`Summary::model_stop`] for the model's reason.
     #[default]
     Completed,
     /// The `max_turns` safety limit was reached.
@@ -95,6 +98,7 @@ impl Default for Summary {
             usage: Usage::default(),
             turns: 0,
             outcome: Outcome::Completed,
+            model_stop: None,
         }
     }
 }

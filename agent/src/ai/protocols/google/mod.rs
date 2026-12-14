@@ -99,7 +99,7 @@ impl GeminiDecoder {
 
     /// Whether more events can still come out: nothing follows an error or the final `Stop`.
     fn alive(&self) -> bool {
-        !self.failed && !self.normalizer.is_stopped()
+        !self.failed && !self.normalizer.is_ended()
     }
 
     /// Maps and normalizes one SSE event, unless the stream already ended. A `tail` event was
@@ -129,7 +129,7 @@ impl GeminiDecoder {
                 for event in events {
                     let (next, emitted) = normalizer.apply(event);
                     normalizer = next;
-                    out.extend(emitted.into_iter().map(Ok));
+                    out.extend(emitted);
                 }
                 self.failed
             }

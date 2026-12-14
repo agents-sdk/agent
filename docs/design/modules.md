@@ -122,6 +122,7 @@ review.
 | `Model`, `Prompt`, `PromptFuture` | `ai` (root) | handle, builder | stable | api § Models and input |
 | `Response`, `ResponseStream`, `TextStream` | `ai` (root) | data, channel C2 | stable | api § Models and input; communication (1.2) |
 | `model` | `ai` (root) | fn | stable | api § Models and input; providers § Model catalog |
+| `Model::stream(Request)` | `ai` | explicit request | provisional until G1 | protocol-v1 § Stream events; communication § C2 |
 | `Model::with`; `Middleware`, `Next`, `from_fn` | `ai`, `ai::middleware` | channel C6 | stable | communication § C6 |
 | `Event`, `Summary`, `Outcome` | `core` (root: `Event`, `Summary`) | data | stable | communication § C3 |
 | `RunStream` | `core` (root) | channel C3 | stable | communication § C3 |

@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 use std::fmt;
 use std::pin::Pin;
-use std::task::{Context, Poll};
+use std::task::{Context, Poll, ready};
 
 use super::accumulate::Accumulator;
 use super::normalize::Normalizer;
@@ -29,28 +29,26 @@ impl Response {
 
 /// The events of a model response as they arrive.
 ///
-/// Every stream follows the spec's ordering rules whatever the provider sent: one `Start`, deltas
-/// closed by `BlockDone`, one final `Stop`. An error ends the stream and carries the content received
-/// so far in [`Error::partial`].
+/// Block indices can interleave. A successful stream begins with `Start` and closes every block
+/// before its final `Stop`. A failure ends with an error carrying delivered content and reported
+/// usage when available.
 ///
 /// Dropping the stream cancels the call.
 #[must_use = "a stream does nothing unless read"]
 pub struct ResponseStream {
-    events: EventStream,
+    events: Option<EventStream>,
     normalizer: Normalizer,
     acc: Accumulator,
-    ready: VecDeque<StreamEvent>,
-    ended: bool,
+    ready: VecDeque<Result<StreamEvent, Error>>,
 }
 
 impl ResponseStream {
     pub(crate) fn new(events: EventStream) -> Self {
         Self {
-            events,
+            events: Some(events),
             normalizer: Normalizer::new(),
             acc: Accumulator::new(),
             ready: VecDeque::new(),
-            ended: false,
         }
     }
 
@@ -67,13 +65,14 @@ impl ResponseStream {
         self.acc.message()
     }
 
-    /// The latest usage reported.
+    /// The latest delivered usage, or zero values before usage is received.
     #[must_use]
     pub fn usage(&self) -> &Usage {
         self.acc.usage()
     }
 
-    /// Cancels the call and returns what was received, with [`StopReason::Aborted`].
+    /// Cancels the call and returns what was delivered, with [`StopReason::Aborted`].
+    /// If `Stop` has already been delivered, the result retains its reason.
     #[must_use]
     pub fn abort(self) -> Response {
         let stop = self
@@ -90,18 +89,16 @@ impl ResponseStream {
 
     /// Reads to the end.
     pub(crate) async fn collect(mut self) -> Result<Response, Error> {
-        while let Some(event) = self.next().await {
-            event?;
+        while let Some(item) = self.next().await {
+            if let StreamEvent::Stop { reason, .. } = item? {
+                return Ok(Response {
+                    message: self.acc.message(),
+                    usage: self.acc.usage().clone(),
+                    stop: reason,
+                });
+            }
         }
-        Ok(Response {
-            message: self.acc.message(),
-            usage: self.acc.usage().clone(),
-            stop: self
-                .acc
-                .stop_reason()
-                .cloned()
-                .unwrap_or(StopReason::EndTurn),
-        })
+        Err(self.with_partial(missing_stop()))
     }
 
     pub(crate) fn poll_event(
@@ -109,13 +106,19 @@ impl ResponseStream {
         cx: &mut Context<'_>,
     ) -> Poll<Option<Result<StreamEvent, Error>>> {
         loop {
-            if let Some(event) = self.ready.pop_front() {
-                return Poll::Ready(Some(Ok(event)));
+            if let Some(item) = self.ready.pop_front() {
+                return Poll::Ready(Some(match item {
+                    Ok(event) => {
+                        self.acc = std::mem::take(&mut self.acc).apply(&event);
+                        Ok(event)
+                    }
+                    Err(err) => Err(self.with_partial(err)),
+                }));
             }
-            if self.ended {
+            let Some(events) = &mut self.events else {
                 return Poll::Ready(None);
-            }
-            let item = match futures_core::Stream::poll_next(Pin::new(&mut self.events), cx) {
+            };
+            let item = match futures_core::Stream::poll_next(Pin::new(events), cx) {
                 Poll::Pending => return Poll::Pending,
                 Poll::Ready(item) => item,
             };
@@ -123,52 +126,65 @@ impl ResponseStream {
                 Some(Ok(event)) => {
                     let (normalizer, out) = std::mem::take(&mut self.normalizer).apply(event);
                     self.normalizer = normalizer;
-                    for event in &out {
-                        self.acc = std::mem::take(&mut self.acc).apply(event);
-                    }
                     self.ready.extend(out);
-                    if self.normalizer.is_stopped() {
-                        self.ended = true;
+                    if self.normalizer.is_ended() {
+                        self.events = None;
                     }
                 }
                 Some(Err(err)) => {
-                    self.ended = true;
+                    self.events = None;
                     return Poll::Ready(Some(Err(self.with_partial(err))));
                 }
                 None => {
-                    self.ended = true;
-                    let err = Error::new(
-                        ErrorKind::Provider,
-                        "the provider ended the stream without a stop event",
-                    );
-                    return Poll::Ready(Some(Err(self.with_partial(err))));
+                    self.events = None;
+                    return Poll::Ready(Some(Err(self.with_partial(missing_stop()))));
                 }
             }
         }
     }
 
-    fn with_partial(&self, err: Error) -> Error {
-        if err.partial().is_some() {
-            return err;
+    fn with_partial(&self, mut err: Error) -> Error {
+        if err.partial_usage().is_none() {
+            if let Some(usage) = self.acc.reported_usage() {
+                err = err.with_partial_usage(usage.clone());
+            }
         }
-        let partial = self.acc.message();
-        if partial.content.is_empty() {
-            err
-        } else {
-            err.with_partial(partial)
+        if err.partial().is_none() {
+            let partial = self.acc.message();
+            if !partial.content.is_empty() {
+                err = err.with_partial(partial);
+            }
         }
+        err
+    }
+}
+
+fn missing_stop() -> Error {
+    Error::new(
+        ErrorKind::Provider,
+        "the provider ended the stream without a stop event",
+    )
+}
+
+impl futures_core::Stream for ResponseStream {
+    type Item = Result<StreamEvent, Error>;
+
+    fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        self.get_mut().poll_event(cx)
     }
 }
 
 impl fmt::Debug for ResponseStream {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ResponseStream")
-            .field("ended", &self.ended)
+            .field("ended", &(self.events.is_none() && self.ready.is_empty()))
             .finish_non_exhaustive()
     }
 }
 
-/// Only the text of a model response, as it arrives. Dropping it cancels the call.
+/// Text deltas of a model response in arrival order. Dropping it cancels the call.
+///
+/// Use [`ResponseStream`] for block indices and authoritative completed blocks.
 #[must_use = "a stream does nothing unless read"]
 pub struct TextStream {
     inner: ResponseStream,
@@ -183,19 +199,31 @@ impl TextStream {
     ///
     /// Cancellation safe.
     pub async fn next(&mut self) -> Option<Result<String, Error>> {
-        loop {
-            match self.inner.next().await? {
-                Ok(StreamEvent::TextDelta { text, .. }) => return Some(Ok(text)),
-                Ok(_) => {}
-                Err(err) => return Some(Err(err)),
-            }
-        }
+        std::future::poll_fn(|cx| futures_core::Stream::poll_next(Pin::new(&mut *self), cx)).await
     }
 
     /// Cancels the call and returns what was received.
     #[must_use]
     pub fn abort(self) -> Response {
         self.inner.abort()
+    }
+}
+
+impl futures_core::Stream for TextStream {
+    type Item = Result<String, Error>;
+
+    fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        let this = self.get_mut();
+        loop {
+            match ready!(this.inner.poll_event(cx)) {
+                Some(Ok(StreamEvent::TextDelta { text, .. })) => {
+                    return Poll::Ready(Some(Ok(text)));
+                }
+                Some(Ok(_)) => {}
+                Some(Err(err)) => return Poll::Ready(Some(Err(err))),
+                None => return Poll::Ready(None),
+            }
+        }
     }
 }
 

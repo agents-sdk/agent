@@ -1,13 +1,14 @@
 # Communication
 
-How the parts of the framework talk to each other. There are seven channels (C1–C7); all of them are
-built from **one mechanism** with **one set of rules**, so that cancellation, errors and ordering
-behave the same everywhere and a reader learns them once.
+How the parts of the framework talk to each other. Each channel defines what its caller can rely
+on for ordering, cancellation and terminal results. Queue choice and producer polling are internal
+implementation choices.
 
 ## The mechanism: an owned, consumer-driven pipe
 
-Every channel is a *pipe* (`provider::pipe`, internal): a queue with any number of senders and exactly
-one receiver. A pipe may carry a *producer*: an async block that feeds it.
+The prototype uses an internal *pipe* for several channels. It has any number of senders, one
+receiver and an optional producer future driven by that receiver. This is the current
+implementation of those channels.
 
 ```
           senders (clonable, internal)              receiver (one owner)
@@ -18,24 +19,20 @@ one receiver. A pipe may carry a *producer*: an async block that feeds it.
               └──────── polled by the receiver ────────────┘
 ```
 
-Five rules hold for every channel:
+The prototype pipe and stream wrappers use these rules:
 
 1. **Consumer-driven.** The producer future is polled when, and only when, the receiver is polled.
    Nothing is spawned; any executor works; a channel nobody reads does no work.
 2. **One owner, drop = cancel.** The receiver owns the producer. Dropping the receiver drops the
    producer, which drops everything it awaits (HTTP requests, tool calls, sub-runs). Senders observe
    it (`is_closed`, `closed().await`) and stop. There is no other cancellation mechanism.
-3. **Ordered, unbounded, in-process.** Items arrive in send order per sender. Queues are unbounded:
-   producers are paced by the network or by the model, and every channel's consumer is the next stage
-   of the same run, so back-pressure comes from the consumer not polling the producer (rule 1), not
-   from queue limits.
-4. **Errors are terminal and carry what was received.** An `Err` item ends the channel. Every
-   receiver that accumulates state attaches it: `Error::partial()` holds the content received so far.
-   A channel that ends without its terminal event is an error, not a silent success.
-5. **Aborting returns the partial result.** Each public receiver has `abort(self)`, which drops the
-   producer (rule 2) and returns the state folded from the items seen so far, marked as aborted.
-   Receivers can do this synchronously because **receiver state is a fold over the items they have
-   delivered**: nothing is fetched from the cancelled producer.
+3. **FIFO per sender.** The current pipe uses an unbounded queue. A producer can queue multiple
+   items within one poll. Protocol clients can rely on the delivery semantics of their channel.
+4. **Terminal errors.** C2 and C3 report an error if their upstream ends without a terminal item.
+   C2 attaches its delivered partial content and reported usage.
+5. **Explicit abort.** C2 and C3 return a snapshot when consumed by `abort(self)`. C2 folds only
+   delivered events. C3's delivered summary and the run's committed state can be at different
+   points. A completed terminal result already delivered to the caller keeps its outcome.
 
 ## The channels
 
@@ -52,8 +49,8 @@ Five rules hold for every channel:
 
 | # | Channel | Direction | Items | Receiver (public type) | Producer | Terminal item | Fold |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| C1 | provider → ai | one response | `Result<StreamEvent, Error>` | `EventStream` | the provider's `EventStream::new` future | `Stop` | — (providers do not accumulate) |
-| C2 | ai → caller | one response, normalized | `Result<StreamEvent, Error>` | `ResponseStream`, `TextStream` | C1 + normalizer | `Stop` | events → `Response` |
+| C1 | provider → ai | one response | `Result<StreamEvent, Error>` | `EventStream` | the provider's `EventStream::new` future | `Stop` or `Err` | — |
+| C2 | ai → caller | one response, normalized | `Result<StreamEvent, Error>` | `ResponseStream`, `TextStream` | C1 + normalizer | `Stop` or `Err` | delivered events → `Response` |
 | C3 | core → caller | one run | `Result<Event, Error>` | `RunStream` | the run's drive future | `Event::Done` | events → `Summary` |
 | C4 | caller → core | control of a run | `Steer`, `FollowUp` (internal) | the run (mailbox) | `Agent` handles (`steer`, `follow_up`) | — | — |
 | C5 | core ↔ tool | one tool call | arguments in; progress out | the run's C3 pipe | `ToolCx` (`progress`) | the tool's `Output` | — |
@@ -62,15 +59,16 @@ Five rules hold for every channel:
 
 ### C1 — provider → ai: `EventStream`
 
-The spec channel (`protocol-v1.md`). A provider writes `EventStream::new(|tx| async move { .. })` and
-only translates wire events. Ordering is the spec's; the library restores it if the provider breaks it
-(C2). Cancellation: the provider's future is dropped mid-await.
+The provider maps wire events and supplies their identities and one terminal item, following
+the [provider contract](protocol-v1.md#stream-events-and-ordering). The provider's owned future is
+dropped on cancellation.
 
 ### C2 — ai → caller: `ResponseStream`
 
-C1 passed through the normalizer, so every consumer sees spec ordering whatever the provider sent.
-`ResponseStream` folds events into a `Response`; `Error::partial()` and `abort()` come from that fold.
-`TextStream` is a view of C2 that yields only text.
+C1 passed through the normalizer. Blocks may interleave by index. The SDK supplies missing
+bookkeeping and surfaces structurally invalid sequences as errors. `ResponseStream` folds the events
+delivered to the caller into a `Response`; partial errors and `abort()` use that fold. `TextStream`
+is a view of C2 that yields only text.
 
 ### C3 — core → caller: `RunStream` and `Event`
 

@@ -84,9 +84,25 @@ impl Model {
         Self::from_arc(provider, self.inner.id.clone())
     }
 
-    /// Sends a complete request. Used by the agent runtime; the request's model is replaced by this
-    /// model's ID.
-    pub(crate) fn send(&self, mut request: Request) -> ResponseStream {
+    /// Streams an explicit request through this model and its middleware.
+    ///
+    /// The model handle supplies the model ID before middleware runs. The returned stream
+    /// normalizes provider events for callers that own their conversation or run loop.
+    ///
+    /// ```
+    /// # use agent::{Model, Result};
+    /// use agent::provider::Request;
+    ///
+    /// # async fn demo(model: Model) -> Result<()> {
+    /// let request = Request::new(model.id().clone()).with_message(agent::Message::user("Hello"));
+    /// let mut events = model.stream(request);
+    /// while let Some(event) = events.next().await {
+    ///     let _ = event?;
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn stream(&self, mut request: Request) -> ResponseStream {
         request.model = self.inner.id.clone();
         ResponseStream::new(self.inner.provider.stream(request))
     }

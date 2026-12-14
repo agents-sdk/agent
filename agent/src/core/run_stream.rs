@@ -2,10 +2,13 @@
 
 use std::fmt;
 use std::future::poll_fn;
+use std::pin::Pin;
+use std::task::{Context, Poll, ready};
 
 use super::event::{Event, Outcome, RunFold, Summary};
 use crate::provider::pipe::Receiver;
 use crate::provider::{Error, ErrorKind};
+use futures_core::Stream;
 
 /// The events of a run as they happen.
 ///
@@ -32,11 +35,14 @@ impl RunStream {
     ///
     /// Cancellation safe.
     pub async fn next(&mut self) -> Option<Result<Event, Error>> {
+        poll_fn(|cx| Pin::new(&mut *self).poll_next(cx)).await
+    }
+
+    fn poll_event(&mut self, cx: &mut Context<'_>) -> Poll<Option<Result<Event, Error>>> {
         if self.ended {
-            return None;
+            return Poll::Ready(None);
         }
-        let item = poll_fn(|cx| self.rx.poll_recv(cx)).await;
-        match item {
+        Poll::Ready(match ready!(self.rx.poll_recv(cx)) {
             Some(Ok(event)) => {
                 self.fold = std::mem::take(&mut self.fold).apply(&event);
                 if self.fold.is_done() {
@@ -53,7 +59,7 @@ impl RunStream {
                 let err = Error::new(ErrorKind::Provider, "the run ended without a done event");
                 Some(Err(self.with_partial(err)))
             }
-        }
+        })
     }
 
     /// What the run has produced so far.
@@ -84,6 +90,14 @@ impl RunStream {
         } else {
             err.with_partial(message.clone())
         }
+    }
+}
+
+impl Stream for RunStream {
+    type Item = Result<Event, Error>;
+
+    fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        self.get_mut().poll_event(cx)
     }
 }
 

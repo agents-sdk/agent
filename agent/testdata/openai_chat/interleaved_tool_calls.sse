@@ -1,0 +1,9 @@
+data: {"id":"chatcmpl-interleaved","model":"test","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_a","type":"function","function":{"name":"lookup","arguments":"{\"key\":"}},{"index":1,"id":"call_b","type":"function","function":{"name":"lookup","arguments":"{\"key\":"}}]}}]}
+
+data: {"id":"chatcmpl-interleaved","model":"test","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"1}"}},{"index":1,"function":{"arguments":"2}"}}]}}]}
+
+data: {"id":"chatcmpl-interleaved","model":"test","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}
+
+data: [DONE]
+
+: end of synthetic response

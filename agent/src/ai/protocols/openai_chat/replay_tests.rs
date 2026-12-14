@@ -6,11 +6,13 @@ use proptest::prelude::*;
 
 use super::{MaxTokensField, Quirks, StreamDecoder, StructuredOutput, UsageInStream};
 use crate::ai::accumulate::Accumulator;
-use crate::ai::normalize::check_order;
+use crate::ai::normalize::{check_order, normalize_recording};
 use crate::provider::{Error, ErrorKind, Executor, StopReason, StreamEvent};
 
 const TEXT: &str = include_str!("../../../../testdata/openai_chat/text.sse");
 const TOOL_CALLS: &str = include_str!("../../../../testdata/openai_chat/tool_calls.sse");
+const INTERLEAVED: &str =
+    include_str!("../../../../testdata/openai_chat/interleaved_tool_calls.sse");
 const REASONING: &str = include_str!("../../../../testdata/openai_chat/reasoning_deepseek.sse");
 const ERROR: &str = include_str!("../../../../testdata/openai_chat/error_midstream.sse");
 const CUT: &str = include_str!("../../../../testdata/openai_chat/cut_off.sse");
@@ -36,7 +38,7 @@ fn decode(quirks: &Quirks, chunks: &[&[u8]]) -> Vec<Result<StreamEvent, Error>> 
         },
     );
     out.extend(decoder.finish());
-    out
+    normalize_recording(out)
 }
 
 fn split(body: &str) -> (Vec<StreamEvent>, Option<Error>) {
@@ -158,7 +160,7 @@ proptest! {
     /// Every body decodes to the same events however the network splits it.
     #[test]
     fn network_chunking_does_not_matter(
-        body in prop::sample::select(vec![TEXT, TOOL_CALLS, REASONING, ERROR, CUT]),
+        body in prop::sample::select(vec![TEXT, TOOL_CALLS, INTERLEAVED, REASONING, ERROR, CUT]),
         cuts in prop::collection::vec(any::<prop::sample::Index>(), 0..40),
     ) {
         let quirks = deepseek();

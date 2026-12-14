@@ -1,32 +1,26 @@
-//! Turning what a protocol mapper (or a third-party provider) emits into a stream that follows the
-//! spec's ordering rules. Pure.
-//!
-//! Providers only translate wire events. They do not have to emit `Start` first, close tool calls,
-//! or send `BlockDone`; this module does it, so every consumer sees the same guarantees:
-//!
-//! - the first event is `Start`, and nothing follows the single `Stop`;
-//! - deltas for one index are contiguous and end with `BlockDone`;
-//! - every `ToolCallStart` is followed by `ToolCallEnd` before its `BlockDone`;
-//! - deltas for a closed block are dropped rather than reordered.
-//!
-//! The rules are checked by `check_order` in the tests (and later by the conformance suite).
+//! Normalizes provider events at the SDK boundary while preserving per-block order.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::accumulate::Accumulator;
-use crate::provider::{Meta, StreamEvent};
+use crate::provider::{Content, Error, ErrorKind, Executor, Meta, StreamEvent, ToolCallId, Usage};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Block {
+    Text,
+    Reasoning,
+    Tool(Executor),
+    ToolEnded(Executor),
+    Closed,
+}
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Normalizer {
     acc: Accumulator,
     started: bool,
-    stopped: bool,
-    /// The block currently receiving deltas.
-    current: Option<u32>,
-    /// Tool calls started and not yet ended.
-    open_tools: BTreeSet<u32>,
-    /// Blocks that received `BlockDone`.
-    closed: BTreeSet<u32>,
+    ended: bool,
+    blocks: BTreeMap<u32, Block>,
+    client_calls: BTreeSet<ToolCallId>,
 }
 
 impl Normalizer {
@@ -34,157 +28,208 @@ impl Normalizer {
         Self::default()
     }
 
-    /// Processes one event, returning the events to emit in its place.
-    pub(crate) fn apply(mut self, event: StreamEvent) -> (Self, Vec<StreamEvent>) {
+    /// Processes one provider event. A contract violation is a terminal provider error.
+    pub(crate) fn apply(mut self, event: StreamEvent) -> (Self, Vec<Result<StreamEvent, Error>>) {
         let mut out = Vec::new();
-        if self.stopped {
+        if self.ended {
             return (self, out);
         }
+
         if !self.started {
             self.started = true;
-            match event {
-                StreamEvent::Start { .. } => {
-                    self.emit(&mut out, event);
-                    return (self, out);
-                }
-                _ => self.emit(
-                    &mut out,
-                    StreamEvent::Start {
-                        meta: Meta::default(),
-                    },
-                ),
-            }
-        }
-        match event {
-            StreamEvent::Start { .. } => {}
-            StreamEvent::TextDelta { index, .. }
-            | StreamEvent::ReasoningDelta { index, .. }
-            | StreamEvent::ToolCallStart { index, .. } => {
-                if !self.closed.contains(&index) {
-                    self.switch_to(&mut out, index);
-                    if matches!(event, StreamEvent::ToolCallStart { .. }) {
-                        self.open_tools.insert(index);
-                    }
-                    self.emit(&mut out, event);
-                }
-            }
-            StreamEvent::ToolCallDelta { index, .. } => {
-                if self.open_tools.contains(&index) {
-                    self.switch_to(&mut out, index);
-                    self.emit(&mut out, event);
-                }
-            }
-            // The block stays open after `ToolCallEnd`: the provider may still send its
-            // authoritative `BlockDone`. It is closed on the next block or at `Stop`.
-            StreamEvent::ToolCallEnd { index } => {
-                if self.open_tools.contains(&index) {
-                    self.switch_to(&mut out, index);
-                    self.open_tools.remove(&index);
-                    self.emit(&mut out, event);
-                }
-            }
-            StreamEvent::BlockDone { index, .. } => {
-                if !self.closed.contains(&index) {
-                    self.switch_to(&mut out, index);
-                    if self.open_tools.remove(&index) {
-                        self.emit(&mut out, StreamEvent::ToolCallEnd { index });
-                    }
-                    self.emit(&mut out, event);
-                    self.closed.insert(index);
-                    self.current = None;
-                }
-            }
-            StreamEvent::Stop { .. } => {
-                if let Some(index) = self.current {
-                    self.close(&mut out, index);
-                }
+            if matches!(event, StreamEvent::Start { .. }) {
                 self.emit(&mut out, event);
-                self.stopped = true;
+                return (self, out);
             }
-            StreamEvent::Usage(_) | StreamEvent::Unknown(_) => self.emit(&mut out, event),
+            self.emit(
+                &mut out,
+                StreamEvent::Start {
+                    meta: Meta::default(),
+                },
+            );
+        }
+
+        if let Err(err) = self.process(event, &mut out) {
+            self.ended = true;
+            out.push(Err(err));
         }
         (self, out)
     }
 
-    /// Whether `Stop` has been emitted.
-    pub(crate) fn is_stopped(&self) -> bool {
-        self.stopped
+    /// Whether a stop or a provider contract error has been emitted.
+    pub(crate) fn is_ended(&self) -> bool {
+        self.ended
     }
 
-    fn switch_to(&mut self, out: &mut Vec<StreamEvent>, index: u32) {
-        match self.current {
-            Some(current) if current == index => {}
-            Some(current) => {
-                self.close(out, current);
-                self.current = Some(index);
+    fn process(
+        &mut self,
+        event: StreamEvent,
+        out: &mut Vec<Result<StreamEvent, Error>>,
+    ) -> Result<(), Error> {
+        match event {
+            StreamEvent::Start { .. } => return Err(violation("start appeared more than once")),
+            StreamEvent::TextDelta { index, .. } => self.delta(index, Block::Text)?,
+            StreamEvent::ReasoningDelta { index, .. } => self.delta(index, Block::Reasoning)?,
+            StreamEvent::ToolCallStart {
+                index, executor, ..
+            } => {
+                if self.blocks.contains_key(&index) {
+                    return Err(violation(format!("block {index} was already started")));
+                }
+                self.blocks.insert(index, Block::Tool(executor));
             }
-            None => self.current = Some(index),
+            StreamEvent::ToolCallDelta { index, .. } => {
+                if !matches!(self.blocks.get(&index), Some(Block::Tool(_))) {
+                    return Err(violation(format!("tool delta for inactive block {index}")));
+                }
+            }
+            StreamEvent::ToolCallEnd { index } => {
+                let Some(&Block::Tool(executor)) = self.blocks.get(&index) else {
+                    return Err(violation(format!("tool end for inactive block {index}")));
+                };
+                self.blocks.insert(index, Block::ToolEnded(executor));
+            }
+            StreamEvent::BlockDone { index, content } => {
+                return self.close(out, index, content);
+            }
+            StreamEvent::Usage(ref usage) if usage_decreased(self.acc.usage(), usage) => {
+                return Err(violation("cumulative token usage decreased"));
+            }
+            StreamEvent::Stop { .. } => {
+                let open: Vec<_> = self
+                    .blocks
+                    .iter()
+                    .filter_map(|(&index, &block)| (block != Block::Closed).then_some(index))
+                    .collect();
+                for index in open {
+                    if let Some(content) = self.acc.block(index) {
+                        self.close(out, index, content)?;
+                    }
+                }
+                self.ended = true;
+            }
+            StreamEvent::Usage(_) | StreamEvent::Unknown(_) => {}
         }
+        self.emit(out, event);
+        Ok(())
     }
 
-    /// Ends a block: `ToolCallEnd` if it is an open tool call, then `BlockDone` with its value.
-    fn close(&mut self, out: &mut Vec<StreamEvent>, index: u32) {
-        if self.open_tools.remove(&index) {
+    fn delta(&mut self, index: u32, kind: Block) -> Result<(), Error> {
+        if *self.blocks.entry(index).or_insert(kind) != kind {
+            return Err(violation(format!("delta does not match block {index}")));
+        }
+        Ok(())
+    }
+
+    fn close(
+        &mut self,
+        out: &mut Vec<Result<StreamEvent, Error>>,
+        index: u32,
+        content: Content,
+    ) -> Result<(), Error> {
+        let previous = self.blocks.get(&index).copied();
+        let valid = match previous {
+            None => true,
+            Some(Block::Text) => matches!(content, Content::Text(_)),
+            Some(Block::Reasoning) => matches!(content, Content::Reasoning(_)),
+            Some(Block::Tool(executor) | Block::ToolEnded(executor)) => match &content {
+                Content::ToolCall(call) => call.executor == executor,
+                // Some provider-run tools need their opaque wire form for a subsequent request.
+                Content::Unknown(_) => executor == Executor::Provider,
+                _ => false,
+            },
+            Some(Block::Closed) => false,
+        };
+        if !valid {
+            return Err(violation(format!(
+                "completed content does not match block {index}"
+            )));
+        }
+        if let Content::ToolCall(call) = &content {
+            if call.executor == Executor::Client && !self.client_calls.insert(call.id.clone()) {
+                return Err(violation(format!(
+                    "duplicate client tool call id `{}`",
+                    call.id
+                )));
+            }
+        }
+        if matches!(previous, Some(Block::Tool(_))) {
             self.emit(out, StreamEvent::ToolCallEnd { index });
         }
-        if let Some(content) = self.acc.block(index) {
-            self.emit(out, StreamEvent::BlockDone { index, content });
-        }
-        self.closed.insert(index);
-        if self.current == Some(index) {
-            self.current = None;
-        }
+        self.blocks.insert(index, Block::Closed);
+        self.emit(out, StreamEvent::BlockDone { index, content });
+        Ok(())
     }
 
-    fn emit(&mut self, out: &mut Vec<StreamEvent>, event: StreamEvent) {
+    fn emit(&mut self, out: &mut Vec<Result<StreamEvent, Error>>, event: StreamEvent) {
         self.acc = std::mem::take(&mut self.acc).apply(&event);
-        out.push(event);
+        out.push(Ok(event));
     }
 }
 
-/// Checks the spec v1 ordering rules. Returns the first violation.
+fn violation(message: impl Into<String>) -> Error {
+    Error::new(ErrorKind::Provider, message)
+}
+
+fn usage_decreased(previous: &Usage, next: &Usage) -> bool {
+    let total =
+        |u: &Usage| u128::from(u.input) + u128::from(u.cache_read) + u128::from(u.cache_write);
+    total(next) < total(previous) || next.output < previous.output
+}
+
+/// Runs pure transport recordings through the same normalizer used by a model.
+#[cfg(all(test, feature = "openai"))]
+pub(crate) fn normalize_recording(
+    items: Vec<Result<StreamEvent, Error>>,
+) -> Vec<Result<StreamEvent, Error>> {
+    let mut normalizer = Normalizer::new();
+    let mut out = Vec::new();
+    for item in items {
+        match item {
+            Ok(event) => {
+                let (next, produced) = normalizer.apply(event);
+                normalizer = next;
+                out.extend(produced);
+                if normalizer.is_ended() {
+                    break;
+                }
+            }
+            Err(err) => {
+                out.push(Err(err));
+                break;
+            }
+        }
+    }
+    out
+}
+
+/// Checks a successful normalized stream without relying on the provider or transport.
 #[cfg(test)]
 pub(crate) fn check_order(events: &[StreamEvent]) -> Result<(), String> {
-    use crate::provider::Usage;
-
     let mut seen_stop = false;
-    let mut current: Option<u32> = None;
+    let mut open = BTreeSet::new();
     let mut closed = BTreeSet::new();
     let mut open_tools = BTreeSet::new();
-    let mut usage: Option<Usage> = None;
+    let mut usage: Option<&Usage> = None;
     for (i, event) in events.iter().enumerate() {
         let at = |msg: &str| Err(format!("event {i} ({event:?}): {msg}"));
-        if i == 0 && !matches!(event, StreamEvent::Start { .. }) {
-            return at("the first event must be Start");
-        }
-        if i > 0 && matches!(event, StreamEvent::Start { .. }) {
-            return at("Start may appear only once");
+        if matches!(event, StreamEvent::Start { .. }) != (i == 0) {
+            return at("Start must occur exactly once, first");
         }
         if seen_stop {
             return at("nothing may follow Stop");
         }
-        let index = match event {
-            StreamEvent::TextDelta { index, .. }
-            | StreamEvent::ReasoningDelta { index, .. }
-            | StreamEvent::ToolCallStart { index, .. }
-            | StreamEvent::ToolCallDelta { index, .. }
-            | StreamEvent::ToolCallEnd { index }
-            | StreamEvent::BlockDone { index, .. } => Some(*index),
-            _ => None,
-        };
-        if let Some(index) = index {
-            if closed.contains(&index) {
-                return at("event for a block that already received BlockDone");
-            }
-            if let Some(c) = current {
-                if c != index {
-                    return at("deltas of the previous block were not closed with BlockDone");
-                }
-            }
-            current = Some(index);
-        }
         match event {
+            StreamEvent::TextDelta { index, .. } | StreamEvent::ReasoningDelta { index, .. } => {
+                if closed.contains(index) {
+                    return at("delta for a closed block");
+                }
+                open.insert(*index);
+            }
             StreamEvent::ToolCallStart { index, .. } => {
+                if closed.contains(index) || !open.insert(*index) {
+                    return at("tool start for a used index");
+                }
                 open_tools.insert(*index);
             }
             StreamEvent::ToolCallDelta { index, .. } if !open_tools.contains(index) => {
@@ -194,22 +239,19 @@ pub(crate) fn check_order(events: &[StreamEvent]) -> Result<(), String> {
                 return at("ToolCallEnd without ToolCallStart");
             }
             StreamEvent::BlockDone { index, .. } => {
-                if open_tools.contains(index) {
-                    return at("BlockDone before ToolCallEnd");
+                if open_tools.contains(index) || !closed.insert(*index) {
+                    return at("unexpected BlockDone");
                 }
-                closed.insert(*index);
-                current = None;
+                open.remove(index);
             }
-            StreamEvent::Usage(u) => {
-                if let Some(prev) = &usage {
-                    if u.total_input() < prev.total_input() || u.output < prev.output {
-                        return at("usage decreased");
-                    }
+            StreamEvent::Usage(next) => {
+                if usage.is_some_and(|previous| usage_decreased(previous, next)) {
+                    return at("usage decreased");
                 }
-                usage = Some(u.clone());
+                usage = Some(next);
             }
             StreamEvent::Stop { .. } => {
-                if current.is_some() {
+                if !open.is_empty() {
                     return at("Stop while a block is still open");
                 }
                 seen_stop = true;
@@ -226,7 +268,7 @@ pub(crate) fn check_order(events: &[StreamEvent]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::provider::{Content, Executor, StopReason, Usage};
+    use crate::provider::{Content, Executor, StopReason};
     use proptest::prelude::*;
 
     fn run(events: Vec<StreamEvent>) -> Vec<StreamEvent> {
@@ -234,7 +276,7 @@ mod tests {
             .into_iter()
             .fold((Normalizer::new(), Vec::new()), |(n, mut out), e| {
                 let (n, emitted) = n.apply(e);
-                out.extend(emitted);
+                out.extend(emitted.into_iter().collect::<Result<Vec<_>, _>>().unwrap());
                 (n, out)
             })
             .1
@@ -284,7 +326,7 @@ mod tests {
     }
 
     #[test]
-    fn drops_late_deltas_and_events_after_stop() {
+    fn interleaved_text_blocks_close_without_losing_deltas() {
         let out = run(vec![
             StreamEvent::TextDelta {
                 index: 0,
@@ -296,7 +338,7 @@ mod tests {
             },
             StreamEvent::TextDelta {
                 index: 0,
-                text: "late".into(),
+                text: "c".into(),
             },
             stop(),
             StreamEvent::TextDelta {
@@ -305,65 +347,39 @@ mod tests {
             },
         ]);
         check_order(&out).unwrap();
-        let text: String = out
+        let content: Vec<_> = out
             .iter()
-            .filter_map(|e| match e {
-                StreamEvent::TextDelta { text, .. } => Some(text.as_str()),
+            .filter_map(|event| match event {
+                StreamEvent::BlockDone { content, .. } => Some(content.clone()),
                 _ => None,
             })
             .collect();
-        assert_eq!(text, "ab");
-    }
-
-    fn arb_event() -> impl Strategy<Value = StreamEvent> {
-        let index = 0u32..4;
-        prop_oneof![
-            Just(StreamEvent::Start {
-                meta: Meta::default()
-            }),
-            (index.clone(), "[a-z]{0,3}")
-                .prop_map(|(index, text)| StreamEvent::TextDelta { index, text }),
-            (index.clone(), "[a-z]{0,3}")
-                .prop_map(|(index, text)| StreamEvent::ReasoningDelta { index, text }),
-            index.clone().prop_map(|index| StreamEvent::ToolCallStart {
-                index,
-                id: format!("c{index}").into(),
-                name: "t".into(),
-                executor: Executor::Client
-            }),
-            (index.clone(), "[{}a-z:\"]{0,4}")
-                .prop_map(|(index, json)| StreamEvent::ToolCallDelta { index, json }),
-            index
-                .clone()
-                .prop_map(|index| StreamEvent::ToolCallEnd { index }),
-            index.prop_map(|index| StreamEvent::BlockDone {
-                index,
-                content: Content::text("done")
-            }),
-            (0u64..100, 0u64..100).prop_map(|(i, o)| StreamEvent::Usage(Usage::new(i, o))),
-        ]
+        assert_eq!(content, [Content::text("ac"), Content::text("b")]);
     }
 
     proptest! {
-        /// Whatever a provider emits, the normalized stream (plus the Stop the mapper always sends)
-        /// follows every ordering rule except usage monotonicity, which is the provider's to keep.
         #[test]
-        fn output_always_follows_the_ordering_rules(events in prop::collection::vec(arb_event(), 0..30)) {
-            let events: Vec<_> = events
-                .into_iter()
-                .filter(|e| !matches!(e, StreamEvent::Usage(_)))
-                .chain([stop()])
+        fn normalizing_interleaved_blocks_preserves_content_and_is_idempotent(
+            deltas in prop::collection::vec((0u32..4, "[a-z]{1,3}"), 0..40),
+        ) {
+            let mut expected = BTreeMap::<u32, String>::new();
+            let mut input = Vec::new();
+            for (index, text) in deltas {
+                expected.entry(index).or_default().push_str(&text);
+                input.push(StreamEvent::TextDelta { index, text });
+            }
+            input.push(stop());
+            let out = run(input);
+            prop_assert!(check_order(&out).is_ok());
+            let actual: Vec<_> = out.iter().filter_map(|event| match event {
+                StreamEvent::BlockDone { index, content } => Some((*index, content.clone())),
+                _ => None,
+            }).collect();
+            let expected: Vec<_> = expected.into_iter()
+                .map(|(index, text)| (index, Content::text(text)))
                 .collect();
-            let out = run(events);
-            prop_assert!(check_order(&out).is_ok(), "{:?}\n{:?}", check_order(&out), out);
-        }
-
-        /// Normalizing twice changes nothing, so a provider that already normalizes (the built-in
-        /// protocols do) passes through the model layer unchanged.
-        #[test]
-        fn normalizing_is_idempotent(events in prop::collection::vec(arb_event(), 0..30)) {
-            let once = run(events.into_iter().chain([stop()]).collect());
-            prop_assert_eq!(run(once.clone()), once);
+            prop_assert_eq!(actual, expected);
+            prop_assert_eq!(run(out.clone()), out);
         }
     }
 }

@@ -39,7 +39,7 @@
 use std::fmt;
 use std::sync::Arc;
 
-use super::normalize::Normalizer;
+use super::response::ResponseStream;
 use crate::provider::{EventStream, Provider, Request};
 
 /// Code that runs around every call of a model: rewriting requests, retrying, falling back, caching,
@@ -111,18 +111,14 @@ impl Provider for Layered {
 
 /// `stream` passed through the normalizer. Normalizing is idempotent, so applying it again at the
 /// model layer changes nothing.
-fn normalized(mut stream: EventStream) -> EventStream {
+fn normalized(stream: EventStream) -> EventStream {
+    let mut stream = ResponseStream::new(stream);
     EventStream::new(|tx| async move {
-        let mut normalizer = Normalizer::new();
         while let Some(item) = stream.next().await {
             match item {
                 Ok(event) => {
-                    let (next, out) = normalizer.apply(event);
-                    normalizer = next;
-                    for event in out {
-                        if tx.send(event).is_err() {
-                            return;
-                        }
+                    if tx.send(event).is_err() {
+                        return;
                     }
                 }
                 Err(err) => {

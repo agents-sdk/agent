@@ -229,6 +229,66 @@ async fn tool_failures_and_unknown_tools_go_back_to_the_model() {
 }
 
 #[tokio::test]
+async fn malformed_arguments_do_not_reach_approval_and_are_returned_as_a_tool_error() {
+    let mut first = call(&[("bad", "sleep", 0), ("good", "sleep", 0)]);
+    for event in &mut first {
+        if let StreamEvent::ToolCallDelta { index: 0, json } = event {
+            *json = r#"{"ms":"#.into();
+        }
+    }
+    let script = Script::new(vec![first, say("recovered")]);
+    let agent = Agent::new(script.model())
+        .tool(Sleep)
+        .approve(|call| async move {
+            assert_eq!(call.id.as_str(), "good");
+            Approval::Allow
+        });
+
+    assert_eq!(agent.prompt("go").await.unwrap().text(), "recovered");
+    assert_eq!(
+        results(&agent.history()[2]),
+        [
+            (
+                "bad".into(),
+                true,
+                "tool arguments must be a JSON object".into()
+            ),
+            ("good".into(), false, "slept good".into()),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn duplicate_tool_ids_fail_the_run_before_approval() {
+    let script = Script::new(vec![call(&[("same", "sleep", 0), ("same", "sleep", 0)])]);
+    let agent = Agent::new(script.model()).tool(Sleep).approve(|_| async {
+        panic!("a duplicate call must not reach approval");
+    });
+    let error = agent.prompt("go").await.unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Provider);
+    assert!(error.to_string().contains("duplicate client tool call id"));
+    assert_eq!(agent.history().len(), 1);
+}
+
+#[tokio::test]
+async fn a_token_limit_preserves_the_reason_without_dispatching_partial_calls() {
+    let mut response = call(&[("unfinished", "sleep", 0)]);
+    *response.last_mut().unwrap() = StreamEvent::Stop {
+        reason: StopReason::MaxTokens,
+        state: None,
+    };
+    let script = Script::new(vec![response]);
+    let agent = Agent::new(script.model()).tool(Sleep).approve(|_| async {
+        panic!("a truncated response must not reach approval");
+    });
+    let done = agent.prompt("go").await.unwrap();
+    assert_eq!(done.model_stop, Some(StopReason::MaxTokens));
+    assert_eq!(done.message.tool_calls().count(), 1);
+    assert_eq!(agent.history().len(), 1);
+    assert_eq!(script.requests().len(), 1);
+}
+
+#[tokio::test]
 async fn approval_denies_single_calls() {
     let script = Script::new(vec![
         call(&[("a", "sleep", 0), ("b", "sleep", 0)]),

@@ -13,10 +13,12 @@ use super::{OpenAiChat, Quirks};
 use crate::ai::Model;
 use crate::ai::http::ApiKey;
 use crate::ai::http::reqwest_transport::ReqwestTransport;
-use crate::provider::{ErrorKind, ModelId};
+use crate::provider::{ErrorKind, ModelId, StopReason};
 
 const TEXT: &str = include_str!("../../../../testdata/openai_chat/text.sse");
 const CUT: &str = include_str!("../../../../testdata/openai_chat/cut_off.sse");
+const INTERLEAVED: &str =
+    include_str!("../../../../testdata/openai_chat/interleaved_tool_calls.sse");
 
 struct Captured {
     head: String,
@@ -138,6 +140,31 @@ async fn streams_a_response_over_http() {
     assert_eq!(request.body["model"], "gpt-5");
     assert_eq!(request.body["stream"], true);
     assert_eq!(request.body["messages"][0]["content"], "be brief");
+}
+
+#[tokio::test]
+async fn preserves_interleaved_tool_arguments_over_http() {
+    let (url, _) = serve(Reply::Body {
+        status: "200 OK",
+        headers: "",
+        body: INTERLEAVED.to_owned(),
+        piece: 97,
+    })
+    .await;
+    let reply = model(&url).prompt("hi").await.unwrap();
+    assert_eq!(reply.stop, StopReason::ToolUse);
+    let calls: Vec<_> = reply
+        .message
+        .tool_calls()
+        .map(|call| (call.id.as_str(), &call.args))
+        .collect();
+    assert_eq!(
+        calls,
+        [
+            ("call_a", &serde_json::json!({"key": 1})),
+            ("call_b", &serde_json::json!({"key": 2})),
+        ]
+    );
 }
 
 #[tokio::test]

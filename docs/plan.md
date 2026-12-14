@@ -12,8 +12,8 @@ says *in which order* it gets built.
    implemented only as far as needed to prove the contract works.
 2. **Every step produces three things:**
    - a **design section** (new or updated file in `docs/design/`) describing the contract;
-   - **skeleton code**: the public types and traits with their final signatures and docs, plus a
-     minimal implementation;
+   - **skeleton code**: proposed public types and traits, with docs and enough implementation to
+     test the contract across downstream consumers;
    - **contract tests**: tests that pin the contract (ordering rules, state transitions, wire formats,
      auto traits), not tests of incidental behavior.
 3. **Breadth comes later.** More protocols, more profiles, catalog data, integrations, performance work
@@ -21,6 +21,23 @@ says *in which order* it gets built.
 4. **A step is done** when its acceptance criteria hold and its status below is ticked in the same PR.
    If a step changes the design, the design document changes in the same PR.
 5. **Deviations** from this plan are made by editing this document first.
+
+### G1 contract review order
+
+1. Exercise the model call contract before freezing extension traits or adding durable format
+   promises. Run the same invariants against an independently implemented `Provider` and two
+   different protocol stream shapes. Use [RFC 0001](../rfcs/0001-provider-stream-contract.md) as
+   the starting contract. This pulls the core of 1.7 ahead of 1.4–1.6.
+2. Exercise one run without an `Agent`-owned conversation. An application must be able to supply its
+   history, observe the messages committed by each turn, and use its own storage. Use this path to
+   settle run ownership and control semantics before finalizing `AppMessage` and public hooks.
+3. Exercise the same tool contract from a regular application, using a hand-written tool and the
+   generated companion type. Review the public APIs and conformance results before making
+   long-lived wire, snapshot, profile or cassette format promises.
+
+G1 requires all three downstream paths. Provider count and reference-app count are coverage
+signals. The review checks whether downstream code can use the model contract or the runtime
+independently and whether both paths agree on completion, errors and cancellation.
 
 ## Where we are
 

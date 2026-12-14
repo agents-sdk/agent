@@ -838,7 +838,12 @@ mod tests {
                     for item in items {
                         let (next, emitted) = normalizer.apply(item);
                         normalizer = next;
-                        events.extend(emitted);
+                        for item in emitted {
+                            match item {
+                                Ok(event) => events.push(event),
+                                Err(err) => return (events, Some(err)),
+                            }
+                        }
                     }
                 }
                 Err(err) => error = Some(err),
@@ -848,7 +853,12 @@ mod tests {
             Ok(items) => {
                 for item in items {
                     let (next, emitted) = normalizer.apply(item);
-                    events.extend(emitted);
+                    for item in emitted {
+                        match item {
+                            Ok(event) => events.push(event),
+                            Err(err) => return (events, Some(err)),
+                        }
+                    }
                     normalizer = next;
                 }
             }
@@ -1109,13 +1119,14 @@ mod tests {
             { "text": "", "thought": true, "thoughtSignature": "sig_4" }
         ] }, "finishReason": "STOP" }] })]);
         assert!(error.is_none());
-        let done: Vec<(u32, Content)> = events
+        let mut done: Vec<(u32, Content)> = events
             .iter()
             .filter_map(|event| match event {
                 StreamEvent::BlockDone { index, content } => Some((*index, content.clone())),
                 _ => None,
             })
             .collect();
+        done.sort_by_key(|(index, _)| *index);
         let reasoning = |text: &str, signature: Option<&str>| {
             Content::Reasoning(Reasoning {
                 text: text.to_owned(),
