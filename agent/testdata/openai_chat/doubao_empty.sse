@@ -1,0 +1,8 @@
+data: {"id":"chatcmpl-doubao-021700123456789abcdef0123456789","object":"chat.completion.chunk","created":1797285600,"model":"doubao-seed-2-1-pro-260915","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}],"usage":null}
+
+data: {"id":"chatcmpl-doubao-021700123456789abcdef0123456789","object":"chat.completion.chunk","created":1797285600,"model":"doubao-seed-2-1-pro-260915","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":null}
+
+data: {"id":"chatcmpl-doubao-021700123456789abcdef0123456789","object":"chat.completion.chunk","created":1797285600,"model":"doubao-seed-2-1-pro-260915","choices":[],"usage":{"prompt_tokens":9,"completion_tokens":1,"total_tokens":10}}
+
+data: [DONE]
+

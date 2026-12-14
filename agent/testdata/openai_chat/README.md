@@ -2,6 +2,33 @@ Hand-written response bodies in the shape of OpenAI Chat Completions streams. Th
 until real recordings (cassettes, recorded against the live APIs with keys redacted) replace or
 supplement them. Never edit a file once committed; add a new one instead.
 
+## Bodies written for Doubao (`.sse`)
+
+No reference project carries a recording of Doubao's, and none of them states the shape of Volcano
+Ark's OpenAI-compatible chat stream: the AI SDK's ByteDance provider has image and video models
+alone, adk-rust's client says nothing of a reply's shape, and rig, pi and async-openai have nothing
+of ByteDance. These bodies were written for this repository after the example of Ark's own doc on
+streaming (docs.volcengine.com/docs/ark/streaming-output, read on 2026-12-14) — a `usage` of
+`null` on every chunk, `reasoning_content` before `content`, a chunk of `choices: []` that carries
+the usage, and `[DONE]` — and after the types of the platform's official SDK
+(`volcenginesdkarkruntime/types/chat`, in `volcengine/volcengine-python-sdk` and
+`volcengine/volcengine-go-sdk`, Apache-2.0) for the other fields of a chunk, of the usage and of
+an error. The replay tests that read them are in `src/ai/profiles.rs`.
+
+| File | What it shows | Where what it shows is stated |
+| --- | --- | --- |
+| `doubao_text.sse` | text in two deltas, `"usage": null` on every chunk, usage of 23 in and 9 out in a chunk of `choices: []` | the doc on streaming (`stream_options.include_usage`); the SDK's `ChatCompletionChunk` and `CompletionUsage` |
+| `doubao_reasoning.sse` | the doc's own example, chunk for chunk: reasoning in two deltas before the text, nothing but `choices` and `usage` on a chunk, no `id` and no `model`; the usage chunk added, with 17 read from the cache and 40 reasoning tokens | the doc on streaming (its example of a stream); the SDK's `CompletionUsage` (`prompt_tokens_details.cached_tokens`, `completion_tokens_details.reasoning_tokens`) |
+| `doubao_tool_call.sse` | a call whole in one delta, with `finish_reason: "tool_calls"` in the same chunk | the doc on streaming (`finish_reason` of a chunk); the SDK's `ChoiceDeltaToolCall` |
+| `doubao_tool_call_stream.sse` | the same call in pieces of its arguments, by their index | Chat Completions' own shape; no Ark example shows it |
+| `doubao_parallel_tool_calls.sse` | two calls, told apart by their index | the same |
+| `doubao_finish_length.sse` | `finish_reason: "length"`; 512 reasoning tokens among the 1,024 of output | the doc on streaming (`length`); the doc on deep thinking (`reasoning_tokens`) |
+| `doubao_finish_content_filter.sse` | `finish_reason: "content_filter"`, and the choice's `moderation_hit_type` | the doc on streaming (`content_filter`); the SDK's `Choice` |
+| `doubao_usage_on_finish.sse` | a model that puts the usage on the chunk that carries the finish reason, whatever `stream_options` says | the doc on streaming (`deepseek-v4-1-flash-economy-260910`) |
+| `doubao_error_chunk.sse` | an error object as a chunk of the stream, in the shape of a failure over HTTP | the SDK's `APIError` (`code`, `message`, `type`, `param`, `request_id`) and Ark's table of error codes (`ServerOverloaded`); that it comes as a chunk is Chat Completions' own shape |
+| `doubao_cut.sse` | a body that ends before the finish reason | — |
+| `doubao_empty.sse` | a reply that says nothing | — |
+
 ## Recorded replies (`.recorded.sse`)
 
 The body of a streamed reply, as the service sent it: one JSON chunk per `data:` frame. The AI SDK

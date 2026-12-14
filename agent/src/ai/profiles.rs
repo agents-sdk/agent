@@ -32,6 +32,7 @@ const BUILT_IN: &[(&str, &str)] = &[
     ("openai", include_str!("../../providers/openai.toml")),
     ("hunyuan", include_str!("../../providers/hunyuan.toml")),
     ("deepseek", include_str!("../../providers/deepseek.toml")),
+    ("doubao", include_str!("../../providers/doubao.toml")),
     (
         "openrouter",
         include_str!("../../providers/openrouter.toml"),
@@ -1222,6 +1223,526 @@ structured_output   = "json_object"       # json_schema | json_object | none
         assert_eq!(body["top_p"], serde_json::json!(0.9));
         assert_eq!(body.get("store"), None);
     }
+    /// The profile of Doubao on Volcano Ark, and the bodies written for it. No reference project
+    /// carries a recording of Doubao's, and none states the shape of Ark's OpenAI-compatible
+    /// chat stream: the bodies follow the example of Ark's own doc on streaming and the types of
+    /// its official SDK, and the test data's README says so.
+    const DOUBAO_PROFILE: &str = include_str!("../../providers/doubao.toml");
+    const DOUBAO_TEXT: &str = include_str!("../../testdata/openai_chat/doubao_text.sse");
+    const DOUBAO_REASONING: &str = include_str!("../../testdata/openai_chat/doubao_reasoning.sse");
+    const DOUBAO_TOOL_CALL: &str = include_str!("../../testdata/openai_chat/doubao_tool_call.sse");
+    const DOUBAO_TOOL_CALL_STREAM: &str =
+        include_str!("../../testdata/openai_chat/doubao_tool_call_stream.sse");
+    const DOUBAO_PARALLEL: &str =
+        include_str!("../../testdata/openai_chat/doubao_parallel_tool_calls.sse");
+    const DOUBAO_LENGTH: &str = include_str!("../../testdata/openai_chat/doubao_finish_length.sse");
+    const DOUBAO_FILTER: &str =
+        include_str!("../../testdata/openai_chat/doubao_finish_content_filter.sse");
+    const DOUBAO_USAGE_ON_FINISH: &str =
+        include_str!("../../testdata/openai_chat/doubao_usage_on_finish.sse");
+    const DOUBAO_ERROR_CHUNK: &str =
+        include_str!("../../testdata/openai_chat/doubao_error_chunk.sse");
+    const DOUBAO_CUT: &str = include_str!("../../testdata/openai_chat/doubao_cut.sse");
+    const DOUBAO_EMPTY: &str = include_str!("../../testdata/openai_chat/doubao_empty.sse");
+
+    fn doubao() -> Quirks {
+        read(DOUBAO_PROFILE).profile.quirks
+    }
+
+    /// Why a body ended.
+    fn doubao_stop(events: &[StreamEvent]) -> Option<StopReason> {
+        fold(events).stop_reason().cloned()
+    }
+
+    #[test]
+    fn the_doubao_profile_is_what_the_references_and_ark_agree_on() {
+        let profile = read(DOUBAO_PROFILE).profile;
+        assert_eq!(
+            profile.base_url.as_deref(),
+            Some("https://ark.cn-beijing.volces.com/api/v3")
+        );
+        assert_eq!(profile.base_url_env.as_deref(), Some("ARK_BASE_URL"));
+        assert_eq!(
+            profile.auth,
+            Auth::Bearer {
+                env: "ARK_API_KEY".into(),
+                required: true
+            }
+        );
+        assert_eq!(
+            profile.quirks,
+            Quirks {
+                provider: "doubao".into(),
+                // The API's SDK names `max_tokens` alone; adk-rust's client sends it too.
+                max_tokens_field: MaxTokensField::MaxTokens,
+                // The roles of a message are `system`, `user`, `assistant` and `tool`.
+                developer_role: false,
+                reasoning_field: Some("reasoning_content".into()),
+                // The request has no field for an assistant message's reasoning.
+                send_reasoning: SendReasoning::Never,
+                // Usage comes in a chunk of its own before `[DONE]`.
+                usage_in_stream: UsageInStream::End,
+                // The model list recommends `json_schema` for some models only.
+                structured_output: StructuredOutput::JsonObject,
+                finish_reasons: BTreeMap::new(),
+                error_codes: BTreeMap::new(),
+            }
+        );
+    }
+
+    #[test]
+    fn a_request_to_doubao() {
+        // Two turns of tool calls: the reasoning of neither goes back, and the output limit is
+        // `max_tokens`. Options of Ark's own go as they are written.
+        let req = Request::new(id("doubao/doubao-seed-2-1-pro-260915"))
+            .with_system("You are a weather assistant")
+            .with_messages(two_turns_of_tools().messages)
+            .with_tool(ToolSpec::new(
+                "weather",
+                "Look up the weather for a city",
+                JsonSchema::new(serde_json::json!({
+                    "type": "object",
+                    "properties": { "city": { "type": "string" } },
+                    "required": ["city"]
+                })),
+            ))
+            .with_max_output_tokens(1024)
+            .with_provider_options(
+                "doubao",
+                serde_json::json!({ "thinking": { "type": "disabled" }, "reasoning_effort": "low" }),
+            );
+        let body = request_body(&req, &doubao()).unwrap();
+        insta::assert_snapshot!(pretty(&body));
+        assert_eq!(body["max_tokens"], 1024);
+        let assistants: Vec<_> = body["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|message| message["role"] == "assistant")
+            .collect();
+        assert_eq!(assistants.len(), 3);
+        for message in assistants {
+            assert!(
+                message.get("reasoning_content").is_none(),
+                "the request has no field for it: {message}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_plain_request_to_doubao() {
+        let req = Request::new(id("doubao/doubao-seed-2-0-lite-260428"))
+            .with_message(Message::user("Which is larger, 9.9 or 9.11?"))
+            .with_max_output_tokens(256)
+            .with_provider_options(
+                "doubao",
+                serde_json::json!({ "thinking": { "type": "disabled" } }),
+            );
+        insta::assert_snapshot!(pretty(&request_body(&req, &doubao()).unwrap()));
+    }
+
+    #[test]
+    fn an_image_goes_to_doubao_as_a_url_part() {
+        let req = Request::new(id("doubao/doubao-seed-2-1-lite-260915")).with_message(
+            Message::user("What is in this picture?").with(Content::Image(
+                crate::provider::Media::url("image/png", "https://example.com/a.png"),
+            )),
+        );
+        insta::assert_snapshot!(pretty(&request_body(&req, &doubao()).unwrap()));
+    }
+
+    #[test]
+    fn parallel_tool_calls_go_back_to_doubao_in_order() {
+        let call = |id: &str, name: &str, args: serde_json::Value| {
+            Content::ToolCall(ToolCall::new(id, name, args))
+        };
+        let req = Request::new(id("doubao/doubao-seed-2-1-pro-260915"))
+            .with_message(Message::user("Paris and UTC"))
+            .with_message(Message::new(
+                Role::Assistant,
+                vec![
+                    call("call_1", "weather", serde_json::json!({ "city": "Paris" })),
+                    call("call_2", "get_time", serde_json::json!({ "zone": "UTC" })),
+                ],
+            ))
+            .with_message(Message::new(
+                Role::Tool,
+                vec![
+                    Content::ToolResult(ToolResult::text("call_1", "15°C")),
+                    Content::ToolResult(ToolResult::error("call_2", "no clock")),
+                ],
+            ));
+        insta::assert_snapshot!(pretty(&request_body(&req, &doubao()).unwrap()));
+    }
+
+    #[test]
+    fn structured_output_of_doubao_is_json_object() {
+        let req = Request::new(id("doubao/doubao-seed-2-1-pro-260915"))
+            .with_message(Message::user("hi"))
+            .with_output_schema(JsonSchema::new(serde_json::json!({ "type": "object" })));
+        let body = request_body(&req, &doubao()).unwrap();
+        insta::assert_snapshot!(pretty(&body));
+        assert_eq!(
+            body["response_format"],
+            serde_json::json!({ "type": "json_object" })
+        );
+    }
+
+    #[test]
+    fn the_doubao_text_reply_reads_through_the_profile() {
+        let (events, failure) = run(DOUBAO_TEXT, &doubao());
+        assert!(failure.is_none(), "{failure:?}");
+        let message = fold(&events).message();
+        assert_eq!(message.text(), "常见的十字花科植物包括白菜、甘蓝和油菜。");
+        assert_eq!(message.meta.provider.as_deref(), Some("doubao"));
+        assert_eq!(
+            message.meta.model.as_deref(),
+            Some("doubao-seed-2-1-pro-260915")
+        );
+        // Every chunk says `"usage": null`; only the chunk of `choices: []` has a usage.
+        assert_eq!(usages_of(&events), [(23, 0, 0, 9, 0)]);
+        assert_eq!(doubao_stop(&events), Some(StopReason::EndTurn));
+        assert_eq!(fold(&events).usage().cost, None);
+    }
+
+    #[test]
+    fn the_doubao_reasoning_reads_through_the_profile() {
+        // The doc's example: chunks of `choices` and `usage` alone, with neither an id nor a
+        // model on them.
+        let (events, failure) = run(DOUBAO_REASONING, &doubao());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(
+            text_of(&events, true),
+            "正在整理常见植物。先列出常见的，再按科归类。"
+        );
+        assert_eq!(
+            text_of(&events, false),
+            "常见的十字花科植物包括白菜、甘蓝和油菜。"
+        );
+        // Cache reads are `prompt_tokens_details.cached_tokens`: not input. The reasoning tokens
+        // are part of the output.
+        assert_eq!(usages_of(&events), [(14, 17, 0, 58, 40)]);
+        assert_eq!(doubao_stop(&events), Some(StopReason::EndTurn));
+        let message = fold(&events).message();
+        assert_eq!(message.meta.provider.as_deref(), Some("doubao"));
+        assert_eq!(message.meta.model, None);
+    }
+
+    #[test]
+    fn a_doubao_tool_call_comes_whole_or_in_pieces() {
+        for text in [DOUBAO_TOOL_CALL, DOUBAO_TOOL_CALL_STREAM] {
+            let (events, failure) = run(text, &doubao());
+            assert!(failure.is_none(), "{failure:?}");
+            assert_eq!(
+                calls_of(&events),
+                [("get_weather".into(), serde_json::json!({ "city": "Paris" }))]
+            );
+            let ids: Vec<String> = fold(&events)
+                .message()
+                .tool_calls()
+                .map(|call| call.id.as_str().to_owned())
+                .collect();
+            assert_eq!(ids, ["call_1"]);
+            assert_eq!(doubao_stop(&events), Some(StopReason::ToolUse));
+            assert_eq!(usages_of(&events), [(61, 0, 0, 14, 0)]);
+        }
+    }
+
+    #[test]
+    fn parallel_tool_calls_of_doubao_read_apart() {
+        let (events, failure) = run(DOUBAO_PARALLEL, &doubao());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(
+            calls_of(&events),
+            [
+                ("get_weather".into(), serde_json::json!({ "city": "Paris" })),
+                ("get_time".into(), serde_json::json!({ "zone": "UTC" }))
+            ]
+        );
+        assert_eq!(doubao_stop(&events), Some(StopReason::ToolUse));
+        assert_eq!(usages_of(&events), [(74, 0, 0, 26, 0)]);
+    }
+
+    #[test]
+    fn the_doubao_stop_reasons_read_as_the_protocols_own() {
+        // `length` is the output limit of `max_tokens`, the thinking included.
+        let (events, failure) = run(DOUBAO_LENGTH, &doubao());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(text_of(&events, false), "The answer begins and");
+        assert_eq!(doubao_stop(&events), Some(StopReason::MaxTokens));
+        assert_eq!(usages_of(&events), [(9, 0, 0, 1024, 512)]);
+
+        let (events, failure) = run(DOUBAO_FILTER, &doubao());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(text_of(&events, false), "The answer begins and");
+        assert_eq!(doubao_stop(&events), Some(StopReason::ContentFilter));
+    }
+
+    #[test]
+    fn the_usage_on_the_chunk_of_the_finish_reason_is_read() {
+        // One model of the platform reports usage there, whatever `stream_options` says.
+        let (events, failure) = run(DOUBAO_USAGE_ON_FINISH, &doubao());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(text_of(&events, false), "9.9 is the larger.");
+        assert_eq!(usages_of(&events), [(12, 0, 0, 5, 0)]);
+        assert_eq!(doubao_stop(&events), Some(StopReason::EndTurn));
+    }
+
+    #[test]
+    fn an_error_chunk_ends_a_doubao_stream_with_what_arrived() {
+        let (events, failure) = run(DOUBAO_ERROR_CHUNK, &doubao());
+        let err = failure.unwrap();
+        // Ark's own codes are not among the ones the core reads by name: the error is the
+        // provider's, with its message.
+        assert_eq!(err.kind(), ErrorKind::Provider);
+        assert_eq!(
+            err.to_string(),
+            "the service is currently unable to handle additional requests due to server overload (provider: doubao)"
+        );
+        assert_eq!(text_of(&events, false), "Partial an");
+        assert!(!events.iter().any(|e| matches!(e, StreamEvent::Stop { .. })));
+    }
+
+    #[test]
+    fn a_cut_doubao_body_is_a_network_error_with_what_arrived() {
+        let (events, failure) = run(DOUBAO_CUT, &doubao());
+        assert_eq!(failure.unwrap().kind(), ErrorKind::Network);
+        assert_eq!(text_of(&events, false), "This answer never");
+    }
+
+    #[test]
+    fn an_empty_doubao_reply_is_a_reply() {
+        let (events, failure) = run(DOUBAO_EMPTY, &doubao());
+        assert!(failure.is_none(), "{failure:?}");
+        let message = fold(&events).message();
+        assert_eq!(message.text(), "");
+        assert_eq!(message.tool_calls().count(), 0);
+        assert_eq!(doubao_stop(&events), Some(StopReason::EndTurn));
+        assert_eq!(usages_of(&events), [(9, 0, 0, 1, 0)]);
+    }
+
+    /// What a failure says, one by one.
+    fn assert_doubao_failure(status: u16, body: &str, expected: ErrorKind, message: &str) {
+        let err = crate::ai::protocols::openai_chat::status_error(status, body, None, &doubao());
+        assert_eq!(err.kind(), expected, "{status} {body}");
+        assert_eq!(err.to_string(), message, "{status} {body}");
+        assert_eq!(err.provider(), Some("doubao"));
+    }
+
+    /// The status and the body of a failed request, in the shapes of Ark's table of error codes:
+    /// the body's `error` carries `code`, `message` and `type`, as the SDK's own type does. Ark's
+    /// codes are not among the ones the core reads by name, so a 400 stays an invalid request
+    /// whether it says the context or a filter stopped it; a table of codes on the profile is
+    /// where that goes.
+    #[test]
+    fn doubao_failures_of_the_request_by_status_and_body() {
+        for (status, body, expected, message) in [
+            (
+                400u16,
+                r#"{"error":{"code":"InvalidParameter","message":"One or more parameters specified in the request are not valid. Request ID: 021740123456789abcdef0123456789","type":"BadRequest","param":null,"request_id":"021740123456789abcdef0123456789"}}"#,
+                ErrorKind::InvalidRequest,
+                "one or more parameters specified in the request are not valid. Request ID: 021740123456789abcdef0123456789 (provider: doubao)",
+            ),
+            (
+                400,
+                r#"{"error":{"code":"InvalidArgumentError.UnknownRole","message":"Unknown the role of message: developer.","type":"BadRequest"}}"#,
+                ErrorKind::InvalidRequest,
+                "unknown the role of message: developer (provider: doubao)",
+            ),
+            (
+                400,
+                r#"{"error":{"code":"OutofContextError","message":"Total tokens of image and text exceed max message tokens.","type":"BadRequest"}}"#,
+                ErrorKind::InvalidRequest,
+                "total tokens of image and text exceed max message tokens (provider: doubao)",
+            ),
+            (
+                400,
+                r#"{"error":{"code":"OutputTextSensitiveContentDetected","message":"The request failed because the output may contain sensitive information.","type":"BadRequest"}}"#,
+                ErrorKind::InvalidRequest,
+                "the request failed because the output may contain sensitive information (provider: doubao)",
+            ),
+            (
+                401,
+                r#"{"error":{"code":"AuthenticationError","message":"The API key or AK/SK in the request is missing or invalid. Request ID: 021740123456789abcdef0123456789","type":"Unauthorized"}}"#,
+                ErrorKind::Auth,
+                "the API key or AK/SK in the request is missing or invalid. Request ID: 021740123456789abcdef0123456789 (provider: doubao)",
+            ),
+            (
+                403,
+                r#"{"error":{"code":"AccountOverdueError","message":"The request failed because your account has an overdue balance.","type":"Forbidden"}}"#,
+                ErrorKind::Auth,
+                "the request failed because your account has an overdue balance (provider: doubao)",
+            ),
+            (
+                404,
+                r#"{"error":{"code":"InvalidEndpointOrModel.NotFound","message":"The model or endpoint ep-2024 does not exist or you do not have access to it.","type":"NotFound"}}"#,
+                ErrorKind::InvalidRequest,
+                "the model or endpoint ep-2024 does not exist or you do not have access to it (provider: doubao)",
+            ),
+            (
+                408,
+                r#"{"error":{"code":"RequestTimeout","message":"Request to service is timeout.","type":"RequestTimeout"}}"#,
+                ErrorKind::Timeout,
+                "request to service is timeout (provider: doubao)",
+            ),
+        ] {
+            assert_doubao_failure(status, body, expected, message);
+        }
+    }
+
+    /// The status and the body of a failure of the service. Ark reports an overload as a 429.
+    #[test]
+    fn doubao_failures_of_the_service_by_status_and_body() {
+        use crate::ai::protocols::openai_chat::status_error;
+        use std::time::Duration;
+        for (status, body, expected, message) in [
+            // Ark reports an overload as a 429.
+            (
+                429,
+                r#"{"error":{"code":"ServerOverloaded","message":"The service is currently unable to handle additional requests due to server overload.","type":"TooManyRequests"}}"#,
+                ErrorKind::RateLimited,
+                "the service is currently unable to handle additional requests due to server overload (provider: doubao)",
+            ),
+            (
+                429,
+                r#"{"error":{"code":"RateLimitExceeded.EndpointTPMExceeded","message":"The Tokens Per Minute (TPM) limit of the associated endpoint for your account has been exceeded.","type":"TooManyRequests"}}"#,
+                ErrorKind::RateLimited,
+                "the Tokens Per Minute (TPM) limit of the associated endpoint for your account has been exceeded (provider: doubao)",
+            ),
+            (
+                500,
+                r#"{"error":{"code":"InternalServiceError","message":"The service encountered an unexpected internal error. Please retry later.","type":"InternalServerError"}}"#,
+                ErrorKind::Overloaded,
+                "the service encountered an unexpected internal error. Please retry later (provider: doubao)",
+            ),
+            (
+                500,
+                r#"{"error":{"code":"ModelLoading","message":"The request cannot be processed at this time because the model is currently being loaded.","type":"InternalServerError"}}"#,
+                ErrorKind::Overloaded,
+                "the request cannot be processed at this time because the model is currently being loaded (provider: doubao)",
+            ),
+            (
+                503,
+                r#"{"error":{"code":"ServiceConnectionRefused","message":"Service connection refused.","type":"ServiceUnavailable"}}"#,
+                ErrorKind::Overloaded,
+                "service connection refused (provider: doubao)",
+            ),
+            (
+                502,
+                "bad gateway",
+                ErrorKind::Overloaded,
+                "http status 502 (provider: doubao)",
+            ),
+            (
+                400,
+                "{not json",
+                ErrorKind::InvalidRequest,
+                "http status 400 (provider: doubao)",
+            ),
+        ] {
+            assert_doubao_failure(status, body, expected, message);
+        }
+        let err = status_error(
+            429,
+            r#"{"error":{"code":"ServerOverloaded","message":"The service is currently unable to handle additional requests due to server overload.","type":"TooManyRequests"}}"#,
+            Some(Duration::from_secs(3)),
+            &doubao(),
+        );
+        assert_eq!(err.kind(), ErrorKind::RateLimited);
+        assert_eq!(err.retry_after(), Some(Duration::from_secs(3)));
+    }
+
+    #[test]
+    fn the_doubao_bodies_read_the_same_however_the_network_splits_them() {
+        for text in [
+            DOUBAO_TEXT,
+            DOUBAO_REASONING,
+            DOUBAO_TOOL_CALL,
+            DOUBAO_TOOL_CALL_STREAM,
+            DOUBAO_PARALLEL,
+            DOUBAO_LENGTH,
+            DOUBAO_FILTER,
+            DOUBAO_USAGE_ON_FINISH,
+            DOUBAO_EMPTY,
+        ] {
+            let quirks = &doubao();
+            let (whole, _) = decode([text.len()], text, quirks);
+            let (bytewise, failure) = decode(std::iter::repeat_n(1, text.len()), text, quirks);
+            assert!(failure.is_none(), "{} bytes: {failure:?}", text.len());
+            assert_eq!(bytewise, whole, "{} bytes", text.len());
+            // Stopping anywhere leaves a prefix of the reply. A cut lands on a boundary of a
+            // character: the bodies are not all ASCII.
+            for reasoning in [false, true] {
+                let len = text.len();
+                for at in [0, 1, 61, len / 2, len - 1] {
+                    let mut cut = at;
+                    while !text.is_char_boundary(cut) {
+                        cut -= 1;
+                    }
+                    let (part, failure) = decode([cut], &text[..cut], quirks);
+                    assert!(
+                        doubao_part_starts_whole(&whole, &part, reasoning),
+                        "{} bytes, cut at {cut}",
+                        text.len()
+                    );
+                    assert!(
+                        failure
+                            .as_ref()
+                            .is_none_or(|e| e.kind() == ErrorKind::Network),
+                        "{} bytes, cut at {cut}: {failure:?}",
+                        text.len()
+                    );
+                }
+            }
+        }
+    }
+
+    /// Whether what a part of a reply says starts what the whole reply says.
+    fn doubao_part_starts_whole(
+        whole: &[StreamEvent],
+        part: &[StreamEvent],
+        reasoning: bool,
+    ) -> bool {
+        text_of(whole, reasoning).starts_with(&text_of(part, reasoning))
+    }
+
+    proptest! {
+        /// Every body reads the same however the network splits it, the ones that fail included.
+        #[test]
+        fn the_doubao_bodies_read_the_same_at_any_split(
+            body in prop::sample::select(vec![
+                DOUBAO_TEXT,
+                DOUBAO_REASONING,
+                DOUBAO_TOOL_CALL,
+                DOUBAO_TOOL_CALL_STREAM,
+                DOUBAO_PARALLEL,
+                DOUBAO_LENGTH,
+                DOUBAO_FILTER,
+                DOUBAO_USAGE_ON_FINISH,
+                DOUBAO_ERROR_CHUNK,
+                DOUBAO_CUT,
+                DOUBAO_EMPTY,
+            ]),
+            cuts in prop::collection::vec(any::<prop::sample::Index>(), 0..40),
+        ) {
+            let quirks = doubao();
+            let whole = read_at([body.len()], body, &quirks);
+            let len = body.len();
+            let mut points: Vec<usize> = cuts.iter().map(|cut| cut.index(len + 1)).collect();
+            points.sort_unstable();
+            points.dedup();
+            let sizes = points
+                .into_iter()
+                .chain([len])
+                .scan(0, |last, point| {
+                    let size = point - *last;
+                    *last = point;
+                    Some(size)
+                });
+            prop_assert_eq!(read_at(sizes, body, &quirks), whole);
+        }
+    }
+
     /// The profile of Qwen on `DashScope`, and the three replies the AI SDK recorded from it.
     const QWEN_PROFILE: &str = include_str!("../../providers/qwen.toml");
     const QWEN_TEXT: &str = include_str!("../../testdata/openai_chat/qwen_text.recorded.sse");

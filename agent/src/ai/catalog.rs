@@ -341,11 +341,11 @@ mod tests {
     fn the_built_in_catalog_reads_clean() {
         let catalog = read(BUILT_IN);
         assert!(catalog.warnings.is_empty(), "{:?}", catalog.warnings);
-        assert_eq!(catalog.models.len(), 67);
+        assert_eq!(catalog.models.len(), 87);
         for entry in &catalog.models {
             assert!(
                 [
-                    "deepseek", "qwen", "moonshot", "zhipu", "hunyuan", "minimax",
+                    "deepseek", "qwen", "moonshot", "zhipu", "hunyuan", "minimax", "doubao",
                 ]
                 .contains(&entry.id.provider()),
                 "{entry:?}"
@@ -372,10 +372,11 @@ mod tests {
                 entry.id.provider() == "minimax" && entry.id.model().starts_with("MiniMax-M2"),
                 "{entry:?}"
             );
-            // Limits are stated for every model of TokenHub and of MiniMax, and for one GLM model:
-            // what one of pi's tests states.
+            // Limits are stated for every model of TokenHub, of MiniMax and of Volcano Ark, and for
+            // one GLM model: what one of pi's tests states.
             let limits = entry.id.provider() == "hunyuan"
                 || entry.id.provider() == "minimax"
+                || entry.id.provider() == "doubao"
                 || entry.id.model() == "glm-5.3-flash";
             assert_eq!(entry.context_window.is_some(), limits, "{entry:?}");
             assert_eq!(entry.max_output_tokens.is_some(), limits, "{entry:?}");
@@ -616,7 +617,8 @@ mod tests {
                 | "MOONSHOT_API_KEY"
                 | "ZHIPU_API_KEY"
                 | "TENCENT_TOKENHUB_API_KEY"
-                | "MINIMAX_API_KEY" => Some("sk".into()),
+                | "MINIMAX_API_KEY"
+                | "ARK_API_KEY" => Some("sk".into()),
                 _ => None,
             });
             assert!(found.is_ok(), "{entry:?}: {:?}", found.err());
@@ -678,6 +680,26 @@ mod tests {
         assert_eq!(facts("MiniMax-M2"), Some((Some(true), Some(false), true)));
         let info = lookup(&id("minimax/MiniMax-M4")).unwrap().unwrap().info();
         assert_eq!(info.context_window, Some(1_000_000));
+        assert_eq!(info.max_output_tokens, Some(262_144));
+        // The models of Volcano Ark say whether they reason and how far they go.
+        let ark = |model: &str| {
+            lookup(&id(&format!("doubao/{model}")))
+                .unwrap()
+                .map(|entry| (entry.reasoning, entry.image))
+        };
+        assert_eq!(
+            ark("doubao-seed-2-1-lite-260915"),
+            Some((Some(true), Some(true)))
+        );
+        assert_eq!(
+            ark("doubao-seed-translation-250915"),
+            Some((Some(false), Some(false)))
+        );
+        let info = lookup(&id("doubao/doubao-seed-2-1-pro-260915"))
+            .unwrap()
+            .unwrap()
+            .info();
+        assert_eq!(info.context_window, Some(1_048_576));
         assert_eq!(info.max_output_tokens, Some(262_144));
         assert_eq!(lookup(&id("deepseek/deepseek-chat")).unwrap(), None);
         let unknown =
