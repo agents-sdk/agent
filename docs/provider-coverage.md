@@ -19,7 +19,7 @@ One line per unit, top to bottom is the priority. Edit only the line of the unit
 - [x] google — Google Gemini generateContent — #11, pure core, verified by recordings only, 2026-12-13
 - [x] azure-openai — OpenAI Chat Completions and Responses on Azure (api-version, deployments) — #12, pure core, verified by recordings only, 2026-12-13
 - [x] amazon-bedrock — Converse API, and Anthropic and Gemini hosted on Bedrock — #13, pure core (Converse), verified by recordings only, 2026-12-13
-- [~] google-vertex — Gemini and Anthropic on Vertex AI — hourly-provider, 2026-12-13T23:02Z
+- [~] google-vertex — Gemini and Anthropic on Vertex AI — hourly-provider, PR #16, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-14
 
 ## Stage 2 — compatible endpoints (profiles)
 
