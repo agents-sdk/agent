@@ -1,0 +1,8 @@
+data: {"id":"chatcmpl-zhipu","object":"chat.completion.chunk","created":1787685025,"model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-zhipu","object":"chat.completion.chunk","created":1787685025,"model":"glm-5.4","choices":[{"index":0,"delta":{"content":"Partial an"},"finish_reason":null}]}
+
+data: {"error":{"code":"1261","message":"Prompt too long"}}
+
+data: [DONE]
+

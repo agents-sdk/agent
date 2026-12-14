@@ -1,0 +1,4 @@
+data: {"id":"chatcmpl-zhipu","object":"chat.completion.chunk","created":1787685025,"model":"glm-5.4","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-zhipu","object":"chat.completion.chunk","created":1787685025,"model":"glm-5.4","choices":[{"index":0,"delta":{"content":"This answer never"},"finish_reason":null}]}
+
