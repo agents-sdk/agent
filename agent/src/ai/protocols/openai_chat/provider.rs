@@ -82,7 +82,7 @@ async fn run(
             response.status,
             &text,
             response.retry_after,
-            &quirks.provider,
+            quirks,
         ));
     }
 

@@ -37,3 +37,25 @@ changed. The replay tests that read them are in `src/ai/profiles.rs`.
 | `moonshot_usage_precedence.sse` | `kimi-k2.5` | a usage on the choice (12 in, 5 out) and a larger one on the last chunk (99 in, 33 out) | vercel-ai@2c6308e `packages/moonshotai/src/__fixtures__/moonshotai-stream-usage-precedence.chunks.txt` |
 | `moonshot_malformed_tool_call_index.sse` | `kimi-k2.5` | a tool call whose `index` is `"not-a-number"` | vercel-ai@2c6308e `packages/moonshotai/src/__fixtures__/moonshotai-stream-malformed-tool-call-index.chunks.txt` |
 | `moonshot_error.sse` | — | a stream that is one error object: `{"error": {"message": "Internal server error", "type": "server_error", "code": "upstream_failure"}}` | vercel-ai@2c6308e `packages/moonshotai/src/__fixtures__/moonshotai-error.chunks.txt` |
+
+## Bodies written for Zhipu (`.sse`, `.json`)
+
+No reference project carries a recording of Zhipu's replies — a test of rig's says so itself ("no
+Z.AI recording") — so these bodies were written for this repository, from what the references state
+of its wire, in the shape of Chat Completions chunks. The replay tests that read them are in
+`src/ai/profiles.rs`.
+
+| File | What it shows | Where what it shows is stated |
+| --- | --- | --- |
+| `zhipu_text.sse` | text in two deltas; usage of 12 in and 5 out in a last chunk with no choices | pi-mono@4123da5 `packages/ai/test/openai-completions-tool-choice.test.ts` ("maps non-standard provider finish_reason values to stopReason error": a chunk's `usage` in the fields Zhipu writes) |
+| `zhipu_reasoning.sse` | reasoning in `reasoning_content` before the text; 8 of 20 prompt tokens read from the cache, 12 of 15 completion tokens of reasoning | aisdk@e040467 `src/providers/openai_chat_completions/language_model.rs:93` (`delta.reasoning_content`) |
+| `zhipu_tool_call.sse` | a call whole in one delta, with `finish_reason: "tool_calls"` in the same chunk: what goes out without `tool_stream` | pi-mono@4123da5 `packages/ai/src/api/openai-completions.ts:780-784` (`tool_stream` turns the streaming of calls on) |
+| `zhipu_tool_call_stream.sse` | the same call in pieces of its arguments: what goes out with `tool_stream` | the same |
+| `zhipu_parallel_tool_calls.sse` | two calls, told apart by their index | the same |
+| `zhipu_finish_sensitive.sse` | `finish_reason: "sensitive"` | rig@a57157e `crates/rig-core/src/providers/openai/wire/dialects.rs:405-420` (`ZAI`: `sensitive` is its content filter) |
+| `zhipu_finish_context_window.sse` | `finish_reason: "model_context_window_exceeded"` | the same (a stop at a length) |
+| `zhipu_finish_network_error.sse` | `finish_reason: "network_error"`, which neither the protocol nor the profile has a word for | pi-mono@4123da5 `packages/ai/test/openai-completions-tool-choice.test.ts` (the test named above) |
+| `zhipu_error_chunk.sse` | an error object with Zhipu's code `1261` as a chunk of the stream | pi-mono@4123da5 `packages/ai/test/overflow.test.ts` ("detects z.ai prompt-too-long errors") |
+| `zhipu_error_1261.json` | the body of a 400 whose prompt does not fit | the same |
+| `zhipu_cut.sse` | a body that ends before the finish reason | — |
+| `zhipu_empty.sse` | a reply that says nothing | — |
