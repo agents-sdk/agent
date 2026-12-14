@@ -341,17 +341,24 @@ mod tests {
     fn the_built_in_catalog_reads_clean() {
         let catalog = read(BUILT_IN);
         assert!(catalog.warnings.is_empty(), "{:?}", catalog.warnings);
-        assert_eq!(catalog.models.len(), 26);
+        assert_eq!(catalog.models.len(), 37);
         for entry in &catalog.models {
             assert!(
-                ["deepseek", "qwen", "moonshot"].contains(&entry.id.provider()),
+                ["deepseek", "qwen", "moonshot", "minimax"].contains(&entry.id.provider()),
                 "{entry:?}"
             );
             assert_eq!(entry.checked, "2026-12-14");
             assert!(entry.reasoning.is_some(), "{entry:?}");
-            assert!(!entry.retired);
-            assert_eq!(entry.context_window, None);
-            assert_eq!(entry.max_output_tokens, None);
+            // The M2 generation of MiniMax is gone from MiniMax's matrix, and stays retired.
+            assert_eq!(
+                entry.retired,
+                entry.id.provider() == "minimax" && entry.id.model().starts_with("MiniMax-M2"),
+                "{entry:?}"
+            );
+            // Limits are stated for MiniMax's models alone.
+            let limits = entry.id.provider() == "minimax";
+            assert_eq!(entry.context_window.is_some(), limits, "{entry:?}");
+            assert_eq!(entry.max_output_tokens.is_some(), limits, "{entry:?}");
         }
         assert_eq!(
             lookup(&id("deepseek/deepseek-v4-flash-vision-exp"))
@@ -584,7 +591,8 @@ mod tests {
     fn every_built_in_entry_is_served_by_a_built_in_profile() {
         for entry in &read(BUILT_IN).models {
             let found = crate::ai::profiles::resolve(&entry.id, &|name| match name {
-                "DEEPSEEK_API_KEY" | "DASHSCOPE_API_KEY" | "MOONSHOT_API_KEY" => Some("sk".into()),
+                "DEEPSEEK_API_KEY" | "DASHSCOPE_API_KEY" | "MOONSHOT_API_KEY"
+                | "MINIMAX_API_KEY" => Some("sk".into()),
                 _ => None,
             });
             assert!(found.is_ok(), "{entry:?}: {:?}", found.err());
@@ -607,6 +615,17 @@ mod tests {
             facts("moonshot-v1-128k-vision-preview"),
             Some((Some(false), Some(true)))
         );
+        // MiniMax's M3 and M4 models take images; its M2 generation did not, and is retired.
+        let facts = |model: &str| {
+            lookup(&id(&format!("minimax/{model}")))
+                .unwrap()
+                .map(|entry| (entry.reasoning, entry.image, entry.retired))
+        };
+        assert_eq!(facts("MiniMax-M4"), Some((Some(true), Some(true), false)));
+        assert_eq!(facts("MiniMax-M2"), Some((Some(true), Some(false), true)));
+        let info = lookup(&id("minimax/MiniMax-M4")).unwrap().unwrap().info();
+        assert_eq!(info.context_window, Some(1_000_000));
+        assert_eq!(info.max_output_tokens, Some(262_144));
         assert_eq!(lookup(&id("deepseek/deepseek-chat")).unwrap(), None);
         let unknown =
             crate::ai::profiles::resolve(&id("deepseek/deepseek-chat"), &|_| Some("sk".into()));

@@ -93,6 +93,115 @@ id        = "qwen-turbo"
 reasoning = true
 checked   = "2026-12-14"
 
+# MiniMax. What each model takes and how far it goes is MiniMax's own matrix for its chat API
+# (platform.minimax.io/docs/guides/text-models-matrix, read on 2026-12-14); the M2 generation is
+# gone from it and stays here as retired, as rig's catalog marks it.
+[[model]]
+provider          = "minimax"
+id                = "MiniMax-M4"
+context_window    = 1000000
+max_output_tokens = 262144
+reasoning         = true
+image             = true
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "minimax"
+id                = "MiniMax-M4-Highspeed"
+context_window    = 1000000
+max_output_tokens = 262144
+reasoning         = true
+image             = true
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "minimax"
+id                = "MiniMax-M3.1-Flash"
+context_window    = 1000000
+max_output_tokens = 524288
+reasoning         = true
+image             = true
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "minimax"
+id                = "MiniMax-M3"
+context_window    = 1000000
+max_output_tokens = 524288
+reasoning         = true
+image             = true
+checked           = "2026-12-14"
+
+# A model of another maker that MiniMax serves.
+[[model]]
+provider          = "minimax"
+id                = "DeepSeek-Flash"
+context_window    = 1000000
+max_output_tokens = 393216
+reasoning         = true
+image             = true
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "minimax"
+id                = "MiniMax-M2.7"
+context_window    = 204800
+max_output_tokens = 131072
+reasoning         = true
+image             = false
+retired           = true
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "minimax"
+id                = "MiniMax-M2.7-highspeed"
+context_window    = 204800
+max_output_tokens = 131072
+reasoning         = true
+image             = false
+retired           = true
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "minimax"
+id                = "MiniMax-M2.5"
+context_window    = 204800
+max_output_tokens = 131072
+reasoning         = true
+image             = false
+retired           = true
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "minimax"
+id                = "MiniMax-M2.5-highspeed"
+context_window    = 204800
+max_output_tokens = 131072
+reasoning         = true
+image             = false
+retired           = true
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "minimax"
+id                = "MiniMax-M2.1"
+context_window    = 204800
+max_output_tokens = 131072
+reasoning         = true
+image             = false
+retired           = true
+checked           = "2026-12-14"
+
+[[model]]
+provider          = "minimax"
+id                = "MiniMax-M2"
+context_window    = 204800
+max_output_tokens = 131072
+reasoning         = true
+image             = false
+retired           = true
+checked           = "2026-12-14"
+
 # Kimi on Moonshot. The models of the `kimi` family reason and take images; the `moonshot-v1`
 # family does not reason, and only its vision previews take images.
 [[model]]

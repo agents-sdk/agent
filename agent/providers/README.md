@@ -60,8 +60,10 @@ entry is never deleted; a model that is gone is marked `retired`.
 | --- | --- | --- |
 | `deepseek-flash`, `deepseek-v4-flash`, `deepseek-v4-pro`, `deepseek-v4-flash-vision-exp` | the models reason; only the last one takes images | vercel-ai@2c6308e `packages/deepseek/src/deepseek-model-catalog.ts` (`languageModelDefinitions`: `reasoningEfforts`, `image`) |
 | `qwen4-max`, `qwen3.7-max`, `qwen3-max`, `qwen3-max-preview`, `qwen-plus`, `qwen-plus-latest`, `qwen-flash`, `qwen-turbo` | the models reason | vercel-ai@2c6308e `packages/alibaba/src/alibaba-model-catalog.ts` (`languageModelDefinitions`: `reasoningEfforts`) |
+| `MiniMax-M4`, `MiniMax-M4-Highspeed`, `MiniMax-M3.1-Flash`, `MiniMax-M3`, `DeepSeek-Flash`, `MiniMax-M2.7`, `MiniMax-M2.7-highspeed`, `MiniMax-M2.5`, `MiniMax-M2.5-highspeed`, `MiniMax-M2.1`, `MiniMax-M2` | every model reasons; the models of MiniMax's matrix take images (`DeepSeek-Flash` among them) with a context window of 1,000,000 and an output limit of 262,144 (`MiniMax-M4`, `MiniMax-M4-Highspeed`), 524,288 (`MiniMax-M3.1-Flash`, `MiniMax-M3`) or 393,216 (`DeepSeek-Flash`); the M2 generation takes no images, has 204,800 and 131,072, and is retired | MiniMax's matrix for its chat API, `platform.minimax.io/docs/guides/text-models-matrix` (read 2026-12-14); rig@a57157e `crates/rig-core/src/catalog/models.json` (`minimax`: `limit`, `modalities`, `status`); vercel-ai@4fd8bd6 `packages/minimax/src/minimax-model-catalog.ts` (`languageModelDefinitions`: `image`) |
 | `kimi-k2.5`, `kimi-k2.6`, `kimi-k2.7-code`, `kimi-k2.7-code-highspeed`, `kimi-k3`, `kimi-k3.1-pro`, `kimi-k3.1-pro-highspeed`, `moonshot-v1-auto`, `moonshot-v1-8k`, `moonshot-v1-32k`, `moonshot-v1-128k`, `moonshot-v1-8k-vision-preview`, `moonshot-v1-32k-vision-preview`, `moonshot-v1-128k-vision-preview` | the `kimi` models reason and take images; the `moonshot-v1` models do not reason, and only the vision previews take images | vercel-ai@2c6308e `packages/moonshotai/src/moonshotai-model-catalog.ts` (`languageModelDefinitions`: `reasoning`, `image`) |
 
-No reference project carries context windows or output limits for these models — pi keeps its
-model data out of the repository, and the AI SDK's catalogs describe capabilities, not limits — so
-the entries leave them out rather than guess.
+Context windows and output limits are stated for some models only: by one of pi's tests for
+`glm-5.3-flash`, and for MiniMax's models by MiniMax's own matrix, which rig's catalog carries too.
+pi keeps the rest of its model data out of the repository, and the AI SDK's catalogs describe
+capabilities, not limits — so the other entries leave them out rather than guess.
