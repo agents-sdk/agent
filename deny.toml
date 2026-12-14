@@ -1,0 +1,40 @@
+# cargo-deny: licenses, security advisories, duplicate versions and dependency sources.
+# Run locally with `cargo deny check`; CI runs it on every pull request.
+
+[graph]
+all-features = true
+
+[advisories]
+version = 2
+yanked = "deny"
+
+[licenses]
+version = 2
+# Permissive licenses only; the crate is MIT and must stay usable in any project.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "CDLA-Permissive-2.0", # webpki root certificates
+]
+confidence-threshold = 0.9
+
+[bans]
+# Duplicates are reported, not blocked: they are often outside our control (TLS stacks).
+multiple-versions = "warn"
+wildcards = "deny"
+# Workspace members depend on each other by path.
+allow-wildcard-paths = true
+deny = [
+    # TLS goes through rustls (AGENTS.md, "Dependencies").
+    { name = "openssl" },
+    { name = "openssl-sys" },
+    { name = "native-tls" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

@@ -690,7 +690,7 @@ fn request_of(recorded: &str) -> Request {
     }
     if let Some(temperature) = body["inferenceConfig"]["temperature"].as_f64() {
         // The recordings hold a temperature of 0; no other one is rebuilt here.
-        assert_eq!(temperature, 0.0);
+        assert!(temperature == 0.0, "unexpected temperature {temperature}");
         req = req.with_temperature(0.0);
     }
     if let Some(choice) = body["toolConfig"].get("toolChoice") {

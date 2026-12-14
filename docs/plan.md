@@ -173,7 +173,7 @@ Complete the serialized contracts.
   redacted), profile schema v1 (from 1.5).
 - **Code:** serialization for events and snapshots; `testing::Cassette` with a recording and a
   replaying transport.
-- **Contract tests:** fixtures under `fixtures/wire/v1/{event,snapshot}` and `fixtures/cassette/v1`,
+- **Contract tests:** fixtures under `agent/testdata/wire/v1/{event,snapshot}` and `agent/testdata/cassette/v1`,
   read back on every run, never deleted.
 - **Done when:** every type that crosses a process boundary (persisted, recorded, sent to a UI) has a
   versioned wire format with fixtures.

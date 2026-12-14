@@ -7,7 +7,7 @@ The standard framework for building AI agents in Rust.
 `agent` focuses on the foundation layer and aims to make it the most stable and easiest to use:
 
 - **Provider spec** (`agent::provider`) — versioned types and one `Provider` trait that any vendor, gateway or framework can implement.
-- **Unified model calls** (`agent::ai`) — OpenAI, Anthropic, Gemini and OpenAI-compatible endpoints, with streaming, cancellation with partial results, cost tracking and middleware.
+- **Unified model calls** (`agent::ai`) — OpenAI, Anthropic, Gemini and OpenAI-compatible endpoints, with streaming, cancellation with partial results, usage reporting and middleware.
 - **Agent runtime** (`agent::core`) — a pure state machine behind `Agent`: tools, approval, steering, sub-agents, snapshots.
 - **Testing** — scripted fake models, cassette replay, and a public conformance suite.
 
@@ -24,7 +24,19 @@ let agent = Agent::new(model).system("You are a weather assistant").tool(Weather
 let reply = agent.prompt("What's the weather in Shanghai?").await?;
 ```
 
-See [docs/design](docs/design/README.md) for the design and [AGENTS.md](AGENTS.md) for contribution rules.
+## Repository layout
+
+| Path | What |
+| --- | --- |
+| [`agent/`](agent) | the framework crate users depend on |
+| [`agent-macros/`](agent-macros) | `#[tool]` / `#[tools]`; an implementation detail of `agent` |
+| [`examples/`](examples) | runnable reference apps (a workspace member, never published) |
+| [`docs/design/`](docs/design/README.md) | the design: the source of truth for what the code does |
+| [`rfcs/`](rfcs) | proposed changes to the public API and the provider spec |
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md). Security issues: [SECURITY.md](SECURITY.md).
 
 ## License
 

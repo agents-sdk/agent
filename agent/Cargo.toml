@@ -4,8 +4,16 @@ description = "The standard framework for building AI agents in Rust."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+authors.workspace = true
 repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/agent"
 license.workspace = true
+readme = "README.md"
+keywords.workspace = true
+categories = ["api-bindings", "asynchronous", "web-programming::http-client"]
+# Only what users compile. Test data, snapshots and the public-API snapshot stay in the repository.
+include = ["/src/**/*.rs", "/README.md", "/LICENSE"]
 publish = false # until the first release
 
 [features]
@@ -44,3 +52,5 @@ workspace = true
 
 [package.metadata.docs.rs]
 all-features = true
+# Labels every item with the feature it needs (`#![cfg_attr(docsrs, feature(doc_cfg))]` in lib.rs).
+rustdoc-args = ["--cfg", "docsrs"]

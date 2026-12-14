@@ -129,16 +129,25 @@ Details in [protocol-v1.md](docs/design/protocol-v1.md).
 ## Layout
 
 ```
+Cargo.toml      virtual workspace: shared package metadata, lints, members
+deny.toml       cargo-deny: licenses, advisories, banned crates, sources
 agent/          the framework (single user-facing crate)
   src/provider  protocol spec v1 — always enabled, near-zero dependencies
   src/ai        unified calls + protocols/ + middleware/
   src/core      agent runtime: pure state machine + async shell
   src/testing   Faux model, cassette replay, event assertions
   src/conformance  provider conformance suite
+  tests/        integration tests; tests/public-api.txt is the public-API snapshot
+  testdata/     wire fixtures (testdata/wire/v1) and recorded vendor streams; never published
 agent-macros/   proc macros, re-exported by `agent`; never depended on directly
-examples/       runnable reference apps
+examples/       reference apps: a workspace member (`publish = false`), run with
+                `cargo run -p examples --example <name>`
+docs/design/    the design
 rfcs/           design changes to the public API and the provider spec
 ```
+
+Published packages ship only `src/`, `README.md` and `LICENSE` (`include` in each `Cargo.toml`).
+Test data, snapshots and docs stay in the repository.
 
 Modules depend only downward: `provider` ← `ai` ← `core`. Every feature combination must compile on
 its own; features are additive and are never renamed or removed (a graduated `unstable-*` feature keeps
@@ -154,7 +163,7 @@ treated as public API:
 | Rust API | semver; `cargo-semver-checks` and a public-API diff on every PR |
 | Protocol types (`agent::provider`) | additions only; every addition goes through an RFC |
 | Protocol semantics (event order, usage accounting, stop reasons, abort) | defined by the spec doc and the versioned conformance suite; changing them is a breaking change |
-| Serialization (messages, events, snapshots) | wire format `"v": 1`; read leniently, write strictly; fixtures in `fixtures/wire/v1/` are never deleted |
+| Serialization (messages, events, snapshots) | wire format `"v": 1`; read leniently, write strictly; fixtures in `agent/testdata/wire/v1/` are never deleted |
 | What is sent to the model (tool schemas, request bodies, defaults) | locked by `insta` snapshots; any snapshot change must be explained in the PR |
 | Profile TOML, model catalog, cassettes | carry a schema/format version; unknown keys are warned about and ignored; samples are never deleted |
 | Auto traits, feature names | asserted at compile time / additive only |
