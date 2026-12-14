@@ -1,0 +1,21 @@
+[package]
+name = "examples"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+# Reference apps. A separate package so their dependencies (runtimes, web frameworks) never reach
+# `agent`'s dev-dependencies. Run with `cargo run -p examples --example <name> -- <args>`.
+
+[dev-dependencies]
+agent = { path = "../agent" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+
+[[example]]
+name = "hello"
+path = "hello.rs"
+
+[lints]
+workspace = true

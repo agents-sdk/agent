@@ -171,7 +171,7 @@ The JSON form of messages, events and snapshots is defined separately from the R
 - Read leniently: unknown fields are ignored; an unknown `type` becomes `Content::Unknown`, not an
   error. (`#[serde(other)]` only supports unit variants, so this needs a custom implementation.)
 - Write strictly: only fields defined by v1.
-- Samples under `fixtures/wire/v1/` are never deleted; CI verifies on every run that they still read
+- Samples under `agent/testdata/wire/v1/` are never deleted; CI verifies on every run that they still read
   back. If a v2 ever appears, `wire::migrate` is provided and the v1 read path is kept forever.
 
 Profile TOML (`schema = 1`) and cassettes (raw HTTP and SSE bytes + a format version) follow the same

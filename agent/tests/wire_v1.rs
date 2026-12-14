@@ -1,4 +1,4 @@
-//! Every sample in `fixtures/wire/v1/` must read back forever. Samples are never deleted or edited;
+//! Every sample in `agent/testdata/wire/v1/` must read back forever. Samples are never deleted or edited;
 //! new ones are only added. See `docs/design/protocol-v1.md#wire-v1-serialization-format`.
 
 #![allow(clippy::unwrap_used, clippy::panic, reason = "test code")]
@@ -10,7 +10,7 @@ use agent::provider::{Content, Executor, Message, Role};
 
 fn samples(kind: &str) -> Vec<(String, serde_json::Value)> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../fixtures/wire/v1")
+        .join("testdata/wire/v1")
         .join(kind);
     let mut out: Vec<_> = fs::read_dir(&dir)
         .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))

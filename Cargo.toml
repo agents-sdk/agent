@@ -1,13 +1,18 @@
 [workspace]
 resolver = "3"
-members = ["agent", "agent-macros"]
+members = ["agent", "agent-macros", "examples"]
+# `cargo build` / `cargo test` at the root cover the framework; examples are built with `--workspace`.
+default-members = ["agent", "agent-macros"]
 
 [workspace.package]
 version = "0.0.0"
 edition = "2024"
 rust-version = "1.85"
+authors = ["liangshuai"]
 repository = "https://github.com/agents-sdk/agent"
+homepage = "https://github.com/agents-sdk/agent"
 license = "MIT"
+keywords = ["ai", "agent", "llm", "tool-calling", "streaming"]
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

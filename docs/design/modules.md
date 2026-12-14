@@ -2,7 +2,7 @@
 
 The module tree, what each module is responsible for and hides, how modules may depend on each other,
 and the inventory of every public item. Enforced by `agent/tests/architecture.rs` and by the public-API
-snapshot (`agent/public-api.txt`) checked in CI.
+snapshot (`agent/tests/public-api.txt`) checked in CI.
 
 ## Tree
 

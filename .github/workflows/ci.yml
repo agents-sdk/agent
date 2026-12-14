@@ -40,7 +40,7 @@ jobs:
       - run: cargo hack check -p agent --feature-powerset --no-dev-deps
 
   # The public API is a stability surface: every change to it shows up as a diff of this file in review.
-  # To update: cargo +nightly public-api -p agent --all-features -ss > agent/public-api.txt
+  # To update: cargo +nightly public-api -p agent --all-features -ss > agent/tests/public-api.txt
   public-api:
     runs-on: ubuntu-latest
     steps:
@@ -51,4 +51,21 @@ jobs:
         with:
           tool: cargo-public-api
       - run: cargo public-api -p agent --all-features -ss --color never > public-api.generated.txt
-      - run: diff -u agent/public-api.txt public-api.generated.txt
+      - run: diff -u agent/tests/public-api.txt public-api.generated.txt
+
+  # Licenses, advisories, banned crates (OpenSSL) and dependency sources; config in deny.toml.
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+
+  # Builds the docs the way docs.rs does: all features, feature labels on every item.
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - run: cargo doc -p agent --all-features --no-deps
+        env:
+          RUSTDOCFLAGS: --cfg docsrs -D warnings
