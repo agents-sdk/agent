@@ -131,6 +131,15 @@ pub(crate) struct Quirks {
 }
 
 impl Quirks {
+    /// The protocol as its reference implementation speaks it, under a profile's name: what a
+    /// profile that declares no quirks gets.
+    pub(crate) fn neutral(provider: &str) -> Self {
+        Self {
+            provider: provider.into(),
+            ..Self::openai()
+        }
+    }
+
     /// OpenAI's own endpoint.
     pub(crate) fn openai() -> Self {
         Self {

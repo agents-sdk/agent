@@ -1,0 +1,13 @@
+schema       = 1
+id           = "openrouter"
+protocol     = "openai-chat"
+base_url     = "https://openrouter.ai/api/v1"
+base_url_env = "OPENROUTER_BASE_URL"
+auth         = { env = "OPENROUTER_API_KEY", scheme = "bearer" }
+
+[quirks]
+max_tokens_field  = "max_tokens"
+developer_role    = false
+reasoning_field   = "reasoning"
+usage_in_stream   = "end"
+structured_output = "json_schema"

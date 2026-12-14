@@ -1,0 +1,32 @@
+---
+source: agent/src/ai/profiles.rs
+expression: "pretty(&body_of(\"developer_role = true\\n\"))"
+---
+{
+  "max_completion_tokens": 256,
+  "messages": [
+    {
+      "content": "be brief",
+      "role": "developer"
+    },
+    {
+      "content": "hi",
+      "role": "user"
+    }
+  ],
+  "model": "deepseek-chat",
+  "response_format": {
+    "json_schema": {
+      "name": "output",
+      "schema": {
+        "type": "object"
+      },
+      "strict": true
+    },
+    "type": "json_schema"
+  },
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  }
+}

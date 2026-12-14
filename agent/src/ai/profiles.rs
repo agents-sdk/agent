@@ -1,84 +1,139 @@
-//! Built-in profiles and model-ID resolution.
+//! Built-in profiles, profile files and model-ID resolution.
 //!
-//! A profile says how to reach a provider: which protocol it speaks, where, with which key, and how it
-//! differs from the protocol's reference implementation (its quirks). Built-in profiles are data;
-//! loading user profiles from TOML comes next.
+//! Hides from users: where each built-in provider is reached and how it differs from the protocol's
+//! reference implementation (its profile is a TOML file compiled into the crate), how a profile
+//! file becomes quirks, and what becomes of a key this version does not know.
 //!
-//! Resolution is pure: the environment is passed in as a lookup function, so it is testable without
-//! touching process state.
+//! Reading a profile and resolving an ID are pure: the environment is passed in as a lookup function,
+//! so both are testable without touching process state.
+
+#![cfg_attr(
+    not(feature = "reqwest"),
+    allow(
+        dead_code,
+        unused_imports,
+        reason = "profiles are resolved by `agent::model`, which needs `reqwest` until the transport is public"
+    )
+)]
+
+use std::fmt::Display;
 
 use super::protocols::openai_chat::{MaxTokensField, Quirks, StructuredOutput, UsageInStream};
 use crate::provider::{Error, ErrorKind, ModelId};
 
-/// How to reach one provider over the Chat Completions protocol.
-#[derive(Clone, Debug)]
+/// The profile format this version reads. A file written for another version is refused whole.
+const SCHEMA: i64 = 1;
+
+/// The profiles compiled in, in the order an unknown provider lists them.
+const BUILT_IN: &[(&str, &str)] = &[
+    ("openai", include_str!("../../providers/openai.toml")),
+    ("deepseek", include_str!("../../providers/deepseek.toml")),
+    (
+        "openrouter",
+        include_str!("../../providers/openrouter.toml"),
+    ),
+    (
+        "openai-chat",
+        include_str!("../../providers/openai-chat.toml"),
+    ),
+];
+
+/// A profile as its file describes it: how to reach a provider, and how it differs from the protocol.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Profile {
-    pub(crate) id: &'static str,
-    pub(crate) base_url: Option<&'static str>,
-    /// Overrides `base_url` when set; required when there is no default.
-    pub(crate) base_url_env: &'static str,
-    pub(crate) key_env: &'static str,
-    pub(crate) key_required: bool,
-    pub(crate) quirks: fn() -> Quirks,
+    pub(crate) base_url: Option<String>,
+    /// The variable that overrides `base_url`, and that stands in for it when there is none.
+    pub(crate) base_url_env: Option<String>,
+    pub(crate) auth: Auth,
+    /// The protocol's quirks. Their `provider` is the profile's `id`: the provider segment of the
+    /// model IDs it serves, the `provider_options` namespace it reads and the name on its events.
+    pub(crate) quirks: Quirks,
 }
 
-const PROFILES: &[Profile] = &[
-    Profile {
-        id: "openai",
-        base_url: Some("https://api.openai.com/v1"),
-        base_url_env: "OPENAI_BASE_URL",
-        key_env: "OPENAI_API_KEY",
-        key_required: true,
-        quirks: Quirks::openai,
-    },
-    Profile {
-        id: "deepseek",
-        base_url: Some("https://api.deepseek.com/v1"),
-        base_url_env: "DEEPSEEK_BASE_URL",
-        key_env: "DEEPSEEK_API_KEY",
-        key_required: true,
-        quirks: || Quirks {
-            provider: "deepseek".into(),
-            max_tokens_field: MaxTokensField::MaxTokens,
-            developer_role: false,
-            reasoning_field: Some("reasoning_content".into()),
-            usage_in_stream: UsageInStream::End,
-            structured_output: StructuredOutput::JsonObject,
+/// How a request to the provider proves who sends it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Auth {
+    /// No credential: a local server, or a gateway that is open.
+    None,
+    /// `Authorization: Bearer <the variable's value>`, when the variable is set.
+    Bearer { env: String, required: bool },
+}
+
+/// A profile read from its file, and what was left out while reading it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Parsed {
+    pub(crate) profile: Profile,
+    /// One line for each key this version does not know. It was left out.
+    pub(crate) warnings: Vec<String>,
+}
+
+/// Reads a profile from its TOML text.
+///
+/// What the format cannot carry is an error: a file for another schema version, a key that must be
+/// there and is not, a value of the wrong shape. A key this version does not know is left out and
+/// reported in [`Parsed::warnings`] — unless it is a quirk marked `required`, which refuses the file,
+/// because what it asks for would not be done.
+pub(crate) fn parse(text: &str) -> Result<Parsed, Error> {
+    let mut root: toml::Table = toml::from_str(text)
+        .map_err(|e| malformed(format!("not valid toml: {}", e.to_string().trim_end())))?;
+    let mut warnings = Vec::new();
+
+    let schema = match root.remove("schema") {
+        Some(toml::Value::Integer(schema)) => schema,
+        Some(_) => return Err(malformed("`schema` must be an integer")),
+        None => return Err(malformed("`schema` is missing")),
+    };
+    if schema != SCHEMA {
+        return Err(malformed(format!(
+            "schema version {schema}: this version reads {SCHEMA}"
+        )));
+    }
+    let id = match root.remove("id") {
+        Some(toml::Value::String(id)) => id,
+        Some(_) => return Err(malformed("`id` must be a string")),
+        None => return Err(malformed("`id` is missing")),
+    };
+    if id.is_empty()
+        || !id
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+    {
+        return Err(malformed(
+            "`id` may only contain `a-z`, `0-9` and `-`, as the provider of a model id does",
+        ));
+    }
+
+    let protocol =
+        take_text(&mut root, "protocol")?.ok_or_else(|| bad(&id, "`protocol` is missing"))?;
+    if protocol != "openai-chat" {
+        return Err(bad(
+            &id,
+            format!("protocol `{protocol}`: this version reads `openai-chat`"),
+        ));
+    }
+    let base_url = take_text(&mut root, "base_url")?;
+    let base_url_env = take_text(&mut root, "base_url_env")?;
+    // Read for its shape only: who maintains a profile is for the people reading the file.
+    let _ = take_text(&mut root, "maintainer")?;
+    let auth = read_auth(&mut root, &id, &mut warnings)?;
+    let quirks = match root.remove("quirks") {
+        None => Quirks::neutral(&id),
+        Some(toml::Value::Table(table)) => read_quirks(table, &id, &mut warnings)?,
+        Some(_) => return Err(bad(&id, "`quirks` must be a table")),
+    };
+    for key in root.keys() {
+        warnings.push(format!("profile `{id}`: unknown key `{key}` left out"));
+    }
+    Ok(Parsed {
+        profile: Profile {
+            base_url,
+            base_url_env,
+            auth,
+            quirks,
         },
-    },
-    Profile {
-        id: "openrouter",
-        base_url: Some("https://openrouter.ai/api/v1"),
-        base_url_env: "OPENROUTER_BASE_URL",
-        key_env: "OPENROUTER_API_KEY",
-        key_required: true,
-        quirks: || Quirks {
-            provider: "openrouter".into(),
-            max_tokens_field: MaxTokensField::MaxTokens,
-            developer_role: false,
-            reasoning_field: Some("reasoning".into()),
-            usage_in_stream: UsageInStream::End,
-            structured_output: StructuredOutput::JsonSchema,
-        },
-    },
-    // Any other Chat Completions endpoint (self-hosted servers, in-house gateways) at protocol
-    // defaults. The base URL must be given; the key is optional.
-    Profile {
-        id: "openai-chat",
-        base_url: None,
-        base_url_env: "OPENAI_CHAT_BASE_URL",
-        key_env: "OPENAI_CHAT_API_KEY",
-        key_required: false,
-        quirks: || Quirks {
-            provider: "openai-chat".into(),
-            max_tokens_field: MaxTokensField::MaxTokens,
-            developer_role: false,
-            reasoning_field: None,
-            usage_in_stream: UsageInStream::None,
-            structured_output: StructuredOutput::None,
-        },
-    },
-];
+        warnings,
+    })
+}
 
 /// Everything needed to construct the provider for a model ID.
 #[derive(Debug)]
@@ -94,47 +149,298 @@ pub(crate) fn resolve(
     env: &dyn Fn(&str) -> Option<String>,
 ) -> Result<Resolved, Error> {
     let provider = id.provider();
-    let profile = PROFILES.iter().find(|p| p.id == provider).ok_or_else(|| {
-        let known: Vec<_> = PROFILES.iter().map(|p| p.id).collect();
-        Error::new(
-            ErrorKind::InvalidRequest,
-            format!(
-                "unknown provider `{provider}` in model id `{id}`; built-in providers: {}",
-                known.join(", ")
-            ),
-        )
-    })?;
-    let set = |name: &str| env(name).filter(|v| !v.trim().is_empty());
-    let base_url = set(profile.base_url_env)
-        .or_else(|| profile.base_url.map(str::to_owned))
-        .ok_or_else(|| {
+    let profile = built_in(provider, id)?;
+    let set = |name: &str| env(name).filter(|value| !value.trim().is_empty());
+    let base_url = profile
+        .base_url_env
+        .as_deref()
+        .and_then(&set)
+        .or(profile.base_url);
+    let Some(base_url) = base_url else {
+        return Err(
             Error::new(
                 ErrorKind::InvalidRequest,
-                format!(
-                    "`{provider}` needs a base url: set {}",
-                    profile.base_url_env
-                ),
+                match &profile.base_url_env {
+                    Some(name) => format!("`{provider}` needs a base url: set {name}"),
+                    None => format!(
+                        "`{provider}` needs a base url, and its profile gives neither one nor a variable for it"
+                    ),
+                },
             )
-            .with_provider(provider)
-        })?;
-    let key = set(profile.key_env);
-    if key.is_none() && profile.key_required {
-        return Err(Error::new(
-            ErrorKind::Auth,
-            format!("missing api key: set {}", profile.key_env),
-        )
-        .with_provider(provider));
-    }
+            .with_provider(provider),
+        );
+    };
+    let key = match profile.auth {
+        Auth::None => None,
+        Auth::Bearer { env, required } => {
+            let key = set(&env);
+            if key.is_none() && required {
+                return Err(
+                    Error::new(ErrorKind::Auth, format!("missing api key: set {env}"))
+                        .with_provider(provider),
+                );
+            }
+            key
+        }
+    };
     Ok(Resolved {
         base_url,
         key,
-        quirks: (profile.quirks)(),
+        quirks: profile.quirks,
     })
+}
+
+/// The built-in profile a model ID's provider names. Its file is read here, on every resolution:
+/// each is a few lines.
+fn built_in(provider: &str, id: &ModelId) -> Result<Profile, Error> {
+    let (_, text) = BUILT_IN
+        .iter()
+        .find(|(known, _)| *known == provider)
+        .ok_or_else(|| {
+            let known: Vec<_> = BUILT_IN.iter().map(|(id, _)| *id).collect();
+            Error::new(
+                ErrorKind::InvalidRequest,
+                format!(
+                    "unknown provider `{provider}` in model id `{id}`; built-in providers: {}",
+                    known.join(", ")
+                ),
+            )
+        })?;
+    let parsed = parse(text)?;
+    debug_assert!(
+        parsed.warnings.is_empty(),
+        "a built-in profile carries a key this version does not know"
+    );
+    Ok(parsed.profile)
+}
+
+fn read_auth(root: &mut toml::Table, id: &str, warnings: &mut Vec<String>) -> Result<Auth, Error> {
+    let mut table = match root.remove("auth") {
+        None => return Ok(Auth::None),
+        Some(toml::Value::Table(table)) => table,
+        Some(_) => return Err(bad(id, "`auth` must be a table")),
+    };
+    let scheme = take_text(&mut table, "scheme")
+        .map_err(|_| bad(id, "`auth.scheme` must be a string"))?
+        .ok_or_else(|| bad(id, "`auth.scheme` is missing"))?;
+    let env = take_text(&mut table, "env").map_err(|_| bad(id, "`auth.env` must be a string"))?;
+    let required = match table.remove("required") {
+        None => true,
+        Some(toml::Value::Boolean(required)) => required,
+        Some(_) => return Err(bad(id, "`auth.required` must be a boolean")),
+    };
+    for key in table.keys() {
+        warnings.push(format!("profile `{id}`: unknown key `auth.{key}` left out"));
+    }
+    match (scheme.as_str(), env) {
+        ("none", None) => Ok(Auth::None),
+        ("none", Some(_)) => Err(bad(
+            id,
+            "`auth` with scheme `none` sends no key, so it takes no `env`",
+        )),
+        ("bearer", Some(env)) => Ok(Auth::Bearer { env, required }),
+        ("bearer", None) => Err(bad(
+            id,
+            "`auth` with scheme `bearer` needs `env`, the variable that holds the key",
+        )),
+        (scheme, _) => Err(bad(
+            id,
+            format!("`auth.scheme` is `{scheme}`; one of `bearer`, `none`"),
+        )),
+    }
+}
+
+/// The `[quirks]` table, over the protocol's own values.
+fn read_quirks(table: toml::Table, id: &str, warnings: &mut Vec<String>) -> Result<Quirks, Error> {
+    let mut quirks = Quirks::neutral(id);
+    for (key, value) in table {
+        let required = marked_required(&value, &key, id)?;
+        match key.as_str() {
+            "max_tokens_field" => {
+                quirks.max_tokens_field = one_of(
+                    &value_of(value, &key, id)?,
+                    &key,
+                    id,
+                    &[
+                        ("max_completion_tokens", MaxTokensField::MaxCompletionTokens),
+                        ("max_tokens", MaxTokensField::MaxTokens),
+                    ],
+                )?;
+            }
+            "developer_role" => {
+                quirks.developer_role = flag(&value_of(value, &key, id)?, &key, id)?;
+            }
+            "reasoning_field" => {
+                quirks.reasoning_field =
+                    Some(text(&value_of(value, &key, id)?, &key, id)?.to_owned());
+            }
+            "usage_in_stream" => {
+                quirks.usage_in_stream = one_of(
+                    &value_of(value, &key, id)?,
+                    &key,
+                    id,
+                    &[("end", UsageInStream::End), ("none", UsageInStream::None)],
+                )?;
+            }
+            "structured_output" => {
+                quirks.structured_output = one_of(
+                    &value_of(value, &key, id)?,
+                    &key,
+                    id,
+                    &[
+                        ("json_schema", StructuredOutput::JsonSchema),
+                        ("json_object", StructuredOutput::JsonObject),
+                        ("none", StructuredOutput::None),
+                    ],
+                )?;
+            }
+            _ if required => {
+                return Err(bad(
+                    id,
+                    format!("quirk `{key}` is marked required, and this version does not know it"),
+                ));
+            }
+            _ => warnings.push(format!("profile `{id}`: unknown quirk `{key}` left out")),
+        }
+    }
+    Ok(quirks)
+}
+
+/// Whether a quirk's entry is marked `required`: a version that does not know the quirk must then
+/// refuse the profile instead of going without it.
+fn marked_required(value: &toml::Value, key: &str, id: &str) -> Result<bool, Error> {
+    match value.get("required") {
+        None => Ok(false),
+        Some(toml::Value::Boolean(required)) => Ok(*required),
+        Some(_) => Err(bad(
+            id,
+            format!("quirk `{key}`: `required` must be a boolean"),
+        )),
+    }
+}
+
+/// The value of a quirk's entry: itself, or the `value` of its table.
+fn value_of(value: toml::Value, key: &str, id: &str) -> Result<toml::Value, Error> {
+    let table = match value {
+        toml::Value::Table(table) => table,
+        plain => return Ok(plain),
+    };
+    let other: Vec<String> = table
+        .keys()
+        .filter(|name| name.as_str() != "value" && name.as_str() != "required")
+        .cloned()
+        .collect();
+    if !other.is_empty() {
+        return Err(bad(
+            id,
+            format!(
+                "quirk `{key}`: unknown keys in its table: {}",
+                other.join(", ")
+            ),
+        ));
+    }
+    table
+        .get("value")
+        .cloned()
+        .ok_or_else(|| bad(id, format!("quirk `{key}` is a table without `value`")))
+}
+
+fn text<'a>(value: &'a toml::Value, key: &str, id: &str) -> Result<&'a str, Error> {
+    value
+        .as_str()
+        .ok_or_else(|| bad(id, format!("quirk `{key}` must be a string")))
+}
+
+fn flag(value: &toml::Value, key: &str, id: &str) -> Result<bool, Error> {
+    value
+        .as_bool()
+        .ok_or_else(|| bad(id, format!("quirk `{key}` must be a boolean")))
+}
+
+fn one_of<T: Copy>(
+    value: &toml::Value,
+    key: &str,
+    id: &str,
+    choices: &[(&str, T)],
+) -> Result<T, Error> {
+    let written = text(value, key, id)?;
+    choices
+        .iter()
+        .find(|(name, _)| *name == written)
+        .map(|(_, choice)| *choice)
+        .ok_or_else(|| {
+            let names: Vec<&str> = choices.iter().map(|(name, _)| *name).collect();
+            bad(
+                id,
+                format!("quirk `{key}` is `{written}`; one of {}", names.join(", ")),
+            )
+        })
+}
+
+/// Takes a string key out of a table; `None` when the key is not there.
+fn take_text(table: &mut toml::Table, key: &str) -> Result<Option<String>, Error> {
+    match table.remove(key) {
+        None => Ok(None),
+        Some(toml::Value::String(text)) => Ok(Some(text)),
+        Some(_) => Err(malformed(format!("`{key}` must be a string"))),
+    }
+}
+
+fn malformed(what: impl Display) -> Error {
+    Error::new(
+        ErrorKind::InvalidRequest,
+        format!("invalid profile: {what}"),
+    )
+}
+
+fn bad(id: &str, what: impl Display) -> Error {
+    Error::new(
+        ErrorKind::InvalidRequest,
+        format!("invalid profile `{id}`: {what}"),
+    )
+    .with_provider(id)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ai::normalize::check_order;
+    use crate::ai::protocols::openai_chat::{StreamDecoder, request_body};
+    use crate::provider::{JsonSchema, Message, ModelId, Request, StopReason, StreamEvent};
+
+    /// The example profile of `docs/design/providers.md`, as it stands there.
+    const OF_THE_DESIGN: &str = r#"
+schema     = 1
+id         = "deepseek"
+protocol   = "openai-chat"
+base_url   = "https://api.deepseek.com/v1"
+auth       = { env = "DEEPSEEK_API_KEY", scheme = "bearer" }
+maintainer = "@someone"
+
+[quirks]
+max_tokens_field    = "max_tokens"        # instead of max_completion_tokens
+developer_role      = false               # no developer role; downgrade to system
+reasoning_field     = "reasoning_content"
+tool_args_streaming = true
+parallel_tool_calls = true
+usage_in_stream     = "end"               # start | end | none
+structured_output   = "json_object"       # json_schema | json_object | none
+"#;
+
+    /// A profile that differs in nothing, with `quirks` added to it.
+    fn profile(id: &str, quirks: &str) -> String {
+        format!(
+            "schema = 1\nid = \"{id}\"\nprotocol = \"openai-chat\"\nbase_url = \"https://example.invalid/v1\"\n[quirks]\n{quirks}"
+        )
+    }
+
+    fn read(text: &str) -> Parsed {
+        parse(text).unwrap()
+    }
+
+    fn refusal(text: &str) -> Error {
+        parse(text).unwrap_err()
+    }
 
     fn env(vars: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
         move |name| {
@@ -146,6 +452,328 @@ mod tests {
 
     fn id(s: &str) -> ModelId {
         ModelId::parse(s).unwrap()
+    }
+
+    #[test]
+    fn the_example_of_the_design_document_reads_with_two_warnings() {
+        let parsed = read(OF_THE_DESIGN);
+        assert_eq!(
+            parsed.warnings,
+            [
+                "profile `deepseek`: unknown quirk `parallel_tool_calls` left out",
+                "profile `deepseek`: unknown quirk `tool_args_streaming` left out",
+            ]
+        );
+        let quirks = &parsed.profile.quirks;
+        assert_eq!(quirks.provider, "deepseek");
+        assert_eq!(quirks.max_tokens_field, MaxTokensField::MaxTokens);
+        assert!(!quirks.developer_role);
+        assert_eq!(quirks.reasoning_field.as_deref(), Some("reasoning_content"));
+        assert_eq!(quirks.usage_in_stream, UsageInStream::End);
+        assert_eq!(quirks.structured_output, StructuredOutput::JsonObject);
+        assert_eq!(
+            parsed.profile.base_url.as_deref(),
+            Some("https://api.deepseek.com/v1")
+        );
+        assert_eq!(parsed.profile.base_url_env, None);
+        assert_eq!(
+            parsed.profile.auth,
+            Auth::Bearer {
+                env: "DEEPSEEK_API_KEY".into(),
+                required: true
+            }
+        );
+    }
+
+    #[test]
+    fn a_profile_that_differs_in_nothing_speaks_the_protocol() {
+        let parsed = read(
+            "schema = 1\nid = \"gateway\"\nprotocol = \"openai-chat\"\nauth = { scheme = \"none\" }",
+        );
+        let mut expected = Quirks::openai();
+        expected.provider = "gateway".into();
+        assert_eq!(parsed.profile.quirks, expected);
+        assert_eq!(parsed.profile.auth, Auth::None);
+        assert_eq!(parsed.profile.base_url, None);
+        assert!(parsed.warnings.is_empty(), "{:?}", parsed.warnings);
+    }
+
+    #[test]
+    fn a_file_for_another_version_is_refused_whole() {
+        let err = refusal(&OF_THE_DESIGN.replacen("schema     = 1", "schema     = 2", 1));
+        assert_eq!(err.kind(), ErrorKind::InvalidRequest);
+        assert_eq!(
+            err.to_string(),
+            "invalid profile: schema version 2: this version reads 1"
+        );
+        for (text, message) in [
+            ("", "invalid profile: `schema` is missing"),
+            (
+                "schema = \n",
+                "invalid profile: not valid toml: TOML parse error at line 1",
+            ),
+            ("id = \"x\"\n", "invalid profile: `schema` is missing"),
+            ("schema = 1\n", "invalid profile: `id` is missing"),
+            (
+                "schema = 1\nid = \"x\"\n",
+                "invalid profile `x`: `protocol` is missing (provider: x)",
+            ),
+            (
+                "schema = 1\nid = \"x\"\nprotocol = \"anthropic-messages\"\n",
+                "invalid profile `x`: protocol `anthropic-messages`: this version reads `openai-chat` (provider: x)",
+            ),
+            (
+                "schema = \"1\"\nid = \"x\"\n",
+                "invalid profile: `schema` must be an integer",
+            ),
+            (
+                "schema = 1\nid = 7\n",
+                "invalid profile: `id` must be a string",
+            ),
+            (
+                "schema = 1\nid = \"DeepSeek\"\nprotocol = \"openai-chat\"\n",
+                "invalid profile: `id` may only contain `a-z`, `0-9` and `-`, as the provider of a model id does",
+            ),
+            (
+                "schema = 1\nid = \"\"\nprotocol = \"openai-chat\"\n",
+                "invalid profile: `id` may only contain `a-z`, `0-9` and `-`, as the provider of a model id does",
+            ),
+            (
+                "schema = 1\nid = \"x\"\nprotocol = \"openai-chat\"\nbase_url = 7\n",
+                "invalid profile: `base_url` must be a string",
+            ),
+            (
+                "schema = 1\nid = \"x\"\nprotocol = \"openai-chat\"\nquirks = []\n",
+                "invalid profile `x`: `quirks` must be a table (provider: x)",
+            ),
+        ] {
+            let err = refusal(text);
+            assert_eq!(err.kind(), ErrorKind::InvalidRequest, "{text:?}");
+            assert!(
+                err.to_string().starts_with(message),
+                "{text:?}: {err} != {message}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_error_names_the_profile_it_is_about() {
+        let err = refusal("schema = 1\nid = \"deepseek\"\nprotocol = \"sprocket\"\n");
+        assert_eq!(err.provider(), Some("deepseek"));
+        // From the moment the id is read, an error names it.
+        let err = refusal("schema = 1\nid = \"no-such-protocol\"\n");
+        assert_eq!(err.provider(), Some("no-such-protocol"));
+        assert_eq!(refusal("schema = 1\n").provider(), None);
+    }
+
+    #[test]
+    fn an_unknown_key_is_left_out_and_reported() {
+        let parsed = read(&profile(
+            "x",
+            "max_tokens_field = \"max_tokens\"\nprice_per_token = 0.5\n",
+        ));
+        assert_eq!(
+            parsed.warnings,
+            ["profile `x`: unknown quirk `price_per_token` left out"]
+        );
+        assert_eq!(
+            parsed.profile.quirks.max_tokens_field,
+            MaxTokensField::MaxTokens
+        );
+
+        let parsed = read("schema = 1\nid = \"x\"\nprotocol = \"openai-chat\"\nmodels = [\"a\"]\n");
+        assert_eq!(
+            parsed.warnings,
+            ["profile `x`: unknown key `models` left out"]
+        );
+    }
+
+    #[test]
+    fn an_unknown_quirk_marked_required_refuses_the_profile() {
+        for text in [
+            profile(
+                "x",
+                "tool_args_streaming = { value = true, required = true }\n",
+            ),
+            profile("x", "tool_args_streaming = { required = true }\n"),
+        ] {
+            let err = refusal(&text);
+            assert_eq!(err.kind(), ErrorKind::InvalidRequest);
+            assert_eq!(
+                err.to_string(),
+                "invalid profile `x`: quirk `tool_args_streaming` is marked required, and this version does not know it (provider: x)"
+            );
+            assert_eq!(err.provider(), Some("x"));
+        }
+        let parsed = read(&profile(
+            "x",
+            "tool_args_streaming = { value = true, required = false }\n",
+        ));
+        assert_eq!(
+            parsed.warnings,
+            ["profile `x`: unknown quirk `tool_args_streaming` left out"]
+        );
+    }
+
+    #[test]
+    fn a_known_quirk_with_a_value_this_version_does_not_read_is_refused() {
+        let marked = read(&profile(
+            "x",
+            "max_tokens_field = { value = \"max_tokens\", required = true }\n",
+        ));
+        assert_eq!(
+            marked.profile.quirks.max_tokens_field,
+            MaxTokensField::MaxTokens
+        );
+        assert_eq!(marked.warnings, [] as [String; 0]);
+        for (quirks, message) in [
+            (
+                "max_tokens_field = \"max_output_tokens\"\n",
+                "quirk `max_tokens_field` is `max_output_tokens`; one of max_completion_tokens, max_tokens",
+            ),
+            (
+                "usage_in_stream = \"start\"\n",
+                "quirk `usage_in_stream` is `start`; one of end, none",
+            ),
+            (
+                "structured_output = \"json_mode\"\n",
+                "quirk `structured_output` is `json_mode`; one of json_schema, json_object, none",
+            ),
+            (
+                "developer_role = \"yes\"\n",
+                "quirk `developer_role` must be a boolean",
+            ),
+            (
+                "reasoning_field = 7\n",
+                "quirk `reasoning_field` must be a string",
+            ),
+            (
+                "max_tokens_field = { required = true }\n",
+                "quirk `max_tokens_field` is a table without `value`",
+            ),
+            (
+                "max_tokens_field = { value = \"max_tokens\", required = \"yes\" }\n",
+                "quirk `max_tokens_field`: `required` must be a boolean",
+            ),
+            (
+                "max_tokens_field = { value = \"max_tokens\", default = true }\n",
+                "quirk `max_tokens_field`: unknown keys in its table: default",
+            ),
+        ] {
+            let err = refusal(&profile("x", quirks));
+            assert_eq!(
+                err.to_string(),
+                format!("invalid profile `x`: {message} (provider: x)"),
+                "{quirks}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_way_a_request_proves_itself() {
+        let with =
+            |auth: &str| format!("schema = 1\nid = \"x\"\nprotocol = \"openai-chat\"\n{auth}");
+        assert_eq!(read(&with("")).profile.auth, Auth::None);
+        assert_eq!(
+            read(&with("auth = { env = \"X_KEY\", scheme = \"bearer\" }\n"))
+                .profile
+                .auth,
+            Auth::Bearer {
+                env: "X_KEY".into(),
+                required: true
+            }
+        );
+        assert_eq!(
+            read(&with(
+                "auth = { env = \"X_KEY\", scheme = \"bearer\", required = false }\n"
+            ))
+            .profile
+            .auth,
+            Auth::Bearer {
+                env: "X_KEY".into(),
+                required: false
+            }
+        );
+        assert_eq!(
+            refusal(&with("auth = { scheme = \"none\", env = \"X_KEY\" }\n")).to_string(),
+            "invalid profile `x`: `auth` with scheme `none` sends no key, so it takes no `env` (provider: x)"
+        );
+        for (auth, message) in [
+            ("auth = \"bearer\"\n", "`auth` must be a table"),
+            ("auth = { env = \"X_KEY\" }\n", "`auth.scheme` is missing"),
+            (
+                "auth = { scheme = \"bearer\" }\n",
+                "`auth` with scheme `bearer` needs `env`, the variable that holds the key",
+            ),
+            (
+                "auth = { env = \"X_KEY\", scheme = \"x-api-key\" }\n",
+                "`auth.scheme` is `x-api-key`; one of `bearer`, `none`",
+            ),
+            (
+                "auth = { env = 7, scheme = \"bearer\" }\n",
+                "`auth.env` must be a string",
+            ),
+            (
+                "auth = { env = \"X_KEY\", scheme = \"bearer\", required = \"no\" }\n",
+                "`auth.required` must be a boolean",
+            ),
+        ] {
+            let err = refusal(&with(auth));
+            assert_eq!(
+                err.to_string(),
+                format!("invalid profile `x`: {message} (provider: x)"),
+                "{auth}"
+            );
+        }
+    }
+
+    #[test]
+    fn every_built_in_profile_reads_clean() {
+        for (id, text) in BUILT_IN {
+            let parsed = read(text);
+            assert_eq!(parsed.profile.quirks.provider, *id, "{id}");
+            assert!(parsed.warnings.is_empty(), "{id}: {:?}", parsed.warnings);
+            assert!(
+                parsed.profile.base_url.is_some() || parsed.profile.base_url_env.is_some(),
+                "{id}"
+            );
+        }
+        let profile_of =
+            |id: &str| read(BUILT_IN.iter().find(|(known, _)| *known == id).unwrap().1).profile;
+        assert_eq!(profile_of("openai").quirks, Quirks::openai());
+        assert_eq!(
+            profile_of("openai").base_url.as_deref(),
+            Some("https://api.openai.com/v1")
+        );
+        assert_eq!(
+            profile_of("openrouter").quirks,
+            Quirks {
+                provider: "openrouter".into(),
+                max_tokens_field: MaxTokensField::MaxTokens,
+                developer_role: false,
+                reasoning_field: Some("reasoning".into()),
+                usage_in_stream: UsageInStream::End,
+                structured_output: StructuredOutput::JsonSchema,
+            }
+        );
+        assert_eq!(
+            profile_of("openai-chat").quirks,
+            Quirks {
+                provider: "openai-chat".into(),
+                max_tokens_field: MaxTokensField::MaxTokens,
+                developer_role: false,
+                reasoning_field: None,
+                usage_in_stream: UsageInStream::None,
+                structured_output: StructuredOutput::None,
+            }
+        );
+        assert_eq!(
+            profile_of("openai-chat").auth,
+            Auth::Bearer {
+                env: "OPENAI_CHAT_API_KEY".into(),
+                required: false
+            }
+        );
     }
 
     #[test]
@@ -197,5 +825,248 @@ mod tests {
         )
         .unwrap();
         assert_eq!(r.key, None);
+    }
+
+    #[test]
+    fn every_built_in_provider_needs_its_own_key() {
+        for (provider, model, vars) in [
+            ("openai", "openai/gpt-5", &[("OPENAI_API_KEY", "sk")][..]),
+            (
+                "deepseek",
+                "deepseek/deepseek-chat",
+                &[("DEEPSEEK_API_KEY", "sk")][..],
+            ),
+            (
+                "openrouter",
+                "openrouter/meta-llama/llama-4",
+                &[("OPENROUTER_API_KEY", "sk")][..],
+            ),
+        ] {
+            let r = resolve(&id(model), &env(vars)).unwrap();
+            assert_eq!(r.key.as_deref(), Some("sk"), "{provider}");
+            assert_eq!(r.quirks.provider, provider);
+            let err = resolve(&id(model), &env(&[])).unwrap_err();
+            assert_eq!(err.kind(), ErrorKind::Auth, "{provider}");
+            assert_eq!(err.provider(), Some(provider), "{provider}");
+        }
+    }
+
+    /// A request on which every quirk that reaches a request leaves a trace.
+    fn request() -> Request {
+        Request::new(id("deepseek/deepseek-chat"))
+            .with_system("be brief")
+            .with_message(Message::user("hi"))
+            .with_max_output_tokens(256)
+            .with_output_schema(JsonSchema::new(serde_json::json!({ "type": "object" })))
+    }
+
+    fn body_of(quirks: &str) -> serde_json::Value {
+        let parsed = read(&profile("deepseek", quirks));
+        request_body(&request(), &parsed.profile.quirks).unwrap()
+    }
+
+    fn pretty(value: &serde_json::Value) -> String {
+        serde_json::to_string_pretty(value).unwrap()
+    }
+
+    #[test]
+    fn the_quirk_for_the_output_limit_names_the_field() {
+        insta::assert_snapshot!(pretty(&body_of("max_tokens_field = \"max_tokens\"\n")));
+        insta::assert_snapshot!(pretty(&body_of(
+            "max_tokens_field = \"max_completion_tokens\"\n"
+        )));
+        insta::assert_snapshot!(pretty(&body_of(
+            "max_tokens_field = { value = \"max_tokens\", required = true }\n"
+        )));
+    }
+
+    #[test]
+    fn the_quirk_for_the_system_role_names_the_role() {
+        insta::assert_snapshot!(pretty(&body_of("developer_role = true\n")));
+        insta::assert_snapshot!(pretty(&body_of("developer_role = false\n")));
+    }
+
+    #[test]
+    fn the_quirk_for_usage_in_the_stream_asks_or_does_not() {
+        insta::assert_snapshot!(pretty(&body_of("usage_in_stream = \"end\"\n")));
+        insta::assert_snapshot!(pretty(&body_of("usage_in_stream = \"none\"\n")));
+    }
+
+    #[test]
+    fn the_quirk_for_structured_output_names_the_format() {
+        insta::assert_snapshot!(pretty(&body_of("structured_output = \"json_schema\"\n")));
+        insta::assert_snapshot!(pretty(&body_of("structured_output = \"json_object\"\n")));
+        let err = request_body(
+            &request(),
+            &read(&profile("deepseek", "structured_output = \"none\"\n"))
+                .profile
+                .quirks,
+        )
+        .unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::InvalidRequest);
+        assert_eq!(err.provider(), Some("deepseek"));
+        assert_eq!(err.model(), Some("deepseek-chat"));
+        assert_eq!(
+            err.to_string(),
+            "`deepseek` does not support structured output (provider: deepseek, model: deepseek-chat)"
+        );
+    }
+
+    /// The one real recording of a compatible endpoint the references carry: the reasoning of
+    /// `deepseek-v4-pro`, as Azure served it. Its provenance is in the test data's README.
+    const DEEPSEEK: &str =
+        include_str!("../../testdata/openai_chat/deepseek_reasoning.recorded.sse");
+    const DEEPSEEK_PROFILE: &str = include_str!("../../providers/deepseek.toml");
+
+    /// Decodes a body as the HTTP shell would, in network chunks of the given sizes.
+    fn decode(
+        sizes: impl IntoIterator<Item = usize>,
+        text: &str,
+        quirks: &Quirks,
+    ) -> (Vec<StreamEvent>, Option<Error>) {
+        let mut decoder = StreamDecoder::new(quirks);
+        let mut events = Vec::new();
+        let mut failure = None;
+        let bytes = text.as_bytes();
+        let mut at = 0;
+        for size in sizes {
+            let end = (at + size).min(bytes.len());
+            let (next, items) = decoder.feed(&bytes[at..end]);
+            decoder = next;
+            at = end;
+            keep(items, &mut events, &mut failure);
+        }
+        keep(decoder.finish(), &mut events, &mut failure);
+        (events, failure)
+    }
+
+    /// The events of a decoded body, and the error it ended with, if it ended with one.
+    fn keep(
+        items: Vec<Result<StreamEvent, Error>>,
+        events: &mut Vec<StreamEvent>,
+        failure: &mut Option<Error>,
+    ) {
+        for item in items {
+            match item {
+                Ok(event) => events.push(event),
+                Err(err) => {
+                    failure.get_or_insert(err);
+                }
+            }
+        }
+    }
+
+    fn text_of(events: &[StreamEvent], reasoning: bool) -> String {
+        events
+            .iter()
+            .filter_map(|event| match event {
+                StreamEvent::TextDelta { text, .. } if !reasoning => Some(text.as_str()),
+                StreamEvent::ReasoningDelta { text, .. } if reasoning => Some(text.as_str()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn count_of(events: &[StreamEvent], reasoning: bool) -> usize {
+        events
+            .iter()
+            .filter(|event| match event {
+                StreamEvent::TextDelta { .. } => !reasoning,
+                StreamEvent::ReasoningDelta { .. } => reasoning,
+                _ => false,
+            })
+            .count()
+    }
+
+    #[test]
+    fn the_recorded_deepseek_stream_reads_through_its_profile() {
+        let quirks = &read(DEEPSEEK_PROFILE).profile.quirks;
+        let (events, failure) = decode([DEEPSEEK.len()], DEEPSEEK, quirks);
+        assert!(failure.is_none(), "{failure:?}");
+        check_order(&events).unwrap();
+        let text = text_of(&events, false);
+        assert!(text.starts_with("Exciting news, Knicks fans"), "{text}");
+        assert_eq!(count_of(&events, false), 337);
+        let reasoning = text_of(&events, true);
+        assert!(
+            reasoning.starts_with("We need to invent a new holiday"),
+            "{reasoning}"
+        );
+        assert_eq!(count_of(&events, true), 445);
+        let usage: Vec<_> = events
+            .iter()
+            .filter_map(|event| match event {
+                StreamEvent::Usage(usage) => Some(usage.clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(usage.len(), 1, "{usage:?}");
+        assert_eq!((usage[0].input, usage[0].output), (19, 1720));
+        assert_eq!(usage[0].reasoning, 0);
+        assert_eq!(usage[0].cost, None);
+        assert!(
+            matches!(
+                events.last(),
+                Some(StreamEvent::Stop {
+                    reason: StopReason::EndTurn,
+                    ..
+                })
+            ),
+            "{:?}",
+            events.last()
+        );
+        let StreamEvent::Start { meta } = &events[0] else {
+            panic!("the first event is not a start: {:?}", events[0]);
+        };
+        assert_eq!(meta.provider.as_deref(), Some("deepseek"));
+        assert_eq!(meta.model.as_deref(), Some("deepseek-v4-pro"));
+
+        // However the network splits the body, the events are the same.
+        let (bytewise, failure) = decode(std::iter::repeat_n(1, DEEPSEEK.len()), DEEPSEEK, quirks);
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(bytewise, events);
+    }
+
+    #[test]
+    fn the_reasoning_field_is_the_profiles() {
+        // Under OpenAI's own quirks the same stream has no reasoning: nothing there says otherwise.
+        let (plain, _) = decode([DEEPSEEK.len()], DEEPSEEK, &Quirks::openai());
+        assert_eq!(text_of(&plain, true), "");
+        let quirks = &read(DEEPSEEK_PROFILE).profile.quirks;
+        let (events, _) = decode([DEEPSEEK.len()], DEEPSEEK, quirks);
+        assert_eq!(text_of(&plain, false), text_of(&events, false));
+    }
+
+    #[test]
+    fn stopping_the_recorded_stream_anywhere_leaves_a_prefix() {
+        let quirks = &read(DEEPSEEK_PROFILE).profile.quirks;
+        let (whole, _) = decode([DEEPSEEK.len()], DEEPSEEK, quirks);
+        let text = text_of(&whole, false);
+        let len = DEEPSEEK.len();
+        for cut in [0, 1, 512, len / 2, len - 2, len - 1] {
+            let (events, failure) = decode([cut], &DEEPSEEK[..cut], quirks);
+            // A stream cut short ends in a network failure, or nowhere: the cut may fall
+            // after the last whole event, which is still handed over when the body ends.
+            assert!(
+                failure
+                    .as_ref()
+                    .is_none_or(|e| e.kind() == ErrorKind::Network),
+                "cut at {cut}: {failure:?}"
+            );
+            let part = text_of(&events, false);
+            assert!(text.starts_with(&part), "cut at {cut}");
+        }
+    }
+
+    #[test]
+    fn a_request_made_for_another_provider_is_not_touched_by_a_profile() {
+        let parsed = read(&profile("deepseek", ""));
+        let req = Request::new(id("deepseek/deepseek-chat"))
+            .with_message(Message::user("hi"))
+            .with_provider_options("deepseek", serde_json::json!({ "top_p": 0.9 }))
+            .with_provider_options("openai", serde_json::json!({ "store": true }));
+        let body = request_body(&req, &parsed.profile.quirks).unwrap();
+        assert_eq!(body["top_p"], serde_json::json!(0.9));
+        assert_eq!(body.get("store"), None);
     }
 }

@@ -10,7 +10,7 @@ mod http;
 pub mod middleware;
 mod model;
 mod normalize;
-#[cfg(all(feature = "openai", feature = "reqwest"))]
+#[cfg(feature = "openai")]
 mod profiles;
 mod prompt;
 pub(crate) mod protocols;

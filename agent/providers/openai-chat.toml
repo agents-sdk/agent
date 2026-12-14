@@ -1,0 +1,13 @@
+# Any other Chat Completions endpoint (self-hosted servers, in-house gateways): the protocol's
+# neutral quirks. The base URL must be given, through the variable; the key is optional.
+schema       = 1
+id           = "openai-chat"
+protocol     = "openai-chat"
+base_url_env = "OPENAI_CHAT_BASE_URL"
+auth         = { env = "OPENAI_CHAT_API_KEY", scheme = "bearer", required = false }
+
+[quirks]
+max_tokens_field  = "max_tokens"
+developer_role    = false
+usage_in_stream   = "none"
+structured_output = "none"

@@ -12,15 +12,17 @@ license.workspace = true
 readme = "README.md"
 keywords.workspace = true
 categories = ["api-bindings", "asynchronous", "web-programming::http-client"]
-# Only what users compile. Test data, snapshots and the public-API snapshot stay in the repository.
-include = ["/src/**/*.rs", "/README.md", "/LICENSE"]
+# Only what users compile: the source and the profile files it includes. Test data, snapshots and the
+# public-API snapshot stay in the repository.
+include = ["/src/**/*.rs", "/providers/*.toml", "/README.md", "/LICENSE"]
 publish = false # until the first release
 
 [features]
 default     = ["core", "macros", "openai", "anthropic", "reqwest"]
 ai          = []
 core        = ["ai"]
-openai      = ["ai"]
+# Profiles are compiled in as TOML, so the protocol they describe reads that format.
+openai      = ["ai", "dep:toml"]
 anthropic   = ["ai"]
 google      = ["ai"]
 bedrock     = ["ai"]
@@ -41,6 +43,8 @@ serde_json = "1"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2"], optional = true }
 # `=` pins the macro crate: generated code depends on `agent::__private`.
 agent-macros = { path = "../agent-macros", version = "=0.0.0", optional = true }
+# Profile files. Read only: nothing here writes TOML.
+toml = { version = "1", default-features = false, features = ["std", "serde", "parse"], optional = true }
 
 [dev-dependencies]
 proptest = { version = "1", default-features = false, features = ["std"] }
