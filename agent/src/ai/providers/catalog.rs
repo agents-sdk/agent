@@ -7,14 +7,9 @@
 //! The catalog describes models; it decides nothing. A model that is not in it still runs, through
 //! its profile. Reading it is pure.
 
-#![allow(
-    dead_code,
-    reason = "the catalog is read by the capability accessors `Model` gains in plan step 1.5"
-)]
-
 use std::fmt::Display;
 
-use crate::provider::{Error, ErrorKind, ModelId, ModelInfo};
+use crate::provider::{Error, ErrorKind, Level, ModelId, ModelInfo};
 
 /// The catalog format this version reads. A file written for another version is refused whole.
 const SCHEMA: i64 = 1;
@@ -40,6 +35,8 @@ pub(crate) struct Entry {
     pub(crate) reasoning: Option<bool>,
     /// Whether the model takes images. `None`: not known.
     pub(crate) image: Option<bool>,
+    /// The level the conformance suite rated the provider at with this model. `None`: not rated.
+    pub(crate) level: Option<Level>,
     /// The model is gone. Its entry and its names stay.
     pub(crate) retired: bool,
     /// The date (`YYYY-MM-DD`) the facts above were last checked.
@@ -56,6 +53,9 @@ impl Entry {
         }
         if let Some(tokens) = self.max_output_tokens {
             info = info.with_max_output_tokens(tokens);
+        }
+        if let Some(level) = self.level {
+            info = info.with_level(level);
         }
         info
     }
@@ -107,6 +107,10 @@ pub(crate) fn lookup(id: &ModelId) -> Result<Option<Entry>, Error> {
     let Some(built_in) = super::registry::find(id.provider()) else {
         return Ok(None);
     };
+    // A directory without `models.toml`: a generic endpoint, whose models nobody lists.
+    if built_in.models.is_empty() {
+        return Ok(None);
+    }
     let catalog = parse(built_in.models, built_in.id)?;
     debug_assert!(
         catalog.warnings.is_empty(),
@@ -165,6 +169,19 @@ fn read_entry(
     let max_output_tokens = tokens(&mut table, "max_output_tokens").map_err(invalid)?;
     let reasoning = flag(&mut table, "reasoning").map_err(invalid)?;
     let image = flag(&mut table, "image").map_err(invalid)?;
+    // A level from a later version is left out, as an unknown key is: the entry still serves.
+    let level = match integer(&mut table, "level").map_err(invalid)? {
+        None => None,
+        Some(number) => {
+            let level = u8::try_from(number).ok().and_then(Level::from_number);
+            if level.is_none() {
+                warnings.push(format!(
+                    "{listed}: level {number} is not one this version knows (1 to 5); left out"
+                ));
+            }
+            level
+        }
+    };
     let retired = flag(&mut table, "retired")
         .map_err(invalid)?
         .unwrap_or(false);
@@ -179,6 +196,7 @@ fn read_entry(
         max_output_tokens,
         reasoning,
         image,
+        level,
         retired,
         checked,
     };
@@ -527,5 +545,34 @@ mod tests {
         assert_eq!(catalog.models.len(), 0);
         assert_eq!(catalog.warnings, [] as [String; 0]);
         assert_eq!(lookup_in(&catalog, &id("x/m")), None);
+    }
+
+    /// Every schema v1 sample in `agent/testdata/catalog/v1/` reads the way its directory says.
+    #[test]
+    fn schema_v1_samples() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/catalog/v1");
+        let mut seen = 0;
+        for outcome in ["valid", "warns", "invalid"] {
+            let mut files: Vec<_> = std::fs::read_dir(root.join(outcome))
+                .unwrap()
+                .map(|entry| entry.unwrap().path())
+                .collect();
+            files.sort();
+            for file in files {
+                let text = std::fs::read_to_string(&file).unwrap();
+                let read = parse(&text, "sample").map(|catalog| catalog.warnings);
+                let shown = file.display();
+                match (outcome, read) {
+                    ("valid", Ok(warnings)) => {
+                        assert!(warnings.is_empty(), "{shown}: {warnings:?}");
+                    }
+                    ("warns", Ok(warnings)) => assert!(!warnings.is_empty(), "{shown}: no warning"),
+                    ("invalid", Err(_)) => {}
+                    (_, read) => panic!("{shown} should be {outcome}: {read:?}"),
+                }
+                seen += 1;
+            }
+        }
+        assert!(seen >= 5, "the samples are missing from {}", root.display());
     }
 }

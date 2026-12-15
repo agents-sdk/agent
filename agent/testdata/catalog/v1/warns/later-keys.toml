@@ -1,0 +1,9 @@
+# Keys and levels a later version may add: left out, with a warning each.
+schema  = 1
+updated = "weekly"
+
+[[model]]
+id      = "model-a"
+audio   = true
+level   = 6
+checked = "2026-12-15"

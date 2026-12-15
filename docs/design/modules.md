@@ -73,14 +73,14 @@ test until it is classified, so the decision is made in review.
 
 | Kind | Files (today) |
 | --- | --- |
-| pure | `provider/{error,event,ids,message,model,request,wire}.rs`, `ai/{accumulate,normalize,sse}.rs`, `ai/providers/{mod,catalog,profile,registry}.rs`, `ai/protocols/{mod,endpoint,quirk}.rs`, `ai/protocols/*/{mod,request,response,error,quirks}.rs`, `core/{approval,control,event,message,step}.rs` |
-| shell | `lib.rs`, `provider/{mod,pipe,stream}.rs`, `ai/{mod,model,prompt,response,http,time}.rs`, `ai/middleware/{mod,budget,cache,fallback,retry,timeout}.rs`, `provider/embed.rs`, `ai/protocols/shell.rs`, `core/{mod,agent,drive,hooks,run,run_stream,tools,tool_cx}.rs`, `testing.rs`, `conformance.rs` |
+| pure | `provider/{error,event,ids,message,model,request,wire}.rs`, `ai/{accumulate,normalize,sse}.rs`, `ai/providers/{mod,catalog,profile,registry}.rs`, `ai/protocols/{mod,endpoint,quirk,pipeline}.rs`, `ai/protocols/*/{mod,request,response,error,quirks}.rs`, `core/{approval,control,event,message,step}.rs` |
+| shell | `lib.rs`, `provider/{mod,pipe,stream}.rs`, `ai/{mod,model,profile,prompt,response,http,time}.rs`, `ai/middleware/{mod,budget,cache,fallback,retry,timeout}.rs`, `provider/embed.rs`, `ai/protocols/shell.rs`, `core/{mod,agent,drive,hooks,run,run_stream,tools,tool_cx}.rs`, `testing.rs`, `conformance.rs` |
 | test | `**/*_tests.rs`, and everything after `#[cfg(test)]` in a file |
 
 ## Root and prelude
 
 The crate root re-exports only what most programs name: today `Error`, `ErrorKind`, `Message`,
-`Result`, `Model`, `model`, `Prompt`, `PromptFuture`, `Response`, `ResponseStream`, `TextStream`,
+`Result`, `Model`, `model`, `Profile`, `Prompt`, `PromptFuture`, `Response`, `ResponseStream`, `TextStream`,
 `Event`, `RunStream`, `Summary`, and the `tool` / `tools` macros; later `Agent` and `Tool`. Everything else stays in its module.
 
 `agent::prelude` holds the root names plus the traits needed for method syntax (`Provider`; later
@@ -117,11 +117,14 @@ review.
 | `ModelId`, `ToolCallId` | `provider` | id | stable | protocol-v1 § Model IDs |
 | `Error`, `ErrorKind` | `provider` (root) | error | stable | protocol-v1 § Errors |
 | `Provider`, `ModelInfo` | `provider` | trait, data | stable | protocol-v1 § Provider trait |
+| `Level` | `provider` | data | stable | protocol-v1 § Capability levels |
 | `EventStream`, `EventSender`, `StreamClosed` | `provider` | channel C1 | stable | protocol-v1 § Provider trait; communication (1.2) |
 | `Json`, `SPEC_VERSION` | `provider` | alias, const | stable | protocol-v1 |
 | `Model`, `Prompt`, `PromptFuture` | `ai` (root) | handle, builder | stable | api § Models and input |
 | `Response`, `ResponseStream`, `TextStream` | `ai` (root) | data, channel C2 | stable | api § Models and input; communication (1.2) |
 | `model` | `ai` (root) | fn | stable | api § Models and input; providers § Model catalog |
+| `Model::{info, level}` | `ai` | accessors | stable | protocol-v1 § Capability levels; providers § Model catalog |
+| `Profile` (`from_toml`, `id`, `warnings`, `key`, `base_url`, `model`) | `ai` (root) | builder | stable | providers § The profile model, § Profile schema v1 |
 | `Model::with`; `Middleware`, `Next`, `from_fn` | `ai`, `ai::middleware` | channel C6 | stable | communication § C6 |
 | `Model::{retry, fallback, cache, budget, timeout}`; `Retry`, `Budget`, `Cache`, `MemoryCache`, `Timeout` (`tokio`) | `ai`, `ai::middleware` | middleware | stable | extension-points § Built-in middleware |
 | `Embedder`, `EmbedRequest`, `Embeddings`, `EmbedFuture` | `provider` | trait, data | stable (no implementation yet) | extension-points § Embedder |
@@ -144,7 +147,6 @@ review.
 | `Agent::as_tool`, `.describe(..)` | `core` | 2.2 | with the tool macros |
 | snapshot type, `Agent::{snapshot, restore}` | `core` | 1.6 | wire v1; captured state fixed in runtime § Snapshots |
 | `Transport` | `ai` | RFC 0004 | internal until the RFC |
-| `Profile`; capability level type and `Model::level()` | `ai`, `provider` | 1.5 | |
 | event and snapshot serialization | — | 1.6 | no new names |
 | `Cassette` | `testing` | 1.6 | |
 | `conformance!`, report types | `conformance` | 1.7 | |

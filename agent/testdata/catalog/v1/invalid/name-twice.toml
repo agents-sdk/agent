@@ -1,0 +1,12 @@
+# A name that meant two models would send for either.
+schema = 1
+
+[[model]]
+id      = "model-a"
+aliases = ["shared"]
+checked = "2026-12-15"
+
+[[model]]
+id      = "model-b"
+aliases = ["shared"]
+checked = "2026-12-15"

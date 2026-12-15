@@ -1,0 +1,4 @@
+schema   = 2
+id       = "other-schema"
+protocol = "openai-chat"
+base_url = "http://localhost:8000/v1"

@@ -1,0 +1,5 @@
+schema = 1
+
+[[model]]
+id      = "model-a"
+checked = "2026-02-30"

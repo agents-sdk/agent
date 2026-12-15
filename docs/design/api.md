@@ -47,6 +47,8 @@ while let Some(t) = text.next().await { print!("{}", t?) }
 ```rust
 let model = agent::model("openai/gpt-5")?;                    // reads env, validates now
 let model = Anthropic::new(key).model("claude-sonnet-4-5");    // fully explicit
+let model = agent::Profile::from_toml(&text)?.key(key).model("qwen3")?;  // the application's own provider
+model.level();                                                 // Some(Level::AgentReady) once rated
 
 // a single call uses the same shape
 let reply = model.prompt("Explain ownership in one sentence").await?;

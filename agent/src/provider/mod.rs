@@ -26,7 +26,7 @@ pub use message::{
     Annotation, Content, Executor, Media, MediaSource, Message, Meta, ProviderState, Reasoning,
     Role, Text, ToolCall, ToolResult, Unknown,
 };
-pub use model::{ModelInfo, Provider};
+pub use model::{Level, ModelInfo, Provider};
 pub use request::{JsonSchema, Request, ToolSpec};
 pub use stream::{EventSender, EventStream, StreamClosed};
 

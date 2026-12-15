@@ -154,8 +154,75 @@ pub enum ErrorKind { RateLimited, Overloaded, Auth, InvalidRequest, ContextOverf
 There is exactly one syntax: `<provider or profile>/<model>`. Before the first `/` is the provider
 (`[a-z0-9-]+`); everything after it is the model name and may contain more slashes
 (`openrouter/meta-llama/llama-4`). Models outside the catalog use a generic profile:
-`openai-chat/my-model`. Catalog entries are never deleted: retired models are marked `retired` and give
-a clear error; aliases stay valid forever.
+`openai-chat/my-model`. Catalog entries are never deleted: retired models are marked `retired` and
+aliases stay valid forever. The catalog describes and decides nothing: a model it does not know, or
+knows as retired, is still sent, and the vendor's answer is the error.
+
+## Capability levels
+
+```rust
+#[non_exhaustive]
+pub enum Level { Text, Tools, AgentReady, Reasoning, Complete }   // L1..L5, ordered
+
+pub struct ModelInfo { pub id: ModelId, pub context_window: Option<u32>,
+                       pub max_output_tokens: Option<u32>, pub level: Option<Level> }
+```
+
+A level is a property of a provider × model pair, rated by the conformance suite. It reaches users
+through `ModelInfo.level`: a provider reports it from `model_info`, otherwise the built-in catalog's
+entry gives it. `Model::info()` and `Model::level()` read it; `None` means not rated, and nothing is
+refused because of it. What each level requires is in [providers.md](providers.md#capability-levels).
+
+## Implementing a protocol (inside `agent`)
+
+The spec above is what a provider produces. Inside `agent`, a wire protocol is implemented once and
+every provider that speaks it is configured, not coded. A protocol is a module of
+`ai::protocols` with four pure parts and one table row:
+
+| Part | Shape | Job |
+| --- | --- | --- |
+| encode | `request_body(&Request) -> Result<Json>` | spec request → wire body, following the conversion rules below |
+| map | `impl Mapper` (`map(self, &Frame) -> (Self, Result<Vec<StreamEvent>>)`, `finish`) | wire frames → spec events; nothing else |
+| classify | `status_error(status, body, retry_after) -> Error`, plus in-stream error frames | wire errors → `ErrorKind`, keeping the vendor's message and request ID |
+| quirks | `read(id, [quirks], warnings) -> Quirks` | the protocol's vocabulary of differences, each with a neutral default |
+| register | one row of `PROTOCOLS`: `Protocol { id, configure }` | the name a profile's `protocol` key gives |
+
+Everything else is shared and written once:
+
+- **Framing** (`Framing`): body bytes → frames. SSE and the AWS event stream exist; a protocol picks one.
+- **The decoder pipeline** (`Pipeline<Framing, Mapper>`): framing, mapping and the normalizer composed.
+  It owns what every protocol would otherwise repeat: an error ends the stream, a body cut short is a
+  `Network` error (not `Decode`), events a mapper holds are released before an error or the end, and
+  the output is put in spec order. A pipeline test runs a toy protocol through it, so its behavior is
+  protocol-independent by construction.
+- **The HTTP shell** (`shell::connect`): sends what an `Endpoint` builds and feeds the body to its
+  decoder. It knows no protocol.
+- **Accumulation, partial JSON, usage folding, cancellation**: in `ai`, for every provider.
+
+`Endpoint` (provider name, path, request body, decoder, status error) is what `configure` returns:
+the protocol with one profile's quirks applied. Adding a protocol is these parts, a `PROTOCOLS` row,
+and its fixtures (cassettes, snapshots); `ai`'s public surface and `core` do not change.
+
+### Cross-model conversion rules
+
+A conversation may move between providers (fallback, a user switching models). Every encoder follows
+the same rules, so a history written by one protocol is accepted by another:
+
+1. **What the user saw carries over.** Text, tool calls and tool results are always sent; A → B → A
+   loses no user-visible text.
+2. **Opaque data goes back only to its producer.** `ProviderState`, `Unknown` blocks, reasoning
+   signatures and encrypted reasoning are sent only to the provider (by `provider_options` namespace)
+   that produced them, and are left out elsewhere.
+3. **Reasoning degrades, never impersonates.** Plain reasoning goes where the target protocol has a
+   field for it (quirks decide when), otherwise it is left out; it is never turned into assistant text.
+4. **What cannot be expressed is refused, not dropped.** Content the target wire format has no block for
+   (audio to the Messages API) is an `InvalidRequest` before anything is sent. Value rules (limits,
+   accepted media types) are the vendor's, not ours.
+5. **IDs survive.** Tool call IDs are kept; a protocol that constrains their shape maps them reversibly
+   within its own module.
+
+The property tests of engineering.md check rules 1 and 5 over random histories; 2.1 (the second
+protocol) is where rules 2 and 3 are proven across two real protocols.
 
 ## wire v1: serialization format
 

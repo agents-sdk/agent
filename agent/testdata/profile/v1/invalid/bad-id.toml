@@ -1,0 +1,4 @@
+schema   = 1
+id       = "Bad/Id"
+protocol = "openai-chat"
+base_url = "http://localhost:8000/v1"

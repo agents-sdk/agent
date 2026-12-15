@@ -1,0 +1,10 @@
+# Keys a later version may add: left out, with a warning each.
+schema   = 1
+id       = "later-keys"
+protocol = "openai-chat"
+base_url = "http://localhost:8000/v1"
+region   = "eu"
+auth     = { scheme = "bearer", env = "LATER_KEYS_API_KEY", rotate = true }
+
+[quirks]
+a_later_quirk = true
