@@ -12,8 +12,8 @@ agent                      crate root: the names most users need (see "Root and 
 ├── ai                     unified model calls                                   feature `ai`
 │   ├── (model, prompt, response)   Model, Prompt, Response, ResponseStream, TextStream
 │   ├── middleware         Middleware, Next, from_fn (channel C6)
-│   ├── profiles           built-in and user profiles, ID resolution             (internal; public `Profile` in 1.5)
-│   ├── catalog            model catalog                                         step 1.5 (internal)
+│   ├── providers          built-in providers (one directory each), profiles, catalog, ID resolution  (internal)
+│   ├── protocols          the protocol table, `Endpoint`, the one HTTP shell    (internal)
 │   ├── protocols/*        one module per wire protocol, pure                    (internal)
 │   ├── accumulate         events → message, pure                                (internal)
 │   ├── normalize          provider output → spec ordering, pure                 (internal)
@@ -73,8 +73,8 @@ test until it is classified, so the decision is made in review.
 
 | Kind | Files (today) |
 | --- | --- |
-| pure | `provider/{error,event,ids,message,model,request,wire}.rs`, `ai/{accumulate,normalize,sse,profiles}.rs`, `ai/protocols/mod.rs`, `ai/protocols/*/{mod,request,response,error}.rs`, `core/{approval,control,event,message,step}.rs` |
-| shell | `lib.rs`, `provider/{mod,pipe,stream}.rs`, `ai/{mod,model,prompt,response,http,middleware}.rs`, `ai/protocols/*/provider.rs`, `core/{mod,agent,drive,run_stream,tool,tool_cx}.rs`, `testing.rs`, `conformance.rs` |
+| pure | `provider/{error,event,ids,message,model,request,wire}.rs`, `ai/{accumulate,normalize,sse}.rs`, `ai/providers/{mod,catalog,profile,registry}.rs`, `ai/protocols/{mod,endpoint,quirk}.rs`, `ai/protocols/*/{mod,request,response,error,quirks}.rs`, `core/{approval,control,event,message,step}.rs` |
+| shell | `lib.rs`, `provider/{mod,pipe,stream}.rs`, `ai/{mod,model,prompt,response,http,middleware}.rs`, `ai/protocols/shell.rs`, `core/{mod,agent,drive,run_stream,tool,tool_cx}.rs`, `testing.rs`, `conformance.rs` |
 | test | `**/*_tests.rs`, and everything after `#[cfg(test)]` in a file |
 
 ## Root and prelude

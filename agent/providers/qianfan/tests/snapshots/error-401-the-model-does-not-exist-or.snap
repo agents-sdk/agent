@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Auth: the model does not exist or you do not have access to it (provider: qianfan) (retry after: None)

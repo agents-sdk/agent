@@ -1,0 +1,30 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+{
+  "messages": [
+    {
+      "content": [
+        {
+          "text": "What is in this picture?",
+          "type": "text"
+        },
+        {
+          "image_url": {
+            "url": "https://example.com/a.png"
+          },
+          "type": "image_url"
+        }
+      ],
+      "role": "user"
+    }
+  ],
+  "model": "ernie-light-dt-1.0",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "thinking": {
+    "type": "enabled"
+  }
+}

@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+InvalidRequest: the model `gpt-9-turbo` does not exist (provider: hunyuan) (retry after: None)

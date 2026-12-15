@@ -13,22 +13,21 @@
 )]
 
 mod error;
-#[cfg(feature = "reqwest")]
-mod provider;
+mod quirks;
 mod request;
 mod response;
 
-#[cfg(feature = "reqwest")]
-pub(crate) use provider::OpenAiChat;
-
 pub(crate) use error::{error_object, status_error};
+pub(crate) use quirks::{MaxTokensField, Quirks, SendReasoning, StructuredOutput, UsageInStream};
 pub(crate) use request::request_body;
-
-use std::collections::BTreeMap;
 
 use crate::ai::normalize::Normalizer;
 use crate::ai::sse::SseDecoder;
-use crate::provider::{Error, ErrorKind, StopReason, StreamEvent};
+use std::sync::Arc;
+use std::time::Duration;
+
+use super::{Decoder, Endpoint};
+use crate::provider::{Error, ErrorKind, Json, Request, StreamEvent};
 use response::ResponseMapper;
 
 /// Response body bytes → spec-conformant events: SSE decoding, chunk mapping and normalization in
@@ -121,90 +120,59 @@ impl StreamDecoder {
     }
 }
 
-/// How a compatible endpoint differs from OpenAI's own. Loaded from a profile's `[quirks]` table.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Quirks {
-    /// The profile ID: names the `provider_options` namespace and the provider in message metadata.
-    pub(crate) provider: String,
-    /// The request field for the output-token limit.
-    pub(crate) max_tokens_field: MaxTokensField,
-    /// Send the system prompt with the `developer` role instead of `system`.
-    pub(crate) developer_role: bool,
-    /// The delta field carrying reasoning text (`reasoning_content`, `reasoning`), if any.
-    pub(crate) reasoning_field: Option<String>,
-    /// Whether the reasoning of an assistant message goes back with the next request.
-    pub(crate) send_reasoning: SendReasoning,
-    /// Whether the endpoint reports usage in the stream when asked to.
-    pub(crate) usage_in_stream: UsageInStream,
-    /// Which structured-output mode the endpoint supports.
-    pub(crate) structured_output: StructuredOutput,
-    /// The finish reasons the endpoint sends beyond the protocol's own (`stop`, `tool_calls`,
-    /// `length`, `content_filter`), and what each one means here.
-    pub(crate) finish_reasons: BTreeMap<String, StopReason>,
-    /// The codes the endpoint's errors carry beyond the protocol's own, and what each one means
-    /// here.
-    pub(crate) error_codes: BTreeMap<String, ErrorKind>,
+/// This protocol as a provider's profile configures it (`super::PROTOCOLS`).
+pub(crate) fn configure(
+    id: &str,
+    quirks: Option<toml::Table>,
+    warnings: &mut Vec<String>,
+) -> Result<Arc<dyn Endpoint>, Error> {
+    Ok(Arc::new(ChatEndpoint(Arc::new(quirks::read(
+        id, quirks, warnings,
+    )?))))
 }
 
-impl Quirks {
-    /// The protocol as its reference implementation speaks it, under a profile's name: what a
-    /// profile that declares no quirks gets.
-    pub(crate) fn neutral(provider: &str) -> Self {
-        Self {
-            provider: provider.into(),
-            ..Self::openai()
-        }
+/// Chat Completions with one provider's quirks.
+#[derive(Debug)]
+struct ChatEndpoint(Arc<Quirks>);
+
+impl Endpoint for ChatEndpoint {
+    fn request_body(&self, req: &Request) -> Result<Json, Error> {
+        request_body(req, &self.0)
     }
 
-    /// OpenAI's own endpoint.
-    pub(crate) fn openai() -> Self {
-        Self {
-            provider: "openai".into(),
-            max_tokens_field: MaxTokensField::MaxCompletionTokens,
-            developer_role: false,
-            reasoning_field: None,
-            send_reasoning: SendReasoning::Never,
-            usage_in_stream: UsageInStream::End,
-            structured_output: StructuredOutput::JsonSchema,
-            finish_reasons: BTreeMap::new(),
-            error_codes: BTreeMap::new(),
-        }
+    fn decoder(&self) -> Box<dyn Decoder> {
+        Box::new(Some(StreamDecoder::new(&self.0)))
+    }
+
+    fn provider(&self) -> &str {
+        &self.0.provider
+    }
+
+    fn path(&self) -> &'static str {
+        "/chat/completions"
+    }
+
+    fn status_error(&self, status: u16, body: &str, retry_after: Option<Duration>) -> Error {
+        status_error(status, body, retry_after, &self.0)
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum MaxTokensField {
-    MaxCompletionTokens,
-    MaxTokens,
-}
+/// The pure decoder behind the object-safe interface; `None` only while a chunk is being fed.
+impl Decoder for Option<StreamDecoder> {
+    fn feed(&mut self, chunk: &[u8]) -> Vec<Result<StreamEvent, Error>> {
+        match self.take() {
+            Some(decoder) => {
+                let (decoder, out) = decoder.feed(chunk);
+                *self = Some(decoder);
+                out
+            }
+            None => Vec::new(),
+        }
+    }
 
-/// Whether an assistant message's reasoning goes back to the endpoint with the next request.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum SendReasoning {
-    /// Never: Chat Completions has no field for it, and OpenAI's own endpoint drops it.
-    Never,
-    /// The reasoning of the current turn — the assistant messages after the last user
-    /// message — goes back in the reasoning field. A thinking model that calls tools needs
-    /// it there to go on where it left off.
-    CurrentTurn,
-    /// The reasoning of every assistant message goes back in the reasoning field, closed turns
-    /// included: the endpoint reads what it sent, under the field it sent it in.
-    Always,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum UsageInStream {
-    /// Usage arrives in a final chunk when `stream_options.include_usage` is set.
-    End,
-    /// The endpoint never reports usage while streaming.
-    None,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum StructuredOutput {
-    JsonSchema,
-    JsonObject,
-    None,
+    fn finish(self: Box<Self>) -> Vec<Result<StreamEvent, Error>> {
+        (*self).map(StreamDecoder::finish).unwrap_or_default()
+    }
 }
 
 #[cfg(test)]

@@ -1,0 +1,22 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+base_url: Some("https://api.mistral.ai/v1")
+base_url_env: Some("MISTRAL_BASE_URL")
+auth: Bearer { env: "MISTRAL_API_KEY", required: true }
+path: /chat/completions
+endpoint: ChatEndpoint(
+    Quirks {
+        provider: "mistral",
+        max_tokens_field: MaxTokens,
+        developer_role: false,
+        reasoning_field: None,
+        send_reasoning: Never,
+        usage_in_stream: None,
+        structured_output: JsonSchema,
+        finish_reasons: {
+            "model_length": MaxTokens,
+        },
+        error_codes: {},
+    },
+)

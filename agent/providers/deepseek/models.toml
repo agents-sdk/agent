@@ -1,0 +1,31 @@
+# What is known about this provider's models, and when that was last checked. Read with the
+# provider's other files; the format is the catalog's (`docs/design/providers.md`). An entry is
+# never deleted: a model that is gone is marked `retired`, and its aliases stay valid.
+
+schema = 1
+
+# DeepSeek. Where each fact comes from is in README.md, next to the profiles.
+
+[[model]]
+id        = "deepseek-flash"
+reasoning = true
+image     = false
+checked   = "2026-12-14"
+
+[[model]]
+id        = "deepseek-v4-flash"
+reasoning = true
+image     = false
+checked   = "2026-12-14"
+
+[[model]]
+id        = "deepseek-v4-pro"
+reasoning = true
+image     = false
+checked   = "2026-12-14"
+
+[[model]]
+id        = "deepseek-v4-flash-vision-exp"
+reasoning = true
+image     = true
+checked   = "2026-12-14"

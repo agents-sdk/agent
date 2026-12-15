@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+RateLimited: the model is at capacity. Please retry later (provider: hunyuan) (retry after: None)

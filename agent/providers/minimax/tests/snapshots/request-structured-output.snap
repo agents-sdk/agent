@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+refused: InvalidRequest: `minimax` does not support structured output (provider: minimax, model: MiniMax-M3) (retry after: None)

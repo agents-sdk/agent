@@ -1,0 +1,22 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+base_url: Some("https://api.deepseek.com/v1")
+base_url_env: Some("DEEPSEEK_BASE_URL")
+auth: Bearer { env: "DEEPSEEK_API_KEY", required: true }
+path: /chat/completions
+endpoint: ChatEndpoint(
+    Quirks {
+        provider: "deepseek",
+        max_tokens_field: MaxTokens,
+        developer_role: false,
+        reasoning_field: Some(
+            "reasoning_content",
+        ),
+        send_reasoning: Never,
+        usage_in_stream: End,
+        structured_output: JsonObject,
+        finish_reasons: {},
+        error_codes: {},
+    },
+)

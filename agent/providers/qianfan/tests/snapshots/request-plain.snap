@@ -1,0 +1,20 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+{
+  "max_completion_tokens": 256,
+  "messages": [
+    {
+      "content": "Which is larger, 9.9 or 9.11?",
+      "role": "user"
+    }
+  ],
+  "model": "ernie-light-dt-1.0",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "thinking": {
+    "type": "enabled"
+  }
+}

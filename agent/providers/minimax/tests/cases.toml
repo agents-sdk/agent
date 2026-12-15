@@ -1,0 +1,10 @@
+# Inputs of the standard requests the provider suite sends through this profile
+# (`src/ai/providers/suite_tests.rs`): the model each one names and the `provider_options` it carries.
+
+[full]
+model   = "MiniMax-M4"
+options = { thinking = { type = "adaptive" }, reasoning_effort = "high" }
+
+[plain]
+model   = "MiniMax-M3"
+options = { thinking = { type = "disabled" } }

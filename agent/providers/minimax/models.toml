@@ -1,0 +1,105 @@
+# What is known about this provider's models, and when that was last checked. Read with the
+# provider's other files; the format is the catalog's (`docs/design/providers.md`). An entry is
+# never deleted: a model that is gone is marked `retired`, and its aliases stay valid.
+
+schema = 1
+
+# MiniMax. What each model takes and how far it goes is MiniMax's own matrix for its chat API
+# (platform.minimax.io/docs/guides/text-models-matrix, read on 2026-12-14); the M2 generation is
+# gone from it and stays here as retired, as rig's catalog marks it.
+
+[[model]]
+id                = "MiniMax-M4"
+context_window    = 1000000
+max_output_tokens = 262144
+reasoning         = true
+image             = true
+checked           = "2026-12-14"
+
+[[model]]
+id                = "MiniMax-M4-Highspeed"
+context_window    = 1000000
+max_output_tokens = 262144
+reasoning         = true
+image             = true
+checked           = "2026-12-14"
+
+[[model]]
+id                = "MiniMax-M3.1-Flash"
+context_window    = 1000000
+max_output_tokens = 524288
+reasoning         = true
+image             = true
+checked           = "2026-12-14"
+
+[[model]]
+id                = "MiniMax-M3"
+context_window    = 1000000
+max_output_tokens = 524288
+reasoning         = true
+image             = true
+checked           = "2026-12-14"
+
+# A model of another maker that MiniMax serves.
+
+[[model]]
+id                = "DeepSeek-Flash"
+context_window    = 1000000
+max_output_tokens = 393216
+reasoning         = true
+image             = true
+checked           = "2026-12-14"
+
+[[model]]
+id                = "MiniMax-M2.7"
+context_window    = 204800
+max_output_tokens = 131072
+reasoning         = true
+image             = false
+retired           = true
+checked           = "2026-12-14"
+
+[[model]]
+id                = "MiniMax-M2.7-highspeed"
+context_window    = 204800
+max_output_tokens = 131072
+reasoning         = true
+image             = false
+retired           = true
+checked           = "2026-12-14"
+
+[[model]]
+id                = "MiniMax-M2.5"
+context_window    = 204800
+max_output_tokens = 131072
+reasoning         = true
+image             = false
+retired           = true
+checked           = "2026-12-14"
+
+[[model]]
+id                = "MiniMax-M2.5-highspeed"
+context_window    = 204800
+max_output_tokens = 131072
+reasoning         = true
+image             = false
+retired           = true
+checked           = "2026-12-14"
+
+[[model]]
+id                = "MiniMax-M2.1"
+context_window    = 204800
+max_output_tokens = 131072
+reasoning         = true
+image             = false
+retired           = true
+checked           = "2026-12-14"
+
+[[model]]
+id                = "MiniMax-M2"
+context_window    = 204800
+max_output_tokens = 131072
+reasoning         = true
+image             = false
+retired           = true
+checked           = "2026-12-14"

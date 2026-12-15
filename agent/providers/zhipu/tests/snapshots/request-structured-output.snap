@@ -1,0 +1,23 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+{
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user"
+    }
+  ],
+  "model": "glm-5.4",
+  "response_format": {
+    "type": "json_object"
+  },
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "thinking": {
+    "type": "disabled"
+  },
+  "top_p": 0.9
+}

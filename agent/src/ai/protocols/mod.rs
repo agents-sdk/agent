@@ -1,4 +1,9 @@
 //! Wire protocols. No type or field name defined here leaves this module.
+//!
+//! A protocol is Rust code; a provider that speaks one is data (`agent/providers/<id>/`). The two
+//! meet in `PROTOCOLS`: a profile names its protocol, and the protocol reads the profile's
+//! `[quirks]` into an `Endpoint`. Adding a provider touches nothing here; adding a protocol adds
+//! one entry to the table.
 
 #[cfg(feature = "bedrock")]
 pub(crate) mod bedrock;
@@ -20,3 +25,25 @@ pub(crate) mod google;
 
 #[cfg(all(feature = "anthropic", feature = "google"))]
 pub(crate) mod google_vertex;
+
+// The protocols that providers can speak through a profile. Without `reqwest` nothing resolves
+// a model ID yet, so the table is read by the tests alone.
+#[cfg(feature = "openai")]
+#[cfg_attr(
+    not(feature = "reqwest"),
+    allow(dead_code, reason = "read by `agent::model`, which needs `reqwest`")
+)]
+pub(crate) mod quirk;
+
+#[cfg(feature = "openai")]
+#[cfg_attr(
+    not(feature = "reqwest"),
+    allow(dead_code, reason = "read by `agent::model`, which needs `reqwest`")
+)]
+mod endpoint;
+
+#[cfg(feature = "openai")]
+pub(crate) use endpoint::{Decoder, Endpoint, PROTOCOLS, find};
+
+#[cfg(all(feature = "openai", feature = "reqwest"))]
+pub(crate) mod shell;

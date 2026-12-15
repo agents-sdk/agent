@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+RateLimited: the Tokens Per Minute (TPM) limit of the associated endpoint for your account has been exceeded (provider: doubao) (retry after: None)

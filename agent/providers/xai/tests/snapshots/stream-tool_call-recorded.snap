@@ -1,0 +1,13 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("xai"), model: Some("grok-3-mini"), response_id: Some("de9d896d-e946-b3a7-bb14-75ab33326930"), state: None } }
+Reasoning[0] ×5: "First, the user is"
+BlockDone { index: 0, content: Reasoning(Reasoning { text: "First, the user is", signature: None, encrypted: None }) }
+ToolCallStart { index: 1, id: ToolCallId("call_55117580"), name: "weather", executor: Client }
+ToolCallArgs[1] ×1: "{\"location\":\"San Francisco\"}"
+Usage(Usage { input: 1, cache_read: 290, cache_write: 0, output: 222, reasoning: 196, cost: Some(0.00013305) })
+ToolCallEnd { index: 1 }
+BlockDone { index: 1, content: ToolCall(ToolCall { id: ToolCallId("call_55117580"), name: "weather", args: Object {"location": String("San Francisco")}, executor: Client }) }
+Stop { reason: ToolUse, state: None }
+ended

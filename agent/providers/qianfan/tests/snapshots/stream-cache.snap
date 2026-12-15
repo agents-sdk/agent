@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("qianfan"), model: Some("ernie-4.0-turbo-8k"), response_id: Some("as-qianfan0123456789abcdef"), state: None } }
+Text[0] ×1: "9.9 is the larger."
+Usage(Usage { input: 13, cache_read: 159, cache_write: 0, output: 5, reasoning: 0, cost: None })
+BlockDone { index: 0, content: Text(Text { text: "9.9 is the larger.", annotations: [] }) }
+Stop { reason: EndTurn, state: None }
+ended

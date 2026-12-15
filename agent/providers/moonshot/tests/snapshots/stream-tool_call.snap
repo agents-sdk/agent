@@ -1,0 +1,11 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("moonshot"), model: Some("kimi-k3"), response_id: Some("chatcmpl-stream-tool"), state: None } }
+ToolCallStart { index: 0, id: ToolCallId("call_abc123"), name: "get_weather", executor: Client }
+ToolCallArgs[0] ×1: "{\"city\":\"Paris\"}"
+Usage(Usage { input: 30, cache_read: 0, cache_write: 0, output: 12, reasoning: 0, cost: None })
+ToolCallEnd { index: 0 }
+BlockDone { index: 0, content: ToolCall(ToolCall { id: ToolCallId("call_abc123"), name: "get_weather", args: Object {"city": String("Paris")}, executor: Client }) }
+Stop { reason: ToolUse, state: None }
+ended

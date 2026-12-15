@@ -1,0 +1,6 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("doubao"), model: Some("doubao-seed-2-1-pro-260915"), response_id: Some("chatcmpl-doubao-021700123456789abcdef0123456789"), state: None } }
+Text[0] ×1: "This answer never"
+failed: Network: the stream ended before the response finished (provider: doubao) (retry after: None)

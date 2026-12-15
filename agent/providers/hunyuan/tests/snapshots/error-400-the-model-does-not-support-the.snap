@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+InvalidRequest: the model does not support the response_format json_schema (provider: hunyuan) (retry after: None)

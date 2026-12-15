@@ -1,0 +1,171 @@
+# What is known about this provider's models, and when that was last checked. Read with the
+# provider's other files; the format is the catalog's (`docs/design/providers.md`). An entry is
+# never deleted: a model that is gone is marked `retired`, and its aliases stay valid.
+
+schema = 1
+
+# Doubao on Volcano Ark, ByteDance's model platform: its own models, then the models of other
+# makers it hosts. Every limit is the platform's own list (docs.volcengine.com/docs/ark/model-list,
+# read 2026-12-14), with `K` read as 1,024.
+
+[[model]]
+id               = "doubao-seed-evolving"
+context_window   = 1048576
+max_output_tokens = 262144
+reasoning        = true
+image            = true
+checked          = "2026-12-14"
+
+[[model]]
+id               = "doubao-seed-2-1-pro-260915"
+context_window   = 1048576
+max_output_tokens = 262144
+reasoning        = true
+image            = true
+checked          = "2026-12-14"
+
+[[model]]
+id               = "doubao-seed-2-1-pro-260628"
+context_window   = 262144
+max_output_tokens = 262144
+reasoning        = true
+image            = true
+checked          = "2026-12-14"
+
+[[model]]
+id               = "doubao-seed-2-1-lite-260915"
+context_window   = 1048576
+max_output_tokens = 262144
+reasoning        = true
+image            = true
+checked          = "2026-12-14"
+
+[[model]]
+id               = "doubao-seed-2-1-turbo-260628"
+context_window   = 262144
+max_output_tokens = 262144
+reasoning        = true
+image            = true
+checked          = "2026-12-14"
+
+[[model]]
+id               = "doubao-seed-2-0-lite-260428"
+context_window   = 262144
+max_output_tokens = 131072
+reasoning        = true
+image            = true
+checked          = "2026-12-14"
+
+[[model]]
+id               = "doubao-seed-2-0-mini-260428"
+context_window   = 262144
+max_output_tokens = 131072
+reasoning        = true
+image            = true
+checked          = "2026-12-14"
+
+[[model]]
+id               = "doubao-seed-2-0-pro-260215"
+context_window   = 262144
+max_output_tokens = 131072
+reasoning        = true
+image            = true
+checked          = "2026-12-14"
+
+[[model]]
+id               = "doubao-seed-character-260628"
+context_window   = 131072
+max_output_tokens = 32768
+reasoning        = true
+image            = true
+checked          = "2026-12-14"
+
+[[model]]
+id               = "doubao-seed-character-251128"
+context_window   = 131072
+max_output_tokens = 32768
+reasoning        = false
+image            = false
+checked          = "2026-12-14"
+
+[[model]]
+id               = "doubao-seed-translation-250915"
+context_window   = 4096
+max_output_tokens = 3072
+reasoning        = false
+image            = false
+checked          = "2026-12-14"
+
+# Models of other makers that the platform hosts, on the same endpoint and the same wire.
+
+[[model]]
+id               = "deepseek-v4-1-flash-261017"
+context_window   = 1048576
+max_output_tokens = 393216
+reasoning        = true
+image            = true
+checked          = "2026-12-14"
+
+[[model]]
+id               = "deepseek-v4-1-flash-260910"
+context_window   = 1048576
+max_output_tokens = 393216
+reasoning        = true
+image            = true
+checked          = "2026-12-14"
+
+[[model]]
+id               = "deepseek-v4-1-flash-economy-261017"
+context_window   = 1048576
+max_output_tokens = 393216
+reasoning        = true
+image            = true
+checked          = "2026-12-14"
+
+[[model]]
+id               = "deepseek-v4-pro-ga-260813"
+context_window   = 1048576
+max_output_tokens = 393216
+reasoning        = true
+image            = false
+checked          = "2026-12-14"
+
+[[model]]
+id               = "deepseek-v4-flash-ga-260731"
+context_window   = 1048576
+max_output_tokens = 393216
+reasoning        = true
+image            = false
+checked          = "2026-12-14"
+
+[[model]]
+id               = "glm-5-4-261123"
+context_window   = 1048576
+max_output_tokens = 131072
+reasoning        = true
+image            = true
+checked          = "2026-12-14"
+
+[[model]]
+id               = "glm-5-3-flash-260828"
+context_window   = 1048576
+max_output_tokens = 131072
+reasoning        = true
+image            = true
+checked          = "2026-12-14"
+
+[[model]]
+id               = "glm-5-2-260617"
+context_window   = 1048576
+max_output_tokens = 131072
+reasoning        = true
+image            = false
+checked          = "2026-12-14"
+
+[[model]]
+id               = "kimi-k3-1-pro-261024"
+context_window   = 1048576
+max_output_tokens = 1048576
+reasoning        = true
+image            = true
+checked          = "2026-12-14"

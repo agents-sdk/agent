@@ -1,0 +1,10 @@
+# Inputs of the standard requests the provider suite sends through this profile
+# (`src/ai/providers/suite_tests.rs`): the model each one names and the `provider_options` it carries.
+
+[full]
+model   = "ernie-5.1"
+options = { thinking = { type = "disabled" }, reasoning_effort = "high" }
+
+[plain]
+model   = "ernie-light-dt-1.0"
+options = { thinking = { type = "enabled" } }

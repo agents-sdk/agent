@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("mistral"), model: Some("mistral-large-latest"), response_id: Some("739c90da50434e65bcd1be86a511098e"), state: None } }
+Text[0] ×2: "cache probe ready"
+Usage(Usage { input: 119, cache_read: 1664, cache_write: 0, output: 4, reasoning: 0, cost: None })
+BlockDone { index: 0, content: Text(Text { text: "cache probe ready", annotations: [] }) }
+Stop { reason: EndTurn, state: None }
+ended

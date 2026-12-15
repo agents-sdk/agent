@@ -20,7 +20,7 @@ This is where most providers come from. Each vendor is one profile declaring how
 standard protocol:
 
 ```toml
-# providers/deepseek.toml
+# agent/providers/deepseek/provider.toml
 schema     = 1
 id         = "deepseek"
 protocol   = "openai-chat"
@@ -38,8 +38,19 @@ usage_in_stream     = "end"               # start | end | none
 structured_output   = "json_object"       # json_schema | json_object | none
 ```
 
-- Adding a vendor = one TOML + a set of recorded real responses. CI runs the conformance suite on the
-  recordings. Low barrier, fast review.
+- **A provider is a directory, and nothing else.** `agent/providers/<id>/` holds its profile
+  (`provider.toml`), its catalog entries (`models.toml`), its sources (`README.md`) and its test data
+  (`tests/`). `build.rs` discovers the directories; no list, shared test file or shared document names
+  a provider, so adding one modifies no existing file and pull requests for different providers never
+  conflict (open for extension, closed for modification).
+- **Providers are tested by data.** One provider suite runs over every directory: both files read
+  clean, no two providers read the same variable, five standard requests go through the profile, every
+  recorded body replays the same whole and split anywhere, every failure body maps to an error. The
+  results are snapshots inside the directory, reviewed in the pull request. A provider adds no Rust.
+- **Protocols are code, registered once.** A profile names a protocol from one table
+  (`ai::protocols::PROTOCOLS`); the protocol reads the profile's `[quirks]` into an `Endpoint`
+  (request body, decoder, error mapping), and one HTTP shell runs any `Endpoint`. A new behavior is a
+  new quirk in a protocol pull request of its own, never a vendor's name in protocol code.
 - Users can add profiles at runtime, in code with `Profile::openai_chat(url).quirk(..)` or by parsing
   TOML the application loaded from wherever it keeps configuration (`Profile::from_toml(..)`). The
   library itself reads no files or directories. In-house model gateways go this way without waiting

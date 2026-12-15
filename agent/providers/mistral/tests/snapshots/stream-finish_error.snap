@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("mistral"), model: Some("mistral-small-latest"), response_id: Some("chatcmpl-REDACTED_1"), state: None } }
+Text[0] ×1: "The answer be"
+Usage(Usage { input: 9, cache_read: 0, cache_write: 0, output: 3, reasoning: 0, cost: None })
+BlockDone { index: 0, content: Text(Text { text: "The answer be", annotations: [] }) }
+Stop { reason: Unknown("error"), state: None }
+ended

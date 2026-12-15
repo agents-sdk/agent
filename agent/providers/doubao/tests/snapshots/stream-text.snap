@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("doubao"), model: Some("doubao-seed-2-1-pro-260915"), response_id: Some("chatcmpl-doubao-021700123456789abcdef0123456789"), state: None } }
+Text[0] ×2: "常见的十字花科植物包括白菜、甘蓝和油菜。"
+Usage(Usage { input: 23, cache_read: 0, cache_write: 0, output: 9, reasoning: 0, cost: None })
+BlockDone { index: 0, content: Text(Text { text: "常见的十字花科植物包括白菜、甘蓝和油菜。", annotations: [] }) }
+Stop { reason: EndTurn, state: None }
+ended

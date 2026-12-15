@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+RateLimited: rate limit reached for the model hy4: 60 RPM (provider: hunyuan) (retry after: None)

@@ -1,0 +1,91 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+{
+  "max_completion_tokens": 1024,
+  "messages": [
+    {
+      "content": "You are a weather assistant",
+      "role": "system"
+    },
+    {
+      "content": "Weather in Paris?",
+      "role": "user"
+    },
+    {
+      "content": null,
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "function": {
+            "arguments": "{\"city\":\"Paris\"}",
+            "name": "weather"
+          },
+          "id": "call_Paris",
+          "type": "function"
+        }
+      ]
+    },
+    {
+      "content": "15°C",
+      "role": "tool",
+      "tool_call_id": "call_Paris"
+    },
+    {
+      "content": "And in Shanghai?",
+      "role": "user"
+    },
+    {
+      "content": null,
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "function": {
+            "arguments": "{\"city\":\"Shanghai\"}",
+            "name": "weather"
+          },
+          "id": "call_Shanghai",
+          "type": "function"
+        }
+      ]
+    },
+    {
+      "content": "22°C",
+      "role": "tool",
+      "tool_call_id": "call_Shanghai"
+    },
+    {
+      "content": "Shanghai is at 22°C.",
+      "role": "assistant"
+    }
+  ],
+  "model": "MiniMax-M4",
+  "reasoning_effort": "high",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "thinking": {
+    "type": "adaptive"
+  },
+  "tools": [
+    {
+      "function": {
+        "description": "Look up the weather for a city",
+        "name": "weather",
+        "parameters": {
+          "properties": {
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    }
+  ]
+}

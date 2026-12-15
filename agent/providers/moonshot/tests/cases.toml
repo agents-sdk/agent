@@ -1,0 +1,6 @@
+# Inputs of the standard requests the provider suite sends through this profile
+# (`src/ai/providers/suite_tests.rs`): the model each one names and the `provider_options` it carries.
+
+[full]
+model   = "kimi-k2.5"
+options = { temperature = 0.3 }

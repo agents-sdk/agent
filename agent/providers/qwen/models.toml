@@ -1,0 +1,48 @@
+# What is known about this provider's models, and when that was last checked. Read with the
+# provider's other files; the format is the catalog's (`docs/design/providers.md`). An entry is
+# never deleted: a model that is gone is marked `retired`, and its aliases stay valid.
+
+schema = 1
+
+# Qwen on DashScope. Every model reasons; whether it takes JSON Schema is per model, and is
+# not something this version of the catalog says.
+
+[[model]]
+id        = "qwen4-max"
+reasoning = true
+checked   = "2026-12-14"
+
+[[model]]
+id        = "qwen3.7-max"
+reasoning = true
+checked   = "2026-12-14"
+
+[[model]]
+id        = "qwen3-max"
+reasoning = true
+checked   = "2026-12-14"
+
+[[model]]
+id        = "qwen3-max-preview"
+reasoning = true
+checked   = "2026-12-14"
+
+[[model]]
+id        = "qwen-plus"
+reasoning = true
+checked   = "2026-12-14"
+
+[[model]]
+id        = "qwen-plus-latest"
+reasoning = true
+checked   = "2026-12-14"
+
+[[model]]
+id        = "qwen-flash"
+reasoning = true
+checked   = "2026-12-14"
+
+[[model]]
+id        = "qwen-turbo"
+reasoning = true
+checked   = "2026-12-14"

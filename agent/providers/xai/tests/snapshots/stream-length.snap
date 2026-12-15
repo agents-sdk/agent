@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("xai"), model: Some("grok-3-mini"), response_id: Some("5b0f2b1e-0000-4000-8000-000000000001"), state: None } }
+Text[0] ×2: "The answer goes on and on"
+Usage(Usage { input: 4096, cache_read: 0, cache_write: 0, output: 32, reasoning: 0, cost: Some(4.1000000000000006e-6) })
+BlockDone { index: 0, content: Text(Text { text: "The answer goes on and on", annotations: [] }) }
+Stop { reason: MaxTokens, state: None }
+ended

@@ -1,0 +1,6 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("zhipu"), model: Some("glm-5.4"), response_id: Some("chatcmpl-zhipu"), state: None } }
+Text[0] ×1: "Partial an"
+failed: ContextOverflow: prompt too long (provider: zhipu) (retry after: None)

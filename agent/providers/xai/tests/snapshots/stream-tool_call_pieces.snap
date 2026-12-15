@@ -1,0 +1,13 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("xai"), model: Some("grok-3-mini"), response_id: Some("5b0f2b1e-0000-4000-8000-000000000001"), state: None } }
+Reasoning[0] ×2: "Two cities."
+BlockDone { index: 0, content: Reasoning(Reasoning { text: "Two cities.", signature: None, encrypted: None }) }
+ToolCallStart { index: 1, id: ToolCallId("call_8c1d47a2"), name: "weather", executor: Client }
+ToolCallArgs[1] ×2: "{\"city\": \"Paris\"}"
+Usage(Usage { input: 58, cache_read: 0, cache_write: 0, output: 53, reasoning: 44, cost: Some(2.9500000000000002e-5) })
+ToolCallEnd { index: 1 }
+BlockDone { index: 1, content: ToolCall(ToolCall { id: ToolCallId("call_8c1d47a2"), name: "weather", args: Object {"city": String("Paris")}, executor: Client }) }
+Stop { reason: ToolUse, state: None }
+ended
