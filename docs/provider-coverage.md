@@ -39,7 +39,7 @@ One line per unit, top to bottom is the priority. Edit only the line of the unit
 - [~] groq — Groq — hourly-provider, PR #32, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-15; `cargo clippy` fails on `main` since #27 and #28, in five lines a provider's pull request does not touch
 - [~] cerebras — Cerebras — hourly-provider, PR #35, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-15; `cargo clippy` fails on `main` since #27 and #28, in five lines a provider's pull request does not touch
 - [ ] openrouter — OpenRouter
-- [~] together — Together — hourly-provider, 2026-12-15T15:02Z
+- [~] together — Together — hourly-provider, PR #36, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-15; `cargo clippy` fails on `main` since #27 and #28, in five lines a provider's pull request does not touch; no reply of the endpoint is recorded, the test data is written
 - [ ] fireworks — Fireworks
 - [ ] ollama — Ollama
 - [ ] vllm — vLLM
