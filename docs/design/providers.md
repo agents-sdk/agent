@@ -51,10 +51,10 @@ structured_output   = "json_object"       # json_schema | json_object | none
   (`ai::protocols::PROTOCOLS`); the protocol reads the profile's `[quirks]` into an `Endpoint`
   (request body, decoder, error mapping), and one HTTP shell runs any `Endpoint`. A new behavior is a
   new quirk in a protocol pull request of its own, never a vendor's name in protocol code.
-- Users can add profiles at runtime, in code with `Profile::openai_chat(url).quirk(..)` or by parsing
-  TOML the application loaded from wherever it keeps configuration (`Profile::from_toml(..)`). The
-  library itself reads no files or directories. In-house model gateways go this way without waiting
-  for a release.
+- **Applications add profiles at runtime** with `agent::Profile`, in the same format: the application
+  loads the TOML from wherever it keeps configuration and calls `Profile::from_toml(..)`. The library
+  reads no files or directories. In-house gateways go this way without waiting for a release (see
+  "The profile model" below).
 - Quirks are a finite set interpreted by the core protocol implementations. **When a new quirk appears,
   add a quirk; never write vendor-specific special cases.**
 - Profiles are versioned (`schema = 1`). Every quirk has a neutral default. An older version meeting an
@@ -71,6 +71,45 @@ Suggested first profiles:
 Chinese vendors have many fast-changing protocol quirks. Treating them as first-class, with maintainers
 who know those platforms, is a differentiator.
 
+## The profile model
+
+A profile is one TOML text in one format, wherever it comes from:
+
+| Source | How | Model IDs | Catalog |
+| --- | --- | --- | --- |
+| built-in | `agent/providers/<id>/provider.toml`, compiled in | `agent::model("<id>/<model>")` | that directory's `models.toml` |
+| application | `Profile::from_toml(text)` | `profile.model("<model>")` → `<id>/<model>` | none; a provider may report `model_info` |
+
+```rust
+let gateway = agent::Profile::from_toml(&text)?     // schema checked here
+    .key(secret_from_vault)                          // optional: code wins over the variable
+    .base_url("https://llm.internal.example/v1");    // optional: code wins over the variable and file
+for warning in gateway.warnings() { log::warn!("{warning}") }   // the application decides
+let model = gateway.model("qwen3-coder")?;           // gateway/qwen3-coder
+```
+
+There is no global registry to register into: `agent::model` resolves the built-in providers only, and
+an application's profiles are values it holds. A key and base URL come from code, else from the
+variables the profile names, else from the profile. Warnings are data; the library prints nothing.
+
+### Profile schema v1
+
+| Key | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `schema` | integer | yes | `1`; any other version is refused whole |
+| `id` | string `[a-z0-9-]+` | yes | provider segment of model IDs, `provider_options` namespace, name on errors and events; a built-in id equals its directory |
+| `protocol` | string | yes | a row of `PROTOCOLS` (`openai-chat` today); unknown is refused |
+| `base_url` | string | no | where requests go |
+| `base_url_env` | string | no | the variable that overrides `base_url` (and stands in for it when there is none) |
+| `auth` | `{ scheme, env, required }` | no (none) | `scheme = "none"`, or `"bearer"` with `env` naming the key's variable; `required` defaults to `true` |
+| `maintainer` | string | no | for people; read for its shape only |
+| `[quirks]` | table | no | the protocol's vocabulary; a quirk is a value or `{ value, required }` |
+
+Reading rules: a wrong shape is an error; an unknown key (top level, `auth`, `[quirks]`) is left out
+with a warning; an unknown quirk marked `required = true` refuses the profile, because what it asks for
+would not be done. Samples of every rule live in `agent/testdata/profile/v1/{valid,warns,invalid}` and
+are never deleted.
+
 ## Capability levels
 
 | Level | Requirements |
@@ -81,8 +120,12 @@ who know those platforms, is a differentiator.
 | L4 reasoning | thinking stream, signature replay, correct degradation on cross-model switch |
 | L5 complete | image and document input, prompt caching, native JSON Schema mode |
 
-Levels are rated per provider × model; models from one vendor can differ. The docs site publishes the
-full matrix; `agent::model("…")?.level()` reports it at runtime. Levels are written "spec v1 · L3".
+Levels are rated per provider × model; models from one vendor can differ. They are written
+"spec v1 · L3" and are `agent::provider::Level` in code (ordered, so `level >= Level::Tools` reads as
+expected). `Model::level()` reports the rating at runtime: from the provider's `model_info`, otherwise
+from the catalog entry's `level`, which the conformance suite (plan 1.7) writes and CI keeps honest.
+Unrated is `None`. The level is information: nothing is refused because of it. The docs site publishes
+the full matrix.
 
 ## Model catalog
 
@@ -94,11 +137,31 @@ full matrix; `agent::model("…")?.level()` reports it at runtime. Levels are wr
   reports a cost (gateways such as OpenRouter do), or by a pricing middleware that the application or
   a separate crate supplies (C6 sees every `Usage` event and may set its cost). Everything else leaves
   `cost` as `None`.
-- Models not in the catalog still work: `openai-chat/my-model` runs on protocol defaults through a
-  generic profile, with a warning.
-- Weekly CI pulls each vendor's model list and opens a diff PR.
-- The catalog can be overridden or refreshed at runtime without a release.
+- Models not in the catalog still work: `agent::model("deepseek/new-model")` runs on the profile, and
+  `Model::info()` is `None`. `openai-chat/my-model` serves any endpoint through the generic profile.
+- `Model::info()` returns what the provider reports (`Provider::model_info`) before the catalog's
+  entry, so an application overrides or refreshes facts at runtime with a provider or wrapper of its
+  own, without a release.
+- Weekly CI pulls each vendor's model list and opens a diff PR (deferred; see the plan).
 - Entries are never deleted; retired models are marked `retired`; aliases stay valid.
+
+### Catalog schema v1
+
+`models.toml` in a provider's directory: `schema = 1` and an array `[[model]]`. The provider is the
+directory, so an entry names only the model.
+
+| Key | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `id` | string | yes | the model name it is listed under (`ModelInfo.id` is `<provider>/<id>`) |
+| `aliases` | array of strings | no | other names for the same model; a name is claimed once per provider |
+| `context_window`, `max_output_tokens` | integer ≤ `u32::MAX` | no | in tokens |
+| `reasoning`, `image` | boolean | no | capability flags; absent is "not known", never "no" |
+| `level` | integer 1–5 | no | the conformance rating; a number this version does not know is left out with a warning |
+| `retired` | boolean | no | the model is gone; its entry and names stay |
+| `checked` | `YYYY-MM-DD` | yes | the date the facts were last checked |
+
+Same reading rules as profiles; samples in `agent/testdata/catalog/v1/`, never deleted. No price key
+exists: prices are not the framework's (see "No prices" above).
 
 ## Vendor rules stay with the vendor
 
