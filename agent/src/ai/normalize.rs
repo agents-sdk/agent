@@ -9,7 +9,7 @@
 //! - every `ToolCallStart` is followed by `ToolCallEnd` before its `BlockDone`;
 //! - deltas for a closed block are dropped rather than reordered.
 //!
-//! The rules are checked by `check_order` in the tests (and later by the conformance suite).
+//! The rules are checked by `provider::order`, in the tests and by the conformance suite.
 
 use std::collections::BTreeSet;
 
@@ -142,86 +142,8 @@ impl Normalizer {
     }
 }
 
-/// Checks the spec v1 ordering rules. Returns the first violation.
 #[cfg(test)]
-pub(crate) fn check_order(events: &[StreamEvent]) -> Result<(), String> {
-    use crate::provider::Usage;
-
-    let mut seen_stop = false;
-    let mut current: Option<u32> = None;
-    let mut closed = BTreeSet::new();
-    let mut open_tools = BTreeSet::new();
-    let mut usage: Option<Usage> = None;
-    for (i, event) in events.iter().enumerate() {
-        let at = |msg: &str| Err(format!("event {i} ({event:?}): {msg}"));
-        if i == 0 && !matches!(event, StreamEvent::Start { .. }) {
-            return at("the first event must be Start");
-        }
-        if i > 0 && matches!(event, StreamEvent::Start { .. }) {
-            return at("Start may appear only once");
-        }
-        if seen_stop {
-            return at("nothing may follow Stop");
-        }
-        let index = match event {
-            StreamEvent::TextDelta { index, .. }
-            | StreamEvent::ReasoningDelta { index, .. }
-            | StreamEvent::ToolCallStart { index, .. }
-            | StreamEvent::ToolCallDelta { index, .. }
-            | StreamEvent::ToolCallEnd { index }
-            | StreamEvent::BlockDone { index, .. } => Some(*index),
-            _ => None,
-        };
-        if let Some(index) = index {
-            if closed.contains(&index) {
-                return at("event for a block that already received BlockDone");
-            }
-            if let Some(c) = current {
-                if c != index {
-                    return at("deltas of the previous block were not closed with BlockDone");
-                }
-            }
-            current = Some(index);
-        }
-        match event {
-            StreamEvent::ToolCallStart { index, .. } => {
-                open_tools.insert(*index);
-            }
-            StreamEvent::ToolCallDelta { index, .. } if !open_tools.contains(index) => {
-                return at("ToolCallDelta outside ToolCallStart..ToolCallEnd");
-            }
-            StreamEvent::ToolCallEnd { index } if !open_tools.remove(index) => {
-                return at("ToolCallEnd without ToolCallStart");
-            }
-            StreamEvent::BlockDone { index, .. } => {
-                if open_tools.contains(index) {
-                    return at("BlockDone before ToolCallEnd");
-                }
-                closed.insert(*index);
-                current = None;
-            }
-            StreamEvent::Usage(u) => {
-                if let Some(prev) = &usage {
-                    if u.total_input() < prev.total_input() || u.output < prev.output {
-                        return at("usage decreased");
-                    }
-                }
-                usage = Some(u.clone());
-            }
-            StreamEvent::Stop { .. } => {
-                if current.is_some() {
-                    return at("Stop while a block is still open");
-                }
-                seen_stop = true;
-            }
-            _ => {}
-        }
-    }
-    if !seen_stop {
-        return Err("the last event must be Stop".into());
-    }
-    Ok(())
-}
+pub(crate) use crate::provider::order::check as check_order;
 
 #[cfg(test)]
 mod tests {

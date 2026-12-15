@@ -277,7 +277,7 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 - [x] 1.4 Extension points
 - [x] 1.5 Protocol framework
 - [x] 1.6 Wire formats
-- [ ] 1.7 Conformance framework
+- [x] 1.7 Conformance framework
 - [ ] 1.8 Standards in CI
 - [ ] 1.9 RFC baseline
 - [ ] Skeleton review

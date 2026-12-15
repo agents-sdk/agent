@@ -295,7 +295,8 @@ impl Provider for MyGateway {
     }
 }
 
-agent::conformance!(MyGateway::from_env());   // runs every spec v1 invariant
+// a #[test] that runs every spec v1 invariant and fails below L2 (see conformance.md)
+agent::conformance!(Model::new(MyGateway::from_env(), ModelId::parse("gateway/qwen3")?), Level::Tools);
 ```
 
 Text accumulation, streamed tool-argument JSON, usage, and cancellation are handled by the

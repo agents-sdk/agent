@@ -12,6 +12,7 @@ the provider spec, or a stability surface requires an RFC (see [process](enginee
 | [runtime.md](runtime.md) | the agent run lifecycle: phases, the transition table, turns, tools and approval, steering, abort, hook points |
 | [modules.md](modules.md) | module tree, dependency rules, pure/shell files, root and prelude, public API inventory |
 | [protocol-v1.md](protocol-v1.md) | the provider spec: messages, stream events, usage, `Provider`, errors, model IDs, wire format |
+| [conformance.md](conformance.md) | the conformance suite: invariant registry, scenarios, levels and sealing, versioning, runners, proving a level |
 | [api.md](api.md) | the user-facing API: models, tools, running agents, hooks, middleware, testing, defaults |
 | [providers.md](providers.md) | provider coverage: core protocols, profiles and quirks, capability levels, model catalog |
 | [stability.md](stability.md) | stability surfaces, the API and protocol pre-mortem, one-way decisions, the 2.0 plan |

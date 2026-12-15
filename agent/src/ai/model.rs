@@ -168,6 +168,13 @@ impl Model {
         ResponseStream::new(self.events(request))
     }
 
+    /// The provider's events for a request sent as it is, its model included: the conformance
+    /// suite asks for models the provider does not have.
+    #[cfg(feature = "conformance")]
+    pub(crate) fn raw_events(&self, request: Request) -> EventStream {
+        self.inner.provider.stream(request)
+    }
+
     /// The provider's events for a complete request; its model is replaced by this model's ID.
     pub(crate) fn events(&self, mut request: Request) -> EventStream {
         request.model = self.inner.id.clone();
