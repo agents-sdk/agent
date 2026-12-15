@@ -41,7 +41,7 @@ One line per unit, top to bottom is the priority. Edit only the line of the unit
 - [ ] openrouter — OpenRouter
 - [ ] together — Together
 - [ ] fireworks — Fireworks
-- [~] ollama — Ollama — hourly-provider, 2026-12-15T19:01Z
+- [~] ollama — Ollama — hourly-provider, PR #38, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-15; `cargo clippy` fails on `main` since #27 and #28, in five lines a provider's pull request does not touch; the profile is the OpenAI-compatible API, the native `/api/chat` is not covered
 - [ ] vllm — vLLM
 - [ ] sglang — SGLang
 - [ ] lm-studio — LM Studio
