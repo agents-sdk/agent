@@ -1,0 +1,29 @@
+# vLLM's OpenAI-compatible Chat Completions API, `/v1` on the server started with `vllm serve`.
+# OpenAI's wire with the differences the quirks name: the reasoning of a thinking model comes in
+# `reasoning` when the server was started with a reasoning parser, and goes back on every assistant
+# message. A server without `--api-key` takes no credential; one with it wants it as a Bearer token.
+schema       = 1
+id           = "vllm"
+protocol     = "openai-chat"
+base_url     = "http://localhost:8000/v1"
+base_url_env = "VLLM_BASE_URL"
+auth         = { env = "VLLM_API_KEY", scheme = "bearer", required = false }
+
+[quirks]
+# The field of the request type, where `max_tokens` is marked deprecated; the server reads
+# `max_completion_tokens` first and falls back to `max_tokens`. pi, adk-rust and aisdk send the
+# first name.
+max_tokens_field  = "max_completion_tokens"
+# The request type has the `system`, `user`, `assistant` and `tool` roles; the HF renderer turns a
+# `developer` message into `system` where the chat template has no `developer` role. No reference
+# sends `developer`.
+developer_role    = false
+# The field of the response types, of a delta and of the assistant message, where it is read back.
+# adk-rust's note for vLLM: newer servers use `reasoning`, older ones `reasoning_content`.
+reasoning_field   = "reasoning"
+# On every assistant message: the request type reads `reasoning` on a message of every turn.
+send_reasoning    = "always"
+# Unasked, a stream carries no usage; asked with `stream_options.include_usage`, it ends with a
+# chunk of usage and no choice.
+usage_in_stream   = "end"
+structured_output = "json_schema"

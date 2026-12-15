@@ -1,0 +1,1 @@
+{"error":{"message":"The model `no-such-model` does not exist. Valid aliases: Qwen/Qwen3-0.6B.","type":"NotFoundError","param":"model","code":404}}

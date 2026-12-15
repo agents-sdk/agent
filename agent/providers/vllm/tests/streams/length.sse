@@ -1,0 +1,12 @@
+data: {"id":"chatcmpl-1b7e3d2a9c4f5e6a","object":"chat.completion.chunk","created":1797368400,"model":"Qwen/Qwen3-0.6B","choices":[{"index":0,"delta":{"role":"assistant","content":""},"logprobs":null,"finish_reason":null}],"prompt_token_ids":null,"prompt_text":null}
+
+data: {"id":"chatcmpl-1b7e3d2a9c4f5e6a","object":"chat.completion.chunk","created":1797368400,"model":"Qwen/Qwen3-0.6B","choices":[{"index":0,"delta":{"content":"The capital of France is Paris. The capital of Germany is"},"logprobs":null,"finish_reason":null,"token_ids":null}],"kv_transfer_params":null}
+
+data: {"id":"chatcmpl-1b7e3d2a9c4f5e6a","object":"chat.completion.chunk","created":1797368400,"model":"Qwen/Qwen3-0.6B","choices":[{"index":0,"delta":{"content":" Berlin. The capital of Italy is Rome. The capital of"},"logprobs":null,"finish_reason":null,"token_ids":null}],"kv_transfer_params":null}
+
+data: {"id":"chatcmpl-1b7e3d2a9c4f5e6a","object":"chat.completion.chunk","created":1797368400,"model":"Qwen/Qwen3-0.6B","choices":[{"index":0,"delta":{"content":" Spain is"},"logprobs":null,"finish_reason":"length","token_ids":null,"stop_reason":null,"weight_versions":null}],"kv_transfer_params":null}
+
+data: {"id":"chatcmpl-1b7e3d2a9c4f5e6a","object":"chat.completion.chunk","created":1797368400,"model":"Qwen/Qwen3-0.6B","choices":[],"usage":{"prompt_tokens":24,"total_tokens":88,"completion_tokens":64}}
+
+data: [DONE]
+
