@@ -17,6 +17,7 @@ use super::hooks::{ApproveFn, CompactFn, HookSet, Hooks};
 use super::message::AppMessage;
 use super::run::Run;
 use super::run_stream::RunStream;
+use super::snapshot::Snapshot;
 use super::step::{Config, Input, RunState};
 use super::tools::{BoxFuture, Tool, ToolSet, Tools};
 use crate::ai::Model;
@@ -255,6 +256,41 @@ impl<M: AppMessage> Agent<M> {
     #[must_use]
     pub fn history(&self) -> Vec<M> {
         lock(&self.shared).history.clone()
+    }
+
+    /// The conversation as data, to persist: the history, and what was sent to the active prompt
+    /// that it has not taken yet. See [`Snapshot`].
+    ///
+    /// ```
+    /// # use agent::{Agent, Message, Model, Snapshot};
+    /// # fn demo(model: Model, stored: &str) -> agent::Result<()> {
+    /// let agent = Agent::new(model.clone());
+    /// let json = serde_json::to_string(&agent.snapshot()).expect("messages serialize");
+    ///
+    /// // later, perhaps in another process
+    /// let snapshot: Snapshot = serde_json::from_str(&json).expect("snapshot wire v1");
+    /// let agent = Agent::new(model).restore(snapshot);
+    /// # Ok(()) }
+    /// ```
+    #[must_use]
+    pub fn snapshot(&self) -> Snapshot<M> {
+        let shared = lock(&self.shared);
+        let queued = shared.active.as_ref().map_or_else(Vec::new, |(_, tx)| {
+            tx.pending()
+                .into_iter()
+                .map(Control::into_message)
+                .collect()
+        });
+        Snapshot::new(shared.history.clone()).with_queued(queued)
+    }
+
+    /// Replaces the conversation with `snapshot`'s: its history, then its queued messages, as
+    /// steering an idle agent appends them. Restore before prompting: a prompt already running
+    /// keeps the history it started with and appends its turns after the restored ones.
+    #[must_use]
+    pub fn restore(self, snapshot: Snapshot<M>) -> Self {
+        lock(&self.shared).history = snapshot.into_history();
+        self
     }
 
     /// The events of a run of this configuration on `history`, beginning with `first` committed.

@@ -1,0 +1,24 @@
+[
+  { "v": 1, "type": "thinking", "text": "The user wants the weather." },
+  { "v": 1, "type": "text", "text": "Let me check." },
+  { "v": 1, "type": "tool_call", "call": { "type": "tool_call", "id": "call_1", "name": "weather", "args": { "city": "Shanghai" }, "executor": "client" } },
+  { "v": 1, "type": "tool_progress", "id": "call_1", "data": { "percent": 50 } },
+  { "v": 1, "type": "tool_result", "result": { "type": "tool_result", "call_id": "call_1", "content": [{ "type": "text", "text": "Sunny, 22°C" }], "is_error": false } },
+  { "v": 1, "type": "committed", "messages": [
+    { "v": 1, "role": "user", "content": [{ "type": "text", "text": "Weather in Shanghai?" }] },
+    { "v": 1, "role": "assistant", "content": [{ "type": "text", "text": "Let me check." }, { "type": "tool_call", "id": "call_1", "name": "weather", "args": { "city": "Shanghai" }, "executor": "client" }] },
+    { "v": 1, "role": "tool", "content": [{ "type": "tool_result", "call_id": "call_1", "content": [{ "type": "text", "text": "Sunny, 22°C" }], "is_error": false }] }
+  ] },
+  { "v": 1, "type": "turn_done", "usage": { "input": 120, "cache_read": 0, "cache_write": 0, "output": 30, "reasoning": 12 } },
+  { "v": 1, "type": "text", "text": "Sunny, 22°C." },
+  { "v": 1, "type": "committed", "messages": [
+    { "v": 1, "role": "assistant", "content": [{ "type": "text", "text": "Sunny, 22°C." }] }
+  ] },
+  { "v": 1, "type": "turn_done", "usage": { "input": 160, "cache_read": 0, "cache_write": 0, "output": 8, "reasoning": 0 } },
+  { "v": 1, "type": "done", "summary": {
+    "message": { "v": 1, "role": "assistant", "content": [{ "type": "text", "text": "Sunny, 22°C." }] },
+    "usage": { "input": 280, "cache_read": 0, "cache_write": 0, "output": 38, "reasoning": 12 },
+    "turns": 2,
+    "outcome": "completed"
+  } }
+]

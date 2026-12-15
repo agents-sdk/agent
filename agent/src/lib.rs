@@ -38,8 +38,8 @@ pub use ai::{Profile, model};
 
 #[cfg(feature = "core")]
 pub use core::{
-    Agent, Approval, Event, Hooks, Output, Run, RunFuture, RunStream, Summary, Tool, ToolCx,
-    ToolSet, Tools,
+    Agent, Approval, Event, Hooks, Output, Run, RunFuture, RunStream, Snapshot, Summary, Tool,
+    ToolCx, ToolSet, Tools,
 };
 
 /// `Result` with this crate's [`Error`].

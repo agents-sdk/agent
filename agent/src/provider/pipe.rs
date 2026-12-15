@@ -109,6 +109,14 @@ impl<T> Sender<T> {
         !self.shared.lock().receiver_alive
     }
 
+    /// Copies of the items sent and not yet received, oldest first.
+    pub(crate) fn pending(&self) -> Vec<T>
+    where
+        T: Clone,
+    {
+        self.shared.lock().queue.iter().cloned().collect()
+    }
+
     /// Completes when the receiver is dropped. Cancellation safe.
     pub(crate) async fn closed(&self) {
         poll_fn(|cx| {

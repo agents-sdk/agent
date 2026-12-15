@@ -16,7 +16,7 @@ mod model;
 pub(crate) mod pipe;
 mod request;
 mod stream;
-mod wire;
+pub(crate) mod wire;
 
 pub use embed::{EmbedFuture, EmbedRequest, Embedder, Embeddings};
 pub use error::{Error, ErrorKind};

@@ -1,0 +1,5 @@
+[
+  { "v": 1, "type": "image_delta", "index": 0, "data": "iVBORw0KGgo=" },
+  { "v": 1, "type": "unknown", "kind": "content_block_start", "provider": "anthropic", "raw": { "type": "content_block_start", "index": 0, "content_block": { "type": "server_tool_use" } } },
+  { "v": 1, "type": "stop", "reason": "pause_turn" }
+]
