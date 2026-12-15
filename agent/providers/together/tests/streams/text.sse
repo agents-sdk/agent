@@ -1,0 +1,14 @@
+data: {"id":"chatcmpl-together-written-0001","object":"chat.completion.chunk","created":1779146781,"model":"moonshotai/Kimi-K3","choices":[{"delta":{"role":"assistant","content":""},"index":0}]}
+
+data: {"id":"chatcmpl-together-written-0001","object":"chat.completion.chunk","created":1779146781,"model":"moonshotai/Kimi-K3","choices":[{"delta":{"content":"The weather"},"index":0}]}
+
+data: {"id":"chatcmpl-together-written-0001","object":"chat.completion.chunk","created":1779146781,"model":"moonshotai/Kimi-K3","choices":[{"delta":{"content":" in Paris"},"index":0}]}
+
+data: {"id":"chatcmpl-together-written-0001","object":"chat.completion.chunk","created":1779146781,"model":"moonshotai/Kimi-K3","choices":[{"delta":{"content":" is 15°C."},"index":0}]}
+
+data: {"id":"chatcmpl-together-written-0001","object":"chat.completion.chunk","created":1779146781,"model":"moonshotai/Kimi-K3","choices":[{"delta":{},"index":0,"finish_reason":"stop"}],"usage":{"prompt_tokens":31,"completion_tokens":9,"total_tokens":40}}
+
+data: {"id":"chatcmpl-together-written-0001","object":"chat.completion.chunk","created":1779146781,"model":"moonshotai/Kimi-K3","choices":[],"usage":{"prompt_tokens":31,"completion_tokens":9,"total_tokens":40}}
+
+data: [DONE]
+

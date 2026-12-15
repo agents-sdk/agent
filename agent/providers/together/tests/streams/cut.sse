@@ -1,0 +1,6 @@
+data: {"id":"chatcmpl-together-written-0001","object":"chat.completion.chunk","created":1779146781,"model":"moonshotai/Kimi-K3","choices":[{"delta":{"role":"assistant","content":""},"index":0}]}
+
+data: {"id":"chatcmpl-together-written-0001","object":"chat.completion.chunk","created":1779146781,"model":"moonshotai/Kimi-K3","choices":[{"delta":{"content":"The weather"},"index":0}]}
+
+data: {"id":"chatcmpl-together-written-0001","object":"chat.completion.chunk","created":1779146781,"model":"moonshotai/Kimi-K3","choices":[{"delta":{"content":" in Par"},"index":0}]}
+

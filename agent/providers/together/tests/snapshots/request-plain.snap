@@ -1,0 +1,20 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+{
+  "max_tokens": 256,
+  "messages": [
+    {
+      "content": "Which is larger, 9.9 or 9.11?",
+      "role": "user"
+    }
+  ],
+  "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+  "reasoning": {
+    "enabled": false
+  },
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  }
+}
