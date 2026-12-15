@@ -278,7 +278,7 @@ impl AppMessage for Msg {
 let agent: Agent<Msg> = Agent::app(model);                         // stateful; Agent::new keeps Message
 let run = agent.run(history);                                       // stateless: you own history and persistence
                                                                     // (fold Event::Committed / Event::Compacted)
-let snapshot = agent.snapshot();                                   // serializable; Agent::restore brings it back
+let snapshot = agent.snapshot();                                   // snapshot wire v1; Agent::restore brings it back
 ```
 
 ## Provider authors

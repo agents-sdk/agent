@@ -73,15 +73,15 @@ test until it is classified, so the decision is made in review.
 
 | Kind | Files (today) |
 | --- | --- |
-| pure | `provider/{error,event,ids,message,model,request,wire}.rs`, `ai/{accumulate,normalize,sse}.rs`, `ai/providers/{mod,catalog,profile,registry}.rs`, `ai/protocols/{mod,endpoint,quirk,pipeline}.rs`, `ai/protocols/*/{mod,request,response,error,quirks}.rs`, `core/{approval,control,event,message,step}.rs` |
-| shell | `lib.rs`, `provider/{mod,pipe,stream}.rs`, `ai/{mod,model,profile,prompt,response,http,time}.rs`, `ai/middleware/{mod,budget,cache,fallback,retry,timeout}.rs`, `provider/embed.rs`, `ai/protocols/shell.rs`, `core/{mod,agent,drive,hooks,run,run_stream,tools,tool_cx}.rs`, `testing.rs`, `conformance.rs` |
+| pure | `provider/{error,event,ids,message,model,request,wire}.rs`, `ai/{accumulate,normalize,sse}.rs`, `ai/providers/{mod,catalog,profile,registry}.rs`, `ai/protocols/{mod,endpoint,quirk,pipeline}.rs`, `ai/protocols/*/{mod,request,response,error,quirks}.rs`, `core/{approval,control,event,message,snapshot,step,wire}.rs`, `testing/tape.rs` |
+| shell | `lib.rs`, `provider/{mod,pipe,stream}.rs`, `ai/{mod,model,profile,prompt,response,http,time}.rs`, `ai/middleware/{mod,budget,cache,fallback,retry,timeout}.rs`, `provider/embed.rs`, `ai/protocols/shell.rs`, `core/{mod,agent,drive,hooks,run,run_stream,tools,tool_cx}.rs`, `testing/{mod,cassette}.rs`, `conformance.rs` |
 | test | `**/*_tests.rs`, and everything after `#[cfg(test)]` in a file |
 
 ## Root and prelude
 
 The crate root re-exports only what most programs name: today `Error`, `ErrorKind`, `Message`,
 `Result`, `Model`, `model`, `Profile`, `Prompt`, `PromptFuture`, `Response`, `ResponseStream`, `TextStream`,
-`Event`, `RunStream`, `Summary`, and the `tool` / `tools` macros; later `Agent` and `Tool`. Everything else stays in its module.
+`Event`, `RunStream`, `Snapshot`, `Summary`, and the `tool` / `tools` macros; later `Agent` and `Tool`. Everything else stays in its module.
 
 `agent::prelude` holds the root names plus the traits needed for method syntax (`Provider`; later
 `Tool`, `AppMessage`). `use agent::prelude::*;` is the only import examples need.
@@ -136,6 +136,9 @@ review.
 | `Tool`, `Output`, `ToolSet`, `Tools`, `tool::from_fn` | `core` (root: `Tool`, `Output`, `ToolSet`, `Tools`) | trait, data, fn | stable | extension-points § Tool and ToolSet |
 | `Hooks<M = Message>` | `core` (root) | trait | stable | extension-points § Hooks |
 | `Approval` | `core` (root) | data | stable | runtime § Transition table |
+| `Snapshot<M = Message>`, `Agent::{snapshot, restore}` | `core` (root: `Snapshot`) | data, methods | stable | runtime § Snapshots; protocol-v1 § wire v1 |
+| `Serialize` / `Deserialize` for `StreamEvent`, `Usage`, `Event<M>`, `Summary`, `Snapshot<M>` | `provider`, `core` | trait impls | stable | protocol-v1 § wire v1 |
+| `Cassette` (`new`, `from_json`, `to_json`, `replay`, `record`, `unplayed`) | `testing` | test double | stable | protocol-v1 § Cassette format v1 |
 | `Result` | root | alias | stable | — |
 | `tool`, `tools` | root | macros | stable (stubs until 2.2) | api § Tools |
 | `prelude` | root | module | stable | this document |
@@ -145,10 +148,7 @@ review.
 | Item | Module | Step | Note |
 | --- | --- | --- | --- |
 | `Agent::as_tool`, `.describe(..)` | `core` | 2.2 | with the tool macros |
-| snapshot type, `Agent::{snapshot, restore}` | `core` | 1.6 | wire v1; captured state fixed in runtime § Snapshots |
 | `Transport` | `ai` | RFC 0004 | internal until the RFC |
-| event and snapshot serialization | — | 1.6 | no new names |
-| `Cassette` | `testing` | 1.6 | |
 | `conformance!`, report types | `conformance` | 1.7 | |
 | `#[tool]` / `#[tools]` expansion | `agent-macros` | 2.2 | |
 | `Faux` | `testing` | 2.3 | |
