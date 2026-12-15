@@ -59,19 +59,20 @@ Assume it is 2029, 1.x shipped, but a 2.0 was forced and the ecosystem split. Wh
 ## One-way decisions locked before 1.0
 
 These cannot change within 1.x. All are already in the design; the prototype only calibrates details.
+Each is recorded in a baseline RFC; changing one needs a new RFC that supersedes it.
 
-| Decision | Choice | Where |
-| --- | --- | --- |
-| model-ID syntax and catalog lifecycle (P8) | `<provider or profile>/<model>`; additions only; `retired` | [protocol-v1](protocol-v1.md#model-ids) |
-| variant sets of content and events (P1) | `Content`, `StreamEvent`, `StopReason`, `Event` all `non_exhaustive` + `Unknown` / `Raw` | [protocol-v1](protocol-v1.md#messages-and-content) |
-| room for new paradigms (P6) | `ToolCall.executor`; opaque `ProviderState`; bidirectional `Content`; realtime voice as a later trait | [protocol-v1](protocol-v1.md#messages-and-content) |
-| serialization (P7) | wire v1: versioned, lenient read, strict write, samples never deleted | [protocol-v1](protocol-v1.md#wire-v1-serialization-format) |
-| usage accounting and event order (P4) | per-field accounting table; order rules asserted by the conformance suite | [protocol-v1](protocol-v1.md#usage-accounting) |
-| trait shapes and `Send` (P2, A3) | `Provider` requires only `stream`; new capabilities = new traits; `Tool::call` returns a `Send` future | [protocol-v1](protocol-v1.md#provider-trait), [api](api.md#macro-expansion) |
-| auto traits and lifetimes (A1, A2, A4) | compile-time assertions; no lifetime parameters; at most one defaulted type parameter | [api](api.md#stability-contract-auto-traits-and-defaults) |
-| defaults (A5) | one defaults table, changed only in majors; request-body snapshots | [api](api.md#stability-contract-auto-traits-and-defaults) |
-| third-party types allowlist (P3) | `std`, `serde` 1.x, `serde_json` 1.x; own `EventStream`, `JsonSchema`, `Error` | [protocol-v1](protocol-v1.md#structural-rules) |
-| macro output boundary (A6) | only `WeatherTool` public; hidden `__private`; exact macro version pin | [api](api.md#macro-expansion) |
+| Decision | Choice | Where | RFC |
+| --- | --- | --- | --- |
+| model-ID syntax and catalog lifecycle (P8) | `<provider or profile>/<model>`; additions only; `retired` | [protocol-v1](protocol-v1.md#model-ids) | [0001](../../rfcs/0001-provider-spec-v1.md) |
+| variant sets of content and events (P1) | `Content`, `StreamEvent`, `StopReason`, `Event` all `non_exhaustive` + `Unknown` / `Raw` | [protocol-v1](protocol-v1.md#messages-and-content) | [0001](../../rfcs/0001-provider-spec-v1.md), [0002](../../rfcs/0002-runtime-and-communication.md) (`Event`) |
+| room for new paradigms (P6) | `ToolCall.executor`; opaque `ProviderState`; bidirectional `Content`; realtime voice as a later trait | [protocol-v1](protocol-v1.md#messages-and-content) | [0001](../../rfcs/0001-provider-spec-v1.md) |
+| serialization (P7) | wire v1: versioned, lenient read, strict write, samples never deleted | [protocol-v1](protocol-v1.md#wire-v1-serialization-format) | [0001](../../rfcs/0001-provider-spec-v1.md) |
+| usage accounting and event order (P4) | per-field accounting table; order rules asserted by the conformance suite | [protocol-v1](protocol-v1.md#usage-accounting) | [0001](../../rfcs/0001-provider-spec-v1.md) |
+| trait shapes and `Send` (P2, A3) | `Provider` requires only `stream`; new capabilities = new traits; `Tool::call` returns a `Send` future | [protocol-v1](protocol-v1.md#provider-trait), [api](api.md#macro-expansion) | [0001](../../rfcs/0001-provider-spec-v1.md) (`Provider`), [0003](../../rfcs/0003-extension-points.md) |
+| auto traits and lifetimes (A1, A2, A4) | compile-time assertions; no lifetime parameters; at most one defaulted type parameter | [api](api.md#stability-contract-auto-traits-and-defaults) | [0001](../../rfcs/0001-provider-spec-v1.md), [0003](../../rfcs/0003-extension-points.md) |
+| defaults (A5) | one defaults table, changed only in majors; request-body snapshots | [api](api.md#stability-contract-auto-traits-and-defaults) | [0002](../../rfcs/0002-runtime-and-communication.md) |
+| third-party types allowlist (P3) | `std`, `serde` 1.x, `serde_json` 1.x; own `EventStream`, `JsonSchema`, `Error` | [protocol-v1](protocol-v1.md#structural-rules) | [0001](../../rfcs/0001-provider-spec-v1.md) |
+| macro output boundary (A6) | only `WeatherTool` public; hidden `__private`; exact macro version pin | [api](api.md#macro-expansion) | [0003](../../rfcs/0003-extension-points.md) |
 
 ## Automated gates
 

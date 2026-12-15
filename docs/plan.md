@@ -279,7 +279,7 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 - [x] 1.6 Wire formats
 - [x] 1.7 Conformance framework
 - [x] 1.8 Standards in CI
-- [ ] 1.9 RFC baseline
+- [x] 1.9 RFC baseline
 - [ ] Skeleton review
 - [ ] 2.1 Second protocol: Anthropic Messages
 - [ ] 2.2 `#[tool]` / `#[tools]`

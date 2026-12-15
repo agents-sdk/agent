@@ -1,6 +1,7 @@
 # RFC: <title>
 
 - Start date:
+- Status: draft
 - Affects: public API / provider spec / wire format / defaults
 
 ## Summary
