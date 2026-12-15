@@ -42,7 +42,7 @@ One line per unit, top to bottom is the priority. Edit only the line of the unit
 - [ ] together — Together
 - [ ] fireworks — Fireworks
 - [ ] ollama — Ollama
-- [ ] vllm — vLLM
+- [~] vllm — vLLM — hourly-provider, 2026-12-15T21:01Z
 - [ ] sglang — SGLang
 - [ ] lm-studio — LM Studio
 - [ ] llama-cpp — llama.cpp server
