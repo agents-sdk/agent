@@ -47,6 +47,7 @@ working in an area:
 | anything that sends, streams, cancels or reports between parts | [communication.md](docs/design/communication.md) |
 | `agent::provider`, protocol implementations, serialization | [protocol-v1.md](docs/design/protocol-v1.md) |
 | anything users call: `model`, `Agent`, `#[tool]`, hooks, middleware, `Event` | [api.md](docs/design/api.md) |
+| any trait users or ecosystem crates implement | [extension-points.md](docs/design/extension-points.md) |
 | protocols, profiles, quirks, catalog | [providers.md](docs/design/providers.md) |
 | any change that might break someone | [stability.md](docs/design/stability.md) |
 | tests, CI, release, governance | [engineering.md](docs/design/engineering.md) |
@@ -94,7 +95,8 @@ Details and examples in [api.md](docs/design/api.md).
   `WeatherTool`, registered with `.tool(WeatherTool)`). `#[tools] impl` makes every method a tool.
   A tool without a description is a compile error; descriptions come from doc comments, then
   `#[tool(description = ..)]`, then `.describe(..)` at registration. `Option<T>` parameters are not
-  `required`. `cx: ToolCx` is an optional, owned parameter.
+  `required`. `cx: ToolCx` is an optional, owned parameter. Without macros:
+  `tool::from_fn(name, description, schema, closure)`; groups of tools implement `ToolSet`.
 - The loop runs until the model stops calling tools; `.max_turns(n)` is only a safety net.
 - No `build()`, `Arc::new` or `Box` for users: `Agent` and `Model` are cheap `Clone` handles.
   Conversation state lives in the `Agent`.
@@ -103,7 +105,9 @@ Details and examples in [api.md](docs/design/api.md).
 - Hooks: closures for common cases (`.approve`, `.compact`), the `Hooks` trait for everything. The
   timing, order and concurrency of each hook is part of the contract; a new timing means a new hook.
 - Sub-agents are `agent.as_tool(name, description)`; their events nest in `Event::ToolResult`.
-- Platform users get `Agent<M: AppMessage>`, the stateless `agent::run(..)` and `snapshot()` / `restore`.
+- Platform users get `Agent<M: AppMessage>`, the stateless `agent.run(history)` (every history
+  change is an `Event::Committed` / `Event::Compacted`; persistence subscribes) and `snapshot()` /
+  `restore`. `Agent::prompt` is a thin layer over `run`.
 - Errors: match on `e.kind()`; `e.partial()` returns what was generated before the failure.
 
 ## Protocol rules
@@ -257,11 +261,13 @@ Performance wins only with benchmark data.
 The agent loop is a pure state machine:
 
 ```rust
-pub(crate) enum Input<M> { Prompt(M), Model(StreamEvent), ToolFinished(ToolCallId, Output),
-                           Approval(ToolCallId, Approval), Steer(M), FollowUp(M), Abort }
-pub(crate) enum Effect { CallModel(Request), RunTools(Vec<ToolCall>), AskApproval(ToolCall),
-                         Emit(Event), Finish(Summary) }
-pub(crate) fn step<M: AppMessage>(state: RunState<M>, input: Input<M>) -> (RunState<M>, Vec<Effect>);
+pub(crate) enum Input<M> { Start(Vec<M>), Compacted(Option<Vec<M>>), Model(StreamEvent),
+                           ModelFailed(Error), ToolFinished(ToolCallId, ToolResult),
+                           Approval(ToolCallId, Approval), Progress(ToolCallId, Json),
+                           Steer(M), FollowUp(M), Abort }
+pub(crate) enum Effect<M> { CallModel(Request), Compact(Vec<M>), AskApproval(Vec<ToolCall>),
+                            RunTools(Vec<ToolCall>), Emit(Event<M>), Finish(Summary), Fail(Error) }
+pub(crate) fn step<M: AppMessage>(state: RunState<M>, input: Input<M>) -> (RunState<M>, Vec<Effect<M>>);
 ```
 
 ## Code style

@@ -8,6 +8,7 @@ the provider spec, or a stability surface requires an RFC (see [process](enginee
 | --- | --- |
 | [architecture.md](architecture.md) | layers, modules, features, the agent loop as a pure state machine |
 | [communication.md](communication.md) | the seven channels (C1–C7) and the one mechanism behind them: ownership, cancellation, errors, ordering |
+| [extension-points.md](extension-points.md) | the traits users and ecosystem crates implement: shapes, call timing, concurrency, object safety, evolution; built-in middleware; events as the history; the stateless run |
 | [runtime.md](runtime.md) | the agent run lifecycle: phases, the transition table, turns, tools and approval, steering, abort, hook points |
 | [modules.md](modules.md) | module tree, dependency rules, pure/shell files, root and prelude, public API inventory |
 | [protocol-v1.md](protocol-v1.md) | the provider spec: messages, stream events, usage, `Provider`, errors, model IDs, wire format |

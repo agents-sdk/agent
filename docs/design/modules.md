@@ -74,7 +74,7 @@ test until it is classified, so the decision is made in review.
 | Kind | Files (today) |
 | --- | --- |
 | pure | `provider/{error,event,ids,message,model,request,wire}.rs`, `ai/{accumulate,normalize,sse}.rs`, `ai/providers/{mod,catalog,profile,registry}.rs`, `ai/protocols/{mod,endpoint,quirk}.rs`, `ai/protocols/*/{mod,request,response,error,quirks}.rs`, `core/{approval,control,event,message,step}.rs` |
-| shell | `lib.rs`, `provider/{mod,pipe,stream}.rs`, `ai/{mod,model,prompt,response,http,middleware}.rs`, `ai/protocols/shell.rs`, `core/{mod,agent,drive,run_stream,tool,tool_cx}.rs`, `testing.rs`, `conformance.rs` |
+| shell | `lib.rs`, `provider/{mod,pipe,stream}.rs`, `ai/{mod,model,prompt,response,http,time}.rs`, `ai/middleware/{mod,budget,cache,fallback,retry,timeout}.rs`, `provider/embed.rs`, `ai/protocols/shell.rs`, `core/{mod,agent,drive,hooks,run,run_stream,tools,tool_cx}.rs`, `testing.rs`, `conformance.rs` |
 | test | `**/*_tests.rs`, and everything after `#[cfg(test)]` in a file |
 
 ## Root and prelude
@@ -123,12 +123,15 @@ review.
 | `Response`, `ResponseStream`, `TextStream` | `ai` (root) | data, channel C2 | stable | api § Models and input; communication (1.2) |
 | `model` | `ai` (root) | fn | stable | api § Models and input; providers § Model catalog |
 | `Model::with`; `Middleware`, `Next`, `from_fn` | `ai`, `ai::middleware` | channel C6 | stable | communication § C6 |
-| `Event`, `Summary`, `Outcome` | `core` (root: `Event`, `Summary`) | data | stable | communication § C3 |
-| `RunStream` | `core` (root) | channel C3 | stable | communication § C3 |
+| `Model::{retry, fallback, cache, budget, timeout}`; `Retry`, `Budget`, `Cache`, `MemoryCache`, `Timeout` (`tokio`) | `ai`, `ai::middleware` | middleware | stable | extension-points § Built-in middleware |
+| `Embedder`, `EmbedRequest`, `Embeddings`, `EmbedFuture` | `provider` | trait, data | stable (no implementation yet) | extension-points § Embedder |
+| `Event<M = Message>`, `Summary`, `Outcome` | `core` (root: `Event`, `Summary`) | data | stable | communication § C3; extension-points § Events |
+| `RunStream<M = Message>` | `core` (root) | channel C3 | stable | communication § C3 |
 | `ToolCx` | `core` (root) | channel C5 | stable | communication § C5 |
-| `Agent<M = Message>`, `Run`, `RunFuture` | `core` (root) | handle, run handle | stable | runtime § Agent and Run; api § Running an agent |
-| `AppMessage` | `core` | trait | stable | runtime § Agent and Run |
-| `Tool`, `Output` | `core` (root) | trait, data | stable | runtime § Agent and Run |
+| `Agent<M = Message>` (`run`, `prompt`), `Run<M = Message>`, `RunFuture` | `core` (root) | handle, run handle | stable | runtime § Agent and Run; api § Running an agent |
+| `AppMessage` | `core` | trait | stable | extension-points § AppMessage |
+| `Tool`, `Output`, `ToolSet`, `Tools`, `tool::from_fn` | `core` (root: `Tool`, `Output`, `ToolSet`, `Tools`) | trait, data, fn | stable | extension-points § Tool and ToolSet |
+| `Hooks<M = Message>` | `core` (root) | trait | stable | extension-points § Hooks |
 | `Approval` | `core` (root) | data | stable | runtime § Transition table |
 | `Result` | root | alias | stable | — |
 | `tool`, `tools` | root | macros | stable (stubs until 2.2) | api § Tools |
@@ -138,10 +141,8 @@ review.
 
 | Item | Module | Step | Note |
 | --- | --- | --- | --- |
-| `run(..)` (stateless), `Agent::{tools, compact, as_tool}`, `Tool::new`, `.describe(..)`, `Hooks` | `core` | 1.4 | |
+| `Agent::as_tool`, `.describe(..)` | `core` | 2.2 | with the tool macros |
 | snapshot type, `Agent::{snapshot, restore}` | `core` | 1.6 | wire v1; captured state fixed in runtime § Snapshots |
-| `Model::{retry, fallback, cache, budget}` | `ai` | 1.4 (signatures) | middlewares of the C6 shape |
-| `Embedder`, `EmbedRequest`, `Embeddings` | `provider` | 1.4 | |
 | `Transport` | `ai` | RFC 0004 | internal until the RFC |
 | `Profile`; capability level type and `Model::level()` | `ai`, `provider` | 1.5 | |
 | event and snapshot serialization | — | 1.6 | no new names |

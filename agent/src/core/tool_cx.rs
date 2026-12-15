@@ -2,26 +2,29 @@
 
 use std::fmt;
 
-use super::event::Event;
 use crate::provider::pipe::Sender;
-use crate::provider::{Error, Json, ToolCallId};
+use crate::provider::{Json, ToolCallId};
+
+/// What a tool reports while it runs; the run turns it into `Event::ToolProgress`.
+pub(crate) type Progress = (ToolCallId, Json);
 
 /// A tool call's connection to its run. Owned and cheap to clone; add it as a tool parameter only
 /// when the tool needs it.
 ///
-/// - [`progress`](Self::progress) reports progress as [`Event::ToolProgress`];
+/// - [`progress`](Self::progress) reports progress, which the run emits as
+///   [`Event::ToolProgress`](super::Event::ToolProgress);
 /// - [`is_cancelled`](Self::is_cancelled) / [`cancelled`](Self::cancelled) tell whether the run was
 ///   dropped. A tool's future is dropped on cancellation anyway; these exist for work the tool hands
 ///   to threads or processes of its own.
 #[derive(Clone)]
 pub struct ToolCx {
     call_id: ToolCallId,
-    events: Sender<Result<Event, Error>>,
+    progress: Sender<Progress>,
 }
 
 impl ToolCx {
-    pub(crate) fn new(call_id: ToolCallId, events: Sender<Result<Event, Error>>) -> Self {
-        Self { call_id, events }
+    pub(crate) fn new(call_id: ToolCallId, progress: Sender<Progress>) -> Self {
+        Self { call_id, progress }
     }
 
     /// The ID of this tool call.
@@ -33,23 +36,20 @@ impl ToolCx {
     /// Reports progress as data of the tool's choosing (`"halfway"`, `0.5`, `json!({..})`). Ignored if
     /// the run is gone.
     pub fn progress(&self, data: impl Into<Json>) {
-        let _ = self.events.send(Ok(Event::ToolProgress {
-            id: self.call_id.clone(),
-            data: data.into(),
-        }));
+        let _ = self.progress.send((self.call_id.clone(), data.into()));
     }
 
     /// Whether the run was cancelled.
     #[must_use]
     pub fn is_cancelled(&self) -> bool {
-        self.events.is_closed()
+        self.progress.is_closed()
     }
 
     /// Completes when the run is cancelled.
     ///
     /// Cancellation safe.
     pub async fn cancelled(&self) {
-        self.events.closed().await;
+        self.progress.closed().await;
     }
 }
 
@@ -75,7 +75,7 @@ mod tests {
         cx.progress("halfway");
         let mut task_cx = Context::from_waker(Waker::noop());
         match rx.poll_recv(&mut task_cx) {
-            Poll::Ready(Some(Ok(Event::ToolProgress { id, data }))) => {
+            Poll::Ready(Some((id, data))) => {
                 assert_eq!((id.as_str(), data.as_str()), ("call_1", Some("halfway")));
             }
             other => panic!("{other:?}"),

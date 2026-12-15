@@ -11,8 +11,8 @@ use super::event::{Event, Outcome, Summary};
 use super::message::AppMessage;
 use crate::ai::accumulate::Accumulator;
 use crate::provider::{
-    Content, Error, Executor, Message, ModelId, Request, Role, StreamEvent, ToolCall, ToolCallId,
-    ToolResult, ToolSpec, Usage,
+    Content, Error, Executor, Json, Message, ModelId, Request, Role, StreamEvent, ToolCall,
+    ToolCallId, ToolResult, ToolSpec, Usage,
 };
 
 /// Fixed for the whole run.
@@ -23,23 +23,34 @@ pub(crate) struct Config {
     pub(crate) tools: Vec<ToolSpec>,
     /// `None`: no limit.
     pub(crate) max_turns: Option<u32>,
+    /// Whether tool calls go through the `approve` hook.
     pub(crate) approval: bool,
+    /// Whether the `compact` hook sees the history before every model call.
+    pub(crate) compaction: bool,
 }
 
 #[derive(Clone, Debug)]
 pub(crate) enum Input<M> {
-    Start(M),
+    /// Begin: commit these messages (none for a stateless run), then call the model.
+    Start(Vec<M>),
+    /// The `compact` hook's answer: the history to continue with, or `None` to keep it.
+    Compacted(Option<Vec<M>>),
     Model(StreamEvent),
     ModelFailed(Error),
     ToolFinished(ToolCallId, ToolResult),
     Approval(ToolCallId, Approval),
+    /// A running tool reported progress.
+    Progress(ToolCallId, Json),
     Steer(M),
     FollowUp(M),
     /// The shell aborts by dropping the drive future; this input is for callers that drive `step`
-    /// themselves (the stateless `run`, plan step 1.4) and for tests.
+    /// themselves, and for tests.
     #[cfg_attr(
         not(test),
-        expect(dead_code, reason = "used by the stateless run in plan step 1.4")
+        expect(
+            dead_code,
+            reason = "the shell cancels by dropping; only tests drive `step` by hand"
+        )
     )]
     Abort,
 }
@@ -47,10 +58,11 @@ pub(crate) enum Input<M> {
 #[derive(Clone, Debug)]
 pub(crate) enum Effect<M> {
     CallModel(Request),
+    /// Run the `compact` hook on this history, then answer with `Input::Compacted`.
+    Compact(Vec<M>),
     AskApproval(Vec<ToolCall>),
     RunTools(Vec<ToolCall>),
-    Commit(Vec<M>),
-    Emit(Event),
+    Emit(Event<M>),
     Finish(Summary),
     Fail(Error),
 }
@@ -58,6 +70,7 @@ pub(crate) enum Effect<M> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Phase {
     Idle,
+    Compacting,
     Calling,
     Approving,
     RunningTools,
@@ -120,9 +133,18 @@ pub(crate) fn step<M: AppMessage>(
             state.phase = Phase::Done;
             fx.push(Effect::Finish(summary));
         }
-        (Phase::Idle, Input::Start(message)) => {
-            state.commit(vec![message], &mut fx);
+        (Phase::Idle, Input::Start(messages)) => {
+            if !messages.is_empty() {
+                state.commit(messages, &mut fx);
+            }
             state.call_model(&mut fx);
+        }
+        (Phase::Compacting, Input::Compacted(history)) => {
+            if let Some(history) = history {
+                state.history.clone_from(&history);
+                fx.push(Effect::Emit(Event::Compacted(history)));
+            }
+            state.request_model(&mut fx);
         }
         (Phase::Calling, Input::Model(event)) => state.on_model(event, &mut fx),
         (Phase::Calling, Input::ModelFailed(err)) => {
@@ -135,10 +157,21 @@ pub(crate) fn step<M: AppMessage>(
         (Phase::RunningTools, Input::ToolFinished(id, result)) => {
             state.on_tool_finished(id, result, &mut fx);
         }
-        (Phase::Calling | Phase::Approving | Phase::RunningTools, Input::Steer(m)) => {
+        (Phase::RunningTools, Input::Progress(id, data)) => {
+            if state.calls.iter().any(|c| c.id == id) && !state.results.contains_key(&id) {
+                fx.push(Effect::Emit(Event::ToolProgress { id, data }));
+            }
+        }
+        (
+            Phase::Compacting | Phase::Calling | Phase::Approving | Phase::RunningTools,
+            Input::Steer(m),
+        ) => {
             state.steer.push(m);
         }
-        (Phase::Calling | Phase::Approving | Phase::RunningTools, Input::FollowUp(m)) => {
+        (
+            Phase::Compacting | Phase::Calling | Phase::Approving | Phase::RunningTools,
+            Input::FollowUp(m),
+        ) => {
             state.follow_up.push(m);
         }
         _ => {}
@@ -261,7 +294,17 @@ impl<M: AppMessage> RunState<M> {
         self.call_model(fx);
     }
 
+    /// Before every model call the `compact` hook, when there is one, sees the history.
     fn call_model(&mut self, fx: &mut Vec<Effect<M>>) {
+        if self.config.compaction {
+            self.phase = Phase::Compacting;
+            fx.push(Effect::Compact(self.history.clone()));
+        } else {
+            self.request_model(fx);
+        }
+    }
+
+    fn request_model(&mut self, fx: &mut Vec<Effect<M>>) {
         self.phase = Phase::Calling;
         self.response = Accumulator::new();
         self.calls.clear();
@@ -283,7 +326,7 @@ impl<M: AppMessage> RunState<M> {
 
     fn commit(&mut self, messages: Vec<M>, fx: &mut Vec<Effect<M>>) {
         self.history.extend(messages.iter().cloned());
-        fx.push(Effect::Commit(messages));
+        fx.push(Effect::Emit(Event::Committed(messages)));
     }
 
     fn finish(&mut self, outcome: Outcome, fx: &mut Vec<Effect<M>>) {
@@ -326,6 +369,7 @@ mod tests {
             tools: vec![ToolSpec::new("t", "a tool", JsonSchema::new(json!({})))],
             max_turns,
             approval,
+            compaction: false,
         })
     }
 
@@ -400,7 +444,9 @@ mod tests {
                 Effect::CallModel(_) => "call",
                 Effect::AskApproval(_) => "ask",
                 Effect::RunTools(_) => "tools",
-                Effect::Commit(_) => "commit",
+                Effect::Compact(_) => "compact",
+                Effect::Emit(Event::Committed(_)) => "commit",
+                Effect::Emit(Event::Compacted(_)) => "compacted",
                 Effect::Emit(Event::Text(_)) => "text",
                 Effect::Emit(Event::ToolCall(_)) => "toolcall",
                 Effect::Emit(Event::ToolResult(_)) => "result",
@@ -421,7 +467,7 @@ mod tests {
 
     #[test]
     fn a_turn_without_tools_completes() {
-        let mut inputs = vec![Input::Start(Message::user("hi"))];
+        let mut inputs = vec![Input::Start(vec![Message::user("hi")])];
         inputs.extend(text_reply("hello"));
         let (s, fx) = run(config(false, Some(5)), inputs);
         assert_eq!(
@@ -446,7 +492,7 @@ mod tests {
 
     #[test]
     fn parallel_tools_then_another_turn() {
-        let mut inputs = vec![Input::Start(Message::user("go"))];
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
         inputs.extend(tool_reply(&["a", "b"]));
         // Completion order b, a; the committed tool message keeps request order a, b.
         inputs.push(Input::ToolFinished("b".into(), ToolResult::text("b", "B")));
@@ -477,7 +523,7 @@ mod tests {
 
     #[test]
     fn approval_can_deny_some_calls() {
-        let mut inputs = vec![Input::Start(Message::user("go"))];
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
         inputs.extend(tool_reply(&["a", "b"]));
         inputs.push(Input::Approval("a".into(), Approval::deny("no")));
         inputs.push(Input::Approval("b".into(), Approval::Allow));
@@ -491,7 +537,7 @@ mod tests {
 
     #[test]
     fn denying_every_call_ends_the_turn_and_continues() {
-        let mut inputs = vec![Input::Start(Message::user("go"))];
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
         inputs.extend(tool_reply(&["a"]));
         inputs.push(Input::Approval("a".into(), Approval::deny("no")));
         let (_, fx) = run(config(true, Some(5)), inputs);
@@ -500,7 +546,7 @@ mod tests {
 
     #[test]
     fn steering_lands_before_the_next_call_and_follow_ups_after_completion() {
-        let mut inputs = vec![Input::Start(Message::user("go"))];
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
         inputs.push(Input::Steer(Message::user("steer")));
         inputs.push(Input::FollowUp(Message::user("later")));
         inputs.extend(text_reply("first"));
@@ -521,7 +567,7 @@ mod tests {
 
     #[test]
     fn max_turns_stops_a_tool_loop() {
-        let mut inputs = vec![Input::Start(Message::user("go"))];
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
         inputs.extend(tool_reply(&["a"]));
         inputs.push(Input::ToolFinished("a".into(), ToolResult::text("a", "A")));
         let (_, fx) = run(config(false, Some(1)), inputs);
@@ -530,7 +576,7 @@ mod tests {
 
     #[test]
     fn without_max_turns_a_tool_loop_continues() {
-        let mut inputs = vec![Input::Start(Message::user("go"))];
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
         for id in ["a", "b", "c"] {
             inputs.extend(tool_reply(&[id]));
             inputs.push(Input::ToolFinished(id.into(), ToolResult::text(id, "r")));
@@ -545,7 +591,7 @@ mod tests {
 
     #[test]
     fn abort_mid_response_keeps_the_partial_message() {
-        let mut inputs = vec![Input::Start(Message::user("go"))];
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
         inputs.extend(text_reply("partial").into_iter().take(2));
         inputs.push(Input::Abort);
         let (s, fx) = run(config(false, Some(5)), inputs);
@@ -560,7 +606,7 @@ mod tests {
     #[test]
     fn model_failure_fails_the_run() {
         let inputs = vec![
-            Input::Start(Message::user("go")),
+            Input::Start(vec![Message::user("go")]),
             Input::ModelFailed(Error::new(ErrorKind::Network, "reset")),
         ];
         let (_, fx) = run(config(false, Some(5)), inputs);
@@ -569,7 +615,7 @@ mod tests {
 
     #[test]
     fn stale_inputs_change_nothing() {
-        let mut inputs = vec![Input::Start(Message::user("go"))];
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
         inputs.push(Input::ToolFinished(
             "ghost".into(),
             ToolResult::text("ghost", "x"),
@@ -580,10 +626,86 @@ mod tests {
         assert_eq!(s.phase(), Phase::Calling);
     }
 
+    #[test]
+    fn a_stateless_run_commits_nothing_before_its_first_call() {
+        let mut inputs = vec![Input::Start(Vec::new())];
+        inputs.extend(text_reply("hello"));
+        let (s, fx) = run(config(false, Some(5)), inputs);
+        assert_eq!(kinds(&fx), ["call", "text", "commit", "turn", "finish"]);
+        assert_eq!(s.history.len(), 1);
+    }
+
+    #[test]
+    fn compaction_comes_before_every_model_call() {
+        let cfg = Arc::new(Config {
+            compaction: true,
+            ..(*config(false, Some(5))).clone()
+        });
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        // Keep the history as it is before the first call; replace it before the second.
+        inputs.push(Input::Compacted(None));
+        inputs.extend(tool_reply(&["a"]));
+        inputs.push(Input::ToolFinished("a".into(), ToolResult::text("a", "A")));
+        inputs.push(Input::Compacted(Some(vec![Message::user("summary")])));
+        inputs.extend(text_reply("done"));
+        let (s, fx) = run(cfg, inputs);
+        assert_eq!(
+            kinds(&fx),
+            [
+                "commit",
+                "compact",
+                "call",
+                "toolcall",
+                "tools",
+                "result",
+                "commit",
+                "turn",
+                "compact",
+                "compacted",
+                "call",
+                "text",
+                "commit",
+                "turn",
+                "finish"
+            ]
+        );
+        // The request after compaction is built from the replaced history.
+        let Some(Effect::CallModel(second)) = fx
+            .iter()
+            .filter(|e| matches!(e, Effect::CallModel(_)))
+            .nth(1)
+        else {
+            panic!()
+        };
+        assert_eq!(second.messages.len(), 1);
+        assert_eq!(s.history.len(), 2);
+    }
+
+    #[test]
+    fn progress_is_emitted_only_while_its_call_runs() {
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.push(Input::Progress("a".into(), json!("early")));
+        inputs.extend(tool_reply(&["a"]));
+        inputs.push(Input::Progress("a".into(), json!("half")));
+        inputs.push(Input::Progress("ghost".into(), json!("?")));
+        let (_, fx) = run(config(false, Some(5)), inputs);
+        let progress: Vec<_> = fx
+            .iter()
+            .filter_map(|e| match e {
+                Effect::Emit(Event::ToolProgress { data, .. }) => Some(data.clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(progress, [json!("half")]);
+    }
+
     fn arb_input() -> impl Strategy<Value = Input<Message>> {
         let id = prop::sample::select(vec!["a", "b", "c"]);
         prop_oneof![
-            Just(Input::Start(Message::user("p"))),
+            Just(Input::Start(vec![Message::user("p")])),
+            Just(Input::Compacted(None)),
+            id.clone()
+                .prop_map(|id| Input::Progress(id.into(), json!(1))),
             Just(Input::Model(StreamEvent::TextDelta {
                 index: 0,
                 text: "x".into()
@@ -616,8 +738,10 @@ mod tests {
         fn terminal_effects_are_unique_and_last(
             inputs in prop::collection::vec(arb_input(), 0..40),
             approval in any::<bool>(),
+            compaction in any::<bool>(),
         ) {
-            let (state, fx) = run(config(approval, Some(3)), inputs);
+            let cfg = Arc::new(Config { compaction, ..(*config(approval, Some(3))).clone() });
+            let (state, fx) = run(cfg, inputs);
             let terminal: Vec<_> = fx.iter().enumerate()
                 .filter(|(_, e)| matches!(e, Effect::Finish(_) | Effect::Fail(_)))
                 .map(|(i, _)| i)

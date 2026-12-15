@@ -1,90 +1,101 @@
 //! The run's shell: feeds `step` its inputs and carries out its effects. Decides nothing.
 //!
-//! Everything a run waits on — the model response, tool calls, approval hooks, the mailbox — is a
-//! future or stream owned here and polled from the run's single drive future, so the library spawns no
-//! task and dropping the run (its `RunStream`) cancels all of it (`communication.md`, rule 2).
+//! Everything a run waits on — the model response, tool calls, hooks, tool progress, the mailbox — is
+//! a future or stream owned here and polled from the run's single drive future, so the library
+//! spawns no task and dropping the run (its `RunStream`) cancels all of it (`communication.md`,
+//! rule 2). Nothing here knows whether a run is stateless or belongs to an `Agent`: every change to
+//! the history leaves as an event.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::VecDeque;
 use std::future::poll_fn;
 use std::pin::Pin;
-use std::sync::Arc;
 use std::task::{Context, Poll};
 
-use super::approval::Approval;
 use super::control::Control;
 use super::event::Event;
+use super::hooks::HookSet;
 use super::message::AppMessage;
 use super::step::{Effect, Input, RunState, step};
-use super::tool::{BoxFuture, ErasedTool};
-use super::tool_cx::ToolCx;
+use super::tool_cx::{Progress, ToolCx};
+use super::tools::{BoxFuture, Tools};
 use crate::ai::{Model, ResponseStream};
-use crate::provider::pipe::{Receiver, Sender};
+use crate::provider::pipe::{self, Receiver, Sender};
 use crate::provider::{Error, ToolCall, ToolResult};
-
-pub(crate) type ApproveFn = dyn Fn(ToolCall) -> BoxFuture<Approval> + Send + Sync;
-pub(crate) type CommitFn<M> = dyn Fn(Vec<M>) + Send + Sync;
 
 /// What the shell needs to carry out effects.
 pub(crate) struct Env<M> {
     pub(crate) model: Model,
-    pub(crate) tools: Arc<BTreeMap<String, Arc<dyn ErasedTool>>>,
-    pub(crate) approve: Option<Arc<ApproveFn>>,
-    pub(crate) commit: Arc<CommitFn<M>>,
+    pub(crate) tools: Tools,
+    pub(crate) hooks: HookSet<M>,
 }
 
 /// Runs the machine to completion, sending events on `events`.
 ///
+/// Steering and follow-ups arrive on `mailbox`. When the run finishes, the mailbox is closed and
+/// what was still queued in it is committed, so nothing sent before the close is lost; a send after
+/// it fails, and the sender keeps the message.
+///
 /// Cancellation safe: dropping this future at any await point drops every model call, tool call and
-/// hook in flight; history committed so far stays committed.
+/// hook in flight; history committed so far was already reported.
 pub(crate) async fn drive<M: AppMessage>(
     mut state: RunState<M>,
     first: Input<M>,
     env: Env<M>,
-    events: Sender<Result<Event, Error>>,
-    mailbox: &mut Receiver<Control<M>>,
+    events: Sender<Result<Event<M>, Error>>,
+    mut mailbox: Receiver<Control<M>>,
 ) {
+    let (progress, progress_rx) = pipe::pipe();
     let mut sources = Sources {
         model: None,
         tasks: TaskSet::default(),
         mailbox_open: true,
+        progress: progress_rx,
     };
     let mut queued = VecDeque::from([first]);
     loop {
         let input = match queued.pop_front() {
             Some(input) => input,
-            None => poll_fn(|cx| sources.poll_input(cx, mailbox)).await,
+            None => poll_fn(|cx| sources.poll_input(cx, &mut mailbox)).await,
         };
         let (next, effects) = step(state, input);
         state = next;
         for effect in effects {
             match effect {
                 Effect::CallModel(request) => sources.model = Some(env.model.send(request)),
+                Effect::Compact(history) => {
+                    let compacted = env.hooks.compact(history);
+                    sources
+                        .tasks
+                        .push(Box::pin(async move { Input::Compacted(compacted.await) }));
+                }
                 Effect::AskApproval(calls) => {
                     for call in calls {
                         let id = call.id.clone();
-                        match &env.approve {
-                            Some(approve) => {
-                                let decision = approve(call);
-                                sources.tasks.push(Box::pin(async move {
-                                    Input::Approval(id, decision.await)
-                                }));
-                            }
-                            None => queued.push_back(Input::Approval(id, Approval::Allow)),
-                        }
+                        let decision = env.hooks.approve(call);
+                        sources
+                            .tasks
+                            .push(Box::pin(async move { Input::Approval(id, decision.await) }));
                     }
                 }
                 Effect::RunTools(calls) => {
                     for call in calls {
-                        sources.tasks.push(run_tool(&env, &events, call));
+                        sources.tasks.push(run_tool(&env.tools, &progress, call));
                     }
                 }
-                Effect::Commit(messages) => (env.commit)(messages),
                 Effect::Emit(event) => {
                     if events.send(Ok(event)).is_err() {
                         return;
                     }
                 }
                 Effect::Finish(summary) => {
+                    let late: Vec<M> = mailbox
+                        .close()
+                        .into_iter()
+                        .map(Control::into_message)
+                        .collect();
+                    if !late.is_empty() {
+                        let _ = events.send(Ok(Event::Committed(late)));
+                    }
                     let _ = events.send(Ok(Event::Done(summary)));
                     return;
                 }
@@ -98,12 +109,12 @@ pub(crate) async fn drive<M: AppMessage>(
 }
 
 fn run_tool<M: AppMessage>(
-    env: &Env<M>,
-    events: &Sender<Result<Event, Error>>,
+    tools: &Tools,
+    progress: &Sender<Progress>,
     call: ToolCall,
 ) -> BoxFuture<Input<M>> {
-    let tool = env.tools.get(&call.name).cloned();
-    let cx = ToolCx::new(call.id.clone(), events.clone());
+    let tool = tools.get(&call.name);
+    let cx = ToolCx::new(call.id.clone(), progress.clone());
     Box::pin(async move {
         // Errors are defined away: an unknown tool or a failed call is a result the model sees.
         let result = match tool {
@@ -122,6 +133,7 @@ struct Sources<M> {
     model: Option<ResponseStream>,
     tasks: TaskSet<Input<M>>,
     mailbox_open: bool,
+    progress: Receiver<Progress>,
 }
 
 impl<M: AppMessage> Sources<M> {
@@ -139,6 +151,9 @@ impl<M: AppMessage> Sources<M> {
                 Poll::Ready(None) => self.mailbox_open = false,
                 Poll::Pending => {}
             }
+        }
+        if let Poll::Ready(Some((id, data))) = self.progress.poll_recv(cx) {
+            return Poll::Ready(Input::Progress(id, data));
         }
         if let Some(model) = &mut self.model {
             match model.poll_event(cx) {

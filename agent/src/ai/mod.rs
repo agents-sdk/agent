@@ -18,6 +18,8 @@ mod providers;
 mod response;
 #[cfg(any(feature = "openai", feature = "anthropic", feature = "google"))]
 mod sse;
+#[cfg(feature = "tokio")]
+mod time;
 
 pub use model::Model;
 pub use prompt::{Prompt, PromptFuture};

@@ -8,11 +8,13 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use agent::core::Outcome;
+use agent::core::tool;
+use agent::provider::ToolCall;
 use agent::provider::{
     Content, Error, ErrorKind, EventStream, Executor, JsonSchema, Message, ModelId, Provider,
     Request, Role, StopReason, StreamEvent, ToolSpec, Usage,
 };
-use agent::{Agent, Approval, Event, Model, Output, Tool, ToolCx};
+use agent::{Agent, Approval, Event, Hooks, Model, Output, Tool, ToolCx, ToolSet, Tools};
 use serde_json::{Value, json};
 
 /// Answers each request with the next scripted reply and records the requests.
@@ -340,4 +342,215 @@ async fn a_model_failure_fails_the_run() {
     let err = agent.prompt("go").await.unwrap_err();
     assert_eq!(err.kind(), ErrorKind::Provider);
     assert_eq!(agent.history().len(), 1);
+}
+
+/// Records when each hook ran, among the requests the model saw.
+#[derive(Clone, Default)]
+struct Recorder {
+    log: Arc<Mutex<Vec<String>>>,
+    script: Script,
+}
+
+impl Recorder {
+    fn note(&self, what: &str) {
+        let requests = self.script.requests.lock().unwrap().len();
+        self.log
+            .lock()
+            .unwrap()
+            .push(format!("{what} after {requests} requests"));
+    }
+
+    fn log(&self) -> Vec<String> {
+        self.log.lock().unwrap().clone()
+    }
+}
+
+impl Hooks for Recorder {
+    async fn approve(&self, call: ToolCall) -> Approval {
+        self.note(&format!("approve {}", call.id.as_str()));
+        Approval::Allow
+    }
+
+    async fn compact(&self, history: Vec<Message>) -> Option<Vec<Message>> {
+        self.note(&format!("compact {}", history.len()));
+        None
+    }
+}
+
+#[tokio::test]
+async fn each_hook_runs_when_its_contract_says() {
+    let script = Script::new(vec![
+        call(&[("a", "sleep", 0), ("b", "sleep", 0)]),
+        say("ok"),
+    ]);
+    let hooks = Recorder {
+        script: script.clone(),
+        ..Recorder::default()
+    };
+    let agent = Agent::new(script.model()).tool(Sleep).hooks(hooks.clone());
+    agent.prompt("go").await.unwrap();
+    let mut log = hooks.log();
+    // The two approvals of one turn are concurrent: their order is not part of the contract.
+    log[1..3].sort();
+    assert_eq!(
+        log,
+        [
+            // `compact` before every model call, on the history that call is built from…
+            "compact 1 after 0 requests",
+            // …`approve` once per call, after the response is complete and before any tool runs…
+            "approve a after 1 requests",
+            "approve b after 1 requests",
+            "compact 3 after 1 requests",
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_closure_replaces_one_method_of_the_hooks() {
+    let script = Script::new(vec![call(&[("a", "sleep", 0)]), say("ok")]);
+    let hooks = Recorder {
+        script: script.clone(),
+        ..Recorder::default()
+    };
+    let agent = Agent::new(script.model())
+        .tool(Sleep)
+        .hooks(hooks.clone())
+        .approve(|_| async { Approval::deny("by the closure") });
+    agent.prompt("go").await.unwrap();
+    assert!(hooks.log().iter().all(|line| line.starts_with("compact")));
+    assert!(results(&agent.history()[2])[0].2.contains("by the closure"));
+}
+
+#[tokio::test]
+async fn compaction_replaces_the_history_and_says_so() {
+    let script = Script::new(vec![call(&[("a", "sleep", 0)]), say("ok")]);
+    let agent =
+        Agent::new(script.model())
+            .tool(Sleep)
+            .compact(|history: Vec<Message>| async move {
+                // Keep only the last message once there is a tool result to summarize.
+                (history.len() > 2)
+                    .then(|| vec![Message::user("summary"), history.last().unwrap().clone()])
+            });
+    let mut run = agent.prompt("go").stream();
+    let mut compacted = Vec::new();
+    while let Some(event) = run.next().await {
+        if let Event::Compacted(history) = event.unwrap() {
+            compacted.push(history.len());
+        }
+    }
+    assert_eq!(compacted, [2]);
+    assert_eq!(script.requests()[1].messages.len(), 2);
+    // The stored history is the compacted one plus what came after.
+    let texts: Vec<_> = agent.history().iter().map(Message::text).collect();
+    assert_eq!(texts, ["summary", "", "ok"]);
+}
+
+#[tokio::test]
+async fn a_stateless_run_reports_every_change_and_stores_nothing() {
+    let script = Script::new(vec![call(&[("a", "sleep", 0)]), say("done")]);
+    let agent = Agent::new(script.model()).tool(Sleep);
+    let given = vec![Message::user("go")];
+    let mut stored = given.clone();
+    let mut run = agent.run(given).stream();
+    while let Some(event) = run.next().await {
+        match event.unwrap() {
+            Event::Committed(messages) => stored.extend(messages),
+            Event::Compacted(history) => stored = history,
+            _ => {}
+        }
+    }
+    let roles: Vec<_> = stored.iter().map(|m| m.role).collect();
+    assert_eq!(
+        roles,
+        [Role::User, Role::Assistant, Role::Tool, Role::Assistant]
+    );
+    assert!(agent.history().is_empty());
+    // A stateless run takes no lock: a prompt may run beside it.
+    assert_eq!(script.requests()[0].messages.len(), 1);
+}
+
+#[tokio::test]
+async fn the_stored_history_is_the_fold_of_the_events() {
+    let script = Script::new(vec![call(&[("a", "sleep", 0)]), say("done")]);
+    let agent = Agent::new(script.model()).tool(Sleep);
+    let mut folded = Vec::new();
+    let mut run = agent.prompt("go").stream();
+    while let Some(event) = run.next().await {
+        if let Event::Committed(messages) = event.unwrap() {
+            folded.extend(messages);
+        }
+    }
+    assert_eq!(folded, agent.history());
+}
+
+/// Two tools sharing one counter, added in one call.
+struct Counter(Arc<Mutex<u32>>);
+
+impl ToolSet for Counter {
+    fn add_to(self, tools: Tools) -> Tools {
+        let schema = || JsonSchema::new(json!({ "type": "object" }));
+        let state = self.0;
+        let inc = Arc::clone(&state);
+        tools
+            .tool(tool::from_fn(
+                "inc",
+                "Adds one",
+                schema(),
+                move |_: Value, _| {
+                    let inc = Arc::clone(&inc);
+                    async move {
+                        *inc.lock().unwrap() += 1;
+                        Ok(Output::text("ok"))
+                    }
+                },
+            ))
+            .tool(tool::from_fn(
+                "get",
+                "Reads the count",
+                schema(),
+                move |_: Value, _| {
+                    let n = *state.lock().unwrap();
+                    async move { Ok(Output::text(n.to_string())) }
+                },
+            ))
+    }
+}
+
+#[tokio::test]
+async fn a_tool_set_and_closure_tools_run_like_any_tool() {
+    let script = Script::new(vec![
+        call(&[("a", "inc", 0)]),
+        call(&[("b", "get", 0)]),
+        say("1"),
+    ]);
+    let count = Arc::new(Mutex::new(0));
+    let agent = Agent::new(script.model()).tools(Counter(Arc::clone(&count)));
+    agent.prompt("go").await.unwrap();
+    assert_eq!(*count.lock().unwrap(), 1);
+    assert_eq!(results(&agent.history()[4])[0].2, "1");
+    assert_eq!(script.requests()[0].tools.len(), 2);
+}
+
+#[tokio::test]
+async fn arguments_a_closure_tool_cannot_read_go_back_to_the_model() {
+    #[derive(serde::Deserialize)]
+    #[allow(dead_code, reason = "only deserialized")]
+    struct Args {
+        n: u32,
+    }
+    let script = Script::new(vec![call(&[("a", "typed", 0)]), say("sorry")]);
+    let typed = tool::from_fn(
+        "typed",
+        "Needs a number",
+        JsonSchema::new(json!({ "type": "object" })),
+        |_: Args, _| async { Ok(Output::text("never")) },
+    );
+    let agent = Agent::new(script.model()).tool(typed);
+    agent.prompt("go").await.unwrap();
+    let results = results(&agent.history()[2]);
+    assert!(
+        results[0].1 && results[0].2.contains("invalid arguments for `typed`"),
+        "{results:?}"
+    );
 }

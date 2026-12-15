@@ -180,6 +180,27 @@ impl<T> Receiver<T> {
     pub(crate) fn is_ended(&self) -> bool {
         self.shared.lock().senders == 0
     }
+
+    #[cfg_attr(
+        not(any(feature = "core", test)),
+        expect(dead_code, reason = "a run closes its mailbox; runs need `core`")
+    )]
+    /// Stops receiving and hands back what was queued. Every send after this fails, so an item is
+    /// either in the returned queue or refused to its sender, never lost in between.
+    pub(crate) fn close(&mut self) -> Vec<T> {
+        let (queued, wakers) = {
+            let mut state = self.shared.lock();
+            state.receiver_alive = false;
+            (
+                state.queue.drain(..).collect(),
+                std::mem::take(&mut state.closed_wakers),
+            )
+        };
+        for waker in wakers {
+            waker.wake();
+        }
+        queued
+    }
 }
 
 impl<T> Drop for Receiver<T> {
@@ -219,6 +240,17 @@ mod tests {
         drop(tx2);
         assert_eq!(rx.poll_recv(&mut cx()), Poll::Ready(Some(2)));
         assert_eq!(rx.poll_recv(&mut cx()), Poll::Ready(None));
+    }
+
+    #[test]
+    fn closing_hands_back_the_queue_and_refuses_what_follows() {
+        let (tx, mut rx) = pipe();
+        tx.send(1).unwrap();
+        tx.send(2).unwrap();
+        assert_eq!(rx.close(), [1, 2]);
+        assert!(tx.is_closed());
+        assert!(tx.send(3).is_err());
+        assert_eq!(rx.close(), Vec::<i32>::new());
     }
 
     #[test]
