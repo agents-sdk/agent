@@ -7,16 +7,23 @@ Goal: a framework-level stable API and protocol, so that later evolution needs o
 Breaking changes do not only come from function signatures. Each surface below has dependents and needs
 its own promise and its own check.
 
-| Surface | Who depends on it | Cost of breaking it | How it is promised |
-| --- | --- | --- | --- |
-| User API (`Agent`, `Model`, `#[tool]`, `Event`) | application developers | compile failures, upgrade cost | semver + cargo-semver-checks + public-API diff |
-| Protocol types (`agent::provider`: `Message`, `Content`, `StreamEvent`, `Usage`, `ToolSpec`, `Provider`) | provider authors, other frameworks, gateways | the whole provider ecosystem must re-release | same, evolving slowest; changes go through RFCs |
-| Protocol semantics (event order, usage accounting, stop-reason mapping, abort behavior) | everyone | same signatures, different behavior — the hardest to notice | spec document + versioned conformance suite |
-| Serialization (message history, snapshots) | user data stored in databases | old data can no longer be read | format version + old-format samples kept forever |
-| What is sent to the model (tool schemas, default parameters, system-prompt assembly) | behavior of agents in production | no error, but the model behaves differently | snapshot tests of generated output |
-| Profile TOML, model catalog, model-ID syntax | contributors, enterprise gateways, user config | configuration stops working | schema version + additions only |
-| Cassette format | user and community tests | test assets become useless | record raw HTTP bytes + format version |
-| Feature names, auto traits (`Send` / `Sync`) | every downstream crate | compile failures, often accidental | features additive only; auto traits locked by assertions |
+| Surface | Who depends on it | Cost of breaking it | How it is promised | Guarded by (CI job → check) |
+| --- | --- | --- | --- | --- |
+| User API (`Agent`, `Model`, `#[tool]`, `Event`) | application developers | compile failures, upgrade cost | semver + cargo-semver-checks + public-API diff | `public-api` (diff of `tests/public-api.txt`); `check` → `tests/public_api.rs` (type allowlist, pub-item counts); `semver`; `docs` |
+| Protocol types (`agent::provider`: `Message`, `Content`, `StreamEvent`, `Usage`, `ToolSpec`, `Provider`) | provider authors, other frameworks, gateways | the whole provider ecosystem must re-release | same, evolving slowest; changes go through RFCs | `public-api`; `semver`; `check` → `tests/public_api.rs`; RFC review |
+| Protocol semantics (event order, usage accounting, stop-reason mapping, abort behavior) | everyone | same signatures, different behavior — the hardest to notice | spec document + versioned conformance suite | `check` → `provider::order` tests, the conformance suite (`conformance::check` broken-provider cases, `tests/conformance.rs`), the provider suite |
+| Serialization (message history, snapshots) | user data stored in databases | old data can no longer be read | format version + old-format samples kept forever | `check` → `tests/wire_v1.rs` (samples in `testdata/wire/v1`) |
+| What is sent to the model (tool schemas, default parameters, system-prompt assembly) | behavior of agents in production | no error, but the model behaves differently | snapshot tests of generated output | `check` → insta snapshots (`providers/*/tests/snapshots`, protocol request snapshots) |
+| Profile TOML, model catalog, model-ID syntax | contributors, enterprise gateways, user config | configuration stops working | schema version + additions only | `check` → `schema_v1_samples` (`testdata/profile/v1`, `testdata/catalog/v1`), the provider suite |
+| Cassette format | user and community tests | test assets become useless | record raw HTTP bytes + format version | `check` → `tests/cassette_v1.rs` (samples in `testdata/cassette/v1`) |
+| Feature names, auto traits (`Send` / `Sync`) | every downstream crate | compile failures, often accidental | features additive only; auto traits locked by assertions | `check` → `tests/auto_traits.rs`; `features` (every combination compiles); `public-api` |
+
+Crate standards have jobs too: `msrv` (the declared `rust-version` builds the library), `wasm`
+(`provider` and `ai` compile for `wasm32`), `deny` (licenses, advisories, banned crates), `build-time`
+(cold and incremental builds of default features, head against base, over 10% fails) and `dco`
+(every commit signed off). The toolchain is pinned in `rust-toolchain.toml` and bumped in a pull
+request of its own. `semver` reports until the first release of this codebase is published, and
+blocks from then on.
 
 ## Pre-mortem: protocol
 

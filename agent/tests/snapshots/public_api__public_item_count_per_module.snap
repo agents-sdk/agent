@@ -1,0 +1,11 @@
+---
+source: agent/tests/public_api.rs
+expression: report
+---
+module: items, members (methods, fields, variants)
+agent: 22, 366
+agent::ai: 7, 3
+agent::ai::middleware: 3, 4
+agent::core: 7, 28
+agent::prelude: 15, 36
+agent::provider: 9, 264

@@ -1,5 +1,8 @@
 name: CI
 
+# Every job guards a stability surface or a crate standard; docs/design/stability.md names the job for
+# each surface. The toolchain comes from rust-toolchain.toml; jobs that need another one say so.
+
 on:
   push:
     branches: [main]
@@ -10,6 +13,9 @@ env:
   RUSTFLAGS: -D warnings
 
 jobs:
+  # Format, lints, and every test: unit, integration, doctests, wire and cassette samples, insta
+  # snapshots of what is sent to the model, the architecture test, auto-trait assertions, the
+  # public-API type allowlist and pub-item counts (tests/public_api.rs), conformance cassettes.
   check:
     strategy:
       matrix:
@@ -17,41 +23,67 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
+      - run: rustup show active-toolchain || rustup toolchain install
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --all-features
       - run: cargo test --workspace --all-features
+        env:
+          CI: true
 
+  # The declared MSRV builds the library.
   msrv:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.120
-      - run: cargo check --workspace --all-features
+      - run: |
+          msrv=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)
+          rustup toolchain install "$msrv" --profile minimal
+          cargo "+$msrv" check -p agent -p agent-macros --all-features
 
+  # Every feature combination compiles on its own; features are additive.
   features:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
       - uses: taiki-e/install-action@cargo-hack
       - run: cargo hack check -p agent --feature-powerset --no-dev-deps
 
+  # `provider` and `ai` (with the protocols) compile for the browser.
+  wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo check -p agent --target wasm32-unknown-unknown --no-default-features --features openai,anthropic,google
+
   # The public API is a stability surface: every change to it shows up as a diff of this file in review.
-  # To update: cargo +nightly public-api -p agent --all-features -ss > agent/tests/public-api.txt
+  # To update: cargo +nightly public-api -p agent --all-features -ss > agent/tests/public-api.txt,
+  # then cargo insta test -p agent --test public_api --accept for the pub-item counts.
   public-api:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@nightly
-      - uses: dtolnay/rust-toolchain@stable
+      - run: rustup toolchain install nightly --profile minimal
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-public-api
       - run: cargo public-api -p agent --all-features -ss --color never > public-api.generated.txt
       - run: diff -u agent/tests/public-api.txt public-api.generated.txt
+
+  # Semver against the base branch. Reported, not blocking, until the first release of this codebase is
+  # published; from then on it blocks (change continue-on-error and compare with the release).
+  semver:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-semver-checks
+      - run: cargo semver-checks -p agent --all-features --baseline-rev "origin/${{ github.base_ref }}"
 
   # Licenses, advisories, banned crates (OpenSSL) and dependency sources; config in deny.toml.
   deny:
@@ -65,7 +97,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@nightly
-      - run: cargo doc -p agent --all-features --no-deps
+      - run: rustup toolchain install nightly --profile minimal
+      - run: cargo +nightly doc -p agent --all-features --no-deps
         env:
           RUSTDOCFLAGS: --cfg docsrs -D warnings
+
+  # Cold and incremental build time of default features, head against base; >10% fails.
+  build-time:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: ci/build-time.sh "origin/${{ github.base_ref }}"
+
+  # Every commit is signed off (DCO).
+  dco:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: ci/dco.sh "origin/${{ github.base_ref }}" "${{ github.event.pull_request.head.sha }}"
