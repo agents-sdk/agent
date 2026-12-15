@@ -1,0 +1,7 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("vllm"), model: Some("Qwen/Qwen3-0.6B"), response_id: Some("chatcmpl-1b7e3d2a9c4f5e6a"), state: None } }
+Usage(Usage { input: 21, cache_read: 0, cache_write: 0, output: 1, reasoning: 0, cost: None })
+Stop { reason: EndTurn, state: None }
+ended

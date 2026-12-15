@@ -1,0 +1,10 @@
+data: {"id":"chatcmpl-1b7e3d2a9c4f5e6a","object":"chat.completion.chunk","created":1797368400,"model":"Qwen/Qwen3-0.6B","choices":[{"index":0,"delta":{"role":"assistant","content":""},"logprobs":null,"finish_reason":null}],"prompt_token_ids":null,"prompt_text":null}
+
+data: {"id":"chatcmpl-1b7e3d2a9c4f5e6a","object":"chat.completion.chunk","created":1797368400,"model":"Qwen/Qwen3-0.6B","choices":[{"index":0,"delta":{"content":"The weather in Paris is "},"logprobs":null,"finish_reason":null,"token_ids":null}],"kv_transfer_params":null}
+
+data: {"id":"chatcmpl-1b7e3d2a9c4f5e6a","object":"chat.completion.chunk","created":1797368400,"model":"Qwen/Qwen3-0.6B","choices":[{"index":0,"delta":{"content":"18 °C with clear skies."},"logprobs":null,"finish_reason":"stop","token_ids":null,"stop_reason":null,"weight_versions":null}],"kv_transfer_params":null}
+
+data: {"id":"chatcmpl-1b7e3d2a9c4f5e6a","object":"chat.completion.chunk","created":1797368400,"model":"Qwen/Qwen3-0.6B","choices":[],"usage":{"prompt_tokens":21,"total_tokens":32,"completion_tokens":11}}
+
+data: [DONE]
+
