@@ -1,0 +1,6 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("cerebras"), model: Some("zai-glm-4.7"), response_id: Some("chatcmpl-9e97f9ca-9626-4ef8-8543-6e3ee7cef659"), state: None } }
+Reasoning[0] ×19: "The user is asking about a \"magic number\". I have access to a function called \"nonUsefulTool\" that \"returns a magic number\". Let me call this function to get the magic number for the user.\n\nLooking at the function schema:\n-"
+failed: Network: the stream ended before the response finished (provider: cerebras) (retry after: None)

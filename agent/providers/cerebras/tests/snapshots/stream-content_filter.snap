@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("cerebras"), model: Some("zai-glm-4.7"), response_id: Some("chatcmpl-9e97f9ca-9626-4ef8-8543-6e3ee7cef659"), state: None } }
+Reasoning[0] ×3: "The user is asking about a \"magic number\". I"
+Usage(Usage { input: 66, cache_read: 256, cache_write: 0, output: 104, reasoning: 97, cost: None })
+BlockDone { index: 0, content: Reasoning(Reasoning { text: "The user is asking about a \"magic number\". I", signature: None, encrypted: None }) }
+Stop { reason: ContentFilter, state: None }
+ended

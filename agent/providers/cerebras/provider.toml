@@ -1,0 +1,24 @@
+# Cerebras's Chat Completions API: OpenAI's wire, with the differences the quirks name. The
+# reasoning of its reasoning models comes in `reasoning`, and goes back on every assistant message.
+schema       = 1
+id           = "cerebras"
+protocol     = "openai-chat"
+base_url     = "https://api.cerebras.ai/v1"
+base_url_env = "CEREBRAS_BASE_URL"
+auth         = { env = "CEREBRAS_API_KEY", scheme = "bearer" }
+
+[quirks]
+# The official types call `max_tokens` deprecated in favour of `max_completion_tokens`, and the
+# AI SDK sends the latter.
+max_tokens_field  = "max_completion_tokens"
+# The official types have a `developer` role too; every reference sends the system prompt as
+# `system`.
+developer_role    = false
+reasoning_field   = "reasoning"
+# On every assistant message, as the AI SDK sends it. The official types have `clear_thinking`
+# for an application that wants the older ones dropped instead.
+send_reasoning    = "always"
+# The usage comes in the chunk that carries the finish reason, unasked: the AI SDK asks for
+# nothing.
+usage_in_stream   = "none"
+structured_output = "json_schema"
