@@ -7,7 +7,7 @@ use super::middleware::cache::Cached;
 use super::middleware::{Budget, Cache, Fallback, Layered, Middleware, Retry};
 use super::prompt::Prompt;
 use super::response::ResponseStream;
-use crate::provider::{EventStream, Message, ModelId, Provider, Request};
+use crate::provider::{EventStream, Level, Message, ModelId, ModelInfo, Provider, Request};
 
 /// A model to call: a provider plus a model ID. A cheap, cloneable handle.
 ///
@@ -43,6 +43,8 @@ pub struct Model {
 struct Inner {
     provider: Arc<dyn Provider>,
     id: ModelId,
+    /// The catalog's entry for the model, when it came from one.
+    catalog: Option<ModelInfo>,
 }
 
 impl Model {
@@ -53,8 +55,21 @@ impl Model {
     }
 
     pub(crate) fn from_arc(provider: Arc<dyn Provider>, id: ModelId) -> Self {
+        Self::catalogued(provider, id, None)
+    }
+
+    /// A model with what the catalog knows about it.
+    pub(crate) fn catalogued(
+        provider: Arc<dyn Provider>,
+        id: ModelId,
+        catalog: Option<ModelInfo>,
+    ) -> Self {
         Self {
-            inner: Arc::new(Inner { provider, id }),
+            inner: Arc::new(Inner {
+                provider,
+                id,
+                catalog,
+            }),
         }
     }
 
@@ -62,6 +77,34 @@ impl Model {
     #[must_use]
     pub fn id(&self) -> &ModelId {
         &self.inner.id
+    }
+
+    /// What is known about the model: what its provider reports
+    /// ([`Provider::model_info`]), otherwise the built-in catalog's entry. `None` when neither
+    /// knows it; the model still runs.
+    ///
+    /// ```
+    /// # use agent::Model;
+    /// # use agent::provider::{EventStream, ModelId, Provider, Request};
+    /// # struct Echo;
+    /// # impl Provider for Echo { fn stream(&self, _: Request) -> EventStream { EventStream::from_events([]) } }
+    /// let model = Model::new(Echo, ModelId::parse("echo/v1")?);
+    /// assert_eq!(model.info(), None);
+    /// # Ok::<(), agent::Error>(())
+    /// ```
+    #[must_use]
+    pub fn info(&self) -> Option<ModelInfo> {
+        self.inner
+            .provider
+            .model_info(&self.inner.id)
+            .or_else(|| self.inner.catalog.clone())
+    }
+
+    /// The capability level the provider reaches with this model ("spec v1 · L3"), from
+    /// [`info`](Self::info). `None`: not rated.
+    #[must_use]
+    pub fn level(&self) -> Option<Level> {
+        self.info().and_then(|info| info.level)
     }
 
     /// Starts a single call. Await it for the [`Response`](super::Response), or call
@@ -84,7 +127,7 @@ impl Model {
             inner: Arc::clone(&self.inner.provider),
             middleware: Arc::new(middleware),
         });
-        Self::from_arc(provider, self.inner.id.clone())
+        Self::catalogued(provider, self.inner.id.clone(), self.inner.catalog.clone())
     }
 
     /// Calls again after a failure that happened before any content arrived; see [`Retry`].

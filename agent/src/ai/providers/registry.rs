@@ -6,9 +6,10 @@
 
 use std::sync::Arc;
 
+use super::catalog;
 use super::profile::{self, Auth, Profile};
 use crate::ai::protocols::Endpoint;
-use crate::provider::{Error, ErrorKind, ModelId};
+use crate::provider::{Error, ErrorKind, ModelId, ModelInfo};
 
 /// One directory of `agent/providers/`, as compiled in.
 #[derive(Clone, Copy, Debug)]
@@ -35,21 +36,41 @@ pub(crate) struct Resolved {
     pub(crate) base_url: String,
     pub(crate) key: Option<String>,
     pub(crate) endpoint: Arc<dyn Endpoint>,
+    /// The catalog's entry for the model; `None` when the catalog does not know it.
+    pub(crate) info: Option<ModelInfo>,
 }
 
-/// Resolves a model ID against the built-in profiles and the environment.
+/// What the application set in code. It wins over the environment, which wins over the profile.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Overrides {
+    pub(crate) base_url: Option<String>,
+    pub(crate) key: Option<String>,
+}
+
+/// Resolves a model ID against the built-in profiles, their catalogs and the environment.
 pub(crate) fn resolve(
     id: &ModelId,
     env: &dyn Fn(&str) -> Option<String>,
 ) -> Result<Resolved, Error> {
-    let provider = id.provider();
-    let profile = built_in(provider, id)?;
+    let profile = built_in(id.provider(), id)?;
+    let mut resolved = reach(&profile, id.provider(), env, Overrides::default())?;
+    resolved.info = catalog::lookup(id)?.map(|entry| entry.info());
+    Ok(resolved)
+}
+
+/// Where and with which key a profile is reached: `overrides`, else the variables the profile
+/// names, else the profile's own values.
+pub(crate) fn reach(
+    profile: &Profile,
+    provider: &str,
+    env: &dyn Fn(&str) -> Option<String>,
+    overrides: Overrides,
+) -> Result<Resolved, Error> {
     let set = |name: &str| env(name).filter(|value| !value.trim().is_empty());
-    let base_url = profile
-        .base_url_env
-        .as_deref()
-        .and_then(&set)
-        .or(profile.base_url);
+    let base_url = overrides
+        .base_url
+        .or_else(|| profile.base_url_env.as_deref().and_then(&set))
+        .or_else(|| profile.base_url.clone());
     let Some(base_url) = base_url else {
         return Err(
             Error::new(
@@ -64,11 +85,11 @@ pub(crate) fn resolve(
             .with_provider(provider),
         );
     };
-    let key = match profile.auth {
+    let key = match &profile.auth {
         Auth::None => None,
         Auth::Bearer { env, required } => {
-            let key = set(&env);
-            if key.is_none() && required {
+            let key = overrides.key.or_else(|| set(env));
+            if key.is_none() && *required {
                 return Err(
                     Error::new(ErrorKind::Auth, format!("missing api key: set {env}"))
                         .with_provider(provider),
@@ -80,7 +101,8 @@ pub(crate) fn resolve(
     Ok(Resolved {
         base_url,
         key,
-        endpoint: profile.endpoint,
+        endpoint: Arc::clone(&profile.endpoint),
+        info: None,
     })
 }
 
@@ -182,5 +204,48 @@ mod tests {
         )
         .unwrap();
         assert_eq!(r.key, None);
+    }
+
+    #[test]
+    fn code_wins_over_the_environment_which_wins_over_the_file() {
+        let profile = built_in("openai", &id("openai/gpt-5")).unwrap();
+        let vars = env(&[
+            ("OPENAI_API_KEY", "from-env"),
+            ("OPENAI_BASE_URL", "https://env.example/v1"),
+        ]);
+        let r = reach(&profile, "openai", &vars, Overrides::default()).unwrap();
+        assert_eq!(r.base_url, "https://env.example/v1");
+        assert_eq!(r.key.as_deref(), Some("from-env"));
+        let set = Overrides {
+            base_url: Some("https://code.example/v1".into()),
+            key: Some("from-code".into()),
+        };
+        let r = reach(&profile, "openai", &vars, set).unwrap();
+        assert_eq!(r.base_url, "https://code.example/v1");
+        assert_eq!(r.key.as_deref(), Some("from-code"));
+        let r = reach(
+            &profile,
+            "openai",
+            &env(&[("OPENAI_API_KEY", "k")]),
+            Overrides::default(),
+        );
+        assert_eq!(r.unwrap().base_url, "https://api.openai.com/v1");
+    }
+
+    #[test]
+    fn the_catalog_entry_comes_with_the_resolution() {
+        let r = resolve(
+            &id("deepseek/deepseek-v4-flash"),
+            &env(&[("DEEPSEEK_API_KEY", "sk")]),
+        )
+        .unwrap();
+        let info = r.info.expect("deepseek-v4-flash is in the catalog");
+        assert_eq!(info.id.as_str(), "deepseek/deepseek-v4-flash");
+        let r = resolve(
+            &id("deepseek/not-in-the-catalog"),
+            &env(&[("DEEPSEEK_API_KEY", "sk")]),
+        )
+        .unwrap();
+        assert_eq!(r.info, None);
     }
 }

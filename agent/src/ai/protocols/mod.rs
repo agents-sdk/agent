@@ -43,7 +43,26 @@ pub(crate) mod quirk;
 mod endpoint;
 
 #[cfg(feature = "openai")]
-pub(crate) use endpoint::{Decoder, Endpoint, PROTOCOLS, find};
+pub(crate) use endpoint::{Endpoint, PROTOCOLS, find};
+
+// The decoder every protocol shares; a protocol writes only its `Mapper`.
+#[cfg(any(
+    feature = "openai",
+    feature = "anthropic",
+    feature = "google",
+    feature = "bedrock"
+))]
+#[cfg_attr(
+    not(all(feature = "openai", feature = "reqwest")),
+    allow(
+        dead_code,
+        reason = "driven by the HTTP shell, which needs `openai` and `reqwest`"
+    )
+)]
+pub(crate) mod pipeline;
+
+#[cfg(feature = "openai")]
+pub(crate) use pipeline::Decoder;
 
 #[cfg(all(feature = "openai", feature = "reqwest"))]
 pub(crate) mod shell;

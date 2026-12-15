@@ -1,0 +1,18 @@
+# Every key schema v1 defines.
+schema       = 1
+id           = "every-key"
+protocol     = "openai-chat"
+base_url     = "https://llm.example.com/v1"
+base_url_env = "EVERY_KEY_BASE_URL"
+maintainer   = "@someone"
+auth         = { scheme = "bearer", env = "EVERY_KEY_API_KEY", required = false }
+
+[quirks]
+max_tokens_field  = "max_tokens"
+developer_role    = false
+reasoning_field   = "reasoning_content"
+usage_in_stream   = "none"
+structured_output = "json_object"
+send_reasoning    = "current_turn"
+finish_reasons    = { done = "end_turn" }
+error_codes       = { busy = "rate_limited" }

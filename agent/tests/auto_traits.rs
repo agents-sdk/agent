@@ -37,6 +37,7 @@ fn provider_spec_auto_traits() {
     data::<ModelId>();
     data::<ToolCallId>();
     data::<ModelInfo>();
+    data::<Level>();
     data::<ErrorKind>();
 
     data::<EmbedRequest>();
@@ -69,6 +70,12 @@ fn model_api_auto_traits() {
     data::<agent::ai::middleware::Budget>();
     data::<agent::ai::middleware::MemoryCache>();
     let _ = middleware_object_safe;
+}
+
+#[cfg(all(feature = "openai", feature = "reqwest"))]
+#[test]
+fn profile_auto_traits() {
+    data::<agent::Profile>();
 }
 
 #[cfg(feature = "ai")]

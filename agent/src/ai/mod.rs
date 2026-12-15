@@ -10,6 +10,8 @@ mod http;
 pub mod middleware;
 mod model;
 mod normalize;
+#[cfg(all(feature = "openai", feature = "reqwest"))]
+mod profile;
 mod prompt;
 pub(crate) mod protocols;
 // Profiles are TOML, read by the protocols that have profiles; `openai-chat` is the first.
@@ -22,6 +24,8 @@ mod sse;
 mod time;
 
 pub use model::Model;
+#[cfg(all(feature = "openai", feature = "reqwest"))]
+pub use profile::Profile;
 pub use prompt::{Prompt, PromptFuture};
 pub use response::{Response, ResponseStream, TextStream};
 
@@ -62,5 +66,5 @@ pub fn model(id: &str) -> Result<Model, crate::Error> {
         &resolved.base_url,
         resolved.key.map(http::ApiKey::new),
     );
-    Ok(Model::from_arc(provider, id))
+    Ok(Model::catalogued(provider, id, resolved.info))
 }
