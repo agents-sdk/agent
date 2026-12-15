@@ -72,6 +72,28 @@ fn model_api_auto_traits() {
     let _ = middleware_object_safe;
 }
 
+#[cfg(feature = "conformance")]
+#[test]
+fn conformance_auto_traits() {
+    use agent::conformance::{Entry, Invariant, Report, Verdict};
+    data::<Report>();
+    data::<Entry>();
+    data::<Verdict>();
+    data::<Invariant>();
+}
+
+#[cfg(feature = "core")]
+#[test]
+fn snapshot_auto_traits() {
+    data::<agent::Snapshot>();
+}
+
+#[cfg(all(feature = "testing", feature = "openai"))]
+#[test]
+fn cassette_auto_traits() {
+    data::<agent::testing::Cassette>();
+}
+
 #[cfg(all(feature = "openai", feature = "reqwest"))]
 #[test]
 fn profile_auto_traits() {

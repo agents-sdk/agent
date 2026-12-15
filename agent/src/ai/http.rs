@@ -21,11 +21,25 @@ pub(crate) struct HttpRequest {
 }
 
 /// A header value. Secret values are redacted in `Debug`.
+#[cfg_attr(
+    not(feature = "reqwest"),
+    allow(
+        dead_code,
+        reason = "values are read by a real client or a recording, which need `reqwest`"
+    )
+)]
 pub(crate) enum Header {
     Plain(String),
     Secret(ApiKey),
 }
 
+#[cfg_attr(
+    not(feature = "reqwest"),
+    allow(
+        dead_code,
+        reason = "values are read by a real client or a recording, which need `reqwest`"
+    )
+)]
 impl Header {
     pub(crate) fn as_str(&self) -> &str {
         match self {

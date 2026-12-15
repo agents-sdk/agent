@@ -1,0 +1,6 @@
+[
+  { "v": 1, "type": "start", "meta": {} },
+  { "v": 1, "type": "text_delta", "index": 0, "text": "Sun" },
+  { "v": 1, "type": "usage", "usage": { "input": 10, "cache_read": 0, "cache_write": 0, "output": 1, "reasoning": 0, "cost": 0.0001 } },
+  { "v": 1, "type": "stop", "reason": "aborted", "state": { "provider": "openai", "data": { "previous_response_id": "resp_1" } } }
+]

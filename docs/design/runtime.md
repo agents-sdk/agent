@@ -190,6 +190,15 @@ into the tool's result and, as progress, into the parent's `ToolProgress` events
 
 ## Snapshots
 
-`snapshot()` captures the agent's history and any queued messages; configuration is code, not state.
-Its serialized form (snapshot wire v1) is defined in plan 1.6. A run in progress is not captured:
-per-turn commits mean the history is always consistent.
+`agent.snapshot()` returns a `Snapshot<M> { history, queued }`: the committed history (whole turns)
+and the steering and follow-ups sent to the active prompt that it has not taken yet, in sending order.
+Configuration is code, not state. A run in progress is not captured: per-turn commits mean the history
+is always consistent, and what a run has already taken from its mailbox is committed with its turn.
+
+`Agent::new(model).restore(snapshot)` sets the conversation to `history` followed by `queued`, the
+same thing steering an idle agent does with a message. Restore before prompting; a prompt already
+running keeps the history it started with.
+
+A snapshot is data with snapshot wire v1 when `M` is serializable (protocol-v1 § wire v1). The library
+stores nothing: where and when snapshots are written is the application's (mechanism, not policy).
+An application that persists continuously folds `Event::Committed` / `Event::Compacted` instead.

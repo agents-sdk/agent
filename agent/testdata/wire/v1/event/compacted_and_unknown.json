@@ -1,0 +1,12 @@
+[
+  { "v": 1, "type": "compacted", "messages": [
+    { "v": 1, "role": "user", "content": [{ "type": "text", "text": "Summary of the conversation so far." }] }
+  ] },
+  { "v": 1, "type": "handoff", "to": "researcher" },
+  { "v": 1, "type": "done", "summary": {
+    "message": { "v": 1, "role": "assistant", "content": [] },
+    "usage": { "input": 0, "cache_read": 0, "cache_write": 0, "output": 0, "reasoning": 0 },
+    "turns": 0,
+    "outcome": "aborted"
+  } }
+]

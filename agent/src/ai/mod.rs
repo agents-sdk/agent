@@ -5,8 +5,9 @@
 //! back in line.
 
 pub(crate) mod accumulate;
-#[cfg(all(feature = "openai", feature = "reqwest"))]
-mod http;
+// The HTTP shell runs on a real client (`reqwest`) or on a cassette (`testing`).
+#[cfg(all(feature = "openai", any(feature = "reqwest", feature = "testing")))]
+pub(crate) mod http;
 pub mod middleware;
 mod model;
 mod normalize;
@@ -16,7 +17,7 @@ mod prompt;
 pub(crate) mod protocols;
 // Profiles are TOML, read by the protocols that have profiles; `openai-chat` is the first.
 #[cfg(feature = "openai")]
-mod providers;
+pub(crate) mod providers;
 mod response;
 #[cfg(any(feature = "openai", feature = "anthropic", feature = "google"))]
 mod sse;

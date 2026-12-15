@@ -278,7 +278,7 @@ impl AppMessage for Msg {
 let agent: Agent<Msg> = Agent::app(model);                         // stateful; Agent::new keeps Message
 let run = agent.run(history);                                       // stateless: you own history and persistence
                                                                     // (fold Event::Committed / Event::Compacted)
-let snapshot = agent.snapshot();                                   // serializable; Agent::restore brings it back
+let snapshot = agent.snapshot();                                   // snapshot wire v1; Agent::restore brings it back
 ```
 
 ## Provider authors
@@ -295,7 +295,8 @@ impl Provider for MyGateway {
     }
 }
 
-agent::conformance!(MyGateway::from_env());   // runs every spec v1 invariant
+// a #[test] that runs every spec v1 invariant and fails below L2 (see conformance.md)
+agent::conformance!(Model::new(MyGateway::from_env(), ModelId::parse("gateway/qwen3")?), Level::Tools);
 ```
 
 Text accumulation, streamed tool-argument JSON, usage, and cancellation are handled by the

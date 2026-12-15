@@ -13,10 +13,15 @@ mod event;
 mod ids;
 mod message;
 mod model;
+#[cfg_attr(
+    not(feature = "conformance"),
+    allow(dead_code, reason = "read by the conformance suite and the tests")
+)]
+pub(crate) mod order;
 pub(crate) mod pipe;
 mod request;
 mod stream;
-mod wire;
+pub(crate) mod wire;
 
 pub use embed::{EmbedFuture, EmbedRequest, Embedder, Embeddings};
 pub use error::{Error, ErrorKind};
