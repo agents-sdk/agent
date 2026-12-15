@@ -1,10 +1,13 @@
 use std::fmt;
 use std::sync::Arc;
 
-use super::middleware::{Layered, Middleware};
+#[cfg(feature = "tokio")]
+use super::middleware::Timeout;
+use super::middleware::cache::Cached;
+use super::middleware::{Budget, Cache, Fallback, Layered, Middleware, Retry};
 use super::prompt::Prompt;
 use super::response::ResponseStream;
-use crate::provider::{Message, ModelId, Provider, Request};
+use crate::provider::{EventStream, Message, ModelId, Provider, Request};
 
 /// A model to call: a provider plus a model ID. A cheap, cloneable handle.
 ///
@@ -84,11 +87,48 @@ impl Model {
         Self::from_arc(provider, self.inner.id.clone())
     }
 
+    /// Calls again after a failure that happened before any content arrived; see [`Retry`].
+    #[must_use]
+    pub fn retry(self, retry: Retry) -> Self {
+        self.with(retry)
+    }
+
+    /// Sends a request to `other` when this model fails before any content arrived. Chain it to
+    /// try several models in order.
+    #[must_use]
+    pub fn fallback(self, other: Model) -> Self {
+        self.with(Fallback(other))
+    }
+
+    /// Answers a request seen before from `cache`, and stores what new calls produce.
+    #[must_use]
+    pub fn cache(self, cache: impl Cache) -> Self {
+        self.with(Cached(Arc::new(cache)))
+    }
+
+    /// Refuses calls once `budget` is spent. Keep a clone of the budget to read what was spent.
+    #[must_use]
+    pub fn budget(self, budget: Budget) -> Self {
+        self.with(budget)
+    }
+
+    /// Fails a call that takes longer than `timeout` allows; see [`Timeout`].
+    #[cfg(feature = "tokio")]
+    #[must_use]
+    pub fn timeout(self, timeout: Timeout) -> Self {
+        self.with(timeout)
+    }
+
     /// Sends a complete request. Used by the agent runtime; the request's model is replaced by this
     /// model's ID.
-    pub(crate) fn send(&self, mut request: Request) -> ResponseStream {
+    pub(crate) fn send(&self, request: Request) -> ResponseStream {
+        ResponseStream::new(self.events(request))
+    }
+
+    /// The provider's events for a complete request; its model is replaced by this model's ID.
+    pub(crate) fn events(&self, mut request: Request) -> EventStream {
         request.model = self.inner.id.clone();
-        ResponseStream::new(self.inner.provider.stream(request))
+        self.inner.provider.stream(request)
     }
 }
 

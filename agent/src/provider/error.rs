@@ -169,4 +169,6 @@ pub enum ErrorKind {
     Decode,
     /// Any other provider-side failure.
     Provider,
+    /// A spending limit the application set (`Model::budget`) was reached; the call was not made.
+    BudgetExceeded,
 }

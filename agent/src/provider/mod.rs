@@ -7,6 +7,7 @@
 //!
 //! See `docs/design/protocol-v1.md`.
 
+mod embed;
 mod error;
 mod event;
 mod ids;
@@ -17,6 +18,7 @@ mod request;
 mod stream;
 mod wire;
 
+pub use embed::{EmbedFuture, EmbedRequest, Embedder, Embeddings};
 pub use error::{Error, ErrorKind};
 pub use event::{StopReason, StreamEvent, Usage};
 pub use ids::{ModelId, ToolCallId};

@@ -36,7 +36,9 @@ says *in which order* it gets built.
 | Communication: one pipe mechanism, channels C1–C7, `RunStream`/`Event`, `ToolCx`, middleware chain | done (1.2) |
 | Run lifecycle: pure `step`, `drive` shell, `Agent` / `Run`, `Tool` / `Output` / `Approval`, `AppMessage` | done (1.3) |
 | Anthropic Messages protocol (pure core) | done (#6) |
-| Hooks, built-in middleware, conformance, cassettes, macros | not started |
+| Extension points: `Hooks`, `ToolSet` / `Tools` / `tool::from_fn`, stateless `Agent::run` with history as events, built-in middleware (`retry`, `fallback`, `cache`, `budget`, `timeout`), `Embedder`, RFC 0004 draft | done (1.4) |
+| Providers as directories, provider suite | done (#27) |
+| Conformance, cassettes, macros | not started |
 
 ## Target architecture at a glance
 
@@ -134,7 +136,8 @@ Fix every trait users or ecosystem crates implement. These are the hardest surfa
   `AppMessage`, `Embedder`, `Transport`: purpose, required vs default methods, `Send` bounds on
   returned futures, object safety, call timing and concurrency guarantees, and how each may evolve
   (new methods with defaults; new capabilities as new traits).
-- **Code:** the traits with final signatures; `Tool::new(name, description, closure)`;
+- **Code:** the traits with final signatures; `tool::from_fn(name, description, schema, closure)`
+  (a trait cannot carry the `Tool::new` constructor; `from_fn` mirrors `middleware::from_fn`);
   `Agent::tools` for tool sets; the stateless `run(..)` as the primitive, with `Agent` reduced to a
   thin layer over it (history in memory, one active run); each turn's committed messages on the event
   stream, so persistence is a subscriber and not a callback into `Agent`; timeouts as an explicit
@@ -271,7 +274,7 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 - [x] 1.1 Module map and public API inventory
 - [x] 1.2 Communication mechanisms
 - [x] 1.3 Agent run lifecycle
-- [ ] 1.4 Extension points
+- [x] 1.4 Extension points
 - [ ] 1.5 Protocol framework
 - [ ] 1.6 Wire formats
 - [ ] 1.7 Conformance framework

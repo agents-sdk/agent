@@ -1,25 +1,29 @@
-//! `Agent`: configuration plus conversation state, and `Run`, one prompt's run (`runtime.md`).
+//! `Agent`: a configuration (model, system prompt, tools, hooks, limits) and, for `prompt`, a
+//! conversation kept in memory (`runtime.md`, `extension-points.md`).
+//!
+//! The stateless [`Agent::run`] is the primitive. [`Agent::prompt`] is a thin layer over it: it
+//! reads the run's events the way any application would, folds `Committed` and `Compacted` into the
+//! stored history, and adds the one-active-prompt rule and the steering mailbox.
 
-use std::collections::BTreeMap;
 use std::fmt;
-use std::future::{Future, IntoFuture};
-use std::pin::Pin;
+use std::future::{Future, poll_fn};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::task::{Context, Poll, Waker};
 
 use super::approval::Approval;
 use super::control::Control;
-use super::drive::{ApproveFn, Env, drive};
-use super::event::Summary;
+use super::drive::{Env, drive};
+use super::event::Event;
+use super::hooks::{ApproveFn, CompactFn, HookSet, Hooks};
 use super::message::AppMessage;
+use super::run::Run;
 use super::run_stream::RunStream;
 use super::step::{Config, Input, RunState};
-use super::tool::{BoxFuture, ErasedTool, Tool};
+use super::tools::{BoxFuture, Tool, ToolSet, Tools};
 use crate::ai::Model;
 use crate::provider::pipe::{self, Receiver, Sender};
 use crate::provider::{Error, ErrorKind, Message, ToolCall};
 
-/// A model, its tools and a conversation.
+/// A model, its tools and hooks, and a conversation.
 ///
 /// A cheap `Clone` handle: clones share the conversation, so one task can read a run while another
 /// steers it. Builder methods configure the handle they are called on.
@@ -35,22 +39,22 @@ use crate::provider::{Error, ErrorKind, Message, ToolCall};
 /// # }
 /// ```
 pub struct Agent<M: AppMessage = Message> {
-    settings: Arc<Settings>,
+    settings: Arc<Settings<M>>,
     shared: Arc<Mutex<Shared<M>>>,
 }
 
 #[derive(Clone)]
-struct Settings {
+struct Settings<M> {
     model: Model,
     system: Option<String>,
-    tools: BTreeMap<String, Arc<dyn ErasedTool>>,
+    tools: Tools,
     max_turns: Option<u32>,
-    approve: Option<Arc<ApproveFn>>,
+    hooks: HookSet<M>,
 }
 
 struct Shared<M> {
     history: Vec<M>,
-    /// The active run's mailbox (channel C4) and its id.
+    /// The active prompt's mailbox (channel C4) and its id.
     active: Option<(u64, Sender<Control<M>>)>,
     next_run: u64,
 }
@@ -81,9 +85,9 @@ impl<M: AppMessage> Agent<M> {
             settings: Arc::new(Settings {
                 model,
                 system: None,
-                tools: BTreeMap::new(),
+                tools: Tools::new(),
                 max_turns: None,
-                approve: None,
+                hooks: HookSet::default(),
             }),
             shared: Arc::new(Mutex::new(Shared {
                 history: Vec::new(),
@@ -100,13 +104,19 @@ impl<M: AppMessage> Agent<M> {
         self
     }
 
-    /// Registers a tool. A tool with the same name replaces the earlier one.
+    /// Adds a tool. A tool with the same name replaces the earlier one.
     #[must_use]
     pub fn tool(mut self, tool: impl Tool) -> Self {
-        let name = tool.spec().name;
-        Arc::make_mut(&mut self.settings)
-            .tools
-            .insert(name, Arc::new(tool));
+        let settings = Arc::make_mut(&mut self.settings);
+        settings.tools = std::mem::take(&mut settings.tools).tool(tool);
+        self
+    }
+
+    /// Adds a set of tools: a `#[tools] impl`, a [`Tools`] value, or any [`ToolSet`].
+    #[must_use]
+    pub fn tools(mut self, set: impl ToolSet) -> Self {
+        let settings = Arc::make_mut(&mut self.settings);
+        settings.tools = std::mem::take(&mut settings.tools).tools(set);
         self
     }
 
@@ -121,11 +131,15 @@ impl<M: AppMessage> Agent<M> {
         self
     }
 
-    /// Decides whether each tool call may run.
-    ///
-    /// Called once per client tool call, after the model's response is complete and before any tool of
-    /// that turn runs; the calls of one turn are decided concurrently. A denied call gets an error
-    /// result the model can see.
+    /// Sets every hook. Closures set before with [`approve`](Self::approve) or
+    /// [`compact`](Self::compact) are replaced; closures set after replace one method each.
+    #[must_use]
+    pub fn hooks(mut self, hooks: impl Hooks<M>) -> Self {
+        Arc::make_mut(&mut self.settings).hooks = HookSet::with_hooks(hooks);
+        self
+    }
+
+    /// Sets the [`Hooks::approve`] hook: whether each client tool call may run.
     #[must_use]
     pub fn approve<F, Fut>(mut self, approve: F) -> Self
     where
@@ -134,16 +148,58 @@ impl<M: AppMessage> Agent<M> {
     {
         let approve: Arc<ApproveFn> =
             Arc::new(move |call| -> BoxFuture<Approval> { Box::pin(approve(call)) });
-        Arc::make_mut(&mut self.settings).approve = Some(approve);
+        Arc::make_mut(&mut self.settings).hooks.set_approve(approve);
         self
     }
 
-    /// Starts a run with `message`. Nothing happens until the run is awaited or streamed.
+    /// Sets the [`Hooks::compact`] hook: the history to continue with, before every model call.
+    #[must_use]
+    pub fn compact<F, Fut>(mut self, compact: F) -> Self
+    where
+        F: Fn(Vec<M>) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Option<Vec<M>>> + Send + 'static,
+    {
+        let compact: Arc<CompactFn<M>> =
+            Arc::new(move |history| -> BoxFuture<Option<Vec<M>>> { Box::pin(compact(history)) });
+        Arc::make_mut(&mut self.settings).hooks.set_compact(compact);
+        self
+    }
+
+    /// Runs this agent's configuration on `history`, which should end with the message to answer.
     ///
-    /// One run per agent at a time: while a run is active, the new run fails with
-    /// [`ErrorKind::InvalidRequest`]; talk to the active run with [`steer`](Self::steer) and
+    /// Stateless: the agent's own conversation is neither read nor written, no lock is taken, and
+    /// any number of these may run at once. Every change the run makes to the history is an event
+    /// (`Committed`, `Compacted`); the application keeps the history.
+    ///
+    /// ```no_run
+    /// # async fn demo(agent: agent::Agent, mut stored: Vec<agent::Message>) -> agent::Result<()> {
+    /// use agent::{Event, Message};
+    ///
+    /// stored.push(Message::user("What changed since yesterday?"));
+    /// let mut run = agent.run(stored.clone()).stream();
+    /// while let Some(event) = run.next().await {
+    ///     match event? {
+    ///         Event::Committed(messages) => stored.extend(messages), // persist here
+    ///         Event::Compacted(history) => stored = history,
+    ///         _ => {}
+    ///     }
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn run(&self, history: Vec<M>) -> Run<M> {
+        // A mailbox nobody can send to: a stateless run is steered by nobody.
+        let (_, mailbox) = pipe::pipe();
+        Run::new(RunStream::new(self.start(history, Vec::new(), mailbox)))
+    }
+
+    /// Starts a run on the stored conversation with `message` added. Nothing happens until the run
+    /// is awaited or streamed.
+    ///
+    /// One prompt per agent at a time: while one is active, a new one fails with
+    /// [`ErrorKind::InvalidRequest`]; talk to the active one with [`steer`](Self::steer) and
     /// [`follow_up`](Self::follow_up) instead.
-    pub fn prompt(&self, message: impl Into<M>) -> Run {
+    pub fn prompt(&self, message: impl Into<M>) -> Run<M> {
         let message = message.into();
         let (id, history, mailbox) = {
             let mut shared = lock(&self.shared);
@@ -164,42 +220,33 @@ impl<M: AppMessage> Agent<M> {
             shared.active = Some((id, tx));
             (id, shared.history.clone(), rx)
         };
-        let settings = &self.settings;
-        let config = Arc::new(Config {
-            model: settings.model.id().clone(),
-            system: settings.system.clone(),
-            tools: settings.tools.values().map(|t| t.spec()).collect(),
-            max_turns: settings.max_turns,
-            approval: settings.approve.is_some(),
-        });
+        let mut inner = self.start(history, vec![message], mailbox);
         let shared = Arc::clone(&self.shared);
-        let commit_to = Arc::clone(&self.shared);
-        let env = Env {
-            model: settings.model.clone(),
-            tools: Arc::new(settings.tools.clone()),
-            approve: settings.approve.clone(),
-            commit: Arc::new(move |messages| lock(&commit_to).history.extend(messages)),
-        };
-        let state = RunState::new(config, history);
         let events = pipe::produced(move |tx| async move {
-            let mut guard = ActiveRun {
-                shared,
+            let _active = ActiveRun {
+                shared: Arc::clone(&shared),
                 id,
-                mailbox,
             };
-            drive(state, Input::Start(message), env, tx, &mut guard.mailbox).await;
+            while let Some(item) = poll_fn(|cx| inner.poll_recv(cx)).await {
+                if let Ok(event) = &item {
+                    record(&shared, event);
+                }
+                if tx.send(item).is_err() {
+                    return;
+                }
+            }
         });
         Run::new(RunStream::new(events))
     }
 
-    /// Steers the active run: `message` is added before its next model call, after the current turn's
-    /// tools finish. With no active run, it is appended to the conversation.
+    /// Steers the active prompt: `message` is added before its next model call, after the current
+    /// turn's tools finish. With no active prompt, it is appended to the conversation.
     pub fn steer(&self, message: impl Into<M>) {
         self.send(Control::Steer(message.into()));
     }
 
-    /// Queues `message` for when the active run would complete; the run then continues with it. With no
-    /// active run, it is appended to the conversation.
+    /// Queues `message` for when the active prompt would complete; the run then continues with it.
+    /// With no active prompt, it is appended to the conversation.
     pub fn follow_up(&self, message: impl Into<M>) {
         self.send(Control::FollowUp(message.into()));
     }
@@ -210,15 +257,49 @@ impl<M: AppMessage> Agent<M> {
         lock(&self.shared).history.clone()
     }
 
+    /// The events of a run of this configuration on `history`, beginning with `first` committed.
+    fn start(
+        &self,
+        history: Vec<M>,
+        first: Vec<M>,
+        mailbox: Receiver<Control<M>>,
+    ) -> Receiver<Result<Event<M>, Error>> {
+        let settings = &self.settings;
+        let config = Arc::new(Config {
+            model: settings.model.id().clone(),
+            system: settings.system.clone(),
+            tools: settings.tools.specs(),
+            max_turns: settings.max_turns,
+            approval: settings.hooks.approves(),
+            compaction: settings.hooks.compacts(),
+        });
+        let env = Env {
+            model: settings.model.clone(),
+            tools: settings.tools.clone(),
+            hooks: settings.hooks.clone(),
+        };
+        let state = RunState::new(config, history);
+        pipe::produced(move |tx| drive(state, Input::Start(first), env, tx, mailbox))
+    }
+
     fn send(&self, control: Control<M>) {
         let mut shared = lock(&self.shared);
-        // A closed mailbox belongs to a run that was dropped before it started.
-        if let Some((_, tx)) = shared.active.as_ref().filter(|(_, tx)| !tx.is_closed()) {
-            // The run's drive future holds the receiver; it closes only under this lock (`ActiveRun`).
-            let _ = tx.send(control);
-            return;
+        if let Some((_, tx)) = &shared.active {
+            // A refused send means the run closed its mailbox: it is finishing, or never started.
+            if tx.send(control.clone()).is_ok() {
+                return;
+            }
         }
         shared.history.push(control.into_message());
+    }
+}
+
+/// Folds a run's history events into the stored conversation.
+fn record<M: AppMessage>(shared: &Mutex<Shared<M>>, event: &Event<M>) {
+    match event {
+        Event::Committed(messages) => lock(shared).history.extend(messages.iter().cloned()),
+        Event::Compacted(history) => lock(shared).history.clone_from(history),
+        _ => {}
     }
 }
 
@@ -235,29 +316,24 @@ impl<M: AppMessage> fmt::Debug for Agent<M> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Agent")
             .field("model", &self.settings.model)
-            .field("tools", &self.settings.tools.keys().collect::<Vec<_>>())
+            .field("tools", &self.settings.tools)
             .field("max_turns", &self.settings.max_turns)
             .finish_non_exhaustive()
     }
 }
 
-/// Marks the run active for as long as its drive future lives, so dropping the run (or its end)
-/// frees the agent. Messages still in the mailbox go to the history, as if sent with no active run.
-struct ActiveRun<M: AppMessage> {
+/// Marks a prompt active for as long as its stream lives, so dropping it, or its end, frees the
+/// agent.
+struct ActiveRun<M> {
     shared: Arc<Mutex<Shared<M>>>,
     id: u64,
-    mailbox: Receiver<Control<M>>,
 }
 
-impl<M: AppMessage> Drop for ActiveRun<M> {
+impl<M> Drop for ActiveRun<M> {
     fn drop(&mut self) {
         let mut shared = lock(&self.shared);
         if shared.active.as_ref().is_some_and(|(id, _)| *id == self.id) {
             shared.active = None;
-        }
-        let mut cx = Context::from_waker(Waker::noop());
-        while let Poll::Ready(Some(control)) = self.mailbox.poll_recv(&mut cx) {
-            shared.history.push(control.into_message());
         }
     }
 }
@@ -265,58 +341,4 @@ impl<M: AppMessage> Drop for ActiveRun<M> {
 fn lock<M>(shared: &Mutex<Shared<M>>) -> MutexGuard<'_, Shared<M>> {
     // The lock guards plain data updated in single steps; a panic elsewhere leaves it consistent.
     shared.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// One run of an [`Agent`]: `.await` it for the [`Summary`], or call [`stream`](Self::stream) for
-/// its events.
-///
-/// Dropping it before it finishes cancels the run; whole turns already finished stay in the
-/// conversation.
-#[must_use = "a run does nothing unless awaited or streamed"]
-pub struct Run {
-    stream: RunStream,
-}
-
-impl Run {
-    fn new(stream: RunStream) -> Self {
-        Self { stream }
-    }
-
-    /// The run's events as they happen.
-    pub fn stream(self) -> RunStream {
-        self.stream
-    }
-}
-
-impl fmt::Debug for Run {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("Run")
-    }
-}
-
-impl IntoFuture for Run {
-    type Output = Result<Summary, Error>;
-    type IntoFuture = RunFuture;
-
-    fn into_future(self) -> RunFuture {
-        RunFuture(Box::pin(self.stream.collect()))
-    }
-}
-
-/// The future of an awaited [`Run`]. Dropping it cancels the run.
-#[must_use = "futures do nothing unless awaited"]
-pub struct RunFuture(Pin<Box<dyn Future<Output = Result<Summary, Error>> + Send>>);
-
-impl Future for RunFuture {
-    type Output = Result<Summary, Error>;
-
-    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
-        self.0.as_mut().poll(cx)
-    }
-}
-
-impl fmt::Debug for RunFuture {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("RunFuture")
-    }
 }

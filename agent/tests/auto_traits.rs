@@ -39,12 +39,18 @@ fn provider_spec_auto_traits() {
     data::<ModelInfo>();
     data::<ErrorKind>();
 
+    data::<EmbedRequest>();
+    data::<Embeddings>();
     stream::<EventStream>();
     stream::<EventSender>();
+    stream::<EmbedFuture>();
     error::<Error>();
     error::<StreamClosed>();
     let _ = provider_object_safe;
+    let _ = embedder_object_safe;
 }
+
+fn embedder_object_safe(_: &dyn Embedder) {}
 
 #[cfg(feature = "ai")]
 #[test]
@@ -59,6 +65,23 @@ fn model_api_auto_traits() {
     stream::<agent::PromptFuture>();
     error::<agent::Error>();
     handle::<agent::ai::middleware::Next>();
+    data::<agent::ai::middleware::Retry>();
+    data::<agent::ai::middleware::Budget>();
+    data::<agent::ai::middleware::MemoryCache>();
+    let _ = middleware_object_safe;
+}
+
+#[cfg(feature = "ai")]
+fn middleware_object_safe(
+    _: &dyn agent::ai::middleware::Middleware,
+    _: &dyn agent::ai::middleware::Cache,
+) {
+}
+
+#[cfg(feature = "tokio")]
+#[test]
+fn timer_middleware_auto_traits() {
+    data::<agent::ai::middleware::Timeout>();
 }
 
 #[cfg(feature = "core")]
@@ -81,4 +104,9 @@ fn runtime_auto_traits() {
     stream::<agent::RunFuture>();
     data::<agent::Approval>();
     data::<agent::Output>();
+    handle::<agent::Tools>();
+    stream::<agent::Run<agent::Message>>();
+    data::<agent::Event<agent::Message>>();
+    // `Tool` and `Hooks` return `impl Future` and are not object-safe by design: the library stores
+    // them behind its own erased wrappers (`extension-points.md`).
 }

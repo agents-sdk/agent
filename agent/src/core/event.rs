@@ -8,11 +8,15 @@ use crate::provider::{
 /// observability all consume these.
 ///
 /// Per turn: `Text` / `Thinking` / `ToolCall` in model order; then `ToolProgress` and `ToolResult`
-/// of that turn's tool calls (concurrent calls in completion order); then `TurnDone`. Exactly one
-/// `Done`, always last.
+/// of that turn's tool calls (concurrent calls in completion order); then `Committed` with the
+/// turn's messages and `TurnDone`. Exactly one `Done`, always last.
+///
+/// Every change a run makes to the history is an event: the history after a run is the history it
+/// was given, with every `Committed` appended and every `Compacted` replacing it. Persistence
+/// subscribes to these like any other consumer.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub enum Event {
+pub enum Event<M = Message> {
     /// A piece of the assistant's text.
     Text(String),
     /// A piece of the assistant's reasoning.
@@ -30,6 +34,11 @@ pub enum Event {
     },
     /// A tool call finished; this is what the model will see.
     ToolResult(ToolResult),
+    /// Messages appended to the history: the prompt, a finished turn (the assistant message and
+    /// its tool results), or queued steering and follow-ups.
+    Committed(Vec<M>),
+    /// The `compact` hook replaced the history; this is the whole history from now on.
+    Compacted(Vec<M>),
     /// One model call finished.
     #[non_exhaustive]
     TurnDone {
@@ -115,7 +124,7 @@ pub(crate) struct RunFold {
 }
 
 impl RunFold {
-    pub(crate) fn apply(mut self, event: &Event) -> Self {
+    pub(crate) fn apply<M>(mut self, event: &Event<M>) -> Self {
         match event {
             Event::Text(text) => self.open_turn().push_text(text),
             Event::Thinking(text) => self.open_turn().push_thinking(text),
@@ -134,7 +143,11 @@ impl RunFold {
                 self.summary = summary.clone();
                 self.done = true;
             }
-            Event::ToolProgress { .. } | Event::ToolResult(_) | Event::Raw(_) => {}
+            Event::ToolProgress { .. }
+            | Event::ToolResult(_)
+            | Event::Raw(_)
+            | Event::Committed(_)
+            | Event::Compacted(_) => {}
         }
         self
     }

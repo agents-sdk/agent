@@ -109,7 +109,7 @@ sources, lowest to highest priority:
 | override at registration | `.tool(WeatherTool.describe("Look up weather, always in Celsius"))` | the same tool needs different wording in different agents; tune prompts without touching tool code |
 
 No description at all is a compile error (`#[tool]` requires a doc comment or `description`), so a tool
-without a description never reaches a model. `Tool::new(name, description, closure)` and
+without a description never reaches a model. `tool::from_fn(name, description, schema, closure)` and
 `agent.as_tool(name, description)` take the description as a required argument.
 
 `///` is a `#[doc = "…"]` attribute, so the proc macro reads it at compile time and writes the text into
@@ -185,8 +185,9 @@ provider's format.
 - Return types only need `Serialize`. To separate "content for the model" from "details for the UI",
   return `Output::text(..).details(..)`.
 - `cx: ToolCx` is optional: present only when written.
-- Without macros: `Tool::new("weather", "Look up weather", |args: WeatherArgs, cx| async move { … })`;
-  the argument type supplies the schema.
+- Without macros: `tool::from_fn("weather", "Look up weather", WeatherArgs::schema(), |args: WeatherArgs, cx| async move { … })`,
+  the way `middleware::from_fn` makes a middleware. A group of tools sharing state implements
+  `ToolSet` (what `#[tools]` generates) and is added with `.tools(..)`.
 
 ## Running an agent
 
@@ -214,12 +215,14 @@ let partial = run.abort();                    // cancel and return what was gene
 
 ```rust
 #[non_exhaustive]
-pub enum Event {
+pub enum Event<M = Message> {
     Text(String),
     Thinking(String),
     ToolCall(ToolCall),
     ToolProgress { id: ToolCallId, data: Json },   // tool-defined data; display is the subscriber's job
     ToolResult(ToolResult),             // a sub-agent's events nest here
+    Committed(Vec<M>),                  // appended to the history: prompt, finished turn, steering
+    Compacted(Vec<M>),                  // the compact hook replaced the history
     TurnDone(TurnSummary),              // one model call finished, with that turn's usage
     Done(Summary),                      // the run finished: stop = Completed | MaxTurns | Aborted | Failed
     Raw(RawEvent),                      // { provider, json }; no stability promise
@@ -251,11 +254,11 @@ let agent = Agent::new(model)
     .approve(|call| async move {                    // tool approval
         if call.name == "write" { ask_user(&call).await } else { Approval::Allow }
     })
-    .compact(|history| summarize_old_turns(history)); // context compaction
+    .compact(|history| summarize_old_turns(history)); // context compaction: Some(new history) or None
 ```
 
 `approve` and `compact` are shortcuts for two methods of the `Hooks` trait; platform users who need
-every intervention point implement `Hooks`. The timing, order and concurrency of every hook are part of
+every intervention point implement `Hooks` and pass it with `.hooks(..)`. The timing, order and concurrency of every hook are part of
 the contract (documented and covered by state-machine tests); changing when a hook fires is a breaking
 change, so a new timing means a new hook.
 
@@ -271,7 +274,8 @@ impl AppMessage for Msg {
 }
 
 let agent: Agent<Msg> = Agent::app(model);                         // stateful; Agent::new keeps Message
-let run = agent::run(&model, &history, &tools, &hooks);            // stateless: you own history and persistence
+let run = agent.run(history);                                       // stateless: you own history and persistence
+                                                                    // (fold Event::Committed / Event::Compacted)
 let snapshot = agent.snapshot();                                   // serializable; Agent::restore brings it back
 ```
 
@@ -305,8 +309,9 @@ no hundred-line errors. Common capabilities are plain methods:
 let model = agent::model("openai/gpt-5")?
     .retry(Retry::attempts(3).honor_retry_after())   // no `Retry::default()`: the policy is the app's
     .fallback(agent::model("anthropic/claude-sonnet-4-5")?)   // switch when the primary fails
-    .cache(Cache::memory())
-    .budget(Budget::tokens(2_000_000));                        // or Budget::usd(..) over costs a pricing middleware sets
+    .cache(MemoryCache::new())                                 // or any `Cache` store
+    .budget(Budget::tokens(2_000_000))                         // or Budget::usd(..) over costs a pricing middleware sets
+    .timeout(Timeout::new().idle(Duration::from_secs(60)));    // every limit is the application's
 ```
 
 Custom middleware follows axum's `middleware::from_fn`, which Rust server developers already know. A
@@ -373,7 +378,7 @@ never invents a number for them.
 | retry, fallback, cache, cost cap | off; only when called explicitly |
 | sampling parameters (temperature, …) | not sent; vendor defaults apply |
 | max output tokens | not sent; when the protocol requires it (Anthropic), the catalog's model limit |
-| timeouts | none; set explicitly by the application (mechanism in plan 1.4) |
+| timeouts | none; `Model::timeout(Timeout::new()..)` when the application sets them |
 | context compaction | off; exceeding the window returns `ErrorKind::ContextOverflow` |
 | `#[tool]` naming | tool name = function name; type name = UpperCamelCase + `Tool` |
 | schema generation | fields in declaration order; `Option` not in `required`; data-less enums become string enums |

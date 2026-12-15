@@ -56,7 +56,7 @@ Five rules hold for every channel:
 | C2 | ai → caller | one response, normalized | `Result<StreamEvent, Error>` | `ResponseStream`, `TextStream` | C1 + normalizer | `Stop` | events → `Response` |
 | C3 | core → caller | one run | `Result<Event, Error>` | `RunStream` | the run's drive future | `Event::Done` | events → `Summary` |
 | C4 | caller → core | control of a run | `Steer`, `FollowUp` (internal) | the run (mailbox) | `Agent` handles (`steer`, `follow_up`) | — | — |
-| C5 | core ↔ tool | one tool call | arguments in; progress out | the run's C3 pipe | `ToolCx` (`progress`) | the tool's `Output` | — |
+| C5 | core ↔ tool | one tool call | arguments in; progress out | the run's progress pipe | `ToolCx` (`progress`) | the tool's `Output` | — |
 | C6 | model ↔ middleware | one response | `Request` down, `EventStream` up | `Next` | `Middleware::call` | as C1 | — |
 | C7 | ai ↔ network | one HTTP exchange | request bytes; body chunks | `Transport` (internal) | the HTTP client | end of body | — |
 
@@ -97,14 +97,17 @@ exactly one `Done`, last. `RunStream` folds events into a `Summary`; `abort()` r
 `Agent` is a cloneable handle; `steer` and `follow_up` from any task send into the run's mailbox (a
 pipe whose receiver is the run). The run reads the mailbox at defined points only (the lifecycle in
 `runtime.md` says which), so control never races the state machine: control messages become `Input`s
-of `step` like everything else. Abort is not a message: it is dropping (or `abort()`ing) the `RunStream`
+of `step` like everything else. When the run finishes it closes the mailbox: what was still queued is
+committed, and a send after that fails, so the `Agent` appends the message to its history instead;
+nothing is lost between the two. Abort is not a message: it is dropping (or `abort()`ing) the `RunStream`
 (rule 2). Approval is not a channel either: it is the `approve` hook, awaited by the run.
 
 ### C5 — core ↔ tool: `ToolCx`
 
-A tool receives its arguments and an owned `ToolCx`. `ToolCx::progress` sends `Event::ToolProgress`
-into the run's C3 pipe (a sender clone). `ToolCx::is_cancelled` / `cancelled()` observe the same pipe's
-receiver: when the run is dropped, every tool sees it. A tool's future is also simply dropped on
+A tool receives its arguments and an owned `ToolCx`. `ToolCx::progress` sends its data into the run's
+progress pipe; the run turns it into `Event::ToolProgress` while the call is running (the `Progress`
+input of `step`). `ToolCx` does not depend on the run's message type. `ToolCx::is_cancelled` /
+`cancelled()` observe the same pipe's receiver: when the run is dropped, every tool sees it. A tool's future is also simply dropped on
 cancellation (rule 2); `cancelled()` exists for work a tool hands to threads or processes of its own.
 Concurrent tool calls of one turn are futures owned by the run, polled by its drive future: no task is
 spawned.

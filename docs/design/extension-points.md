@@ -1,0 +1,228 @@
+# Extension points
+
+The traits that users and ecosystem crates implement. Once published, every one of them is the
+hardest kind of surface to change. A required method can never be added, and a guarantee, once
+given, can never be taken back. This document fixes each one: why it exists, its exact shape, what
+the library promises about how it is called, and how it may grow.
+
+The rules that apply to all of them come from [stability.md](stability.md):
+
+1. **Few required methods.** Every method added later has a default. A new capability is a new
+   trait (`Embedder`), never a new required method on an old one.
+2. **`Send` futures.** A future returned from a public trait is `Send`, so a run can move between
+   threads on any executor.
+3. **Owned arguments, no lifetimes in signatures.** Arguments are moved in (`Request`, `ToolCall`,
+   `Vec<M>`), so an implementation can keep them across `.await` points without borrowing.
+4. **Object safety where the library stores the trait.** `Provider`, `Middleware` and `Embedder`
+   return the library's own stream and future types, so they are object-safe. `Tool` and `Hooks`
+   return `impl Future` because that is easier to write. The library stores those behind an internal
+   erased wrapper, and users never see `Box`, `Pin` or `dyn`.
+5. **Timing is contract.** When a method is called, how often, in which order and with what
+   concurrency is part of its signature. Changing any of these is a breaking change, so a new timing
+   means a new method.
+
+| Trait | Module | Implemented by | Required | Object-safe | Stored as |
+| --- | --- | --- | --- | --- | --- |
+| `Provider` | `agent::provider` | vendors, gateways, test doubles | `stream` | yes | `Arc<dyn Provider>` in `Model` |
+| `Embedder` | `agent::provider` | vendors with an embeddings API | `embed` | yes | — (signature only in this version) |
+| `Middleware` | `agent::ai::middleware` | users, ecosystem crates | `call` | yes | the `Model` chain |
+| `Tool` | `agent::core` | `#[tool]`, users | `spec`, `call` | no (`impl Future`) | an internal erased tool |
+| `ToolSet` | `agent::core` | `#[tools]`, `Tools` | `add_to` | — (consumed) | expanded into `Tools` |
+| `Hooks<M>` | `agent::core` | platform users | — (all defaulted) | no (`impl Future`) | an internal erased hooks |
+| `AppMessage` | `agent::core` | platform users | `to_llm` | — (a bound) | `M` in `Agent<M>` |
+| `Transport` | `agent::ai::http` | — (internal) | `post` | yes | `Arc<dyn Transport>` |
+
+## Provider
+
+The one trait every model source implements (spec v1, [protocol-v1.md](protocol-v1.md)).
+
+```rust
+pub trait Provider: Send + Sync + 'static {
+    fn stream(&self, req: Request) -> EventStream;
+}
+```
+
+- **Timing.** The library calls `stream` once per model call, from the task that polls the run. The
+  returned stream is polled by the consumer; nothing is spawned. Dropping the stream cancels the
+  call.
+- **Concurrency.** `stream` may be called again before an earlier stream ends: parallel sub-agents
+  share one `Model`.
+- **Obligations.** The provider only maps wire events to `StreamEvent`. The library normalizes the
+  order, accumulates, counts usage and handles cancellation.
+- **Evolution.** New capabilities get new traits (`Embedder`), detected by the protocol module that
+  needs them. `Provider` keeps exactly one method.
+
+## Embedder (signature only)
+
+```rust
+pub trait Embedder: Send + Sync + 'static {
+    fn embed(&self, req: EmbedRequest) -> EmbedFuture;
+}
+```
+
+- `EmbedRequest { model, inputs: Vec<String>, provider_options }` and
+  `Embeddings { vectors: Vec<Vec<f32>>, usage }` are non-exhaustive spec types.
+- `EmbedFuture` is the library's own future type, built with `EmbedFuture::new(async { .. })`. It has
+  the same role as `EventStream`: it keeps the trait object-safe and keeps `Pin<Box<..>>` out of the
+  signature.
+- No protocol implements it in this version. The trait exists so that adding embeddings later needs
+  no change to `Provider`.
+
+## Middleware
+
+Fixed in plan step 1.2 (channel C6, [communication.md](communication.md)).
+
+```rust
+pub trait Middleware: Send + Sync + 'static {
+    fn call(&self, request: Request, next: Next) -> EventStream;
+}
+```
+
+- **Timing.** `call` runs once per model call, before the provider, in the order the middleware
+  were added, last added first. `next.run(..)` returns the normalized stream of everything below.
+  A middleware may call `next.run` zero times (cache hit), once, or several times (retry, fallback).
+- **Evolution.** One method, forever. Configuration lives in the value that implements it.
+
+### Built-in middleware: methods on `Model`
+
+Each built-in is a plain method that adds one middleware. None is on by default
+([architecture.md](architecture.md#mechanism-not-policy)), and none chooses a number for the
+application:
+
+| Method | What it does | What the application decides |
+| --- | --- | --- |
+| `.retry(Retry)` | calls again after a failure that happened before any content arrived; the error must be one `Retry` names | attempts (`Retry::attempts(n)`), the wait between them (`.backoff(d)`; none unless set), whether `retry_after` is honored, which `ErrorKind`s count (rate limit, overload, network by default — what *can* be retried, not how often) |
+| `.fallback(Model)` | calls the other model when this one fails before any content arrived | which model, and the order (call it again to chain) |
+| `.timeout(Timeout)` | fails the call with `ErrorKind::Timeout`, and the content so far, when a limit passes | `Timeout::new().first_event(d).idle(d).total(d)`, any combination; no value is built in |
+| `.budget(Budget)` | counts the usage of every call made through this handle and its clones, and refuses calls once the budget is spent (`ErrorKind::BudgetExceeded`) | `Budget::tokens(n)` or `Budget::usd(x)` (the latter counts only costs that a provider or a pricing middleware reported) |
+| `.cache(impl Cache)` | answers a request it has seen with the events stored for it, and stores what a call that ended cleanly produced | the store: the `Cache` trait has `get` and `put` keyed by the request (stable within a process); `MemoryCache` is the in-process store, unbounded, and the application decides when to drop it. A store that must wait is a custom `Middleware` |
+
+"Before any content arrived" means before the first `TextDelta`, `ReasoningDelta` or `ToolCallStart`.
+After that point a second call cannot be joined to the first one, so the error stands and carries
+the partial content.
+
+Waiting (`backoff`, `timeout`) needs a timer, and the core does not depend on a runtime. The timer
+comes with the `tokio` feature, which `reqwest` enables. Without it, `Retry::backoff` and `.timeout`
+are not available. A runtime-neutral `Timer` is an open question for the Transport RFC.
+
+## Tool and ToolSet
+
+```rust
+pub trait Tool: Send + Sync + 'static {
+    fn spec(&self) -> ToolSpec;
+    fn call(&self, args: Json, cx: ToolCx) -> impl Future<Output = Result<Output, Error>> + Send;
+}
+
+pub trait ToolSet {
+    fn add_to(self, tools: Tools) -> Tools;
+}
+
+pub fn tool::from_fn<A, F, Fut>(name, description, schema: JsonSchema, f: F) -> impl Tool
+where A: DeserializeOwned, F: Fn(A, ToolCx) -> Fut + Send + Sync + 'static,
+      Fut: Future<Output = Result<Output, Error>> + Send + 'static;
+```
+
+- **`spec`** is read when the tool is registered and when a request is built. It must return the same
+  value every time.
+- **`call`**: once per client tool call the model makes, after the response that holds the call is
+  complete and approved. All calls of a turn run concurrently, with no limit. Results are emitted in
+  the order calls finish and committed in the order the model asked for them. The future is dropped
+  if the run is cancelled.
+- **Errors are defined away.** `Err`, arguments that do not deserialize, and an unknown tool name all
+  become an error result that the model sees. Only the model's failure fails a run.
+- **`ToolSet`** is how a group of tools that share state is added in one call. `#[tools] impl Fs`
+  implements it, and so does `Tools`. `Agent::tools(set)` and `Tools::tools(set)` take one.
+- **`Tools`** is the collection value (a cheap `Clone`) that holds tools for an agent or a run. When
+  two tools have the same name, the one added later wins.
+- **`tool::from_fn`** follows `middleware::from_fn` (a trait cannot carry a `Tool::new` constructor). The description and the schema are required
+  arguments, because a tool without them never reaches a model. A schema derived from the argument
+  type comes with the macros (plan 2.2): `WeatherArgs::schema()` produces the `JsonSchema` passed
+  here, so the signature does not change.
+- **Evolution.** New optional behavior (for example, whether a tool may run concurrently with
+  others) is a new method with a default.
+
+## Hooks
+
+The points where an application intervenes in a run. Every method has a default that does nothing,
+so implementing `Hooks` means overriding only what is needed. A new hook is a new defaulted method.
+
+```rust
+pub trait Hooks<M: AppMessage = Message>: Send + Sync + 'static {
+    fn approve(&self, call: ToolCall) -> impl Future<Output = Approval> + Send { async { Approval::Allow } }
+    fn compact(&self, history: Vec<M>) -> impl Future<Output = Option<Vec<M>>> + Send { async { None } }
+}
+```
+
+| Hook | Called | How often | Concurrency | Effect of the result |
+| --- | --- | --- | --- | --- |
+| `approve` | after a response with client tool calls is complete, before any tool of that turn runs | once per client tool call | the calls of a turn concurrently | `Deny { reason }` becomes the call's error result, `reason` verbatim |
+| `compact` | before every model call, on the history that request will be built from | once per model call | sequential: the model call waits for it | `None` keeps the history; `Some(h)` replaces it from then on and is emitted as `Event::Compacted(h)` |
+
+- `Agent::approve(closure)` and `Agent::compact(closure)` set one hook each. `Agent::hooks(impl Hooks)`
+  sets all of them. The two closures are adapters over the same trait: a closure set later replaces
+  that one method of hooks set earlier.
+- Only an implemented `approve` produces the `Approving` phase. With the default, no approval is asked
+  for, which is the same as having no hook.
+- A hook that panics is a bug in the application. The panic propagates to whoever polls the run.
+
+## AppMessage
+
+Fixed in plan step 1.3.
+
+```rust
+pub trait AppMessage: From<Message> + Clone + Debug + Send + Sync + 'static {
+    fn to_llm(&self) -> Option<&Message>;
+}
+```
+
+- **Timing.** `to_llm` is called on every history entry each time a request is built, and on nothing
+  else.
+- `From<Message>` is how the run records what the model and the tools produced.
+
+## Events, commits and the stateless run
+
+Persistence subscribes to the event stream, like everything else does (principle 6). A run reports
+every change it makes to the history:
+
+```rust
+pub enum Event<M = Message> {
+    // … Text, Thinking, ToolCall, ToolProgress, ToolResult, TurnDone, Done, Raw (plan 1.2, 1.3)
+    Committed(Vec<M>),       // appended to the history: the prompt, a turn, queued steering
+    Compacted(Vec<M>),       // the history was replaced by the `compact` hook's result
+}
+```
+
+The history after a run is a fold over its events: start from the history the run was given, append
+every `Committed`, and replace on every `Compacted`. `Event`, `RunStream`, `Run` and `RunFuture` take
+the message type as their one defaulted parameter.
+
+The stateless run is the primitive. `Agent` is a thin layer over it:
+
+```rust
+impl<M: AppMessage> Agent<M> {
+    pub fn run(&self, history: Vec<M>) -> Run<M>;        // stateless: the given history, nothing stored
+    pub fn prompt(&self, message: impl Into<M>) -> Run<M>; // stateful: the stored history + message
+}
+```
+
+- `run(history)` uses the agent's configuration (model, system prompt, tools, hooks, turn limit) on
+  the history it is given. It neither reads nor writes the agent's stored history, takes no lock, and
+  any number can run at once. The history should end with the message to answer. The application
+  stores what the events report.
+- `prompt(message)` is `run(stored + message)` whose events also update the stored history, plus the
+  one-active-run rule and the steering mailbox. It is written against the same events an application
+  would subscribe to, so it is not a callback into the run.
+
+## Transport (internal)
+
+```rust
+pub(crate) trait Transport: Send + Sync + 'static {
+    fn post(&self, request: HttpRequest) -> BoxFuture<'static, Result<HttpResponse, Error>>;
+}
+```
+
+The HTTP client behind every built-in protocol (`reqwest` by default). It stays internal until
+[RFC 0004](../../rfcs/0004-public-transport.md) settles three things: the public request and response
+types (which must not be `http` crate types, by rule 3), how a body is streamed without `Pin` in the
+signature, and where a runtime-neutral timer comes from. Until then, an application that needs its own
+HTTP stack implements `Provider`.
