@@ -341,17 +341,24 @@ mod tests {
     fn the_built_in_catalog_reads_clean() {
         let catalog = read(BUILT_IN);
         assert!(catalog.warnings.is_empty(), "{:?}", catalog.warnings);
-        assert_eq!(catalog.models.len(), 104);
+        assert_eq!(catalog.models.len(), 115);
         for entry in &catalog.models {
             assert!(
                 [
                     "deepseek", "qwen", "moonshot", "zhipu", "hunyuan", "minimax", "doubao",
-                    "qianfan",
+                    "qianfan", "mistral",
                 ]
                 .contains(&entry.id.provider()),
                 "{entry:?}"
             );
-            assert_eq!(entry.checked, "2026-12-14");
+            assert_eq!(
+                entry.checked,
+                if entry.id.provider() == "mistral" {
+                    "2026-12-15"
+                } else {
+                    "2026-12-14"
+                }
+            );
             // The three models only rig names say whether they take images, not whether they reason.
             assert_eq!(
                 entry.reasoning.is_none(),
@@ -366,24 +373,36 @@ mod tests {
             let said = match entry.id.provider() {
                 "qwen" => false,
                 "qianfan" => entry.id.model().starts_with("deepseek-v4.1-flash"),
+                // For Codestral and Voxtral the references do not say, or disagree.
+                "mistral" => !matches!(
+                    entry.id.model(),
+                    "codestral-latest" | "voxtral-small-latest"
+                ),
                 _ => true,
             };
             assert_eq!(entry.image.is_some(), said, "{entry:?}");
-            // The M2 generation of MiniMax is gone from MiniMax's matrix, and stays retired.
+            // The M2 generation of MiniMax is gone from MiniMax's matrix, and Devstral is
+            // deprecated on Mistral's model list: both stay retired.
             assert_eq!(
                 entry.retired,
-                entry.id.provider() == "minimax" && entry.id.model().starts_with("MiniMax-M2"),
+                entry.id.provider() == "minimax" && entry.id.model().starts_with("MiniMax-M2")
+                    || entry.id.model() == "devstral-medium-latest",
                 "{entry:?}"
             );
-            // Limits are stated for every model of TokenHub, of MiniMax, of Volcano Ark and of
-            // Qianfan ModelBuilder, and for one GLM model: what one of pi's tests states.
+            // Both limits are stated for every model of TokenHub, of MiniMax, of Volcano Ark and
+            // of Qianfan ModelBuilder, and for one GLM model: what one of pi's tests states.
             let limits = entry.id.provider() == "hunyuan"
                 || entry.id.provider() == "minimax"
                 || entry.id.provider() == "doubao"
                 || entry.id.provider() == "qianfan"
                 || entry.id.model() == "glm-5.3-flash";
-            assert_eq!(entry.context_window.is_some(), limits, "{entry:?}");
             assert_eq!(entry.max_output_tokens.is_some(), limits, "{entry:?}");
+            // A context window alone is stated for the models of Mistral that its model list
+            // carries: that list states no output limit.
+            let window = limits
+                || entry.id.provider() == "mistral"
+                    && entry.id.model() != "magistral-medium-latest";
+            assert_eq!(entry.context_window.is_some(), window, "{entry:?}");
         }
         assert_eq!(
             lookup(&id("deepseek/deepseek-v4-flash-vision-exp"))
@@ -623,7 +642,8 @@ mod tests {
                 | "TENCENT_TOKENHUB_API_KEY"
                 | "MINIMAX_API_KEY"
                 | "ARK_API_KEY"
-                | "QIANFAN_API_KEY" => Some("sk".into()),
+                | "QIANFAN_API_KEY"
+                | "MISTRAL_API_KEY" => Some("sk".into()),
                 _ => None,
             });
             assert!(found.is_ok(), "{entry:?}: {:?}", found.err());
@@ -727,5 +747,38 @@ mod tests {
         let info = lookup(&id("qianfan/ernie-5.1")).unwrap().unwrap().info();
         assert_eq!(info.context_window, Some(131_072));
         assert_eq!(info.max_output_tokens, Some(65_536));
+    }
+
+    #[test]
+    fn the_models_of_mistral_say_whether_they_reason_and_how_far_they_go() {
+        let mistral = |model: &str| {
+            lookup(&id(&format!("mistral/{model}")))
+                .unwrap()
+                .map(|entry| (entry.reasoning, entry.image, entry.retired))
+        };
+        assert_eq!(
+            mistral("mistral-large-latest"),
+            Some((Some(false), Some(true), false))
+        );
+        assert_eq!(
+            mistral("magistral-medium-latest"),
+            Some((Some(true), Some(true), false))
+        );
+        assert_eq!(mistral("codestral-latest"), Some((Some(true), None, false)));
+        assert_eq!(
+            mistral("devstral-medium-latest"),
+            Some((Some(false), Some(false), true))
+        );
+        let info = lookup(&id("mistral/mistral-small-latest"))
+            .unwrap()
+            .unwrap()
+            .info();
+        assert_eq!(info.context_window, Some(262_144));
+        assert_eq!(info.max_output_tokens, None);
+        // The model list's aliases answer too.
+        let by_alias = lookup(&id("mistral/magistral-small-latest"))
+            .unwrap()
+            .map(|entry| entry.id.model().to_owned());
+        assert_eq!(by_alias.as_deref(), Some("mistral-small-latest"));
     }
 }

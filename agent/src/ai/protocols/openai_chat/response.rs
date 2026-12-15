@@ -182,20 +182,43 @@ impl ResponseMapper {
 
     fn delta(&mut self, delta: &Json, out: &mut Vec<StreamEvent>) -> Result<(), Error> {
         if let Some(field) = &self.reasoning_field {
-            if let Some(text) = delta[field.as_str()].as_str().filter(|t| !t.is_empty()) {
-                let index = self.block(Kind::Reasoning);
-                out.push(StreamEvent::ReasoningDelta {
-                    index,
-                    text: text.to_owned(),
-                });
+            if let Some(text) = delta[field.as_str()].as_str() {
+                self.text(Kind::Reasoning, text, out);
             }
         }
-        if let Some(text) = delta["content"].as_str().filter(|t| !t.is_empty()) {
-            let index = self.block(Kind::Text);
-            out.push(StreamEvent::TextDelta {
-                index,
-                text: text.to_owned(),
-            });
+        match delta.get("content") {
+            Some(Json::String(text)) => self.text(Kind::Text, text, out),
+            // Mistral's reasoning models answer in parts where OpenAI's own reply is a string:
+            // `thinking` parts carry the reasoning and `text` parts the text, each told by its
+            // shape rather than by a field a profile would name. The other kinds are left alone.
+            Some(Json::Array(parts)) => {
+                for part in parts {
+                    match part["type"].as_str() {
+                        Some("text") => {
+                            self.text(Kind::Text, part["text"].as_str().unwrap_or_default(), out);
+                        }
+                        Some("thinking") => {
+                            let thought = part["thinking"]
+                                .as_array()
+                                .map(|chunks| {
+                                    chunks
+                                        .iter()
+                                        .filter_map(|chunk| {
+                                            (chunk["type"] == "text")
+                                                .then_some(chunk["text"].as_str())
+                                                .flatten()
+                                        })
+                                        .collect::<Vec<_>>()
+                                        .join("")
+                                })
+                                .unwrap_or_default();
+                            self.text(Kind::Reasoning, &thought, out);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            _ => {}
         }
         if let Some(calls) = delta["tool_calls"].as_array() {
             for (place, call) in calls.iter().enumerate() {
@@ -203,6 +226,21 @@ impl ResponseMapper {
             }
         }
         Ok(())
+    }
+
+    /// A delta of text or of reasoning: nothing is said for a piece that is empty. The current
+    /// block is kept while the kind stays the same.
+    fn text(&mut self, kind: Kind, text: &str, out: &mut Vec<StreamEvent>) {
+        if text.is_empty() {
+            return;
+        }
+        let index = self.block(kind);
+        let text = text.to_owned();
+        out.push(if kind == Kind::Reasoning {
+            StreamEvent::ReasoningDelta { index, text }
+        } else {
+            StreamEvent::TextDelta { index, text }
+        });
     }
 
     /// The block index for a text or reasoning delta: the current block if it is the same kind,
@@ -496,6 +534,56 @@ mod tests {
                 state: None
             }]
         );
+    }
+
+    #[test]
+    fn content_in_parts_reads_its_text_and_thinking() {
+        // Mistral's reasoning models: the delta's `content` is an array of parts, not a string.
+        // What a frame says of text and reasoning: the kind, its block and its text.
+        let said = |events: &[StreamEvent]| -> Vec<(&'static str, u32, String)> {
+            events
+                .iter()
+                .filter_map(|event| match event {
+                    StreamEvent::ReasoningDelta { index, text, .. } => {
+                        Some(("reasoning", *index, text.clone()))
+                    }
+                    StreamEvent::TextDelta { index, text, .. } => {
+                        Some(("text", *index, text.clone()))
+                    }
+                    _ => None,
+                })
+                .collect()
+        };
+        let m = ResponseMapper::new(&Quirks::openai());
+        let (m, first) = m.map(&sse(&json!({ "choices": [{ "delta": { "content": [
+            { "type": "thinking", "thinking": [
+                { "type": "text", "text": "Think" },
+                { "type": "signature", "text": "not read" }
+            ] },
+            { "type": "reference", "reference_ids": [1] },
+            { "type": "text", "text": "" }
+        ] } }] })));
+        assert_eq!(
+            said(&first.unwrap()),
+            [("reasoning", 0, "Think".to_owned())]
+        );
+        let (m, second) = m.map(&sse(&json!({ "choices": [{ "delta": { "content": [
+            { "type": "thinking", "thinking": [{ "type": "text", "text": "ing" }] },
+            { "type": "text", "text": "Answer" }
+        ] } }] })));
+        // The reasoning goes on in its block, and the text opens one of its own.
+        assert_eq!(
+            said(&second.unwrap()),
+            [
+                ("reasoning", 0, "ing".to_owned()),
+                ("text", 1, "Answer".to_owned())
+            ]
+        );
+        // A string is read as before.
+        let (_, third) = m.map(&sse(&json!({ "choices": [{ "delta": {
+            "content": "!", "tool_calls": null
+        } }] })));
+        assert_eq!(said(&third.unwrap()), [("text", 1, "!".to_owned())]);
     }
 
     #[test]

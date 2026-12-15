@@ -1,0 +1,6 @@
+data: {"choices":[{"delta":{"content":"","role":"assistant"},"finish_reason":null,"index":0}],"created":0,"id":"chatcmpl-REDACTED_1","model":"mistral-small-latest","object":"chat.completion.chunk"}
+
+data: {"choices":[{"delta":{"content":"The answer goes on and"},"finish_reason":"model_length","index":0}],"created":0,"id":"chatcmpl-REDACTED_1","model":"mistral-small-latest","object":"chat.completion.chunk","p":"ab","usage":{"completion_tokens":32,"prompt_tokens":4096,"prompt_tokens_details":{"cached_tokens":0},"service_tier":"standard","total_tokens":4128}}
+
+data: [DONE]
+
