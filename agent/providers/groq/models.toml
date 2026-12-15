@@ -1,0 +1,63 @@
+# What is known about this provider's models, and when that was last checked. Read with the
+# provider's other files; the format is the catalog's (`docs/design/providers.md`). An entry is
+# never deleted: a model that is gone is marked `retired`, and its aliases stay valid.
+
+schema = 1
+
+# Groq's chat models. The context windows and output limits are the `context_window` and the
+# `max_completion_tokens` of its model list, as rig recorded it for 2026-12-13 (`GET
+# /openai/v1/models`, in
+# `crates/rig-cassette/fixtures/cassettes/groq/models/list_models_smoke.yaml`); whether a model
+# reasons and takes images is that list's `supported_features` and `input_modalities`, which agree
+# with the AI SDK's catalog and aisdk's capabilities where they speak of the model. The list
+# states no aliases.
+
+[[model]]
+id                = "openai/gpt-oss-120b"
+context_window    = 131072
+max_output_tokens = 65536
+reasoning         = true
+image             = false
+checked           = "2026-12-15"
+
+[[model]]
+id                = "openai/gpt-oss-20b"
+context_window    = 131072
+max_output_tokens = 65536
+reasoning         = true
+image             = false
+checked           = "2026-12-15"
+
+# The AI SDK's catalog and adk-rust's presets do not name it; the model list gives it the same
+# limits and the same features as `openai/gpt-oss-20b`.
+[[model]]
+id                = "openai/gpt-oss-safeguard-20b"
+context_window    = 131072
+max_output_tokens = 65536
+reasoning         = true
+image             = false
+checked           = "2026-12-15"
+
+# The one model of the list that takes images. Its `supported_features` has `json_mode` and not
+# `structured_outputs`, which aisdk says it has.
+[[model]]
+id                = "qwen/qwen3.8-27b"
+context_window    = 131042
+max_output_tokens = 16384
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "allam-2-7b"
+context_window    = 4096
+max_output_tokens = 4096
+reasoning         = false
+image             = false
+checked           = "2026-12-15"
+
+# The list carries six more models, which are not chat models and are not entered:
+# `whisper-large-v3` and `whisper-large-v3-turbo` (speech to text), `canopylabs/orpheus-v1-english`
+# and `canopylabs/orpheus-arabic-saudi` (speech), and `meta-llama/llama-prompt-guard-2-22m` and
+# `meta-llama/llama-prompt-guard-2-86m` (classification). The models the references name and the
+# list does not have are not entered either; `README.md` says which they are.

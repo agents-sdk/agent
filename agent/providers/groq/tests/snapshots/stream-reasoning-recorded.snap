@@ -1,0 +1,12 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("groq"), model: Some("openai/gpt-oss-120b"), response_id: Some("chatcmpl-ecc803ec-835c-489a-bff1-bd3a0f18ac19"), state: None } }
+Reasoning[0] ×33: "The user says: \"Reply with exactly: stream identity probe\". The instruction is to reply with exactly that phrase. There's no conflict with policy. We can comply."
+BlockDone { index: 0, content: Reasoning(Reasoning { text: "The user says: \"Reply with exactly: stream identity probe\". The instruction is to reply with exactly that phrase. There's no conflict with policy. We can comply.", signature: None, encrypted: None }) }
+Text[1] ×3: "stream identity probe"
+Usage(Usage { input: 78, cache_read: 0, cache_write: 0, output: 46, reasoning: 34, cost: None })
+Usage(Usage { input: 78, cache_read: 0, cache_write: 0, output: 46, reasoning: 34, cost: None })
+BlockDone { index: 1, content: Text(Text { text: "stream identity probe", annotations: [] }) }
+Stop { reason: EndTurn, state: None }
+ended

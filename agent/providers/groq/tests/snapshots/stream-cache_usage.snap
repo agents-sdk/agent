@@ -1,0 +1,12 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("groq"), model: Some("openai/gpt-oss-20b"), response_id: Some("chatcmpl-a84c8cb9-853c-4894-ac35-09a371b0ca53"), state: None } }
+Reasoning[0] ×3: "User wants \"probe still ready\". Must output exactly that."
+BlockDone { index: 0, content: Reasoning(Reasoning { text: "User wants \"probe still ready\". Must output exactly that.", signature: None, encrypted: None }) }
+Text[1] ×2: "probe still ready"
+Usage(Usage { input: 74, cache_read: 1792, cache_write: 0, output: 25, reasoning: 13, cost: None })
+Usage(Usage { input: 74, cache_read: 1792, cache_write: 0, output: 25, reasoning: 13, cost: None })
+BlockDone { index: 1, content: Text(Text { text: "probe still ready", annotations: [] }) }
+Stop { reason: EndTurn, state: None }
+ended
