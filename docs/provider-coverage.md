@@ -42,7 +42,7 @@ One line per unit, top to bottom is the priority. Edit only the line of the unit
 - [ ] together — Together
 - [ ] fireworks — Fireworks
 - [ ] ollama — Ollama
-- [~] vllm — vLLM — hourly-provider, 2026-12-15T21:01Z
+- [~] vllm — vLLM — hourly-provider, PR #39, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-15; `cargo clippy` fails on `main` since #27 and #28, in five lines a provider's pull request does not touch; the profile is the OpenAI-compatible Chat Completions API, verified against the source of vLLM v0.35.0 and not against recordings, for none is in the references
 - [ ] sglang — SGLang
 - [ ] lm-studio — LM Studio
 - [ ] llama-cpp — llama.cpp server
