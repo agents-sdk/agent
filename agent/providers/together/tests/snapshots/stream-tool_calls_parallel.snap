@@ -1,0 +1,15 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("together"), model: Some("moonshotai/Kimi-K3"), response_id: Some("chatcmpl-together-written-0001"), state: None } }
+ToolCallStart { index: 0, id: ToolCallId("call_1"), name: "weather", executor: Client }
+ToolCallArgs[0] ×1: "{\"city\":\"Paris\"}"
+ToolCallEnd { index: 0 }
+BlockDone { index: 0, content: ToolCall(ToolCall { id: ToolCallId("call_1"), name: "weather", args: Object {"city": String("Paris")}, executor: Client }) }
+ToolCallStart { index: 1, id: ToolCallId("call_2"), name: "get_time", executor: Client }
+ToolCallArgs[1] ×1: "{\"zone\":\"UTC\"}"
+Usage(Usage { input: 52, cache_read: 0, cache_write: 0, output: 18, reasoning: 0, cost: None })
+ToolCallEnd { index: 1 }
+BlockDone { index: 1, content: ToolCall(ToolCall { id: ToolCallId("call_2"), name: "get_time", args: Object {"zone": String("UTC")}, executor: Client }) }
+Stop { reason: ToolUse, state: None }
+ended

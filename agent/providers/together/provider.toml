@@ -1,0 +1,25 @@
+# Together AI's Chat Completions API: OpenAI's wire, with the differences the quirks name. The
+# reasoning of its reasoning models comes in `reasoning`, and goes back on every assistant message.
+schema       = 1
+id           = "together"
+protocol     = "openai-chat"
+base_url     = "https://api.together.ai/v1"
+base_url_env = "TOGETHER_BASE_URL"
+auth         = { env = "TOGETHER_API_KEY", scheme = "bearer" }
+
+[quirks]
+# The official reference names `max_tokens` alone, and every reference sends it.
+max_tokens_field  = "max_tokens"
+# The official reference has the roles `system`, `user`, `assistant` and `tool`.
+developer_role    = false
+reasoning_field   = "reasoning"
+# On every assistant message: the official reference reads `reasoning` back on one, and the AI SDK
+# and pi send it.
+send_reasoning    = "always"
+# The AI SDK asks for the usage with `stream_options`, and the reference gives a chunk a `usage`.
+usage_in_stream   = "end"
+# `response_format` of `json_schema` is in the official reference, for the models its list says so.
+structured_output = "json_schema"
+# `eos` is a finish reason of Together's own: the model's end-of-sequence token, a turn that ends
+# by itself.
+finish_reasons    = { eos = "end_turn" }

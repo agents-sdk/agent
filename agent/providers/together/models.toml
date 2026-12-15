@@ -1,0 +1,148 @@
+# What is known about this provider's models, and when that was last checked. Read with the
+# provider's other files; the format is the catalog's (`docs/design/providers.md`). An entry is
+# never deleted: a model that is gone is marked `retired`, and its aliases stay valid.
+
+schema = 1
+
+# Together AI's chat models as its own list names them on 2026-12-15 (docs.together.ai, "Serverless
+# models"), with the context length that list states; it states no output limit. Whether a model
+# reasons is aisdk's capabilities (aisdk@8888edb `src/providers/togetherai/capabilities.rs`), which
+# pi's test agrees with where it speaks (`packages/ai/test/together-models.test.ts`). A model takes
+# images where that list's vision section and aisdk both say so; where only one does, it is not
+# said. No alias is stated anywhere.
+
+[[model]]
+id             = "deepseek-ai/DeepSeek-V4.1-Flash"
+context_window = 1000000
+reasoning      = true
+checked        = "2026-12-15"
+
+[[model]]
+id             = "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+context_window = 1000000
+reasoning      = true
+checked        = "2026-12-15"
+
+[[model]]
+id             = "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast"
+context_window = 1000000
+reasoning      = true
+checked        = "2026-12-15"
+
+[[model]]
+id             = "deepseek-ai/DeepSeek-V4.1-Flash-1017-spot"
+context_window = 1000000
+reasoning      = true
+checked        = "2026-12-15"
+
+[[model]]
+id             = "elorian-labs/glimpse-1.0"
+context_window = 262144
+reasoning      = true
+checked        = "2026-12-15"
+
+[[model]]
+id             = "meta-models/Muse-Glimmer-30B"
+context_window = 131072
+reasoning      = true
+checked        = "2026-12-15"
+
+[[model]]
+id             = "meta-models/Muse-Spark-Open-816B-A42B"
+context_window = 1048576
+reasoning      = true
+checked        = "2026-12-15"
+
+[[model]]
+id             = "MiniMaxAI/MiniMax-M3.1-Flash"
+context_window = 1048576
+reasoning      = true
+checked        = "2026-12-15"
+
+# The one model of which an output limit is said: pi's test gives it the context length as its
+# output limit too.
+[[model]]
+id                = "moonshotai/Kimi-K3"
+context_window    = 1048576
+max_output_tokens = 1048576
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id             = "moonshotai/Kimi-K3.1-Pro"
+context_window = 1048576
+reasoning      = true
+image          = true
+checked        = "2026-12-15"
+
+[[model]]
+id             = "nvidia/NVIDIA-Nemotron-3.5-Super-VL"
+context_window = 262144
+reasoning      = true
+image          = true
+checked        = "2026-12-15"
+
+[[model]]
+id             = "Prism-ML/Ternary-Bonsai-27B"
+context_window = 262144
+reasoning      = true
+checked        = "2026-12-15"
+
+[[model]]
+id             = "Qwen/Qwen3.5-9B"
+context_window = 262144
+reasoning      = true
+image          = true
+checked        = "2026-12-15"
+
+[[model]]
+id             = "ricursive-ai/Ripple-65B-Preview"
+context_window = 131072
+reasoning      = true
+checked        = "2026-12-15"
+
+[[model]]
+id             = "stepfun-ai/Step-5"
+context_window = 1048576
+reasoning      = true
+image          = true
+checked        = "2026-12-15"
+
+[[model]]
+id             = "tencent/Hy4"
+context_window = 1048576
+reasoning      = true
+image          = true
+checked        = "2026-12-15"
+
+# In the list's vision section; aisdk names `thinkingmachines/Inkling` and not this one, so
+# whether it reasons is not said.
+[[model]]
+id             = "thinkingmachines/Inkling-2-Small"
+context_window = 1048576
+image          = true
+checked        = "2026-12-15"
+
+[[model]]
+id             = "zai-org/GLM-5.2"
+context_window = 1048575
+reasoning      = true
+checked        = "2026-12-15"
+
+[[model]]
+id             = "zai-org/GLM-5.3"
+context_window = 1048575
+reasoning      = true
+checked        = "2026-12-15"
+
+[[model]]
+id             = "zai-org/GLM-5.3-Flash"
+context_window = 1048575
+reasoning      = true
+checked        = "2026-12-15"
+
+# The references name models that the list of today does not have: the AI SDK's catalog has 53
+# rows and aisdk's capabilities 39 models, `meta-llama/Llama-3.3-70B-Instruct-Turbo` and
+# `deepseek-ai/DeepSeek-R1` among them. They are not entered: whether they are gone is not said,
+# and `README.md` says so.

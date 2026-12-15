@@ -1,0 +1,6 @@
+data: {"id":"chatcmpl-together-written-0001","object":"chat.completion.chunk","created":1779146781,"model":"moonshotai/Kimi-K3","choices":[{"delta":{"role":"assistant","content":""},"index":0}]}
+
+data: {"id":"chatcmpl-together-written-0001","object":"chat.completion.chunk","created":1779146781,"model":"moonshotai/Kimi-K3","choices":[{"delta":{},"index":0,"finish_reason":"stop"}],"usage":{"prompt_tokens":12,"completion_tokens":1,"total_tokens":13}}
+
+data: [DONE]
+
