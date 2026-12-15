@@ -30,6 +30,7 @@ const SCHEMA: i64 = 1;
 /// The profiles compiled in, in the order an unknown provider lists them.
 const BUILT_IN: &[(&str, &str)] = &[
     ("openai", include_str!("../../providers/openai.toml")),
+    ("mistral", include_str!("../../providers/mistral.toml")),
     ("hunyuan", include_str!("../../providers/hunyuan.toml")),
     ("deepseek", include_str!("../../providers/deepseek.toml")),
     ("doubao", include_str!("../../providers/doubao.toml")),
@@ -965,7 +966,8 @@ structured_output   = "json_object"       # json_schema | json_object | none
         let err = resolve(&id("nope/x"), &env(&[])).unwrap_err();
         assert_eq!(err.kind(), ErrorKind::InvalidRequest);
         assert!(
-            err.to_string().contains("openai, hunyuan, deepseek"),
+            err.to_string()
+                .contains("openai, mistral, hunyuan, deepseek"),
             "{err}"
         );
     }
@@ -3744,6 +3746,656 @@ structured_output   = "json_object"       # json_schema | json_object | none
             cuts in prop::collection::vec(any::<prop::sample::Index>(), 0..40),
         ) {
             let quirks = hunyuan();
+            let whole = read_at([body.len()], body, &quirks);
+            let len = body.len();
+            let mut points: Vec<usize> = cuts.iter().map(|cut| cut.index(len + 1)).collect();
+            points.sort_unstable();
+            points.dedup();
+            let sizes = points
+                .into_iter()
+                .chain([len])
+                .scan(0, |last, point| {
+                    let size = point - *last;
+                    *last = point;
+                    Some(size)
+                });
+            prop_assert_eq!(read_at(sizes, body, &quirks), whole);
+        }
+    }
+
+    /// The profile of Mistral, and the bodies recorded of it. rig carries recordings of the real
+    /// endpoint (32 cassettes, MIT) and the AI SDK of recorded chunks; the official client's types
+    /// say what the request and the finish reasons are. The test data's README says which is which.
+    const MISTRAL_PROFILE: &str = include_str!("../../providers/mistral.toml");
+    const MISTRAL_TEXT: &str = include_str!("../../testdata/openai_chat/mistral_text.recorded.sse");
+    const MISTRAL_CACHE: &str =
+        include_str!("../../testdata/openai_chat/mistral_cache.recorded.sse");
+    const MISTRAL_TOOL_CALLS: &str =
+        include_str!("../../testdata/openai_chat/mistral_tool_calls.recorded.sse");
+    const MISTRAL_TOOL_CALL_UNICODE: &str =
+        include_str!("../../testdata/openai_chat/mistral_tool_call_unicode.recorded.sse");
+    const MISTRAL_TOOL_CALL_PIECES: &str =
+        include_str!("../../testdata/openai_chat/mistral_incremental_tool_call.recorded.sse");
+    const MISTRAL_REASONING: &str =
+        include_str!("../../testdata/openai_chat/mistral_reasoning.recorded.sse");
+    const MISTRAL_LENGTH: &str =
+        include_str!("../../testdata/openai_chat/mistral_length.recorded.sse");
+    const MISTRAL_TRUNCATED_TOOL_CALL: &str =
+        include_str!("../../testdata/openai_chat/mistral_truncated_tool_call.recorded.sse");
+    const MISTRAL_JSON_THEN_TOOL_CALL: &str =
+        include_str!("../../testdata/openai_chat/mistral_json_then_tool_call.recorded.sse");
+    const MISTRAL_AUDIO_USAGE: &str =
+        include_str!("../../testdata/openai_chat/mistral_audio_usage.recorded.sse");
+    const MISTRAL_USAGE_DETAILS: &str =
+        include_str!("../../testdata/openai_chat/mistral_usage_details.sse");
+    const MISTRAL_MODEL_LENGTH: &str =
+        include_str!("../../testdata/openai_chat/mistral_finish_model_length.sse");
+    const MISTRAL_ERROR_FINISH: &str =
+        include_str!("../../testdata/openai_chat/mistral_finish_error.sse");
+    const MISTRAL_CUT: &str = include_str!("../../testdata/openai_chat/mistral_cut.sse");
+    const MISTRAL_EMPTY: &str = include_str!("../../testdata/openai_chat/mistral_empty.sse");
+
+    fn mistral() -> Quirks {
+        read(MISTRAL_PROFILE).profile.quirks
+    }
+
+    /// Why a body ended.
+    fn mistral_stop(events: &[StreamEvent]) -> Option<StopReason> {
+        fold(events).stop_reason().cloned()
+    }
+
+    #[test]
+    fn the_mistral_profile_is_what_the_references_agree_on() {
+        let profile = read(MISTRAL_PROFILE).profile;
+        assert_eq!(
+            profile.base_url.as_deref(),
+            Some("https://api.mistral.ai/v1")
+        );
+        assert_eq!(profile.base_url_env.as_deref(), Some("MISTRAL_BASE_URL"));
+        assert_eq!(
+            profile.auth,
+            Auth::Bearer {
+                env: "MISTRAL_API_KEY".into(),
+                required: true
+            }
+        );
+        assert_eq!(
+            profile.quirks,
+            Quirks {
+                provider: "mistral".into(),
+                // The official client's request type knows `max_tokens` alone.
+                max_tokens_field: MaxTokensField::MaxTokens,
+                // The roles of a message are `system`, `user`, `assistant` and `tool`.
+                developer_role: false,
+                // The reasoning of its reasoning models comes as `thinking` parts of `content`,
+                // which the core reads by shape: no field is named.
+                reasoning_field: None,
+                // Nothing of a reasoning goes back in a field; the AI SDK sends it back as parts
+                // (the first open question of the pull request).
+                send_reasoning: SendReasoning::Never,
+                // rig's recordings, the AI SDK and the official client's types agree: the last
+                // chunk carries the usage unasked, and the request has no `stream_options`.
+                usage_in_stream: UsageInStream::None,
+                // `response_format` is `text`, `json_object` or `json_schema`.
+                structured_output: StructuredOutput::JsonSchema,
+                // `model_length` is Mistral's own; its `error` stays as written.
+                finish_reasons: BTreeMap::from([(
+                    "model_length".to_owned(),
+                    StopReason::MaxTokens
+                )]),
+                error_codes: BTreeMap::new(),
+            }
+        );
+    }
+
+    #[test]
+    fn a_request_to_mistral() {
+        // Two turns of tool calls. The output limit is `max_tokens`, and the stream asks for no
+        // usage: the last chunk carries it. The options are the ones the references record and
+        // document: `reasoning_effort`, `safe_prompt`, `random_seed` and `prompt_cache_key`.
+        let req = Request::new(id("mistral/mistral-small-latest"))
+            .with_system("You are a weather assistant")
+            .with_messages(two_turns_of_tools().messages)
+            .with_tool(ToolSpec::new(
+                "weather",
+                "Look up the weather for a city",
+                JsonSchema::new(serde_json::json!({
+                    "type": "object",
+                    "properties": { "city": { "type": "string" } },
+                    "required": ["city"]
+                })),
+            ))
+            .with_max_output_tokens(1024)
+            .with_provider_options(
+                "mistral",
+                serde_json::json!({
+                    "reasoning_effort": "high",
+                    "safe_prompt": true,
+                    "random_seed": 7,
+                    "prompt_cache_key": "weather-1"
+                }),
+            );
+        let body = request_body(&req, &mistral()).unwrap();
+        insta::assert_snapshot!(pretty(&body));
+        assert_eq!(body["max_tokens"], 1024);
+        assert_eq!(body.get("max_completion_tokens"), None);
+        assert_eq!(body["messages"][0]["role"], "system");
+        assert_eq!(body.get("stream_options"), None);
+        // A tool is OpenAI's shape, as rig's recordings send it.
+        assert_eq!(body["tools"][0]["type"], "function");
+        assert_eq!(body["tools"][0]["function"]["name"], "weather");
+        // The reasoning of the turns goes back in no field.
+        assert!(
+            body["messages"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|m| m.get("reasoning_content").is_none())
+        );
+    }
+
+    #[test]
+    fn a_plain_request_to_mistral() {
+        let req = Request::new(id("mistral/mistral-large-latest"))
+            .with_message(Message::user("Which is larger, 9.9 or 9.11?"))
+            .with_max_output_tokens(256)
+            .with_provider_options("mistral", serde_json::json!({ "reasoning_effort": "none" }));
+        insta::assert_snapshot!(pretty(&request_body(&req, &mistral()).unwrap()));
+    }
+
+    #[test]
+    fn an_image_goes_to_mistral_as_a_url_part() {
+        // rig's recordings send an image as `image_url` and the URL inside it, as here.
+        let req = Request::new(id("mistral/mistral-small-latest")).with_message(
+            Message::user("What is in this picture?").with(Content::Image(
+                crate::provider::Media::url("image/png", "https://example.com/a.png"),
+            )),
+        );
+        let body = request_body(&req, &mistral()).unwrap();
+        insta::assert_snapshot!(pretty(&body));
+        // The text of the message comes first, the image after it.
+        assert_eq!(body["messages"][0]["content"][1]["type"], "image_url");
+    }
+
+    #[test]
+    fn parallel_tool_calls_go_back_to_mistral_in_order() {
+        // Each message with tool calls becomes the assistant's message, with `tool_calls` and no
+        // content, and a `tool` message per result: the shape of rig's recordings.
+        let call = |id: &str, name: &str, args: serde_json::Value| {
+            Content::ToolCall(ToolCall::new(id, name, args))
+        };
+        let req = Request::new(id("mistral/mistral-small-latest"))
+            .with_message(Message::user("Paris and UTC"))
+            .with_message(Message::new(
+                Role::Assistant,
+                vec![
+                    call(
+                        "25I0btFeP",
+                        "weather",
+                        serde_json::json!({ "city": "Paris" }),
+                    ),
+                    call(
+                        "F3E2DhcYk",
+                        "get_time",
+                        serde_json::json!({ "zone": "UTC" }),
+                    ),
+                ],
+            ))
+            .with_message(Message::new(
+                Role::Tool,
+                vec![
+                    Content::ToolResult(ToolResult::text("25I0btFeP", "15°C")),
+                    Content::ToolResult(ToolResult::error("F3E2DhcYk", "no clock")),
+                ],
+            ));
+        let body = request_body(&req, &mistral()).unwrap();
+        insta::assert_snapshot!(pretty(&body));
+        assert_eq!(body["messages"][1]["tool_calls"][0]["id"], "25I0btFeP");
+        assert_eq!(body["messages"][2]["tool_call_id"], "25I0btFeP");
+        assert_eq!(body["messages"][3]["tool_call_id"], "F3E2DhcYk");
+    }
+
+    #[test]
+    fn structured_output_of_mistral_is_json_schema() {
+        let req = Request::new(id("mistral/mistral-small-latest"))
+            .with_message(Message::user("hi"))
+            .with_output_schema(JsonSchema::new(serde_json::json!({ "type": "object" })));
+        let body = request_body(&req, &mistral()).unwrap();
+        insta::assert_snapshot!(pretty(&body));
+        assert_eq!(body["response_format"]["type"], "json_schema");
+    }
+
+    #[test]
+    fn the_mistral_text_reply_reads_through_the_profile() {
+        // rig's recording: two deltas of text, then the chunk that says `stop` and carries the
+        // usage. Mistral's own `p` field is left alone.
+        let (events, failure) = run(MISTRAL_TEXT, &mistral());
+        assert!(failure.is_none(), "{failure:?}");
+        let message = fold(&events).message();
+        assert_eq!(message.text(), "cache probe ready");
+        assert_eq!(message.meta.provider.as_deref(), Some("mistral"));
+        assert_eq!(message.meta.model.as_deref(), Some("mistral-large-latest"));
+        assert_eq!(
+            message.meta.response_id.as_deref(),
+            Some("86fdadeb7da147cfa4650139ff2d0faf")
+        );
+        assert_eq!(usages_of(&events), [(1783, 0, 0, 4, 0)]);
+        assert_eq!(mistral_stop(&events), Some(StopReason::EndTurn));
+        assert_eq!(fold(&events).usage().cost, None);
+    }
+
+    #[test]
+    fn the_mistral_prompt_cache_reads_out_of_the_input() {
+        // The second request of rig's probe: 1,664 of the 1,783 prompt tokens came from the cache.
+        let (events, failure) = run(MISTRAL_CACHE, &mistral());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(text_of(&events, false), "cache probe ready");
+        assert_eq!(usages_of(&events), [(119, 1664, 0, 4, 0)]);
+    }
+
+    #[test]
+    fn the_mistral_tool_calls_come_whole_and_told_apart_by_their_index() {
+        // rig's recording: two calls of one function arrive whole in the same delta, told apart by
+        // their index and their id, and the usage is in the chunk that ends the reply.
+        let (events, failure) = run(MISTRAL_TOOL_CALLS, &mistral());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(
+            calls_of(&events),
+            [
+                (
+                    "lookup_record".into(),
+                    serde_json::json!({ "record": "alpha" })
+                ),
+                (
+                    "lookup_record".into(),
+                    serde_json::json!({ "record": "beta" })
+                )
+            ]
+        );
+        let ids: Vec<String> = fold(&events)
+            .message()
+            .tool_calls()
+            .map(|call| call.id.as_str().to_owned())
+            .collect();
+        assert_eq!(ids, ["25I0btFeP", "F3E2DhcYk"]);
+        assert_eq!(text_of(&events, false), "");
+        assert_eq!(mistral_stop(&events), Some(StopReason::ToolUse));
+        assert_eq!(usages_of(&events), [(224, 0, 0, 21, 0)]);
+
+        let (events, failure) = run(MISTRAL_TOOL_CALL_UNICODE, &mistral());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(
+            calls_of(&events),
+            [(
+                "record_payload".into(),
+                serde_json::json!({ "label": "café 東京", "values": [3, 5, 8], "meta": { "active": true } })
+            )]
+        );
+        assert_eq!(mistral_stop(&events), Some(StopReason::ToolUse));
+        assert_eq!(usages_of(&events), [(27, 144, 0, 35, 0)]);
+    }
+
+    #[test]
+    fn a_mistral_tool_call_in_pieces() {
+        // The AI SDK's recording of a model Mistral serves: the call opens with its id, its name
+        // and no arguments, and the arguments come in the next chunk by the call's index.
+        let (events, failure) = run(MISTRAL_TOOL_CALL_PIECES, &mistral());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(
+            calls_of(&events),
+            [(
+                "webSearchTool".into(),
+                serde_json::json!({ "query": "current Berlin weather" })
+            )]
+        );
+        let ids: Vec<String> = fold(&events)
+            .message()
+            .tool_calls()
+            .map(|call| call.id.as_str().to_owned())
+            .collect();
+        assert_eq!(ids, ["chatcmpl-tool-9f149c74c42f265b"]);
+        assert_eq!(message_model(&events).as_deref(), Some("zai-glm-5-2"));
+        assert_eq!(mistral_stop(&events), Some(StopReason::ToolUse));
+        assert_eq!(usages_of(&events), [(43, 128, 0, 14, 0)]);
+    }
+
+    #[test]
+    fn the_mistral_reasoning_reads_through_the_profile() {
+        // The AI SDK's recording of a Magistral model: the reasoning in `thinking` parts of
+        // `content`, then the text in a `text` part. The usage counts both in the output.
+        let (events, failure) = run(MISTRAL_REASONING, &mistral());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(
+            text_of(&events, true),
+            "The user is asking for 2+2. This is basic arithmetic. 2+2=4."
+        );
+        assert_eq!(text_of(&events, false), "2 + 2 = 4");
+        assert_eq!(
+            message_model(&events).as_deref(),
+            Some("magistral-medium-2507")
+        );
+        // Reasoning first, text after: two blocks, in that order.
+        let kinds: Vec<(u32, bool)> = events
+            .iter()
+            .filter_map(|event| match event {
+                StreamEvent::ReasoningDelta { index, .. } => Some((*index, true)),
+                StreamEvent::TextDelta { index, .. } => Some((*index, false)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(kinds, [(0, true), (0, true), (1, false)]);
+        assert_eq!(usages_of(&events), [(10, 0, 0, 46, 0)]);
+        assert_eq!(mistral_stop(&events), Some(StopReason::EndTurn));
+    }
+
+    #[test]
+    fn the_mistral_stop_reasons_read() {
+        // `length` and `model_length` are a stop at a limit; `error` has no word here and stays
+        // as written.
+        let (events, failure) = run(MISTRAL_LENGTH, &mistral());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(text_of(&events, false), "Here");
+        assert_eq!(mistral_stop(&events), Some(StopReason::MaxTokens));
+        assert_eq!(usages_of(&events), [(18, 0, 0, 1, 0)]);
+
+        let (events, failure) = run(MISTRAL_MODEL_LENGTH, &mistral());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(text_of(&events, false), "The answer goes on and");
+        assert_eq!(mistral_stop(&events), Some(StopReason::MaxTokens));
+        assert_eq!(usages_of(&events), [(4096, 0, 0, 32, 0)]);
+
+        let (events, failure) = run(MISTRAL_ERROR_FINISH, &mistral());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(text_of(&events, false), "The answer be");
+        assert_eq!(
+            mistral_stop(&events),
+            Some(StopReason::Unknown("error".into()))
+        );
+        assert_eq!(usages_of(&events), [(9, 0, 0, 3, 0)]);
+    }
+
+    #[test]
+    fn a_truncated_mistral_tool_call_stops_at_the_limit() {
+        // rig's recording: the output limit cut the call after its name, before any argument.
+        let (events, failure) = run(MISTRAL_TRUNCATED_TOOL_CALL, &mistral());
+        assert!(failure.is_none(), "{failure:?}");
+        // No argument arrived, so the call has none.
+        let calls: Vec<(String, String, String)> = {
+            let message = fold(&events).message();
+            message
+                .tool_calls()
+                .map(|call| {
+                    (
+                        call.name.clone(),
+                        call.id.as_str().to_owned(),
+                        call.args.to_string(),
+                    )
+                })
+                .collect()
+        };
+        assert_eq!(
+            calls,
+            [(
+                "file_report".to_owned(),
+                "28MDcpEFf".to_owned(),
+                "{}".to_owned()
+            )]
+        );
+        assert_eq!(mistral_stop(&events), Some(StopReason::MaxTokens));
+        assert_eq!(usages_of(&events), [(125, 0, 0, 4, 0)]);
+    }
+
+    #[test]
+    fn a_mistral_reply_with_json_and_a_tool_call_reads_both() {
+        // rig's recording of JSON mode: the object in three pieces of text, then a call in the
+        // chunk that says `tool_calls` and carries the usage.
+        let (events, failure) = run(MISTRAL_JSON_THEN_TOOL_CALL, &mistral());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(text_of(&events, false), "{\"total\": 42}");
+        assert_eq!(
+            calls_of(&events),
+            [("add".into(), serde_json::json!({ "x": 20, "y": 22 }))]
+        );
+        assert_eq!(mistral_stop(&events), Some(StopReason::ToolUse));
+        assert_eq!(usages_of(&events), [(88, 0, 0, 25, 0)]);
+    }
+
+    #[test]
+    fn the_mistral_usage_reads_its_details() {
+        // rig's recording of an audio prompt: the cache reads are in `prompt_tokens_details`, and
+        // the seconds of audio are Mistral's own, left alone.
+        let (events, failure) = run(MISTRAL_AUDIO_USAGE, &mistral());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(
+            text_of(&events, false),
+            "The sun was setting slowly, casting long shadows across the empty field."
+        );
+        assert_eq!(usages_of(&events), [(2, 9, 0, 15, 0)]);
+        assert_eq!(mistral_stop(&events), Some(StopReason::EndTurn));
+
+        // The AI SDK's usage fixture: an intermediate usage on the first chunk, and a last one
+        // with the reasoning tokens in `completion_tokens_details`.
+        let (events, failure) = run(MISTRAL_USAGE_DETAILS, &mistral());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(text_of(&events, false), "OK");
+        assert_eq!(usages_of(&events), [(1, 0, 0, 1, 0), (20, 0, 0, 2, 1)]);
+        let folded = fold(&events);
+        let usage = folded.usage();
+        assert_eq!(
+            (usage.input, usage.cache_read, usage.output, usage.reasoning),
+            (20, 0, 2, 1)
+        );
+    }
+
+    #[test]
+    fn an_empty_mistral_reply_is_a_reply() {
+        let (events, failure) = run(MISTRAL_EMPTY, &mistral());
+        assert!(failure.is_none(), "{failure:?}");
+        let message = fold(&events).message();
+        assert_eq!(message.text(), "");
+        assert_eq!(message.tool_calls().count(), 0);
+        assert_eq!(mistral_stop(&events), Some(StopReason::EndTurn));
+        assert_eq!(usages_of(&events), [(12, 0, 0, 0, 0)]);
+    }
+
+    #[test]
+    fn a_cut_mistral_body_is_a_network_error_with_what_arrived() {
+        let (events, failure) = run(MISTRAL_CUT, &mistral());
+        assert_eq!(failure.unwrap().kind(), ErrorKind::Network);
+        assert_eq!(text_of(&events, false), "cache probe ready");
+        assert!(!events.iter().any(|e| matches!(e, StreamEvent::Stop { .. })));
+    }
+
+    /// The model of a reply, as its first chunk names it.
+    fn message_model(events: &[StreamEvent]) -> Option<String> {
+        fold(events).message().meta.model.clone()
+    }
+
+    /// What a failure says, one by one.
+    fn assert_mistral_failure(status: u16, body: &str, expected: ErrorKind, message: &str) {
+        let err = crate::ai::protocols::openai_chat::status_error(status, body, None, &mistral());
+        assert_eq!(err.kind(), expected, "{status} {body}");
+        assert_eq!(err.to_string(), message, "{status} {body}");
+        assert_eq!(err.provider(), Some("mistral"));
+    }
+
+    /// The status and the body of a failed request, in the shape rig recorded: the error object
+    /// is the body itself, with `object: "error"`, a `type` of Mistral's own and a numeric `code`
+    /// as a string. The core reads OpenAI's names, so the status says what a failure is, and the
+    /// body what it says.
+    #[test]
+    fn mistral_failures_of_the_request_by_status_and_body() {
+        for (status, body, expected, message) in [
+            (
+                400u16,
+                r#"{"code":"1500","message":"Invalid model: definitely-not-a-model","object":"error","param":null,"raw_status_code":400,"type":"invalid_model"}"#,
+                ErrorKind::InvalidRequest,
+                "invalid model: definitely-not-a-model (provider: mistral)",
+            ),
+            (
+                400,
+                r#"{"code":"3210","message":"Too many inputs in request, split into more batches.","object":"error","param":null,"raw_status_code":400,"type":"invalid_request_prompt"}"#,
+                ErrorKind::InvalidRequest,
+                "too many inputs in request, split into more batches (provider: mistral)",
+            ),
+            (
+                400,
+                r#"{"code":"3051","message":"Logprobs are not enabled for this model","object":"error","param":null,"raw_status_code":400,"type":"invalid_request_invalid_args"}"#,
+                ErrorKind::InvalidRequest,
+                "logprobs are not enabled for this model (provider: mistral)",
+            ),
+            // A key that is not one: Mistral answers `detail`, and the status alone says it.
+            (
+                401,
+                r#"{"detail":"Invalid API Key"}"#,
+                ErrorKind::Auth,
+                "http status 401 (provider: mistral)",
+            ),
+        ] {
+            assert_mistral_failure(status, body, expected, message);
+        }
+    }
+
+    /// The status and the body of a failure of the service. None was recorded, so the bodies are
+    /// written in the shape of the recorded ones, with a type the core does not read: the status
+    /// alone says what they are.
+    #[test]
+    fn mistral_failures_of_the_service_by_status_and_body() {
+        use crate::ai::protocols::openai_chat::status_error;
+        use std::time::Duration;
+        let shape = |code: &str, message: &str, kind: &str| {
+            format!(
+                r#"{{"code":"{code}","message":"{message}","object":"error","param":null,"raw_status_code":{code},"type":"{kind}"}}"#
+            )
+        };
+        for (status, body, expected, message) in [
+            (
+                429u16,
+                shape(
+                    "4290",
+                    "The service is busy. Please try again later.",
+                    "service_busy",
+                ),
+                ErrorKind::RateLimited,
+                "the service is busy. Please try again later (provider: mistral)",
+            ),
+            (
+                500,
+                shape("5000", "Internal server error.", "internal_error"),
+                ErrorKind::Overloaded,
+                "internal server error (provider: mistral)",
+            ),
+            (
+                503,
+                shape("5030", "Service unavailable.", "service_unavailable"),
+                ErrorKind::Overloaded,
+                "service unavailable (provider: mistral)",
+            ),
+            (
+                404,
+                String::from(r#"{"object":"list","message":"not an error"}"#),
+                ErrorKind::InvalidRequest,
+                "http status 404 (provider: mistral)",
+            ),
+        ] {
+            assert_mistral_failure(status, &body, expected, message);
+        }
+        let err = status_error(
+            429,
+            &shape(
+                "4290",
+                "The service is busy. Please try again later.",
+                "service_busy",
+            ),
+            Some(Duration::from_secs(3)),
+            &mistral(),
+        );
+        assert_eq!(err.kind(), ErrorKind::RateLimited);
+        assert_eq!(err.retry_after(), Some(Duration::from_secs(3)));
+    }
+
+    #[test]
+    fn the_mistral_bodies_read_the_same_however_the_network_splits_them() {
+        for text in [
+            MISTRAL_TEXT,
+            MISTRAL_CACHE,
+            MISTRAL_TOOL_CALLS,
+            MISTRAL_TOOL_CALL_UNICODE,
+            MISTRAL_TOOL_CALL_PIECES,
+            MISTRAL_REASONING,
+            MISTRAL_LENGTH,
+            MISTRAL_TRUNCATED_TOOL_CALL,
+            MISTRAL_JSON_THEN_TOOL_CALL,
+            MISTRAL_AUDIO_USAGE,
+            MISTRAL_USAGE_DETAILS,
+            MISTRAL_MODEL_LENGTH,
+            MISTRAL_ERROR_FINISH,
+            MISTRAL_EMPTY,
+        ] {
+            let quirks = &mistral();
+            let (whole, _) = decode([text.len()], text, quirks);
+            let (bytewise, failure) = decode(std::iter::repeat_n(1, text.len()), text, quirks);
+            assert!(failure.is_none(), "{} bytes: {failure:?}", text.len());
+            assert_eq!(bytewise, whole, "{} bytes", text.len());
+            // Stopping anywhere leaves a prefix of the reply.
+            for reasoning in [false, true] {
+                let len = text.len();
+                for at in [0, 1, 61, len / 2, len - 1] {
+                    let mut cut = at;
+                    while !text.is_char_boundary(cut) {
+                        cut -= 1;
+                    }
+                    let (part, failure) = decode([cut], &text[..cut], quirks);
+                    assert!(
+                        mistral_part_starts_whole(&whole, &part, reasoning),
+                        "{} bytes, cut at {cut}",
+                        text.len()
+                    );
+                    assert!(
+                        failure
+                            .as_ref()
+                            .is_none_or(|e| e.kind() == ErrorKind::Network),
+                        "{} bytes, cut at {cut}: {failure:?}",
+                        text.len()
+                    );
+                }
+            }
+        }
+    }
+
+    /// Whether what a part of a reply says starts what the whole reply says.
+    fn mistral_part_starts_whole(
+        whole: &[StreamEvent],
+        part: &[StreamEvent],
+        reasoning: bool,
+    ) -> bool {
+        text_of(whole, reasoning).starts_with(&text_of(part, reasoning))
+    }
+
+    proptest! {
+        /// Every body reads the same however the network splits it, the ones that fail included.
+        #[test]
+        fn the_mistral_bodies_read_the_same_at_any_split(
+            body in prop::sample::select(vec![
+                MISTRAL_TEXT,
+                MISTRAL_CACHE,
+                MISTRAL_TOOL_CALLS,
+                MISTRAL_TOOL_CALL_UNICODE,
+                MISTRAL_TOOL_CALL_PIECES,
+                MISTRAL_REASONING,
+                MISTRAL_LENGTH,
+                MISTRAL_TRUNCATED_TOOL_CALL,
+                MISTRAL_JSON_THEN_TOOL_CALL,
+                MISTRAL_AUDIO_USAGE,
+                MISTRAL_USAGE_DETAILS,
+                MISTRAL_MODEL_LENGTH,
+                MISTRAL_ERROR_FINISH,
+                MISTRAL_CUT,
+                MISTRAL_EMPTY,
+            ]),
+            cuts in prop::collection::vec(any::<prop::sample::Index>(), 0..40),
+        ) {
+            let quirks = mistral();
             let whole = read_at([body.len()], body, &quirks);
             let len = body.len();
             let mut points: Vec<usize> = cuts.iter().map(|cut| cut.index(len + 1)).collect();

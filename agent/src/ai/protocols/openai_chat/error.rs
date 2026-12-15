@@ -54,7 +54,8 @@ fn classify(err: &Json, codes: &BTreeMap<String, ErrorKind>) -> (ErrorKind, Stri
 }
 
 /// Classifies a non-success HTTP response. The body's error object refines the status when present
-/// (a 400 can be a context overflow).
+/// (a 400 can be a context overflow). OpenAI wraps it in an `error` field; Mistral sends the
+/// object itself, and says so in `object`.
 pub(crate) fn status_error(
     status: u16,
     body: &str,
@@ -64,8 +65,11 @@ pub(crate) fn status_error(
     let parsed: Option<Json> = serde_json::from_str(body).ok();
     let from_body = parsed
         .as_ref()
-        .and_then(|j| j.get("error"))
-        .filter(|e| e.is_object())
+        .and_then(|j| {
+            j.get("error")
+                .filter(|e| e.is_object())
+                .or_else(|| (j["object"] == "error").then_some(j))
+        })
         .map(|e| classify(e, &quirks.error_codes));
     let by_status = kind_of_status(status);
     let (kind, message) = match from_body {
@@ -191,6 +195,26 @@ mod tests {
     }
 
     /// A profile says what the endpoint's own codes mean; the protocol has no word for them.
+    #[test]
+    fn an_error_object_sent_as_the_body_itself_keeps_its_message() {
+        // Mistral's shape, as rig recorded it: no `error` field, and `object` says what it is.
+        let body = r#"{"code":"1500","message":"Invalid model: definitely-not-a-model","object":"error","param":null,"raw_status_code":400,"type":"invalid_model"}"#;
+        let err = status_error(400, body, None, &Quirks::neutral("mistral"));
+        assert_eq!(err.kind(), ErrorKind::InvalidRequest);
+        assert_eq!(
+            err.to_string(),
+            "invalid model: definitely-not-a-model (provider: mistral)"
+        );
+        // A body of another kind is still read by its status alone.
+        let err = status_error(
+            400,
+            r#"{"object":"list","message":"not an error"}"#,
+            None,
+            &Quirks::neutral("mistral"),
+        );
+        assert_eq!(err.to_string(), "http status 400 (provider: mistral)");
+    }
+
     #[test]
     fn a_profile_names_the_codes_the_protocol_does_not_know() {
         let mut quirks = Quirks::neutral("zhipu");

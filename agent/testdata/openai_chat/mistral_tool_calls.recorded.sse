@@ -1,0 +1,7 @@
+data: {"choices":[{"delta":{"content":"","role":"assistant"},"finish_reason":null,"index":0}],"created":0,"id":"8c43202b44ad47e38d084326c849ae5c","model":"mistral-small-latest","object":"chat.completion.chunk"}
+
+data: {"choices":[{"delta":{"tool_calls":[{"function":{"arguments":"{\"record\": \"alpha\"}","name":"lookup_record"},"id":"25I0btFeP","index":0,"type":"function"},{"function":{"arguments":"{\"record\": \"beta\"}","name":"lookup_record"},"id":"F3E2DhcYk","index":1,"type":"function"}]},"finish_reason":"tool_calls","index":0}],"created":0,"id":"8c43202b44ad47e38d084326c849ae5c","model":"mistral-small-latest","object":"chat.completion.chunk","p":"abcdefghijklmnopqrstuvwxyz","usage":{"completion_tokens":21,"prompt_tokens":224,"prompt_tokens_details":{"cached_tokens":0},"service_tier":"standard","total_tokens":245}}
+
+data: [DONE]
+
+

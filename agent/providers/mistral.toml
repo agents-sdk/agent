@@ -1,0 +1,19 @@
+# Mistral's Chat Completions API: OpenAI's wire, with the differences the quirks name. The
+# reasoning of its reasoning models comes as `thinking` parts of a delta's `content`, which the
+# chat core reads by shape.
+schema       = 1
+id           = "mistral"
+protocol     = "openai-chat"
+base_url     = "https://api.mistral.ai/v1"
+base_url_env = "MISTRAL_BASE_URL"
+auth         = { env = "MISTRAL_API_KEY", scheme = "bearer" }
+
+[quirks]
+max_tokens_field  = "max_tokens"
+developer_role    = false
+# The usage comes in the last chunk of a stream unasked, so no `stream_options` is sent.
+usage_in_stream   = "none"
+structured_output = "json_schema"
+# Finish reasons of Mistral's own: `model_length` is a stop at a limit. Its `error` has no word
+# here, and stays as written.
+finish_reasons    = { model_length = "max_tokens" }

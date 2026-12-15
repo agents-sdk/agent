@@ -1,0 +1,7 @@
+data: {"choices":[{"delta":{"content":"","role":"assistant"},"finish_reason":null,"index":0}],"created":0,"id":"chatcmpl-REDACTED_1","model":"ministral-3b-latest","object":"chat.completion.chunk"}
+
+data: {"choices":[{"delta":{"content":"Here"},"finish_reason":"length","index":0}],"created":0,"id":"chatcmpl-REDACTED_1","model":"ministral-3b-latest","object":"chat.completion.chunk","p":"ab","usage":{"completion_tokens":1,"prompt_tokens":18,"prompt_tokens_details":{"cached_tokens":0},"service_tier":"standard","total_tokens":19}}
+
+data: [DONE]
+
+
