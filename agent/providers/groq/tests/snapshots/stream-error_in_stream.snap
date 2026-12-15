@@ -1,0 +1,5 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("groq"), model: Some("qwen/qwen3.8-27b"), response_id: Some("chatcmpl-ef12fcaf-398b-47b9-9da8-02447c010364"), state: None } }
+failed: RateLimited: rate limit reached (provider: groq) (retry after: None)

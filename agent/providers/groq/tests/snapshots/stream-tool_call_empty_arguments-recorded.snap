@@ -1,0 +1,11 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("groq"), model: Some("llama-3.3-70b-versatile"), response_id: Some("chatcmpl-b610d559-f156-4aca-8827-24b4fe6af54f"), state: None } }
+ToolCallStart { index: 0, id: ToolCallId("tk85n1k4m"), name: "weather", executor: Client }
+ToolCallArgs[0] ×1: "{}"
+Usage(Usage { input: 210, cache_read: 0, cache_write: 0, output: 15, reasoning: 0, cost: None })
+ToolCallEnd { index: 0 }
+BlockDone { index: 0, content: ToolCall(ToolCall { id: ToolCallId("tk85n1k4m"), name: "weather", args: Object {}, executor: Client }) }
+Stop { reason: ToolUse, state: None }
+ended

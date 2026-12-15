@@ -1,0 +1,10 @@
+# Inputs of the standard requests the provider suite sends through this profile
+# (`src/ai/providers/suite_tests.rs`): the model each one names and the `provider_options` it carries.
+
+[full]
+model   = "openai/gpt-oss-120b"
+options = { reasoning_effort = "low", reasoning_format = "parsed", service_tier = "flex" }
+
+[plain]
+model   = "qwen/qwen3.8-27b"
+options = { reasoning_effort = "low" }

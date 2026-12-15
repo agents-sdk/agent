@@ -1,0 +1,12 @@
+data: {"choices":[{"delta":{"content":null,"role":"assistant"},"finish_reason":null,"index":0,"logprobs":null}],"created":0,"id":"chatcmpl-7584f495-a879-4815-bffe-cbe515644d8e","model":"qwen/qwen3.8-27b","object":"chat.completion.chunk","system_fingerprint":"fp_57c7e760a9","x_groq":{"id":"req_01m3z3nay2ec69ns8chxjhene2","seed":610715604}}
+
+data: {"choices":[{"delta":{"tool_calls":[{"function":{"arguments":"{}","name":"lookup_harbor_label"},"id":"n8wnr03ej","index":0,"type":"function"}]},"finish_reason":null,"index":0,"logprobs":null}],"created":0,"id":"chatcmpl-7584f495-a879-4815-bffe-cbe515644d8e","model":"qwen/qwen3.8-27b","object":"chat.completion.chunk","system_fingerprint":"fp_57c7e760a9"}
+
+data: {"choices":[{"delta":{"tool_calls":[{"function":{"arguments":"{}","name":"lookup_orchard_label"},"id":"vacjvv2b0","index":1,"type":"function"}]},"finish_reason":null,"index":0,"logprobs":null}],"created":0,"id":"chatcmpl-7584f495-a879-4815-bffe-cbe515644d8e","model":"qwen/qwen3.8-27b","object":"chat.completion.chunk","system_fingerprint":"fp_57c7e760a9"}
+
+data: {"choices":[{"delta":{},"finish_reason":"tool_calls","index":0,"logprobs":null}],"created":0,"id":"chatcmpl-7584f495-a879-4815-bffe-cbe515644d8e","model":"qwen/qwen3.8-27b","object":"chat.completion.chunk","system_fingerprint":"fp_57c7e760a9","usage":{"completion_time":0.072206314,"completion_tokens":36,"prompt_time":0.03516092,"prompt_tokens":410,"queue_time":0.008503382,"total_time":0.107367234,"total_tokens":446},"x_groq":{"id":"req_01m3z3nay2ec69ns8chxjhene2","usage":{"completion_time":0.072206314,"completion_tokens":36,"prompt_time":0.03516092,"prompt_tokens":410,"queue_time":0.008503382,"total_time":0.107367234,"total_tokens":446}}}
+
+data: {"choices":[],"created":0,"id":"chatcmpl-7584f495-a879-4815-bffe-cbe515644d8e","model":"qwen/qwen3.8-27b","object":"chat.completion.chunk","service_tier":"on_demand","system_fingerprint":"fp_57c7e760a9","usage":{"completion_time":0.072206314,"completion_tokens":36,"prompt_time":0.03516092,"prompt_tokens":410,"queue_time":0.008503382,"total_time":0.107367234,"total_tokens":446}}
+
+data: [DONE]
+

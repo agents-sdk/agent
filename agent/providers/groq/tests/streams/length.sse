@@ -1,0 +1,14 @@
+data: {"choices":[{"delta":{"content":"","role":"assistant"},"finish_reason":null,"index":0,"logprobs":null}],"created":0,"id":"chatcmpl-cc907762-da00-4a8e-9ba6-57b0d30c9908","model":"openai/gpt-oss-20b","object":"chat.completion.chunk","system_fingerprint":"fp_a4315eb300","x_groq":{"id":"req_01m36hc70je5vr226pgc1btdzq","seed":26645231}}
+
+data: {"choices":[{"delta":{"channel":"analysis","reasoning":"The user says \"Reply "},"finish_reason":null,"index":0,"logprobs":null}],"created":0,"id":"chatcmpl-cc907762-da00-4a8e-9ba6-57b0d30c9908","model":"openai/gpt-oss-20b","object":"chat.completion.chunk","system_fingerprint":"fp_a4315eb300"}
+
+data: {"choices":[{"delta":{"channel":"analysis","reasoning":"with the single "},"finish_reason":null,"index":0,"logprobs":null}],"created":0,"id":"chatcmpl-cc907762-da00-4a8e-9ba6-57b0d30c9908","model":"openai/gpt-oss-20b","object":"chat.completion.chunk","system_fingerprint":"fp_a4315eb300"}
+
+data: {"choices":[{"delta":{"channel":"analysis","reasoning":"word: pong\". So"},"finish_reason":null,"index":0,"logprobs":null}],"created":0,"id":"chatcmpl-cc907762-da00-4a8e-9ba6-57b0d30c9908","model":"openai/gpt-oss-20b","object":"chat.completion.chunk","system_fingerprint":"fp_a4315eb300"}
+
+data: {"choices":[{"delta":{},"finish_reason":"length","index":0,"logprobs":null}],"created":0,"id":"chatcmpl-cc907762-da00-4a8e-9ba6-57b0d30c9908","model":"openai/gpt-oss-20b","object":"chat.completion.chunk","system_fingerprint":"fp_a4315eb300","usage":{"completion_time":0.016729905,"completion_tokens":16,"completion_tokens_details":{"reasoning_tokens":14},"prompt_time":0.004348141,"prompt_tokens":78,"queue_time":0.177076735,"total_time":0.021078046,"total_tokens":94},"x_groq":{"id":"req_01m36hc70je5vr226pgc1btdzq","seed":26645231,"usage":{"completion_time":0.016729905,"completion_tokens":16,"completion_tokens_details":{"reasoning_tokens":14},"prompt_time":0.004348141,"prompt_tokens":78,"queue_time":0.177076735,"total_time":0.021078046,"total_tokens":94}}}
+
+data: {"choices":[],"created":0,"id":"chatcmpl-cc907762-da00-4a8e-9ba6-57b0d30c9908","model":"openai/gpt-oss-20b","object":"chat.completion.chunk","service_tier":"on_demand","system_fingerprint":"fp_a4315eb300","usage":{"completion_time":0.016729905,"completion_tokens":16,"completion_tokens_details":{"reasoning_tokens":14},"prompt_time":0.004348141,"prompt_tokens":78,"queue_time":0.177076735,"total_time":0.021078046,"total_tokens":94}}
+
+data: [DONE]
+

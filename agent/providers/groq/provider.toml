@@ -1,0 +1,23 @@
+# Groq's Chat Completions API: OpenAI's wire, with the differences the quirks name. The reasoning
+# of its reasoning models comes in `reasoning`, and goes back on every assistant message.
+schema       = 1
+id           = "groq"
+protocol     = "openai-chat"
+base_url     = "https://api.groq.com/openai/v1"
+base_url_env = "GROQ_BASE_URL"
+auth         = { env = "GROQ_API_KEY", scheme = "bearer" }
+
+[quirks]
+# Every reference sends `max_tokens` and every recording keeps it; the model list names it among
+# the parameters a model takes. The official types call it deprecated, for `max_completion_tokens`.
+max_tokens_field  = "max_tokens"
+# Groq's messages take the roles `system`, `user`, `assistant` and `tool`: there is no `developer`.
+developer_role    = false
+reasoning_field   = "reasoning"
+# On every assistant message, closed turns included: the AI SDK sends it so, and so do all of
+# rig's recordings.
+send_reasoning    = "always"
+# The usage comes in the chunk that carries the finish reason, and a last chunk repeats it when
+# `stream_options` asks: asking keeps the request as every recording has it.
+usage_in_stream   = "end"
+structured_output = "json_schema"

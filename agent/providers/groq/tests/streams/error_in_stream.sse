@@ -1,0 +1,6 @@
+data: {"choices":[{"delta":{"content":"","role":"assistant"},"finish_reason":null,"index":0,"logprobs":null}],"created":0,"id":"chatcmpl-ef12fcaf-398b-47b9-9da8-02447c010364","model":"qwen/qwen3.8-27b","object":"chat.completion.chunk","system_fingerprint":"fp_57c7e760a9","x_groq":{"id":"req_01m36hnsxxej1b3dnab3p9z9hc","seed":2067746839}}
+
+data: {"error":{"message":"Rate limit reached","type":"rate_limit_error"}}
+
+data: [DONE]
+
