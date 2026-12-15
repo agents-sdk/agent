@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+InvalidRequest: total tokens of image and text exceed max message tokens (provider: doubao) (retry after: None)

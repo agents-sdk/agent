@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+InvalidRequest: `max_completion_tokens` must be positive (provider: minimax) (retry after: None)

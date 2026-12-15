@@ -1,0 +1,20 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+base_url: None
+base_url_env: Some("OPENAI_CHAT_BASE_URL")
+auth: Bearer { env: "OPENAI_CHAT_API_KEY", required: false }
+path: /chat/completions
+endpoint: ChatEndpoint(
+    Quirks {
+        provider: "openai-chat",
+        max_tokens_field: MaxTokens,
+        developer_role: false,
+        reasoning_field: None,
+        send_reasoning: Never,
+        usage_in_stream: None,
+        structured_output: None,
+        finish_reasons: {},
+        error_codes: {},
+    },
+)

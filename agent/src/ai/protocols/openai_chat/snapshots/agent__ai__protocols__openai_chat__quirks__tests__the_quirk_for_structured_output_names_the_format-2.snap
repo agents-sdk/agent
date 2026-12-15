@@ -1,0 +1,25 @@
+---
+source: agent/src/ai/protocols/openai_chat/quirks.rs
+expression: "pretty(&body_of(\"structured_output = \\\"json_object\\\"\\n\"))"
+---
+{
+  "max_completion_tokens": 256,
+  "messages": [
+    {
+      "content": "be brief",
+      "role": "system"
+    },
+    {
+      "content": "hi",
+      "role": "user"
+    }
+  ],
+  "model": "m",
+  "response_format": {
+    "type": "json_object"
+  },
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  }
+}

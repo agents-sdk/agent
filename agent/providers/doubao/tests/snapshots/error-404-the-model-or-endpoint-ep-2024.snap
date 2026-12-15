@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+InvalidRequest: the model or endpoint ep-2024 does not exist or you do not have access to it (provider: doubao) (retry after: None)

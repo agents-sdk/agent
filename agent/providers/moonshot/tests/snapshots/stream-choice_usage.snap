@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("moonshot"), model: Some("kimi-k2.5"), response_id: Some("chatcmpl-6a8de8b0aa0c275363b2fc8a"), state: None } }
+Text[0] ×2: "OK."
+Usage(Usage { input: 12, cache_read: 0, cache_write: 0, output: 5, reasoning: 1, cost: None })
+BlockDone { index: 0, content: Text(Text { text: "OK.", annotations: [] }) }
+Stop { reason: EndTurn, state: None }
+ended

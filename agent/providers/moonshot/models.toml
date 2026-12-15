@@ -1,0 +1,92 @@
+# What is known about this provider's models, and when that was last checked. Read with the
+# provider's other files; the format is the catalog's (`docs/design/providers.md`). An entry is
+# never deleted: a model that is gone is marked `retired`, and its aliases stay valid.
+
+schema = 1
+
+# Kimi on Moonshot. The models of the `kimi` family reason and take images; the `moonshot-v1`
+# family does not reason, and only its vision previews take images.
+
+[[model]]
+id        = "kimi-k2.5"
+reasoning = true
+image     = true
+checked   = "2026-12-14"
+
+[[model]]
+id        = "kimi-k2.6"
+reasoning = true
+image     = true
+checked   = "2026-12-14"
+
+[[model]]
+id        = "kimi-k2.7-code"
+reasoning = true
+image     = true
+checked   = "2026-12-14"
+
+[[model]]
+id        = "kimi-k2.7-code-highspeed"
+reasoning = true
+image     = true
+checked   = "2026-12-14"
+
+[[model]]
+id        = "kimi-k3"
+reasoning = true
+image     = true
+checked   = "2026-12-14"
+
+[[model]]
+id        = "kimi-k3.1-pro"
+reasoning = true
+image     = true
+checked   = "2026-12-14"
+
+[[model]]
+id        = "kimi-k3.1-pro-highspeed"
+reasoning = true
+image     = true
+checked   = "2026-12-14"
+
+[[model]]
+id        = "moonshot-v1-auto"
+reasoning = false
+image     = false
+checked   = "2026-12-14"
+
+[[model]]
+id        = "moonshot-v1-8k"
+reasoning = false
+image     = false
+checked   = "2026-12-14"
+
+[[model]]
+id        = "moonshot-v1-32k"
+reasoning = false
+image     = false
+checked   = "2026-12-14"
+
+[[model]]
+id        = "moonshot-v1-128k"
+reasoning = false
+image     = false
+checked   = "2026-12-14"
+
+[[model]]
+id        = "moonshot-v1-8k-vision-preview"
+reasoning = false
+image     = true
+checked   = "2026-12-14"
+
+[[model]]
+id        = "moonshot-v1-32k-vision-preview"
+reasoning = false
+image     = true
+checked   = "2026-12-14"
+
+[[model]]
+id        = "moonshot-v1-128k-vision-preview"
+reasoning = false
+image     = true
+checked   = "2026-12-14"

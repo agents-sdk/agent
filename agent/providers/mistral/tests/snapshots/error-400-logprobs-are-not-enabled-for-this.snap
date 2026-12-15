@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+InvalidRequest: logprobs are not enabled for this model (provider: mistral) (retry after: None)

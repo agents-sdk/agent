@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+InvalidRequest: temperature must be [0.0, 2.0] (provider: hunyuan) (retry after: None)

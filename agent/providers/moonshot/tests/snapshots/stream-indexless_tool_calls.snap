@@ -1,0 +1,16 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("moonshot"), model: Some("kimi-k2.5"), response_id: Some("chatcmpl-indexless"), state: None } }
+ToolCallStart { index: 0, id: ToolCallId("weather_0"), name: "weather", executor: Client }
+ToolCallArgs[0] ×1: "{\"location\":\"San Francisco\"}"
+ToolCallEnd { index: 0 }
+BlockDone { index: 0, content: ToolCall(ToolCall { id: ToolCallId("weather_0"), name: "weather", args: Object {"location": String("San Francisco")}, executor: Client }) }
+ToolCallStart { index: 1, id: ToolCallId("time_1"), name: "time", executor: Client }
+ToolCallArgs[1] ×1: "{\"zone\":\"UTC\"}"
+Usage(Usage { input: 61, cache_read: 0, cache_write: 0, output: 25, reasoning: 0, cost: None })
+Usage(Usage { input: 61, cache_read: 0, cache_write: 0, output: 25, reasoning: 0, cost: None })
+ToolCallEnd { index: 1 }
+BlockDone { index: 1, content: ToolCall(ToolCall { id: ToolCallId("time_1"), name: "time", args: Object {"zone": String("UTC")}, executor: Client }) }
+Stop { reason: ToolUse, state: None }
+ended

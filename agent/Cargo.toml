@@ -12,9 +12,16 @@ license.workspace = true
 readme = "README.md"
 keywords.workspace = true
 categories = ["api-bindings", "asynchronous", "web-programming::http-client"]
-# Only what users compile: the source and the profile files it includes. Test data, snapshots and the
-# public-API snapshot stay in the repository.
-include = ["/src/**/*.rs", "/providers/*.toml", "/catalog.toml", "/README.md", "/LICENSE"]
+# Only what users compile: the source, the build script and the provider files it compiles in. Test
+# data (`providers/*/tests`, `testdata/`), snapshots and the public-API snapshot stay in the repository.
+include = [
+    "/src/**/*.rs",
+    "/build.rs",
+    "/providers/*/provider.toml",
+    "/providers/*/models.toml",
+    "/README.md",
+    "/LICENSE",
+]
 publish = false # until the first release
 
 [features]
@@ -45,6 +52,10 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls", "h
 agent-macros = { path = "../agent-macros", version = "=0.0.0", optional = true }
 # Profile files. Read only: nothing here writes TOML.
 toml = { version = "1", default-features = false, features = ["std", "serde", "parse"], optional = true }
+
+[build-dependencies]
+# Reads the built-in profiles for the table of providers in the documentation.
+toml = { version = "1", default-features = false, features = ["std", "serde", "parse"] }
 
 [dev-dependencies]
 proptest = { version = "1", default-features = false, features = ["std"] }

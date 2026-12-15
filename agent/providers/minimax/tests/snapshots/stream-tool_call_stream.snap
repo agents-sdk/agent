@@ -1,0 +1,11 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("minimax"), model: Some("MiniMax-M4"), response_id: Some("chatcmpl-minimax"), state: None } }
+ToolCallStart { index: 0, id: ToolCallId("call_1"), name: "get_weather", executor: Client }
+ToolCallArgs[0] ×2: "{\"city\":\"Paris\"}"
+Usage(Usage { input: 61, cache_read: 0, cache_write: 0, output: 14, reasoning: 0, cost: None })
+ToolCallEnd { index: 0 }
+BlockDone { index: 0, content: ToolCall(ToolCall { id: ToolCallId("call_1"), name: "get_weather", args: Object {"city": String("Paris")}, executor: Client }) }
+Stop { reason: ToolUse, state: None }
+ended

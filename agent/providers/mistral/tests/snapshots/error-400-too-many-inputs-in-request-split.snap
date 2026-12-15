@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+InvalidRequest: too many inputs in request, split into more batches (provider: mistral) (retry after: None)

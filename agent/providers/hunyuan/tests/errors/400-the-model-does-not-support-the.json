@@ -1,0 +1,1 @@
+{"error":{"message":"The model does not support the response_format json_schema.","message_zh":"模型不支持 response_format json_schema","code":"400006","type":"gateway_error","request_id":"req-7d2c4a11"}}

@@ -123,7 +123,11 @@ Details in [protocol-v1.md](docs/design/protocol-v1.md).
   continuation token only its producer reads.
 - Vendor-specific options only through namespaced `provider_options` JSON; typed option structs live in
   the protocol modules.
-- New vendor behavior becomes a **quirk** in a profile, never a vendor-specific special case in code.
+- A provider is one directory, `agent/providers/<id>/` (profile, catalog, sources, test data), found
+  by `build.rs`. A provider pull request touches only its directory: no shared list, test or document.
+  The provider suite tests every directory from its data; the snapshots it writes are reviewed.
+- New vendor behavior becomes a **quirk** of the protocol, in a pull request of its own, never a
+  vendor-specific special case in code.
   "Supported" means passing the conformance suite at a stated level ("spec v1 · L3").
 
 ## Layout
@@ -138,7 +142,9 @@ agent/          the framework (single user-facing crate)
   src/testing   Faux model, cassette replay, event assertions
   src/conformance  provider conformance suite
   tests/        integration tests; tests/public-api.txt is the public-API snapshot
-  testdata/     wire fixtures (testdata/wire/v1) and recorded vendor streams; never published
+  providers/    one directory per built-in provider: provider.toml and models.toml are compiled in
+                (and published); README.md and tests/ (bodies, failures, snapshots) are not
+  testdata/     wire fixtures (testdata/wire/v1) and protocol-level recordings; never published
 agent-macros/   proc macros, re-exported by `agent`; never depended on directly
 examples/       reference apps: a workspace member (`publish = false`), run with
                 `cargo run -p examples --example <name>`
@@ -146,7 +152,8 @@ docs/design/    the design
 rfcs/           design changes to the public API and the provider spec
 ```
 
-Published packages ship only `src/`, `README.md` and `LICENSE` (`include` in each `Cargo.toml`).
+Published packages ship only `src/`, `build.rs`, the providers' `provider.toml` and `models.toml`,
+`README.md` and `LICENSE` (`include` in each `Cargo.toml`).
 Test data, snapshots and docs stay in the repository.
 
 Modules depend only downward: `provider` ← `ai` ← `core`. Every feature combination must compile on

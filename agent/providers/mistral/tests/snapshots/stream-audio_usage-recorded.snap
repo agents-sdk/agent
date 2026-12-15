@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("mistral"), model: Some("voxtral-small-latest"), response_id: Some("chatcmpl-REDACTED_1"), state: None } }
+Text[0] ×14: "The sun was setting slowly, casting long shadows across the empty field."
+Usage(Usage { input: 2, cache_read: 9, cache_write: 0, output: 15, reasoning: 0, cost: None })
+BlockDone { index: 0, content: Text(Text { text: "The sun was setting slowly, casting long shadows across the empty field.", annotations: [] }) }
+Stop { reason: EndTurn, state: None }
+ended

@@ -1,0 +1,6 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("minimax"), model: Some("MiniMax-M4"), response_id: Some("chatcmpl-minimax"), state: None } }
+Text[0] ×1: "This answer never"
+failed: Network: the stream ended before the response finished (provider: minimax) (retry after: None)

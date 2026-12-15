@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("hunyuan"), model: Some("hy4"), response_id: Some("chatcmpl-0123456789abcdef0123456789abcdef"), state: None } }
+Text[0] ×1: "The answer begins and"
+Usage(Usage { input: 9, cache_read: 0, cache_write: 0, output: 2, reasoning: 0, cost: None })
+BlockDone { index: 0, content: Text(Text { text: "The answer begins and", annotations: [] }) }
+Stop { reason: ContentFilter, state: None }
+ended

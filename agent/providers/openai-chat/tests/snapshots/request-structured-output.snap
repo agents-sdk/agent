@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+refused: InvalidRequest: `openai-chat` does not support structured output (provider: openai-chat, model: test-model) (retry after: None)

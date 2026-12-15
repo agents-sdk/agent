@@ -1,0 +1,11 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("mistral"), model: Some("mistral-small-latest"), response_id: Some("451cc12e5a8c4390b89a843ffaed4fd7"), state: None } }
+ToolCallStart { index: 0, id: ToolCallId("QkNzsTC5s"), name: "record_payload", executor: Client }
+ToolCallArgs[0] ×1: "{\"label\": \"café 東京\", \"values\": [3, 5, 8], \"meta\": {\"active\": true}}"
+Usage(Usage { input: 27, cache_read: 144, cache_write: 0, output: 35, reasoning: 0, cost: None })
+ToolCallEnd { index: 0 }
+BlockDone { index: 0, content: ToolCall(ToolCall { id: ToolCallId("QkNzsTC5s"), name: "record_payload", args: Object {"label": String("café 東京"), "meta": Object {"active": Bool(true)}, "values": Array [Number(3), Number(5), Number(8)]}, executor: Client }) }
+Stop { reason: ToolUse, state: None }
+ended

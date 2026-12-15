@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+InvalidRequest: the max input characters is 114688 (provider: qianfan) (retry after: None)

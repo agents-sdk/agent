@@ -1,0 +1,46 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+{
+  "messages": [
+    {
+      "content": "Paris and UTC",
+      "role": "user"
+    },
+    {
+      "content": null,
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "function": {
+            "arguments": "{\"city\":\"Paris\"}",
+            "name": "weather"
+          },
+          "id": "call_1",
+          "type": "function"
+        },
+        {
+          "function": {
+            "arguments": "{\"zone\":\"UTC\"}",
+            "name": "get_time"
+          },
+          "id": "call_2",
+          "type": "function"
+        }
+      ]
+    },
+    {
+      "content": "15°C",
+      "role": "tool",
+      "tool_call_id": "call_1"
+    },
+    {
+      "content": "error: no clock",
+      "role": "tool",
+      "tool_call_id": "call_2"
+    }
+  ],
+  "model": "mistral-large-latest",
+  "reasoning_effort": "none",
+  "stream": true
+}

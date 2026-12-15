@@ -1,0 +1,10 @@
+# Inputs of the standard requests the provider suite sends through this profile
+# (`src/ai/providers/suite_tests.rs`): the model each one names and the `provider_options` it carries.
+
+[full]
+model   = "doubao-seed-2-1-pro-260915"
+options = { thinking = { type = "disabled" }, reasoning_effort = "low" }
+
+[plain]
+model   = "doubao-seed-2-0-lite-260428"
+options = { thinking = { type = "disabled" } }

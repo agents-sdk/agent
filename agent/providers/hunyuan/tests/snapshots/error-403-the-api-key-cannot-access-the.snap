@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Auth: the API key cannot access the model hy4 (provider: hunyuan) (retry after: None)

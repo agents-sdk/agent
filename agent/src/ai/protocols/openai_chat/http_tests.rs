@@ -9,10 +9,11 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
 
-use super::{OpenAiChat, Quirks};
+use super::configure;
 use crate::ai::Model;
 use crate::ai::http::ApiKey;
 use crate::ai::http::reqwest_transport::ReqwestTransport;
+use crate::ai::protocols::shell;
 use crate::provider::{ErrorKind, ModelId};
 
 const TEXT: &str = include_str!("../../../../testdata/openai_chat/text.sse");
@@ -106,13 +107,13 @@ async fn read_request(socket: &mut TcpStream) -> Captured {
 }
 
 fn model(base_url: &str) -> Model {
-    let provider = OpenAiChat::new(
+    let provider = shell::connect(
+        configure("openai", None, &mut Vec::new()).unwrap(),
         Arc::new(ReqwestTransport::shared().unwrap()),
         base_url,
         Some(ApiKey::new("sk-test")),
-        Quirks::openai(),
     );
-    Model::from_arc(Arc::new(provider), ModelId::parse("openai/gpt-5").unwrap())
+    Model::from_arc(provider, ModelId::parse("openai/gpt-5").unwrap())
 }
 
 #[tokio::test]

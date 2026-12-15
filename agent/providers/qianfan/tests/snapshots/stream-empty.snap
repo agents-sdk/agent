@@ -1,0 +1,7 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("qianfan"), model: Some("ernie-5.1"), response_id: Some("as-qianfan0123456789abcdef"), state: None } }
+Usage(Usage { input: 9, cache_read: 0, cache_write: 0, output: 1, reasoning: 0, cost: None })
+Stop { reason: EndTurn, state: None }
+ended

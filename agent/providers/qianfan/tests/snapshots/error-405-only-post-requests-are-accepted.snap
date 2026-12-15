@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+InvalidRequest: only POST requests are accepted (provider: qianfan) (retry after: None)

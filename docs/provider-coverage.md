@@ -8,6 +8,8 @@ One line per unit, top to bottom is the priority. Edit only the line of the unit
   progress, and the PR number, what was verified and the date when done.
 - `[~]` is a claim. A claim whose branch has had no push for 3 hours and has no open pull request
   may be taken over on the same branch.
+- A provider unit is done in its own directory, `agent/providers/<slug>/`, and touches no other file
+  but its line here; [`agent/providers/README.md`](../agent/providers/README.md) says how.
 - Coverage is "verified by recordings only" until the conformance suite runs against the real API.
   No level is claimed here.
 

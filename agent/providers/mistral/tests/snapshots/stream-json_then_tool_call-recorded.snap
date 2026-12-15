@@ -1,0 +1,13 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("mistral"), model: Some("mistral-small-latest"), response_id: Some("chatcmpl-REDACTED_1"), state: None } }
+Text[0] ×3: "{\"total\": 42}"
+BlockDone { index: 0, content: Text(Text { text: "{\"total\": 42}", annotations: [] }) }
+ToolCallStart { index: 1, id: ToolCallId("call_REDACTED_1"), name: "add", executor: Client }
+ToolCallArgs[1] ×1: "{\"x\": 20, \"y\": 22}"
+Usage(Usage { input: 88, cache_read: 0, cache_write: 0, output: 25, reasoning: 0, cost: None })
+ToolCallEnd { index: 1 }
+BlockDone { index: 1, content: ToolCall(ToolCall { id: ToolCallId("call_REDACTED_1"), name: "add", args: Object {"x": Number(20), "y": Number(22)}, executor: Client }) }
+Stop { reason: ToolUse, state: None }
+ended

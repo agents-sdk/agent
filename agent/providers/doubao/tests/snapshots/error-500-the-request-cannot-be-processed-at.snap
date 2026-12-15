@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Overloaded: the request cannot be processed at this time because the model is currently being loaded (provider: doubao) (retry after: None)

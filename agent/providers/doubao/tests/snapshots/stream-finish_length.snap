@@ -1,0 +1,11 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("doubao"), model: Some("doubao-seed-2-1-pro-260915"), response_id: Some("chatcmpl-doubao-021700123456789abcdef0123456789"), state: None } }
+Reasoning[0] ×1: "The user asks for a proof, so"
+BlockDone { index: 0, content: Reasoning(Reasoning { text: "The user asks for a proof, so", signature: None, encrypted: None }) }
+Text[1] ×1: "The answer begins and"
+Usage(Usage { input: 9, cache_read: 0, cache_write: 0, output: 1024, reasoning: 512, cost: None })
+BlockDone { index: 1, content: Text(Text { text: "The answer begins and", annotations: [] }) }
+Stop { reason: MaxTokens, state: None }
+ended
