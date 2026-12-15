@@ -54,7 +54,10 @@ pub(crate) use endpoint::{Endpoint, PROTOCOLS, find};
 ))]
 #[cfg_attr(
     not(all(feature = "openai", feature = "reqwest")),
-    allow(dead_code, reason = "driven by the HTTP shell, which needs `openai` and `reqwest`")
+    allow(
+        dead_code,
+        reason = "driven by the HTTP shell, which needs `openai` and `reqwest`"
+    )
 )]
 pub(crate) mod pipeline;
 
