@@ -33,7 +33,7 @@ the current turn and their results, queued steering and follow-up messages, turn
 
 ```
               Start                        Stop with client tool calls
-   Idle ───────────────► Calling ──────────────────────────────┬──────────────┐
+   Idle ──► (Compacting) ──► Calling ─────────────────────────┬──────────────┐
                            ▲  │ Stop, no tool calls              │ approval?    │ no
                            │  ▼                                  ▼              ▼
                            │ end of turn ◄── all results ── RunningTools ◄── Approving
@@ -47,11 +47,13 @@ the current turn and their results, queued steering and follow-up messages, turn
 
 ```rust
 enum Input<M> {
-    Start(M),                          // the prompt
+    Start(Vec<M>),                     // messages to commit first: the prompt, or none (stateless run)
+    Compacted(Option<Vec<M>>),         // the compact hook's answer: a new history, or keep it
     Model(StreamEvent),                // one event of the current model response (normalized, C2)
     ModelFailed(Error),                // the model call failed
     ToolFinished(ToolCallId, ToolResult),
     Approval(ToolCallId, Approval),
+    Progress(ToolCallId, Json),        // from a running tool's ToolCx (C5)
     Steer(M),                          // from the mailbox (C4)
     FollowUp(M),                       // from the mailbox (C4)
     Abort,
@@ -59,10 +61,11 @@ enum Input<M> {
 
 enum Effect<M> {
     CallModel(Request),
+    Compact(Vec<M>),                   // run the compact hook on this history
     AskApproval(Vec<ToolCall>),        // run the approve hook for each, concurrently
-    RunTools(Vec<ToolCall>),           // run each tool, concurrently (limit from the defaults table)
-    Commit(Vec<M>),                    // append to the agent's history
-    Emit(Event),                       // send on the run's channel (C3)
+    RunTools(Vec<ToolCall>),           // run each tool, concurrently, no limit
+    Emit(Event<M>),                    // send on the run's channel (C3); history changes are
+                                       // Event::Committed and Event::Compacted
     Finish(Summary),
     Fail(Error),
 }
@@ -72,7 +75,9 @@ enum Effect<M> {
 
 | Phase | Input | Next phase | Effects |
 | --- | --- | --- | --- |
-| Idle | `Start(m)` | Calling | `Commit([m])`, `CallModel` |
+| Idle | `Start(ms)` | Compacting, or Calling without a `compact` hook | `Emit(Committed(ms))` unless empty, then `Compact(history)` or `CallModel` |
+| Compacting | `Compacted(None)` | Calling | `CallModel` |
+| Compacting | `Compacted(Some(h))` | Calling | history = h, `Emit(Compacted(h))`, `CallModel` |
 | Calling | `Model(TextDelta)` | Calling | `Emit(Text)` |
 | Calling | `Model(ReasoningDelta)` | Calling | `Emit(Thinking)` |
 | Calling | `Model(BlockDone` with a tool call`)` | Calling | `Emit(ToolCall)` |
@@ -86,26 +91,33 @@ enum Effect<M> {
 | Approving | `Approval(id, Deny)` | Approving | `Emit(ToolResult)` (an error result whose text is the application's reason, verbatim) |
 | Approving | last decision arrives | RunningTools, or *end of turn* if none allowed | `RunTools(allowed)` |
 | RunningTools | `ToolFinished(id, r)` | RunningTools | `Emit(ToolResult)` |
+| RunningTools | `Progress(id, data)` of a call still running | RunningTools | `Emit(ToolProgress)` |
 | RunningTools | last result arrives | *end of turn* | |
-| Calling, Approving, RunningTools | `Steer(m)` | unchanged | queued |
-| Calling, Approving, RunningTools | `FollowUp(m)` | unchanged | queued |
+| Compacting, Calling, Approving, RunningTools | `Steer(m)` | unchanged | queued |
+| Compacting, Calling, Approving, RunningTools | `FollowUp(m)` | unchanged | queued |
 | any but Done | `Abort` | Done | `Finish` (`Aborted`) |
 | Done | anything | Done | — |
 | any | an input that does not fit the phase (a stale tool result, a decision for an unknown call) | unchanged | — |
 
 **End of turn** (a rule, not a phase):
 
-1. `Commit` the assistant message, followed by one tool message holding this turn's results in the
-   order the model asked for them (so history never holds a tool call without its result);
+1. `Emit(Committed)` the assistant message, followed by one tool message holding this turn's results
+   in the order the model asked for them (so history never holds a tool call without its result);
 2. `Emit(TurnDone { usage })` with the turn's usage;
 3. decide whether to continue: tools ran, or steering is queued, or (no tools) follow-ups are queued;
 4. if continuing and `turns == max_turns`: `Finish` (`MaxTurns`);
-5. if continuing: `Commit` the queued steering messages (or, when no tools ran, the follow-ups), then
-   `CallModel`;
+5. if continuing: `Emit(Committed)` the queued steering messages (or, when no tools ran, the
+   follow-ups), then `Compact` or `CallModel` as after `Start`;
 6. otherwise: `Finish` (`Completed`).
 
-`Finish` and `Fail` are always the last effect; after them the machine is Done. The shell sends
-`Event::Done(summary)` for `Finish`, an `Err` for `Fail`.
+`Finish` and `Fail` are always the last effect; after them the machine is Done. For `Finish` the
+shell closes the mailbox, emits what was still queued in it as one more `Committed` (so a message sent
+at the moment the run finished is neither lost nor half-applied), then sends `Event::Done(summary)`.
+For `Fail` it sends an `Err`.
+
+**The history is a fold over the events**: the history a run was given, with every `Committed`
+appended and every `Compacted` replacing it. Persistence, `Agent`'s in-memory history and tests all
+read it this way.
 
 ## Rules that follow from the table
 
@@ -119,57 +131,60 @@ enum Effect<M> {
   Results are emitted in completion order and committed in request order.
 - **Errors defined away**: an unknown tool name or a tool returning `Err` becomes an error
   `ToolResult` the model sees; a denied call likewise. Only a failed model call fails the run.
-- **One run per agent at a time.** Starting a run while another is active fails with
-  `InvalidRequest`; use `steer` or `follow_up` to talk to the active run. With no active run, `steer`
-  and `follow_up` append to the history, so the next run sees them.
+- **One prompt per agent at a time.** `prompt` while another prompt is active fails with
+  `InvalidRequest`; use `steer` or `follow_up` to talk to the active one. With no active prompt,
+  `steer` and `follow_up` append to the history, so the next run sees them. Stateless runs
+  (`Agent::run`) take no part in this rule.
 - **Abort** is dropping the `RunStream` (channel C3, rule 2). The `Abort` input exists so that the pure
-  machine can express it (for the stateless `run` and for tests).
+  machine can express it in tests. Messages still in the mailbox of an aborted run are dropped with it.
 
 ## The shell
 
 The machine above is `core::step` (pure). `core::drive` is the only code that runs it: it feeds inputs
-from four sources and carries out effects, deciding nothing itself.
+from five sources and carries out effects, deciding nothing itself.
 
 | Source | Becomes | Notes |
 | --- | --- | --- |
 | the mailbox (C4) | `Steer`, `FollowUp` | polled first, so a busy model stream never starves control |
 | the model's `ResponseStream` (C2, normalized) | `Model(event)`, `ModelFailed(err)` | one per `CallModel` |
+| tool progress (C5) | `Progress(id, data)` | |
 | tool-call futures | `ToolFinished(id, result)` | all of a turn's calls at once; the framework sets no limit |
-| approval futures | `Approval(id, decision)` | without an `approve` hook, every call is allowed |
+| hook futures | `Approval(id, decision)`, `Compacted(history)` | asked for only when the agent has the hook |
 
 All of these are owned by the drive future, which is the producer of the run's `RunStream` pipe:
 nothing is spawned, and dropping the stream drops every call in flight (`communication.md`, rule 2).
 
 ## Agent and Run
 
-`Agent` is a convenience over the run machinery: it keeps the history in memory and allows one active
-run. Applications that own their state use the stateless `run(..)` (plan 1.4), the primitive `Agent`
-is reduced to; nothing in the lifecycle above depends on `Agent`.
+The stateless run is the primitive; `Agent` is a thin layer over it
+([extension-points.md](extension-points.md#events-commits-and-the-stateless-run)).
 
 - `Agent::new(model)` keeps `Message`s; `Agent::app(model)` keeps an application type
   `M: AppMessage`, whose `to_llm` decides what reaches the model. Builder methods (`system`, `tool`,
-  `max_turns`, `approve`) configure the handle they are called on; clones share the conversation.
-- `agent.prompt(m)` returns a `Run`: `.await` gives the `Summary`, `.stream()` the `RunStream`. The
-  run claims the agent when `prompt` is called and releases it when its drive future ends or is
+  `tools`, `max_turns`, `hooks`, `approve`, `compact`) configure the handle they are called on;
+  clones share the conversation.
+- `agent.run(history)` runs the configuration on a history the application owns. It reads and writes
+  nothing of the agent's, and the application stores what the `Committed` and `Compacted` events say.
+- `agent.prompt(m)` is `run(stored + m)` whose events are also folded into the stored history, the
+  same way an application would fold them, plus the one-prompt rule and the steering mailbox. The
+  prompt claims the agent when `prompt` is called and releases it when its stream ends or is
   dropped. A `Run` dropped before it was polled never claims anything.
-- When a run ends, messages still in its mailbox are appended to the history, exactly as if they had
-  been sent with no active run.
-- `Tool::call` returns a `Send` future and receives an owned `ToolCx`; `Output` is what the model sees.
+- `.await` on a `Run` gives the `Summary`; `.stream()` gives the `RunStream`.
 
 ## Hook points
 
-`approve` is implemented with the run (it decides the `Approving` phase). The others are defined now
-and implemented with the extension points (plan 1.4):
+Every hook is a method of `Hooks` with a default; `approve` and `compact` also have closure
+shortcuts on `Agent`. Timing is contract ([extension-points.md](extension-points.md#hooks)).
 
 | Hook | When | Concurrency |
 | --- | --- | --- |
-| `approve` | `AskApproval`: once per client tool call of a turn | concurrent across calls |
-| `compact` | before every `CallModel`, on the history to be sent | once, sequential |
+| `approve` | `AskApproval`: once per client tool call of a turn, before any tool of it runs | concurrent across calls |
+| `compact` | `Compact`: before every `CallModel`, on the history that request is built from | once, sequential |
 | context transform (`AppMessage::to_llm`) | while building each request | — |
 
 ## Sub-agents
 
-`agent.as_tool(name, description)` (plan 1.4) wraps a run of another agent as a tool. The sub-run is a
+`agent.as_tool(name, description)` (with the tool macros, plan 2.2) wraps a run of another agent as a tool. The sub-run is a
 future owned by the parent run's tool call (so dropping the parent cancels it); its events are folded
 into the tool's result and, as progress, into the parent's `ToolProgress` events.
 

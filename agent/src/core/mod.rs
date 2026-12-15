@@ -3,23 +3,28 @@
 //! Hides from users: the run state machine, tool scheduling, queues, cancellation, task ownership and
 //! event reduction. What users see are the run's channels (`communication.md`): [`RunStream`] and
 //! [`Event`] outward (C3), [`ToolCx`] for tools (C5), and [`Agent::steer`] / [`Agent::follow_up`]
-//! inward (C4). The lifecycle is specified in `docs/design/runtime.md`.
+//! inward (C4). The lifecycle is specified in `docs/design/runtime.md`; the traits users implement
+//! ([`Tool`], [`ToolSet`], [`Hooks`], [`AppMessage`]) in `docs/design/extension-points.md`.
 
 mod agent;
 mod approval;
 mod control;
 mod drive;
 mod event;
+mod hooks;
 mod message;
+mod run;
 mod run_stream;
 mod step;
-mod tool;
 mod tool_cx;
+mod tools;
 
-pub use agent::{Agent, Run, RunFuture};
+pub use agent::Agent;
 pub use approval::Approval;
 pub use event::{Event, Outcome, Summary};
+pub use hooks::Hooks;
 pub use message::AppMessage;
+pub use run::{Run, RunFuture};
 pub use run_stream::RunStream;
-pub use tool::{Output, Tool};
 pub use tool_cx::ToolCx;
+pub use tools::{Output, Tool, ToolSet, Tools, tool};

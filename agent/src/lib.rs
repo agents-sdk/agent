@@ -37,7 +37,10 @@ pub use ai::{Model, Prompt, PromptFuture, Response, ResponseStream, TextStream};
 pub use ai::model;
 
 #[cfg(feature = "core")]
-pub use core::{Agent, Approval, Event, Output, Run, RunFuture, RunStream, Summary, Tool, ToolCx};
+pub use core::{
+    Agent, Approval, Event, Hooks, Output, Run, RunFuture, RunStream, Summary, Tool, ToolCx,
+    ToolSet, Tools,
+};
 
 /// `Result` with this crate's [`Error`].
 pub type Result<T, E = Error> = std::result::Result<T, E>;
@@ -57,7 +60,9 @@ pub mod prelude {
     pub use crate::model;
 
     #[cfg(feature = "core")]
-    pub use crate::{Agent, Approval, Event, Output, RunStream, Summary, Tool, ToolCx};
+    pub use crate::{
+        Agent, Approval, Event, Hooks, Output, RunStream, Summary, Tool, ToolCx, ToolSet, Tools,
+    };
 
     #[cfg(feature = "macros")]
     pub use crate::{tool, tools};

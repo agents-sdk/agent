@@ -36,11 +36,26 @@
 //! # }
 //! ```
 
+mod budget;
+pub(crate) mod cache;
+mod fallback;
+mod retry;
+#[cfg(feature = "tokio")]
+mod timeout;
+
+pub use budget::Budget;
+pub use cache::{Cache, MemoryCache};
+pub use retry::Retry;
+#[cfg(feature = "tokio")]
+pub use timeout::Timeout;
+
+pub(crate) use fallback::Fallback;
+
 use std::fmt;
 use std::sync::Arc;
 
 use super::normalize::Normalizer;
-use crate::provider::{EventStream, Provider, Request};
+use crate::provider::{Error, EventSender, EventStream, Provider, Request, StreamEvent};
 
 /// Code that runs around every call of a model: rewriting requests, retrying, falling back, caching,
 /// enforcing a budget, observing.
@@ -106,6 +121,58 @@ impl Provider for Layered {
                 provider: Arc::clone(&self.inner),
             },
         )
+    }
+}
+
+/// What a call produced before it either reached content or ended.
+enum Opening {
+    /// Content arrived, or the call ended cleanly: these events came first; the rest follows in the
+    /// stream.
+    Open(Vec<StreamEvent>),
+    /// The call failed before any content: nothing of it reached the caller, so it can be made
+    /// again.
+    Failed(Error),
+}
+
+/// Reads `stream` until its first content (`TextDelta`, `ReasoningDelta`, `ToolCallStart`) or its
+/// end. Up to that point a failed call can be replaced by another one; after it, it cannot.
+async fn opening(stream: &mut EventStream) -> Opening {
+    let mut held = Vec::new();
+    while let Some(item) = stream.next().await {
+        match item {
+            Ok(event) => {
+                let content = matches!(
+                    event,
+                    StreamEvent::TextDelta { .. }
+                        | StreamEvent::ReasoningDelta { .. }
+                        | StreamEvent::ToolCallStart { .. }
+                );
+                held.push(event);
+                if content {
+                    return Opening::Open(held);
+                }
+            }
+            Err(err) => return Opening::Failed(err),
+        }
+    }
+    Opening::Open(held)
+}
+
+/// Sends `held`, then everything left in `stream`. Stops when the receiver is gone.
+async fn forward(tx: &EventSender, held: Vec<StreamEvent>, mut stream: EventStream) {
+    for event in held {
+        if tx.send(event).is_err() {
+            return;
+        }
+    }
+    while let Some(item) = stream.next().await {
+        let sent = match item {
+            Ok(event) => tx.send(event),
+            Err(err) => tx.fail(err),
+        };
+        if sent.is_err() {
+            return;
+        }
     }
 }
 

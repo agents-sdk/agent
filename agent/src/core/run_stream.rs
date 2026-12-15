@@ -5,7 +5,7 @@ use std::future::poll_fn;
 
 use super::event::{Event, Outcome, RunFold, Summary};
 use crate::provider::pipe::Receiver;
-use crate::provider::{Error, ErrorKind};
+use crate::provider::{Error, ErrorKind, Message};
 
 /// The events of a run as they happen.
 ///
@@ -13,14 +13,14 @@ use crate::provider::{Error, ErrorKind};
 /// [`abort`](Self::abort) cancels it and returns what was produced. An error ends the stream and
 /// carries the last assistant message produced so far in [`Error::partial`].
 #[must_use = "a run does nothing unless its stream is read"]
-pub struct RunStream {
-    rx: Receiver<Result<Event, Error>>,
+pub struct RunStream<M = Message> {
+    rx: Receiver<Result<Event<M>, Error>>,
     fold: RunFold,
     ended: bool,
 }
 
-impl RunStream {
-    pub(crate) fn new(rx: Receiver<Result<Event, Error>>) -> Self {
+impl<M> RunStream<M> {
+    pub(crate) fn new(rx: Receiver<Result<Event<M>, Error>>) -> Self {
         Self {
             rx,
             fold: RunFold::default(),
@@ -31,7 +31,7 @@ impl RunStream {
     /// The next event, or `None` after [`Event::Done`] or an error.
     ///
     /// Cancellation safe.
-    pub async fn next(&mut self) -> Option<Result<Event, Error>> {
+    pub async fn next(&mut self) -> Option<Result<Event<M>, Error>> {
         if self.ended {
             return None;
         }
@@ -87,7 +87,7 @@ impl RunStream {
     }
 }
 
-impl fmt::Debug for RunStream {
+impl<M> fmt::Debug for RunStream<M> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("RunStream")
             .field("ended", &self.ended)
@@ -157,7 +157,7 @@ mod tests {
     fn abort_returns_the_fold_and_drops_the_run() {
         let (side_tx, side_rx) = std::sync::mpsc::channel();
         let rx = pipe::produced(move |tx| async move {
-            let _ = tx.send(Ok(Event::Text("so far".into())));
+            let _ = tx.send(Ok(Event::<crate::provider::Message>::Text("so far".into())));
             let _ = tx.send(Ok(Event::TurnDone {
                 usage: Usage::new(3, 2),
             }));

@@ -33,7 +33,10 @@ openai      = ["ai", "dep:toml"]
 anthropic   = ["ai"]
 google      = ["ai"]
 bedrock     = ["ai"]
-reqwest     = ["dep:reqwest"]
+reqwest     = ["dep:reqwest", "tokio"]
+# A timer for the middleware that waits (`Retry::backoff`, `Model::timeout`). `reqwest` runs on
+# Tokio, so it brings this; on another runtime, these two are not available.
+tokio       = ["ai", "dep:tokio"]
 macros      = ["dep:agent-macros"]
 testing     = []
 conformance = ["testing"]
@@ -47,6 +50,7 @@ unstable-otel      = ["core"]
 futures-core = { version = "0.3", default-features = false }
 serde = "1"
 serde_json = "1"
+tokio = { version = "1", default-features = false, features = ["time"], optional = true }
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2"], optional = true }
 # `=` pins the macro crate: generated code depends on `agent::__private`.
 agent-macros = { path = "../agent-macros", version = "=0.0.0", optional = true }
@@ -58,9 +62,10 @@ toml = { version = "1", default-features = false, features = ["std", "serde", "p
 toml = { version = "1", default-features = false, features = ["std", "serde", "parse"] }
 
 [dev-dependencies]
+serde = { version = "1", features = ["derive"] }
 proptest = { version = "1", default-features = false, features = ["std"] }
 insta = "1"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "test-util"] }
 
 [lints]
 workspace = true
