@@ -341,31 +341,40 @@ mod tests {
     fn the_built_in_catalog_reads_clean() {
         let catalog = read(BUILT_IN);
         assert!(catalog.warnings.is_empty(), "{:?}", catalog.warnings);
-        assert_eq!(catalog.models.len(), 104);
+        assert_eq!(catalog.models.len(), 121);
         for entry in &catalog.models {
             assert!(
                 [
                     "deepseek", "qwen", "moonshot", "zhipu", "hunyuan", "minimax", "doubao",
-                    "qianfan",
+                    "qianfan", "xai",
                 ]
                 .contains(&entry.id.provider()),
                 "{entry:?}"
             );
-            assert_eq!(entry.checked, "2026-12-14");
-            // The three models only rig names say whether they take images, not whether they reason.
+            assert_eq!(
+                entry.checked,
+                if entry.id.provider() == "xai" {
+                    "2026-12-15"
+                } else {
+                    "2026-12-14"
+                }
+            );
+            // The three models only rig names say whether they take images, not whether they
+            // reason; for `grok-3` the references disagree on both.
             assert_eq!(
                 entry.reasoning.is_none(),
                 matches!(
                     entry.id.model(),
-                    "glm-4.5-airx" | "glm-4.6-air" | "glm-4.6-x"
+                    "glm-4.5-airx" | "glm-4.6-air" | "glm-4.6-x" | "grok-3"
                 ),
                 "{entry:?}"
             );
-            // Whether a model takes images is said for every model but Qwen's, and on Qianfan
-            // for three of them alone.
+            // Whether a model takes images is said for every model but Qwen's, on Qianfan for
+            // three of them alone, and on xAI but for three.
             let said = match entry.id.provider() {
                 "qwen" => false,
                 "qianfan" => entry.id.model().starts_with("deepseek-v4.1-flash"),
+                "xai" => !matches!(entry.id.model(), "grok-4" | "grok-3" | "grok-3-mini"),
                 _ => true,
             };
             assert_eq!(entry.image.is_some(), said, "{entry:?}");
@@ -623,7 +632,8 @@ mod tests {
                 | "TENCENT_TOKENHUB_API_KEY"
                 | "MINIMAX_API_KEY"
                 | "ARK_API_KEY"
-                | "QIANFAN_API_KEY" => Some("sk".into()),
+                | "QIANFAN_API_KEY"
+                | "XAI_API_KEY" => Some("sk".into()),
                 _ => None,
             });
             assert!(found.is_ok(), "{entry:?}: {:?}", found.err());
@@ -727,5 +737,25 @@ mod tests {
         let info = lookup(&id("qianfan/ernie-5.1")).unwrap().unwrap().info();
         assert_eq!(info.context_window, Some(131_072));
         assert_eq!(info.max_output_tokens, Some(65_536));
+    }
+
+    #[test]
+    fn the_models_of_xai_say_whether_they_reason_and_take_images() {
+        let xai = |model: &str| {
+            lookup(&id(&format!("xai/{model}")))
+                .unwrap()
+                .map(|entry| (entry.reasoning, entry.image))
+        };
+        assert_eq!(xai("grok-4.7"), Some((Some(true), Some(true))));
+        assert_eq!(
+            xai("grok-4.20-0309-non-reasoning"),
+            Some((Some(false), Some(true)))
+        );
+        // The references disagree on the images of `grok-4`, and on all of `grok-3`.
+        assert_eq!(xai("grok-4"), Some((Some(true), None)));
+        assert_eq!(xai("grok-3"), Some((None, None)));
+        let info = lookup(&id("xai/grok-4.7")).unwrap().unwrap().info();
+        assert_eq!(info.context_window, None);
+        assert_eq!(info.max_output_tokens, None);
     }
 }

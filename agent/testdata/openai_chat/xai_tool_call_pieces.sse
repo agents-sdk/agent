@@ -1,0 +1,16 @@
+data: {"id":"5b0f2b1e-0000-4000-8000-000000000001","object":"chat.completion.chunk","created":1770774100,"model":"grok-3-mini","choices":[{"index":0,"delta":{"reasoning_content":"Two","role":"assistant"},"finish_reason":null}],"system_fingerprint":"fp_2a885414fb"}
+
+data: {"id":"5b0f2b1e-0000-4000-8000-000000000001","object":"chat.completion.chunk","created":1770774100,"model":"grok-3-mini","choices":[{"index":0,"delta":{"reasoning_content":" cities."},"finish_reason":null}],"system_fingerprint":"fp_2a885414fb"}
+
+data: {"id":"5b0f2b1e-0000-4000-8000-000000000001","object":"chat.completion.chunk","created":1770774100,"model":"grok-3-mini","choices":[{"index":0,"delta":{"tool_calls":[{"id":"call_8c1d47a2","function":{"name":"weather","arguments":""},"index":0,"type":"function"}]},"finish_reason":null}],"system_fingerprint":"fp_2a885414fb"}
+
+data: {"id":"5b0f2b1e-0000-4000-8000-000000000001","object":"chat.completion.chunk","created":1770774100,"model":"grok-3-mini","choices":[{"index":0,"delta":{"tool_calls":[{"function":{"arguments":"{\"city\": \"P"},"index":0}]},"finish_reason":null}],"system_fingerprint":"fp_2a885414fb"}
+
+data: {"id":"5b0f2b1e-0000-4000-8000-000000000001","object":"chat.completion.chunk","created":1770774100,"model":"grok-3-mini","choices":[{"index":0,"delta":{"tool_calls":[{"function":{"arguments":"aris\"}"},"index":0}]},"finish_reason":null}],"system_fingerprint":"fp_2a885414fb"}
+
+data: {"id":"5b0f2b1e-0000-4000-8000-000000000001","object":"chat.completion.chunk","created":1770774100,"model":"grok-3-mini","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}],"system_fingerprint":"fp_2a885414fb"}
+
+data: {"id":"5b0f2b1e-0000-4000-8000-000000000001","object":"chat.completion.chunk","created":1770774100,"model":"grok-3-mini","choices":[],"usage":{"prompt_tokens":58,"completion_tokens":9,"total_tokens":111,"prompt_tokens_details":{"text_tokens":58,"audio_tokens":0,"image_tokens":0,"cached_tokens":0},"completion_tokens_details":{"reasoning_tokens":44,"audio_tokens":0,"accepted_prediction_tokens":0,"rejected_prediction_tokens":0},"num_sources_used":0,"cost_in_usd_ticks":295000},"system_fingerprint":"fp_2a885414fb"}
+
+data: [DONE]
+
