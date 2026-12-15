@@ -8,7 +8,8 @@ use std::time::Duration;
 
 use std::sync::Arc;
 
-use crate::provider::{Error, Json, Request, StreamEvent};
+use super::Decoder;
+use crate::provider::{Error, Json, Request};
 
 /// A protocol with one provider's quirks.
 pub(crate) trait Endpoint: Debug + Send + Sync {
@@ -26,15 +27,6 @@ pub(crate) trait Endpoint: Debug + Send + Sync {
 
     /// The error a non-success HTTP response stands for; `retry_after` is the response's header.
     fn status_error(&self, status: u16, body: &str, retry_after: Option<Duration>) -> Error;
-}
-
-/// Response body bytes in, spec-conformant events out. Pure apart from its own state.
-pub(crate) trait Decoder: Send {
-    /// Consumes one network chunk.
-    fn feed(&mut self, chunk: &[u8]) -> Vec<Result<StreamEvent, Error>>;
-
-    /// The body ended.
-    fn finish(self: Box<Self>) -> Vec<Result<StreamEvent, Error>>;
 }
 
 /// A protocol that providers can speak through a profile.

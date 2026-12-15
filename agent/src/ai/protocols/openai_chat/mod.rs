@@ -21,102 +21,39 @@ pub(crate) use error::{error_object, status_error};
 pub(crate) use quirks::{MaxTokensField, Quirks, SendReasoning, StructuredOutput, UsageInStream};
 pub(crate) use request::request_body;
 
-use crate::ai::normalize::Normalizer;
-use crate::ai::sse::SseDecoder;
+use super::pipeline::{Mapper, Pipeline};
+use crate::ai::sse::{SseDecoder, SseEvent};
 use std::sync::Arc;
 use std::time::Duration;
 
 use super::{Decoder, Endpoint};
-use crate::provider::{Error, ErrorKind, Json, Request, StreamEvent};
+use crate::provider::{Error, Json, Request, StreamEvent};
 use response::ResponseMapper;
 
-/// Response body bytes → spec-conformant events: SSE decoding, chunk mapping and normalization in
-/// one pure value. The HTTP shell feeds it network chunks and forwards what comes out.
-#[derive(Clone, Debug)]
-pub(crate) struct StreamDecoder {
-    sse: SseDecoder,
-    mapper: ResponseMapper,
-    normalizer: Normalizer,
-    failed: bool,
-}
+/// Response body bytes → spec-conformant events: this protocol's mapper in the shared pipeline
+/// (`protocols::pipeline`), which owns framing errors, cut bodies and spec ordering.
+pub(crate) type StreamDecoder = Pipeline<SseDecoder, ResponseMapper>;
 
 impl StreamDecoder {
+    /// A decoder for a new stream.
     pub(crate) fn new(quirks: &Quirks) -> Self {
-        Self {
-            sse: SseDecoder::new(),
-            mapper: ResponseMapper::new(quirks),
-            normalizer: Normalizer::new(),
-            failed: false,
-        }
+        Self::of(SseDecoder::new(), ResponseMapper::new(quirks))
+    }
+}
+
+impl Mapper for ResponseMapper {
+    type Frame = SseEvent;
+
+    fn map(self, frame: &SseEvent) -> (Self, Result<Vec<StreamEvent>, Error>) {
+        ResponseMapper::map(self, frame)
     }
 
-    /// Consumes one network chunk. After an error nothing more is produced.
-    pub(crate) fn feed(self, chunk: &[u8]) -> (Self, Vec<Result<StreamEvent, Error>>) {
-        let (sse, events) = self.sse.feed(chunk);
-        let this = Self { sse, ..self };
-        events
-            .iter()
-            .fold((this, Vec::new()), |(this, out), event| {
-                this.map(out, |mapper| mapper.map(event))
-            })
+    fn release(&mut self) -> Vec<StreamEvent> {
+        ResponseMapper::release(self)
     }
 
-    /// The body ended.
-    pub(crate) fn finish(self) -> Vec<Result<StreamEvent, Error>> {
-        // An event dispatched only because the body ended may be cut short; if it does not parse,
-        // the connection was cut, which is a network failure, not a malformed response.
-        let tail = self.sse.clone().finish();
-        let (this, out) = tail.iter().fold((self, Vec::new()), |(this, out), event| {
-            this.map(out, |m| {
-                let (m, result) = m.map(event);
-                let result = result.map_err(|e| match e.kind() {
-                    ErrorKind::Decode => Error::new(
-                        ErrorKind::Network,
-                        "the stream ended before the response finished",
-                    )
-                    .with_provider(e.provider().unwrap_or_default()),
-                    _ => e,
-                });
-                (m, result)
-            })
-        });
-        // The tool calls that waited for the one being streamed are part of what arrived, whether
-        // or not the body says that the reply finished.
-        let (this, out) = this.map(out, |mut mapper| {
-            let held = mapper.release();
-            (mapper, Ok(held))
-        });
-        this.map(out, |mapper| {
-            let result = mapper.clone().finish();
-            (mapper, result)
-        })
-        .1
-    }
-
-    fn map(
-        mut self,
-        mut out: Vec<Result<StreamEvent, Error>>,
-        step: impl FnOnce(ResponseMapper) -> (ResponseMapper, Result<Vec<StreamEvent>, Error>),
-    ) -> (Self, Vec<Result<StreamEvent, Error>>) {
-        if self.failed || self.normalizer.is_stopped() {
-            return (self, out);
-        }
-        let (mapper, result) = step(self.mapper);
-        self.mapper = mapper;
-        let (events, failure) = match result {
-            Ok(events) => (events, None),
-            Err(err) => (self.mapper.release(), Some(err)),
-        };
-        for event in events {
-            let (normalizer, emitted) = self.normalizer.apply(event);
-            self.normalizer = normalizer;
-            out.extend(emitted.into_iter().map(Ok));
-        }
-        if let Some(err) = failure {
-            self.failed = true;
-            out.push(Err(err));
-        }
-        (self, out)
+    fn finish(self) -> Result<Vec<StreamEvent>, Error> {
+        ResponseMapper::finish(self)
     }
 }
 
@@ -154,24 +91,6 @@ impl Endpoint for ChatEndpoint {
 
     fn status_error(&self, status: u16, body: &str, retry_after: Option<Duration>) -> Error {
         status_error(status, body, retry_after, &self.0)
-    }
-}
-
-/// The pure decoder behind the object-safe interface; `None` only while a chunk is being fed.
-impl Decoder for Option<StreamDecoder> {
-    fn feed(&mut self, chunk: &[u8]) -> Vec<Result<StreamEvent, Error>> {
-        match self.take() {
-            Some(decoder) => {
-                let (decoder, out) = decoder.feed(chunk);
-                *self = Some(decoder);
-                out
-            }
-            None => Vec::new(),
-        }
-    }
-
-    fn finish(self: Box<Self>) -> Vec<Result<StreamEvent, Error>> {
-        (*self).map(StreamDecoder::finish).unwrap_or_default()
     }
 }
 

@@ -31,6 +31,7 @@ const PURE: &[&str] = &[
     "ai/protocols/mod.rs",
     "ai/protocols/endpoint.rs",
     "ai/protocols/quirk.rs",
+    "ai/protocols/pipeline.rs",
     "ai/protocols/*/quirks.rs",
     "ai/protocols/*/mod.rs",
     "ai/protocols/*/request.rs",
