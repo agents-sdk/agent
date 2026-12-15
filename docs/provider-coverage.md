@@ -41,7 +41,7 @@ One line per unit, top to bottom is the priority. Edit only the line of the unit
 - [ ] openrouter — OpenRouter
 - [ ] together — Together
 - [ ] fireworks — Fireworks
-- [ ] ollama — Ollama
+- [~] ollama — Ollama — hourly-provider, 2026-12-15T19:01Z
 - [ ] vllm — vLLM
 - [ ] sglang — SGLang
 - [ ] lm-studio — LM Studio
