@@ -32,7 +32,7 @@ One line per unit, top to bottom is the priority. Edit only the line of the unit
 - [~] doubao — Doubao (Volcano Ark) — hourly-provider, PR #22, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-14
 - [~] qianfan — Baidu Qianfan — hourly-provider, PR #23, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-14
 - [~] hunyuan — Tencent Hunyuan — hourly-provider, PR #24, implemented; the pull request conflicts with main since #20 merged (catalog test, catalog, two READMEs), so GitHub runs no checks on it and the merge of main was aborted as the rule asks; next step is the merge of main with those four files resolved, 2026-12-14
-- [~] mistral — Mistral — hourly-provider, 2026-12-15T01:01Z
+- [~] mistral — Mistral — hourly-provider, PR #25, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-15
 - [ ] xai — xAI
 - [ ] groq — Groq
 - [ ] cerebras — Cerebras
