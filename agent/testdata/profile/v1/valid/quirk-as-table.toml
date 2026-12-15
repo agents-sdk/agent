@@ -1,0 +1,8 @@
+# A known quirk may be written as `{ value = .., required = .. }`.
+schema   = 1
+id       = "quirk-as-table"
+protocol = "openai-chat"
+base_url = "http://localhost:8000/v1"
+
+[quirks]
+max_tokens_field = { value = "max_tokens", required = true }

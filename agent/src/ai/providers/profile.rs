@@ -380,4 +380,33 @@ structured_output   = "json_object"       # json_schema | json_object | none
             );
         }
     }
+
+    /// Every schema v1 sample in `agent/testdata/profile/v1/` reads the way its directory says.
+    #[test]
+    fn schema_v1_samples() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/profile/v1");
+        let mut seen = 0;
+        for outcome in ["valid", "warns", "invalid"] {
+            let mut files: Vec<_> = std::fs::read_dir(root.join(outcome))
+                .unwrap()
+                .map(|entry| entry.unwrap().path())
+                .collect();
+            files.sort();
+            for file in files {
+                let text = std::fs::read_to_string(&file).unwrap();
+                let read = parse(&text).map(|parsed| parsed.warnings);
+                let shown = file.display();
+                match (outcome, read) {
+                    ("valid", Ok(warnings)) => {
+                        assert!(warnings.is_empty(), "{shown}: {warnings:?}");
+                    }
+                    ("warns", Ok(warnings)) => assert!(!warnings.is_empty(), "{shown}: no warning"),
+                    ("invalid", Err(_)) => {}
+                    (_, read) => panic!("{shown} should be {outcome}: {read:?}"),
+                }
+                seen += 1;
+            }
+        }
+        assert!(seen >= 5, "the samples are missing from {}", root.display());
+    }
 }

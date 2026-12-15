@@ -1,0 +1,8 @@
+# What a required quirk asks for would not be done, so the profile is refused.
+schema   = 1
+id       = "required-unknown-quirk"
+protocol = "openai-chat"
+base_url = "http://localhost:8000/v1"
+
+[quirks]
+a_later_quirk = { value = true, required = true }

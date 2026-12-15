@@ -1,0 +1,17 @@
+# Every key schema v1 defines.
+schema = 1
+
+[[model]]
+id                = "model-a"
+aliases           = ["a", "a-latest"]
+context_window    = 128000
+max_output_tokens = 8192
+reasoning         = true
+image             = false
+level             = 3
+checked           = "2026-12-15"
+
+[[model]]
+id      = "model-old"
+retired = true
+checked = "2025-01-31"

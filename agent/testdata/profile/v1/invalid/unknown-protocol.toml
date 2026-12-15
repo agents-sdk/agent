@@ -1,0 +1,4 @@
+schema   = 1
+id       = "unknown-protocol"
+protocol = "carrier-pigeon"
+base_url = "http://localhost:8000/v1"

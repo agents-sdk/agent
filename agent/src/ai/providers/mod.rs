@@ -22,4 +22,5 @@ mod registry;
 #[cfg(test)]
 mod suite_tests;
 
-pub(crate) use registry::resolve;
+pub(crate) use profile::{Profile, parse as parse_profile};
+pub(crate) use registry::{Overrides, reach, resolve};

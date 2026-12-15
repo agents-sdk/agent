@@ -47,6 +47,68 @@ pub struct ModelInfo {
     pub context_window: Option<u32>,
     /// The maximum output tokens.
     pub max_output_tokens: Option<u32>,
+    /// The capability level this provider reaches with this model, as the conformance suite rates
+    /// it. `None`: not rated.
+    pub level: Option<Level>,
+}
+
+/// How much of the spec a provider reaches with a model, rated by the conformance suite and written
+/// "spec v1 · L3". Each level includes the ones below it, so levels compare: `level >= Level::Tools`.
+///
+/// ```
+/// use agent::provider::Level;
+///
+/// assert!(Level::AgentReady > Level::Tools);
+/// assert_eq!(Level::AgentReady.number(), 3);
+/// assert_eq!(Level::from_number(3), Some(Level::AgentReady));
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
+pub enum Level {
+    /// L1: streamed text, stop reasons, usage, error classification.
+    Text,
+    /// L2: tool calls and results, parallel tool calls.
+    Tools,
+    /// L3: streamed tool arguments, abort with partial results, long conversations, structured
+    /// output.
+    AgentReady,
+    /// L4: thinking stream, signature replay, correct degradation on a cross-model switch.
+    Reasoning,
+    /// L5: image and document input, prompt caching, native JSON Schema mode.
+    Complete,
+}
+
+impl Level {
+    /// The level's number, 1 to 5: the `N` of "L`N`".
+    #[must_use]
+    pub fn number(self) -> u8 {
+        match self {
+            Self::Text => 1,
+            Self::Tools => 2,
+            Self::AgentReady => 3,
+            Self::Reasoning => 4,
+            Self::Complete => 5,
+        }
+    }
+
+    /// The level numbered `number`, if this version knows it.
+    #[must_use]
+    pub fn from_number(number: u8) -> Option<Self> {
+        Some(match number {
+            1 => Self::Text,
+            2 => Self::Tools,
+            3 => Self::AgentReady,
+            4 => Self::Reasoning,
+            5 => Self::Complete,
+            _ => return None,
+        })
+    }
+}
+
+impl std::fmt::Display for Level {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "L{}", self.number())
+    }
 }
 
 impl ModelInfo {
@@ -57,6 +119,7 @@ impl ModelInfo {
             id,
             context_window: None,
             max_output_tokens: None,
+            level: None,
         }
     }
 
@@ -71,6 +134,13 @@ impl ModelInfo {
     #[must_use]
     pub fn with_max_output_tokens(mut self, tokens: u32) -> Self {
         self.max_output_tokens = Some(tokens);
+        self
+    }
+
+    /// Sets the capability level.
+    #[must_use]
+    pub fn with_level(mut self, level: Level) -> Self {
+        self.level = Some(level);
         self
     }
 }

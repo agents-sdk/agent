@@ -55,7 +55,9 @@ use std::fmt;
 use std::sync::Arc;
 
 use super::normalize::Normalizer;
-use crate::provider::{Error, EventSender, EventStream, Provider, Request, StreamEvent};
+use crate::provider::{
+    Error, EventSender, EventStream, ModelId, ModelInfo, Provider, Request, StreamEvent,
+};
 
 /// Code that runs around every call of a model: rewriting requests, retrying, falling back, caching,
 /// enforcing a budget, observing.
@@ -121,6 +123,11 @@ impl Provider for Layered {
                 provider: Arc::clone(&self.inner),
             },
         )
+    }
+
+    // Middleware changes how a model is called, not what the model is.
+    fn model_info(&self, model: &ModelId) -> Option<ModelInfo> {
+        self.inner.model_info(model)
     }
 }
 

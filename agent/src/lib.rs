@@ -34,7 +34,7 @@ pub use provider::{Error, ErrorKind, Message};
 pub use ai::{Model, Prompt, PromptFuture, Response, ResponseStream, TextStream};
 
 #[cfg(all(feature = "reqwest", feature = "openai"))]
-pub use ai::model;
+pub use ai::{Profile, model};
 
 #[cfg(feature = "core")]
 pub use core::{

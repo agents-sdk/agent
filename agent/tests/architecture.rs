@@ -55,6 +55,7 @@ const SHELL: &[&str] = &[
     "ai/response.rs",
     "ai/http.rs",
     "ai/protocols/shell.rs",
+    "ai/profile.rs",
     "provider/pipe.rs",
     "ai/middleware/mod.rs",
     "ai/middleware/budget.rs",
