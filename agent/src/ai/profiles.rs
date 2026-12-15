@@ -47,6 +47,7 @@ const BUILT_IN: &[(&str, &str)] = &[
         include_str!("../../providers/openai-chat.toml"),
     ),
     ("minimax", include_str!("../../providers/minimax.toml")),
+    ("xai", include_str!("../../providers/xai.toml")),
 ];
 
 /// A profile as its file describes it: how to reach a provider, and how it differs from the protocol.
@@ -4951,6 +4952,405 @@ structured_output   = "json_object"       # json_schema | json_object | none
             cuts in prop::collection::vec(any::<prop::sample::Index>(), 0..40),
         ) {
             let quirks = zhipu();
+            let whole = read_at([body.len()], body, &quirks);
+            let len = body.len();
+            let mut points: Vec<usize> = cuts.iter().map(|cut| cut.index(len + 1)).collect();
+            points.sort_unstable();
+            points.dedup();
+            let sizes = points
+                .into_iter()
+                .chain([len])
+                .scan(0, |last, point| {
+                    let size = point - *last;
+                    *last = point;
+                    Some(size)
+                });
+            prop_assert_eq!(read_at(sizes, body, &quirks), whole);
+        }
+    }
+    /// The profile of xAI's Chat Completions, and the bodies of it. The AI SDK carries two
+    /// recordings of the chat endpoint (grok-3-mini, with its reasoning); the official client's
+    /// `OpenAPI` description says what a request, a chunk and a usage are. rig's 61 recordings of xAI
+    /// and the AI SDK's model of today speak to the Responses API, which no profile can say here.
+    const XAI_PROFILE: &str = include_str!("../../providers/xai.toml");
+    const XAI_TEXT: &str = include_str!("../../testdata/openai_chat/xai_text.recorded.sse");
+    const XAI_TOOL_CALL: &str =
+        include_str!("../../testdata/openai_chat/xai_tool_call.recorded.sse");
+    const XAI_TOOL_CALL_PIECES: &str =
+        include_str!("../../testdata/openai_chat/xai_tool_call_pieces.sse");
+    const XAI_LENGTH: &str = include_str!("../../testdata/openai_chat/xai_length.sse");
+    const XAI_EMPTY: &str = include_str!("../../testdata/openai_chat/xai_empty.sse");
+    const XAI_CUT: &str = include_str!("../../testdata/openai_chat/xai_cut.sse");
+
+    fn xai() -> Quirks {
+        read(XAI_PROFILE).profile.quirks
+    }
+
+    /// Why a body ended.
+    fn xai_stop(events: &[StreamEvent]) -> Option<StopReason> {
+        fold(events).stop_reason().cloned()
+    }
+
+    #[test]
+    fn the_xai_profile_is_what_the_references_and_the_official_types_agree_on() {
+        let profile = read(XAI_PROFILE).profile;
+        assert_eq!(profile.base_url.as_deref(), Some("https://api.x.ai/v1"));
+        assert_eq!(profile.base_url_env.as_deref(), Some("XAI_BASE_URL"));
+        assert_eq!(
+            profile.auth,
+            Auth::Bearer {
+                env: "XAI_API_KEY".into(),
+                required: true
+            }
+        );
+        assert_eq!(
+            profile.quirks,
+            Quirks {
+                provider: "xai".into(),
+                // `max_tokens` is deprecated on xAI's request; `max_completion_tokens` is not.
+                max_tokens_field: MaxTokensField::MaxCompletionTokens,
+                // The endpoint reads a `developer` message and a `system` one.
+                developer_role: false,
+                // The reasoning models answer in `reasoning_content`.
+                reasoning_field: Some("reasoning_content".into()),
+                // The endpoint reads a reasoning back; no reference that speaks Chat Completions
+                // sends one (the first open question of the pull request).
+                send_reasoning: SendReasoning::Never,
+                // `stream_options.include_usage` adds a last chunk with the usage and no choice,
+                // as the AI SDK's recordings end.
+                usage_in_stream: UsageInStream::End,
+                // `response_format` is `text`, `json_object` or `json_schema`.
+                structured_output: StructuredOutput::JsonSchema,
+                finish_reasons: BTreeMap::new(),
+                error_codes: BTreeMap::new(),
+            }
+        );
+    }
+
+    #[test]
+    fn a_request_to_xai() {
+        // Two turns of tool calls: the output limit in `max_completion_tokens`, the usage asked
+        // for, and the options xAI documents passed as written.
+        let req = Request::new(id("xai/grok-4.7"))
+            .with_system("You are a weather assistant")
+            .with_messages(two_turns_of_tools().messages)
+            .with_tool(ToolSpec::new(
+                "weather",
+                "Look up the weather for a city",
+                JsonSchema::new(serde_json::json!({
+                    "type": "object",
+                    "properties": { "city": { "type": "string" } },
+                    "required": ["city"]
+                })),
+            ))
+            .with_max_output_tokens(1024)
+            .with_provider_options(
+                "xai",
+                serde_json::json!({
+                    "reasoning_effort": "low",
+                    "search_parameters": { "mode": "auto", "return_citations": true },
+                    "prompt_cache_key": "weather-1"
+                }),
+            );
+        let body = request_body(&req, &xai()).unwrap();
+        insta::assert_snapshot!(pretty(&body));
+        assert_eq!(body["max_completion_tokens"], 1024);
+        assert_eq!(body.get("max_tokens"), None);
+        assert_eq!(
+            body["stream_options"],
+            serde_json::json!({ "include_usage": true })
+        );
+        assert_eq!(body["messages"][0]["role"], "system");
+        assert_eq!(body["tools"][0]["type"], "function");
+        // No reasoning goes back with a message.
+        assert!(
+            body["messages"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|m| m.get("reasoning_content").is_none())
+        );
+    }
+
+    #[test]
+    fn a_plain_request_to_xai() {
+        let req = Request::new(id("xai/grok-4.7"))
+            .with_message(Message::user("Which is larger, 9.9 or 9.11?"))
+            .with_max_output_tokens(256)
+            .with_provider_options("xai", serde_json::json!({ "reasoning_effort": "none" }));
+        insta::assert_snapshot!(pretty(&request_body(&req, &xai()).unwrap()));
+    }
+
+    #[test]
+    fn an_image_goes_to_xai_as_a_url_part() {
+        // The official types: `image_url` is an object with the URL in it.
+        let req = Request::new(id("xai/grok-4.7")).with_message(
+            Message::user("What is in this picture?").with(Content::Image(
+                crate::provider::Media::url("image/png", "https://example.com/a.png"),
+            )),
+        );
+        let body = request_body(&req, &xai()).unwrap();
+        insta::assert_snapshot!(pretty(&body));
+        assert_eq!(body["messages"][0]["content"][1]["type"], "image_url");
+    }
+
+    #[test]
+    fn parallel_tool_calls_go_back_to_xai_in_order() {
+        let call = |id: &str, name: &str, args: serde_json::Value| {
+            Content::ToolCall(ToolCall::new(id, name, args))
+        };
+        let req = Request::new(id("xai/grok-4.7"))
+            .with_message(Message::user("Paris and UTC"))
+            .with_message(Message::new(
+                Role::Assistant,
+                vec![
+                    call(
+                        "call_55117580",
+                        "weather",
+                        serde_json::json!({ "location": "Paris" }),
+                    ),
+                    call(
+                        "call_55117581",
+                        "get_time",
+                        serde_json::json!({ "zone": "UTC" }),
+                    ),
+                ],
+            ))
+            .with_message(Message::new(
+                Role::Tool,
+                vec![
+                    Content::ToolResult(ToolResult::text("call_55117580", "15°C")),
+                    Content::ToolResult(ToolResult::error("call_55117581", "no clock")),
+                ],
+            ));
+        let body = request_body(&req, &xai()).unwrap();
+        insta::assert_snapshot!(pretty(&body));
+        assert_eq!(body["messages"][1]["tool_calls"][0]["id"], "call_55117580");
+        assert_eq!(body["messages"][2]["tool_call_id"], "call_55117580");
+        assert_eq!(body["messages"][3]["tool_call_id"], "call_55117581");
+    }
+
+    #[test]
+    fn structured_output_of_xai_is_json_schema() {
+        let req = Request::new(id("xai/grok-4.7"))
+            .with_message(Message::user("hi"))
+            .with_output_schema(JsonSchema::new(serde_json::json!({ "type": "object" })));
+        let body = request_body(&req, &xai()).unwrap();
+        insta::assert_snapshot!(pretty(&body));
+        assert_eq!(body["response_format"]["type"], "json_schema");
+    }
+
+    #[test]
+    fn the_xai_reasoning_reply_reads_through_the_profile() {
+        // The AI SDK's recording: the reasoning in five deltas of `reasoning_content`, the text
+        // in one, then a chunk that says `stop` and a last one with no choice and the usage.
+        let (events, failure) = run(XAI_TEXT, &xai());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(text_of(&events, true), "First, the user said");
+        assert_eq!(text_of(&events, false), "Hello");
+        let message = fold(&events).message();
+        assert_eq!(message.meta.provider.as_deref(), Some("xai"));
+        assert_eq!(message.meta.model.as_deref(), Some("grok-3-mini"));
+        assert_eq!(
+            message.meta.response_id.as_deref(),
+            Some("7327b9f5-1c2f-0a15-3fef-c14a71c460d3")
+        );
+        // 12 prompt tokens of which 11 came from the cache; the completion of one token and the
+        // reasoning of 290 beside it — the total of 303 is the sum of the three — so the output
+        // counts both, as the spec does; and the cost is in ticks of 10⁻¹⁰ dollars.
+        assert_eq!(usages_of(&events), [(1, 11, 0, 291, 290)]);
+        let cost = fold(&events).usage().cost;
+        assert!((cost.unwrap() - 0.000_146_625).abs() < 1e-15);
+        assert_eq!(xai_stop(&events), Some(StopReason::EndTurn));
+    }
+
+    #[test]
+    fn the_xai_tool_call_reads_whole_or_in_pieces() {
+        // The AI SDK's recording: a call whole in one delta; 290 of the 291 prompt tokens cached.
+        let (events, failure) = run(XAI_TOOL_CALL, &xai());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(text_of(&events, true), "First, the user is");
+        assert_eq!(text_of(&events, false), "");
+        assert_eq!(
+            calls_of(&events),
+            [(
+                "weather".into(),
+                serde_json::json!({ "location": "San Francisco" })
+            )]
+        );
+        let ids: Vec<String> = fold(&events)
+            .message()
+            .tool_calls()
+            .map(|call| call.id.as_str().to_owned())
+            .collect();
+        assert_eq!(ids, ["call_55117580"]);
+        assert_eq!(xai_stop(&events), Some(StopReason::ToolUse));
+        assert_eq!(usages_of(&events), [(1, 290, 0, 222, 196)]);
+
+        // In pieces, by the call's index: the id and the name first, then the arguments.
+        let (events, failure) = run(XAI_TOOL_CALL_PIECES, &xai());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(text_of(&events, true), "Two cities.");
+        assert_eq!(
+            calls_of(&events),
+            [("weather".into(), serde_json::json!({ "city": "Paris" }))]
+        );
+        assert_eq!(xai_stop(&events), Some(StopReason::ToolUse));
+        assert_eq!(usages_of(&events), [(58, 0, 0, 53, 44)]);
+    }
+
+    #[test]
+    fn the_xai_stop_reasons_read() {
+        let (events, failure) = run(XAI_LENGTH, &xai());
+        assert!(failure.is_none(), "{failure:?}");
+        assert_eq!(text_of(&events, false), "The answer goes on and on");
+        assert_eq!(xai_stop(&events), Some(StopReason::MaxTokens));
+        // A reasoning of none leaves the completion as the output, and the total says nothing.
+        assert_eq!(usages_of(&events), [(4096, 0, 0, 32, 0)]);
+    }
+
+    #[test]
+    fn an_empty_xai_reply_is_a_reply() {
+        let (events, failure) = run(XAI_EMPTY, &xai());
+        assert!(failure.is_none(), "{failure:?}");
+        let message = fold(&events).message();
+        assert_eq!(message.text(), "");
+        assert_eq!(message.tool_calls().count(), 0);
+        assert_eq!(xai_stop(&events), Some(StopReason::EndTurn));
+        assert_eq!(usages_of(&events), [(12, 0, 0, 0, 0)]);
+    }
+
+    #[test]
+    fn a_cut_xai_body_is_a_network_error_with_what_arrived() {
+        let (events, failure) = run(XAI_CUT, &xai());
+        assert_eq!(failure.unwrap().kind(), ErrorKind::Network);
+        assert_eq!(text_of(&events, true), "First, the user said");
+        assert_eq!(text_of(&events, false), "Hello");
+        assert!(!events.iter().any(|e| matches!(e, StreamEvent::Stop { .. })));
+    }
+
+    /// What a failure says, one by one.
+    fn assert_xai_failure(status: u16, body: &str, expected: ErrorKind, message: &str) {
+        let err = crate::ai::protocols::openai_chat::status_error(status, body, None, &xai());
+        assert_eq!(err.kind(), expected, "{status} {body}");
+        assert_eq!(err.to_string(), message, "{status} {body}");
+        assert_eq!(err.provider(), Some("xai"));
+    }
+
+    /// The status and the body of a failed request. None of the chat endpoint was recorded: the
+    /// two bodies are what xAI answered rig's requests to its Responses endpoint, `error` a string
+    /// beside a `code`, and a key that is not one answered with a 400. The core reads no shape of
+    /// them, so the status alone says what a failure is, and the message is lost.
+    #[test]
+    fn xai_failures_of_the_request_by_status_and_body() {
+        for (status, body, expected, message) in [
+            (
+                400u16,
+                r#"{"code":"invalid-argument","error":"Incorrect API key provided. You can obtain an API key from https://console.x.ai."}"#,
+                ErrorKind::InvalidRequest,
+                "http status 400 (provider: xai)",
+            ),
+            (
+                400,
+                r#"{"code":"invalid-argument","error":"Temperature must be less than 2 but temperature = 7"}"#,
+                ErrorKind::InvalidRequest,
+                "http status 400 (provider: xai)",
+            ),
+            // A key that is not one, and a request with a missing field: read by the status.
+            (401, "", ErrorKind::Auth, "http status 401 (provider: xai)"),
+            (
+                422,
+                "",
+                ErrorKind::InvalidRequest,
+                "http status 422 (provider: xai)",
+            ),
+        ] {
+            assert_xai_failure(status, body, expected, message);
+        }
+    }
+
+    /// The status and the body of a failure of the service, which no reference recorded either.
+    #[test]
+    fn xai_failures_of_the_service_by_status_and_body() {
+        use crate::ai::protocols::openai_chat::status_error;
+        use std::time::Duration;
+        for (status, expected) in [
+            (429u16, ErrorKind::RateLimited),
+            (500, ErrorKind::Overloaded),
+            (503, ErrorKind::Overloaded),
+        ] {
+            assert_xai_failure(
+                status,
+                "",
+                expected,
+                &format!("http status {status} (provider: xai)"),
+            );
+        }
+        let err = status_error(429, "", Some(Duration::from_secs(2)), &xai());
+        assert_eq!(err.kind(), ErrorKind::RateLimited);
+        assert_eq!(err.retry_after(), Some(Duration::from_secs(2)));
+    }
+
+    #[test]
+    fn the_xai_bodies_read_the_same_however_the_network_splits_them() {
+        for text in [
+            XAI_TEXT,
+            XAI_TOOL_CALL,
+            XAI_TOOL_CALL_PIECES,
+            XAI_LENGTH,
+            XAI_EMPTY,
+        ] {
+            let quirks = &xai();
+            let (whole, _) = decode([text.len()], text, quirks);
+            let (bytewise, failure) = decode(std::iter::repeat_n(1, text.len()), text, quirks);
+            assert!(failure.is_none(), "{} bytes: {failure:?}", text.len());
+            assert_eq!(bytewise, whole, "{} bytes", text.len());
+            // Stopping anywhere leaves a prefix of the reply.
+            for reasoning in [false, true] {
+                let len = text.len();
+                for at in [0, 1, 61, len / 2, len - 1] {
+                    let mut cut = at;
+                    while !text.is_char_boundary(cut) {
+                        cut -= 1;
+                    }
+                    let (part, failure) = decode([cut], &text[..cut], quirks);
+                    assert!(
+                        xai_part_starts_whole(&whole, &part, reasoning),
+                        "{} bytes, cut at {cut}",
+                        text.len()
+                    );
+                    assert!(
+                        failure
+                            .as_ref()
+                            .is_none_or(|e| e.kind() == ErrorKind::Network),
+                        "{} bytes, cut at {cut}: {failure:?}",
+                        text.len()
+                    );
+                }
+            }
+        }
+    }
+
+    /// Whether what a part of a reply says starts what the whole reply says.
+    fn xai_part_starts_whole(whole: &[StreamEvent], part: &[StreamEvent], reasoning: bool) -> bool {
+        text_of(whole, reasoning).starts_with(&text_of(part, reasoning))
+    }
+
+    proptest! {
+        /// Every body reads the same however the network splits it, the ones that fail included.
+        #[test]
+        fn the_xai_bodies_read_the_same_at_any_split(
+            body in prop::sample::select(vec![
+                XAI_TEXT,
+                XAI_TOOL_CALL,
+                XAI_TOOL_CALL_PIECES,
+                XAI_LENGTH,
+                XAI_EMPTY,
+                XAI_CUT,
+            ]),
+            cuts in prop::collection::vec(any::<prop::sample::Index>(), 0..40),
+        ) {
+            let quirks = xai();
             let whole = read_at([body.len()], body, &quirks);
             let len = body.len();
             let mut points: Vec<usize> = cuts.iter().map(|cut| cut.index(len + 1)).collect();

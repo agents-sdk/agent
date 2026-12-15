@@ -36,6 +36,7 @@ pub use response::{Response, ResponseStream, TextStream};
 /// | `openai` | `OPENAI_API_KEY` | `OPENAI_BASE_URL` |
 /// | `deepseek` | `DEEPSEEK_API_KEY` | `DEEPSEEK_BASE_URL` |
 /// | `qianfan` | `QIANFAN_API_KEY` | `QIANFAN_BASE_URL` |
+/// | `xai` | `XAI_API_KEY` | `XAI_BASE_URL` |
 /// | `openrouter` | `OPENROUTER_API_KEY` | `OPENROUTER_BASE_URL` |
 /// | `minimax` | `MINIMAX_API_KEY` | `MINIMAX_BASE_URL` |
 /// | `qwen` | `DASHSCOPE_API_KEY` | `DASHSCOPE_BASE_URL` |

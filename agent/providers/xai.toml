@@ -1,0 +1,21 @@
+# xAI's Chat Completions API: OpenAI's wire, with the differences the quirks name. The reasoning of
+# its reasoning models comes in `reasoning_content`; the usage arrives in a last chunk when asked
+# for, and counts the reasoning beside the completion. xAI's Responses API has no profile here: a
+# profile speaks `openai-chat` alone.
+schema       = 1
+id           = "xai"
+protocol     = "openai-chat"
+base_url     = "https://api.x.ai/v1"
+base_url_env = "XAI_BASE_URL"
+auth         = { env = "XAI_API_KEY", scheme = "bearer" }
+
+[quirks]
+# `max_tokens` is deprecated on xAI's request; `max_completion_tokens` is the output limit.
+max_tokens_field  = "max_completion_tokens"
+developer_role    = false
+reasoning_field   = "reasoning_content"
+# The endpoint reads an assistant message's `reasoning_content` back; no reference sends it.
+send_reasoning    = "never"
+# `stream_options.include_usage` adds a last chunk with the usage and no choice.
+usage_in_stream   = "end"
+structured_output = "json_schema"

@@ -388,6 +388,11 @@ impl ResponseMapper {
 /// output. Where the endpoints put the cache reads differs: OpenAI inside
 /// `prompt_tokens_details`, `DeepSeek` in `prompt_cache_hit_tokens`, Kimi in a top-level
 /// `cached_tokens`. A cache write is reported by OpenRouter-compatible endpoints only.
+///
+/// xAI counts its reasoning beside `completion_tokens`: its `total_tokens` is the sum of the
+/// prompt, the completion and the reasoning, where OpenAI's is of the first two. The body's own
+/// total says which it is, and the reasoning joins the output, as the spec counts it. xAI reports
+/// the cost of the request too, in `cost_in_usd_ticks`, a tick being 10⁻¹⁰ dollars.
 fn usage(u: &Json) -> Usage {
     let count = |value: &Json| value.as_u64().unwrap_or(0);
     let prompt = count(&u["prompt_tokens"]);
@@ -398,14 +403,33 @@ fn usage(u: &Json) -> Usage {
         .unwrap_or(0)
         .min(prompt);
     let written = count(&u["prompt_tokens_details"]["cache_write_tokens"]).min(prompt - cached);
-    Usage::new(prompt - cached - written, count(&u["completion_tokens"]))
+    let completion = count(&u["completion_tokens"]);
+    let reasoning = u["completion_tokens_details"]["reasoning_tokens"]
+        .as_u64()
+        .or_else(|| u["reasoning_tokens"].as_u64())
+        .unwrap_or(0);
+    let beside = reasoning > 0
+        && count(&u["total_tokens"]) == prompt.saturating_add(completion).saturating_add(reasoning);
+    let output = if beside {
+        completion.saturating_add(reasoning)
+    } else {
+        completion
+    };
+    let used = Usage::new(prompt - cached - written, output)
         .with_cache(cached, written)
-        .with_reasoning(
-            u["completion_tokens_details"]["reasoning_tokens"]
-                .as_u64()
-                .or_else(|| u["reasoning_tokens"].as_u64())
-                .unwrap_or(0),
-        )
+        .with_reasoning(reasoning);
+    // The ticks of a request's cost stay below 2^53, where every integer is a float's to hold.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "a cost in ticks is far below 2^53"
+    )]
+    let cost = u["cost_in_usd_ticks"]
+        .as_u64()
+        .map(|ticks| ticks as f64 * 1e-10);
+    match cost {
+        Some(dollars) => used.with_cost(dollars),
+        None => used,
+    }
 }
 
 #[cfg(test)]
@@ -436,6 +460,45 @@ mod tests {
             (200, 800, 300, 200)
         );
         assert_eq!(u.total_input(), 1000);
+    }
+
+    #[test]
+    fn usage_counts_the_reasoning_inside_the_output_however_the_endpoint_counts_it() {
+        // OpenAI's own: the reasoning is inside the completion, and the total is of two.
+        let openai = usage(&json!({
+            "prompt_tokens": 100,
+            "completion_tokens": 300,
+            "total_tokens": 400,
+            "completion_tokens_details": { "reasoning_tokens": 200 }
+        }));
+        assert_eq!(
+            (openai.input, openai.output, openai.reasoning),
+            (100, 300, 200)
+        );
+        assert_eq!(openai.cost, None);
+        // xAI's, as the AI SDK recorded it: the reasoning is beside the completion, the total is
+        // of three, and the cost comes in ticks of 10⁻¹⁰ dollars.
+        let xai = usage(&json!({
+            "prompt_tokens": 291,
+            "completion_tokens": 26,
+            "total_tokens": 513,
+            "prompt_tokens_details": { "cached_tokens": 290 },
+            "completion_tokens_details": { "reasoning_tokens": 196 },
+            "cost_in_usd_ticks": 1_330_500
+        }));
+        assert_eq!(
+            (xai.input, xai.cache_read, xai.output, xai.reasoning),
+            (1, 290, 222, 196)
+        );
+        assert!((xai.cost.unwrap() - 0.000_133_05).abs() < 1e-15);
+        // A total that is not the sum of the three leaves the completion as it is.
+        let quiet = usage(&json!({
+            "prompt_tokens": 10,
+            "completion_tokens": 5,
+            "total_tokens": 15,
+            "completion_tokens_details": { "reasoning_tokens": 2 }
+        }));
+        assert_eq!((quiet.output, quiet.reasoning), (5, 2));
     }
 
     #[test]
