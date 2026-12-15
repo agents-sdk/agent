@@ -1,7 +1,7 @@
-# RFC: a public `Transport`
+# RFC 0004: a public `Transport`
 
 - Start date: 2026-12-15
-- Status: draft
+- Status: draft (open)
 - Affects: public API (`agent::ai`), the timer used by the waiting middleware
 
 ## Summary
