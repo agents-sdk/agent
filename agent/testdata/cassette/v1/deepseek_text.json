@@ -1,0 +1,39 @@
+{
+  "v": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.deepseek.com/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "<redacted>"
+        },
+        "body": {
+          "messages": [
+            {
+              "content": "Say hello.",
+              "role": "user"
+            }
+          ],
+          "model": "deepseek-chat",
+          "stream": true,
+          "stream_options": {
+            "include_usage": true
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "chunks": [
+          "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":1765600000,\"model\":\"deepseek-chat\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\"},\"finish_reason\":null}]}\n\n",
+          "data: {\"id\":\"c1\",\"ob",
+          {
+            "base64": "amVjdCI6ImNoYXQuY29tcGxldGlvbi5jaHVuayIsImNyZWF0ZWQiOjE3NjU2MDAwMDAsIm1vZGVsIjoiZGVlcHNlZWstY2hhdCIsImNob2ljZXMiOlt7ImluZGV4IjowLCJkZWx0YSI6eyJjb250ZW50IjoiSGVsbG8ifSwiZmluaXNoX3JlYXNvbiI6bnVsbH1dfQoKZGF0YTogeyJpZCI6ImMxIiwib2JqZWN0IjoiY2hhdC5jb21wbGV0aW9uLmNodW5rIiwiY3JlYXRlZCI6MTc2NTYwMDAwMCwibW9kZWwiOiJkZWVwc2Vlay1jaGF0IiwiY2hvaWNlcyI6W3siaW5kZXgiOjAsImRlbHRhIjp7ImNvbnRlbnQiOiIhIn0sImZpbmlzaF9yZWFzb24iOiJzdG9wIn1dfQoK"
+          },
+          "data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"created\":1765600000,\"model\":\"deepseek-chat\",\"choices\":[],\"usage\":{\"prompt_tokens\":8,\"completion_tokens\":2,\"total_tokens\":10,\"prompt_cache_hit_tokens\":0,\"prompt_cache_miss_tokens\":8}}\n\ndata: [DONE]\n\n"
+        ]
+      }
+    }
+  ]
+}

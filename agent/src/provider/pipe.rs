@@ -110,6 +110,10 @@ impl<T> Sender<T> {
     }
 
     /// Copies of the items sent and not yet received, oldest first.
+    #[cfg_attr(
+        not(feature = "core"),
+        allow(dead_code, reason = "read by `Agent::snapshot`, which needs `core`")
+    )]
     pub(crate) fn pending(&self) -> Vec<T>
     where
         T: Clone,

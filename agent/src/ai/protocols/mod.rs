@@ -64,5 +64,5 @@ pub(crate) mod pipeline;
 #[cfg(feature = "openai")]
 pub(crate) use pipeline::Decoder;
 
-#[cfg(all(feature = "openai", feature = "reqwest"))]
+#[cfg(all(feature = "openai", any(feature = "reqwest", feature = "testing")))]
 pub(crate) mod shell;
