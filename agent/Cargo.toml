@@ -39,7 +39,8 @@ reqwest     = ["dep:reqwest", "tokio"]
 tokio       = ["ai", "dep:tokio"]
 macros      = ["dep:agent-macros"]
 testing     = []
-conformance = ["testing"]
+# The suite's macro runs on a Tokio current-thread runtime.
+conformance = ["testing", "ai", "tokio", "tokio/rt"]
 
 # Incubating
 unstable-mcp       = ["core"]

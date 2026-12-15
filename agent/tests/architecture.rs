@@ -33,6 +33,11 @@ const PURE: &[&str] = &[
     "ai/protocols/quirk.rs",
     "ai/protocols/pipeline.rs",
     "core/snapshot.rs",
+    "provider/order.rs",
+    "conformance/registry.rs",
+    "conformance/scenario.rs",
+    "conformance/check.rs",
+    "conformance/report.rs",
     "core/wire.rs",
     "testing/tape.rs",
     "ai/protocols/*/quirks.rs",
@@ -78,7 +83,8 @@ const SHELL: &[&str] = &[
     "core/tool_cx.rs",
     "testing/mod.rs",
     "testing/cassette.rs",
-    "conformance.rs",
+    "conformance/mod.rs",
+    "conformance/run.rs",
 ];
 
 /// What a pure file may not contain.

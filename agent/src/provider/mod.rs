@@ -13,6 +13,11 @@ mod event;
 mod ids;
 mod message;
 mod model;
+#[cfg_attr(
+    not(feature = "conformance"),
+    allow(dead_code, reason = "read by the conformance suite and the tests")
+)]
+pub(crate) mod order;
 pub(crate) mod pipe;
 mod request;
 mod stream;

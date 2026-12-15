@@ -123,7 +123,8 @@ are never deleted.
 Levels are rated per provider × model; models from one vendor can differ. They are written
 "spec v1 · L3" and are `agent::provider::Level` in code (ordered, so `level >= Level::Tools` reads as
 expected). `Model::level()` reports the rating at runtime: from the provider's `model_info`, otherwise
-from the catalog entry's `level`, which the conformance suite (plan 1.7) writes and CI keeps honest.
+from the catalog entry's `level`, which must be backed by a recording in the provider's directory
+that reaches it (`tests/conformance.{json,toml}`, see [conformance.md](conformance.md)).
 Unrated is `None`. The level is information: nothing is refused because of it. The docs site publishes
 the full matrix.
 

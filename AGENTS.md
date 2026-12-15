@@ -49,6 +49,7 @@ working in an area:
 | anything users call: `model`, `Agent`, `#[tool]`, hooks, middleware, `Event` | [api.md](docs/design/api.md) |
 | any trait users or ecosystem crates implement | [extension-points.md](docs/design/extension-points.md) |
 | protocols, profiles, quirks, catalog | [providers.md](docs/design/providers.md) |
+| the conformance suite, invariants, levels | [conformance.md](docs/design/conformance.md) |
 | any change that might break someone | [stability.md](docs/design/stability.md) |
 | tests, CI, release, governance | [engineering.md](docs/design/engineering.md) |
 

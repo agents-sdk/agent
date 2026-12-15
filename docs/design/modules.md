@@ -73,8 +73,8 @@ test until it is classified, so the decision is made in review.
 
 | Kind | Files (today) |
 | --- | --- |
-| pure | `provider/{error,event,ids,message,model,request,wire}.rs`, `ai/{accumulate,normalize,sse}.rs`, `ai/providers/{mod,catalog,profile,registry}.rs`, `ai/protocols/{mod,endpoint,quirk,pipeline}.rs`, `ai/protocols/*/{mod,request,response,error,quirks}.rs`, `core/{approval,control,event,message,snapshot,step,wire}.rs`, `testing/tape.rs` |
-| shell | `lib.rs`, `provider/{mod,pipe,stream}.rs`, `ai/{mod,model,profile,prompt,response,http,time}.rs`, `ai/middleware/{mod,budget,cache,fallback,retry,timeout}.rs`, `provider/embed.rs`, `ai/protocols/shell.rs`, `core/{mod,agent,drive,hooks,run,run_stream,tools,tool_cx}.rs`, `testing/{mod,cassette}.rs`, `conformance.rs` |
+| pure | `provider/{error,event,ids,message,model,order,request,wire}.rs`, `ai/{accumulate,normalize,sse}.rs`, `ai/providers/{mod,catalog,profile,registry}.rs`, `ai/protocols/{mod,endpoint,quirk,pipeline}.rs`, `ai/protocols/*/{mod,request,response,error,quirks}.rs`, `core/{approval,control,event,message,snapshot,step,wire}.rs`, `testing/tape.rs`, `conformance/{registry,scenario,check,report}.rs` |
+| shell | `lib.rs`, `provider/{mod,pipe,stream}.rs`, `ai/{mod,model,profile,prompt,response,http,time}.rs`, `ai/middleware/{mod,budget,cache,fallback,retry,timeout}.rs`, `provider/embed.rs`, `ai/protocols/shell.rs`, `core/{mod,agent,drive,hooks,run,run_stream,tools,tool_cx}.rs`, `testing/{mod,cassette}.rs`, `conformance/{mod,run}.rs` |
 | test | `**/*_tests.rs`, and everything after `#[cfg(test)]` in a file |
 
 ## Root and prelude
@@ -139,6 +139,7 @@ review.
 | `Snapshot<M = Message>`, `Agent::{snapshot, restore}` | `core` (root: `Snapshot`) | data, methods | stable | runtime § Snapshots; protocol-v1 § wire v1 |
 | `Serialize` / `Deserialize` for `StreamEvent`, `Usage`, `Event<M>`, `Summary`, `Snapshot<M>` | `provider`, `core` | trait impls | stable | protocol-v1 § wire v1 |
 | `Cassette` (`new`, `from_json`, `to_json`, `replay`, `record`, `unplayed`) | `testing` | test double | stable | protocol-v1 § Cassette format v1 |
+| `conformance!`, `run`, `Report`, `Entry`, `Verdict`, `Invariant`, `invariants` | root (`conformance!`), `conformance` | macro, fn, data | stable | conformance |
 | `Result` | root | alias | stable | — |
 | `tool`, `tools` | root | macros | stable (stubs until 2.2) | api § Tools |
 | `prelude` | root | module | stable | this document |
@@ -149,7 +150,6 @@ review.
 | --- | --- | --- | --- |
 | `Agent::as_tool`, `.describe(..)` | `core` | 2.2 | with the tool macros |
 | `Transport` | `ai` | RFC 0004 | internal until the RFC |
-| `conformance!`, report types | `conformance` | 1.7 | |
 | `#[tool]` / `#[tools]` expansion | `agent-macros` | 2.2 | |
 | `Faux` | `testing` | 2.3 | |
 | `Prompt::parse::<T>()` | `ai` | after G1 | structured output |

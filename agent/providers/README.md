@@ -13,6 +13,8 @@ providers/<id>/                the directory's name is the provider in model IDs
   tests/streams/<name>.sse     response bodies, recorded (`.recorded.sse`) or written from the docs
   tests/errors/<status>-<name>.json   bodies of failed responses; the name starts with the status
   tests/snapshots/             what the suite saw, reviewed in the pull request
+  tests/conformance.json       a live recording of the conformance scenarios (optional; `Cassette::record`)
+  tests/conformance.toml       `model` and `level` that recording reaches; required for a `level` in models.toml
 ```
 
 ## Adding a provider

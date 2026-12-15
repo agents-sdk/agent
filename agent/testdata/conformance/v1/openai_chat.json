@@ -1,0 +1,255 @@
+{
+  "interactions": [
+    {
+      "request": {
+        "body": {
+          "messages": [
+            {
+              "content": "Reply with exactly this text: Hello!",
+              "role": "user"
+            }
+          ],
+          "model": "deepseek-chat",
+          "stream": true,
+          "stream_options": {
+            "include_usage": true
+          }
+        },
+        "headers": {
+          "authorization": "<redacted>",
+          "content-type": "application/json"
+        },
+        "method": "POST",
+        "url": "https://api.deepseek.com/v1/chat/completions"
+      },
+      "response": {
+        "chunks": [
+          "data: {\"choices\":[{\"delta\":{\"content\":\"\",\"role\":\"assistant\"},\"finish_reason\":null,\"index\":0}],\"created\":1765600000,\"id\":\"c1\",\"model\":\"deepseek-chat\",\"object\":\"chat.completion.chunk\"}\n\n",
+          "data: {\"choices\":[{\"delta\":{\"content\":\"Hello!\"},\"finish_reason\":null,\"index\":0}],\"created\":1765600000,\"id\":\"c1\",\"model\":\"deepseek-chat\",\"object\":\"chat.completion.chunk\"}\n\n",
+          "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\",\"index\":0}],\"created\":1765600000,\"id\":\"c1\",\"model\":\"deepseek-chat\",\"object\":\"chat.completion.chunk\"}\n\n",
+          "data: {\"choices\":[],\"created\":1765600000,\"id\":\"c1\",\"model\":\"deepseek-chat\",\"object\":\"chat.completion.chunk\",\"usage\":{\"completion_tokens\":4,\"prompt_cache_hit_tokens\":0,\"prompt_cache_miss_tokens\":15,\"prompt_tokens\":15,\"total_tokens\":19}}\n\n",
+          "data: [DONE]\n\n"
+        ],
+        "status": 200
+      }
+    },
+    {
+      "request": {
+        "body": {
+          "messages": [
+            {
+              "content": "What is the weather in Paris? Use the get_weather tool.",
+              "role": "user"
+            }
+          ],
+          "model": "deepseek-chat",
+          "stream": true,
+          "stream_options": {
+            "include_usage": true
+          },
+          "tools": [
+            {
+              "function": {
+                "description": "Get the current weather in a city.",
+                "name": "get_weather",
+                "parameters": {
+                  "properties": {
+                    "city": {
+                      "description": "The city name",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "city"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            }
+          ]
+        },
+        "headers": {
+          "authorization": "<redacted>",
+          "content-type": "application/json"
+        },
+        "method": "POST",
+        "url": "https://api.deepseek.com/v1/chat/completions"
+      },
+      "response": {
+        "chunks": [
+          "data: {\"choices\":[{\"delta\":{\"content\":null,\"role\":\"assistant\"},\"finish_reason\":null,\"index\":0}],\"created\":1765600000,\"id\":\"c1\",\"model\":\"deepseek-chat\",\"object\":\"chat.completion.chunk\"}\n\n",
+          "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"function\":{\"arguments\":\"\",\"name\":\"get_weather\"},\"id\":\"call_0\",\"index\":0,\"type\":\"function\"}]},\"finish_reason\":null,\"index\":0}],\"created\":1765600000,\"id\":\"c1\",\"model\":\"deepseek-chat\",\"object\":\"chat.completion.chunk\"}\n\n",
+          "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"function\":{\"arguments\":\"{\\\"city\\\":\"},\"index\":0}]},\"finish_reason\":null,\"index\":0}],\"created\":1765600000,\"id\":\"c1\",\"model\":\"deepseek-chat\",\"object\":\"chat.completion.chunk\"}\n\n",
+          "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"function\":{\"arguments\":\"\\\"Paris\\\"}\"},\"index\":0}]},\"finish_reason\":null,\"index\":0}],\"created\":1765600000,\"id\":\"c1\",\"model\":\"deepseek-chat\",\"object\":\"chat.completion.chunk\"}\n\n",
+          "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\",\"index\":0}],\"created\":1765600000,\"id\":\"c1\",\"model\":\"deepseek-chat\",\"object\":\"chat.completion.chunk\"}\n\n",
+          "data: {\"choices\":[],\"created\":1765600000,\"id\":\"c1\",\"model\":\"deepseek-chat\",\"object\":\"chat.completion.chunk\",\"usage\":{\"completion_tokens\":20,\"prompt_cache_hit_tokens\":0,\"prompt_cache_miss_tokens\":120,\"prompt_tokens\":120,\"total_tokens\":140}}\n\n",
+          "data: [DONE]\n\n"
+        ],
+        "status": 200
+      }
+    },
+    {
+      "request": {
+        "body": {
+          "messages": [
+            {
+              "content": "What is the weather in Paris and in Tokyo? Call get_weather once for each city, in parallel.",
+              "role": "user"
+            }
+          ],
+          "model": "deepseek-chat",
+          "stream": true,
+          "stream_options": {
+            "include_usage": true
+          },
+          "tools": [
+            {
+              "function": {
+                "description": "Get the current weather in a city.",
+                "name": "get_weather",
+                "parameters": {
+                  "properties": {
+                    "city": {
+                      "description": "The city name",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "city"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            }
+          ]
+        },
+        "headers": {
+          "authorization": "<redacted>",
+          "content-type": "application/json"
+        },
+        "method": "POST",
+        "url": "https://api.deepseek.com/v1/chat/completions"
+      },
+      "response": {
+        "chunks": [
+          "data: {\"choices\":[{\"delta\":{\"content\":null,\"role\":\"assistant\"},\"finish_reason\":null,\"index\":0}],\"created\":1765600000,\"id\":\"c1\",\"model\":\"deepseek-chat\",\"object\":\"chat.completion.chunk\"}\n\n",
+          "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"function\":{\"arguments\":\"\",\"name\":\"get_weather\"},\"id\":\"call_0\",\"index\":0,\"type\":\"function\"}]},\"finish_reason\":null,\"index\":0}],\"created\":1765600000,\"id\":\"c1\",\"model\":\"deepseek-chat\",\"object\":\"chat.completion.chunk\"}\n\n",
+          "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"function\":{\"arguments\":\"{\\\"city\\\":\"},\"index\":0}]},\"finish_reason\":null,\"index\":0}],\"created\":1765600000,\"id\":\"c1\",\"model\":\"deepseek-chat\",\"object\":\"chat.completion.chunk\"}\n\n",
+          "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"function\":{\"arguments\":\"\\\"Paris\\\"}\"},\"index\":0}]},\"finish_reason\":null,\"index\":0}],\"created\":1765600000,\"id\":\"c1\",\"model\":\"deepseek-chat\",\"object\":\"chat.completion.chunk\"}\n\n",
+          "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"function\":{\"arguments\":\"\",\"name\":\"get_weather\"},\"id\":\"call_1\",\"index\":1,\"type\":\"function\"}]},\"finish_reason\":null,\"index\":0}],\"created\":1765600000,\"id\":\"c1\",\"model\":\"deepseek-chat\",\"object\":\"chat.completion.chunk\"}\n\n",
+          "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"function\":{\"arguments\":\"{\\\"city\\\":\"},\"index\":1}]},\"finish_reason\":null,\"index\":0}],\"created\":1765600000,\"id\":\"c1\",\"model\":\"deepseek-chat\",\"object\":\"chat.completion.chunk\"}\n\n",
+          "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"function\":{\"arguments\":\"\\\"Tokyo\\\"}\"},\"index\":1}]},\"finish_reason\":null,\"index\":0}],\"created\":1765600000,\"id\":\"c1\",\"model\":\"deepseek-chat\",\"object\":\"chat.completion.chunk\"}\n\n",
+          "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\",\"index\":0}],\"created\":1765600000,\"id\":\"c1\",\"model\":\"deepseek-chat\",\"object\":\"chat.completion.chunk\"}\n\n",
+          "data: {\"choices\":[],\"created\":1765600000,\"id\":\"c1\",\"model\":\"deepseek-chat\",\"object\":\"chat.completion.chunk\",\"usage\":{\"completion_tokens\":20,\"prompt_cache_hit_tokens\":0,\"prompt_cache_miss_tokens\":120,\"prompt_tokens\":120,\"total_tokens\":140}}\n\n",
+          "data: [DONE]\n\n"
+        ],
+        "status": 200
+      }
+    },
+    {
+      "request": {
+        "body": {
+          "messages": [
+            {
+              "content": "What is the weather in Paris? Use the get_weather tool.",
+              "role": "user"
+            },
+            {
+              "content": null,
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"city\":\"Paris\"}",
+                    "name": "get_weather"
+                  },
+                  "id": "call_conformance_1",
+                  "type": "function"
+                }
+              ]
+            },
+            {
+              "content": "Sunny, 22°C",
+              "role": "tool",
+              "tool_call_id": "call_conformance_1"
+            }
+          ],
+          "model": "deepseek-chat",
+          "stream": true,
+          "stream_options": {
+            "include_usage": true
+          },
+          "tools": [
+            {
+              "function": {
+                "description": "Get the current weather in a city.",
+                "name": "get_weather",
+                "parameters": {
+                  "properties": {
+                    "city": {
+                      "description": "The city name",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "city"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            }
+          ]
+        },
+        "headers": {
+          "authorization": "<redacted>",
+          "content-type": "application/json"
+        },
+        "method": "POST",
+        "url": "https://api.deepseek.com/v1/chat/completions"
+      },
+      "response": {
+        "chunks": [
+          "data: {\"choices\":[{\"delta\":{\"content\":\"\",\"role\":\"assistant\"},\"finish_reason\":null,\"index\":0}],\"created\":1765600000,\"id\":\"c1\",\"model\":\"deepseek-chat\",\"object\":\"chat.completion.chunk\"}\n\n",
+          "data: {\"choices\":[{\"delta\":{\"content\":\"It is sunny and 22°C in Paris.\"},\"finish_reason\":null,\"index\":0}],\"created\":1765600000,\"id\":\"c1\",\"model\":\"deepseek-chat\",\"object\":\"chat.completion.chunk\"}\n\n",
+          "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\",\"index\":0}],\"created\":1765600000,\"id\":\"c1\",\"model\":\"deepseek-chat\",\"object\":\"chat.completion.chunk\"}\n\n",
+          "data: {\"choices\":[],\"created\":1765600000,\"id\":\"c1\",\"model\":\"deepseek-chat\",\"object\":\"chat.completion.chunk\",\"usage\":{\"completion_tokens\":4,\"prompt_cache_hit_tokens\":0,\"prompt_cache_miss_tokens\":140,\"prompt_tokens\":140,\"total_tokens\":144}}\n\n",
+          "data: [DONE]\n\n"
+        ],
+        "status": 200
+      }
+    },
+    {
+      "request": {
+        "body": {
+          "messages": [
+            {
+              "content": "Reply with exactly this text: Hello!",
+              "role": "user"
+            }
+          ],
+          "model": "agent-conformance-no-such-model",
+          "stream": true,
+          "stream_options": {
+            "include_usage": true
+          }
+        },
+        "headers": {
+          "authorization": "<redacted>",
+          "content-type": "application/json"
+        },
+        "method": "POST",
+        "url": "https://api.deepseek.com/v1/chat/completions"
+      },
+      "response": {
+        "chunks": [
+          "{\"error\":{\"code\":\"invalid_request_error\",\"message\":\"Model Not Exist\",\"param\":null,\"type\":\"invalid_request_error\"}}"
+        ],
+        "status": 400
+      }
+    }
+  ],
+  "v": 1
+}
