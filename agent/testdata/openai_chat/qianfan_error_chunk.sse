@@ -1,0 +1,8 @@
+data: {"id":"as-qianfan0123456789abcdef","object":"chat.completion.chunk","created":1797289200,"model":"ernie-5.1","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}],"usage":null}
+
+data: {"id":"as-qianfan0123456789abcdef","object":"chat.completion.chunk","created":1797289200,"model":"ernie-5.1","choices":[{"index":0,"delta":{"content":"Partial an"},"finish_reason":null}],"usage":null}
+
+data: {"error":{"code":"malformed_json","message":"Invalid Argument","type":"invalid_request_error"},"id":"as-****xi6mm8"}
+
+data: [DONE]
+

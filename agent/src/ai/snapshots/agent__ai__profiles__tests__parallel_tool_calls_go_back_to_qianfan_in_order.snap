@@ -1,0 +1,49 @@
+---
+source: agent/src/ai/profiles.rs
+expression: "pretty(&request_body(&req, &qianfan()).unwrap())"
+---
+{
+  "messages": [
+    {
+      "content": "Paris and UTC",
+      "role": "user"
+    },
+    {
+      "content": null,
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "function": {
+            "arguments": "{\"city\":\"Paris\"}",
+            "name": "weather"
+          },
+          "id": "call_1",
+          "type": "function"
+        },
+        {
+          "function": {
+            "arguments": "{\"zone\":\"UTC\"}",
+            "name": "get_time"
+          },
+          "id": "call_2",
+          "type": "function"
+        }
+      ]
+    },
+    {
+      "content": "15°C",
+      "role": "tool",
+      "tool_call_id": "call_1"
+    },
+    {
+      "content": "error: no clock",
+      "role": "tool",
+      "tool_call_id": "call_2"
+    }
+  ],
+  "model": "ernie-5.1",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  }
+}

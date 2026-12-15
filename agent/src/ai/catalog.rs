@@ -341,11 +341,12 @@ mod tests {
     fn the_built_in_catalog_reads_clean() {
         let catalog = read(BUILT_IN);
         assert!(catalog.warnings.is_empty(), "{:?}", catalog.warnings);
-        assert_eq!(catalog.models.len(), 87);
+        assert_eq!(catalog.models.len(), 104);
         for entry in &catalog.models {
             assert!(
                 [
                     "deepseek", "qwen", "moonshot", "zhipu", "hunyuan", "minimax", "doubao",
+                    "qianfan",
                 ]
                 .contains(&entry.id.provider()),
                 "{entry:?}"
@@ -360,23 +361,26 @@ mod tests {
                 ),
                 "{entry:?}"
             );
-            // Whether Qwen takes images is not said; every other model says it.
-            assert_eq!(
-                entry.image.is_some(),
-                entry.id.provider() != "qwen",
-                "{entry:?}"
-            );
+            // Whether a model takes images is said for every model but Qwen's, and on Qianfan
+            // for three of them alone.
+            let said = match entry.id.provider() {
+                "qwen" => false,
+                "qianfan" => entry.id.model().starts_with("deepseek-v4.1-flash"),
+                _ => true,
+            };
+            assert_eq!(entry.image.is_some(), said, "{entry:?}");
             // The M2 generation of MiniMax is gone from MiniMax's matrix, and stays retired.
             assert_eq!(
                 entry.retired,
                 entry.id.provider() == "minimax" && entry.id.model().starts_with("MiniMax-M2"),
                 "{entry:?}"
             );
-            // Limits are stated for every model of TokenHub, of MiniMax and of Volcano Ark, and for
-            // one GLM model: what one of pi's tests states.
+            // Limits are stated for every model of TokenHub, of MiniMax, of Volcano Ark and of
+            // Qianfan ModelBuilder, and for one GLM model: what one of pi's tests states.
             let limits = entry.id.provider() == "hunyuan"
                 || entry.id.provider() == "minimax"
                 || entry.id.provider() == "doubao"
+                || entry.id.provider() == "qianfan"
                 || entry.id.model() == "glm-5.3-flash";
             assert_eq!(entry.context_window.is_some(), limits, "{entry:?}");
             assert_eq!(entry.max_output_tokens.is_some(), limits, "{entry:?}");
@@ -618,7 +622,8 @@ mod tests {
                 | "ZHIPU_API_KEY"
                 | "TENCENT_TOKENHUB_API_KEY"
                 | "MINIMAX_API_KEY"
-                | "ARK_API_KEY" => Some("sk".into()),
+                | "ARK_API_KEY"
+                | "QIANFAN_API_KEY" => Some("sk".into()),
                 _ => None,
             });
             assert!(found.is_ok(), "{entry:?}: {:?}", found.err());
@@ -705,5 +710,22 @@ mod tests {
         let unknown =
             crate::ai::profiles::resolve(&id("deepseek/deepseek-chat"), &|_| Some("sk".into()));
         assert!(unknown.is_ok());
+    }
+
+    #[test]
+    fn the_models_of_qianfan_say_whether_they_reason_and_how_far_they_go() {
+        let qianfan = |model: &str| {
+            lookup(&id(&format!("qianfan/{model}")))
+                .unwrap()
+                .map(|entry| (entry.reasoning, entry.image))
+        };
+        assert_eq!(qianfan("ernie-5.1"), Some((Some(true), None)));
+        assert_eq!(
+            qianfan("deepseek-v4.1-flash"),
+            Some((Some(true), Some(true)))
+        );
+        let info = lookup(&id("qianfan/ernie-5.1")).unwrap().unwrap().info();
+        assert_eq!(info.context_window, Some(131_072));
+        assert_eq!(info.max_output_tokens, Some(65_536));
     }
 }
