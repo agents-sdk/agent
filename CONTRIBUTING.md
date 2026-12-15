@@ -25,7 +25,10 @@ cargo deny check            # licenses, advisories, banned crates
 - Sign off every commit (`git commit -s`) to certify the
   [Developer Certificate of Origin](https://developercertificate.org/). There is no CLA.
 - If the public API changes, CI's `public-api` job shows the diff of `agent/tests/public-api.txt`;
-  update the file in the same pull request (`cargo +nightly public-api -p agent --all-features -ss`).
+  update the file in the same pull request (`cargo +nightly public-api -p agent --all-features -ss >
+  agent/tests/public-api.txt`), then the pub-item counts
+  (`cargo insta test -p agent --test public_api --accept`), and give each new `pub` item a reason.
+- The toolchain is pinned in `rust-toolchain.toml`; bump it in a pull request of its own.
 - Snapshot changes (`insta`) must be explained in the pull request.
 
 ## Repository layout

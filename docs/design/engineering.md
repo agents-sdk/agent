@@ -23,6 +23,27 @@ addition, a request produced by a cross-model switch must be accepted by the tar
 - Public capability matrix: the docs site generates provider × model × level with history; regressions
   open issues automatically.
 
+### CI jobs
+
+`.github/workflows/ci.yml`; [stability.md](stability.md#stability-surfaces) maps each surface to its job.
+
+| Job | Runs | Blocks |
+| --- | --- | --- |
+| `check` (Linux, macOS, Windows) | fmt, clippy, every test (wire, cassette, schema samples, snapshots, architecture, auto traits, public-API allowlist and pub-item counts, conformance cassettes, doctests) | yes |
+| `msrv` | `cargo +<rust-version> check` of the library | yes |
+| `features` | `cargo hack --feature-powerset` | yes |
+| `wasm` | `provider` and `ai` with the protocols on `wasm32-unknown-unknown` | yes |
+| `public-api` | `cargo public-api` against `tests/public-api.txt` | yes |
+| `semver` | `cargo semver-checks` against the base branch | after the first release |
+| `deny` | `cargo deny check` | yes |
+| `docs` | docs.rs build, `-D warnings` | yes |
+| `build-time` | `ci/build-time.sh`: cold and incremental builds of default features, head against base, median of 3 | yes, over 10% (and over 1 s, below which it is runner noise) |
+| `dco` | `ci/dco.sh`: a matching `Signed-off-by` on every non-merge commit | yes |
+
+The toolchain is `rust-toolchain.toml`, a fixed stable release bumped in a pull request of its own;
+the MSRV is the separate `msrv` job. Everything in `check` runs locally with the commands in
+CONTRIBUTING.md.
+
 ## API validation and freeze
 
 An API is hard to change once frozen, so freezing takes five steps:

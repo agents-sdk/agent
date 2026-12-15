@@ -1,0 +1,7 @@
+# The toolchain CI and contributors build with. Bumped deliberately, in a pull request of its own, so a
+# new compiler's lints never fail an unrelated change. The MSRV (`rust-version` in Cargo.toml) is
+# checked separately.
+[toolchain]
+channel = "1.97.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"
