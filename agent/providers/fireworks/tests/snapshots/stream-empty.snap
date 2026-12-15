@@ -1,0 +1,7 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("fireworks"), model: Some("accounts/fireworks/models/kimi-k3"), response_id: Some("chatcmpl-0e5f4a3b2c1d09e87f6a5b4c3d2e1f0a"), state: None } }
+Usage(Usage { input: 189, cache_read: 0, cache_write: 0, output: 1, reasoning: 0, cost: None })
+Stop { reason: EndTurn, state: None }
+ended

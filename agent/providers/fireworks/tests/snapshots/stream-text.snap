@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("fireworks"), model: Some("accounts/fireworks/models/kimi-k3"), response_id: Some("chatcmpl-2d66fb38bfa74e939122c9f75cd76228"), state: None } }
+Text[0] ×3: "The weather in Paris is 18 °C with clear skies."
+Usage(Usage { input: 214, cache_read: 0, cache_write: 0, output: 11, reasoning: 0, cost: None })
+BlockDone { index: 0, content: Text(Text { text: "The weather in Paris is 18 °C with clear skies.", annotations: [] }) }
+Stop { reason: EndTurn, state: None }
+ended

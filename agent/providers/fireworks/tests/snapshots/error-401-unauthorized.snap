@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Auth: you must provide an API key. See https://docs.fireworks.ai/api-reference/introduction#authentication for more information (provider: fireworks) (retry after: None)

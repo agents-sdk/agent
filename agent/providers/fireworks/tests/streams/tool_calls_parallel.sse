@@ -1,0 +1,18 @@
+data: {"id":"chatcmpl-4b7e2f91c03d5a68e1f2a3b4c5d6e7f8","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-4b7e2f91c03d5a68e1f2a3b4c5d6e7f8","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_1a2b3c4d5e6f7081","type":"function","function":{"name":"weather","arguments":""}}]},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-4b7e2f91c03d5a68e1f2a3b4c5d6e7f8","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"id":"call_90a8b7c6d5e4f321","type":"function","function":{"name":"weather","arguments":""}}]},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-4b7e2f91c03d5a68e1f2a3b4c5d6e7f8","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"city\":\"Paris\"}"}}]},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-4b7e2f91c03d5a68e1f2a3b4c5d6e7f8","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"function":{"arguments":"{\"city\":\"Lon"}}]},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-4b7e2f91c03d5a68e1f2a3b4c5d6e7f8","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"function":{"arguments":"don\"}"}}]},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-4b7e2f91c03d5a68e1f2a3b4c5d6e7f8","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls","logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-4b7e2f91c03d5a68e1f2a3b4c5d6e7f8","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[],"usage":{"prompt_tokens":238,"completion_tokens":31,"total_tokens":269}}
+
+data: [DONE]
+

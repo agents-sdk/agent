@@ -1,0 +1,22 @@
+data: {"id":"chatcmpl-9c41e7b02a5d4f3e8d6a1c0b5e9f7d23","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-9c41e7b02a5d4f3e8d6a1c0b5e9f7d23","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[{"index":0,"delta":{"reasoning_content":"The user asks for the weather"},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-9c41e7b02a5d4f3e8d6a1c0b5e9f7d23","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[{"index":0,"delta":{"reasoning_content":" in Paris: the `weather` tool"},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-9c41e7b02a5d4f3e8d6a1c0b5e9f7d23","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[{"index":0,"delta":{"reasoning_content":" is the one to call."},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-9c41e7b02a5d4f3e8d6a1c0b5e9f7d23","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_5f0c1e9a7b3d4c6e","type":"function","function":{"name":"weather","arguments":""}}]},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-9c41e7b02a5d4f3e8d6a1c0b5e9f7d23","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"ci"}}]},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-9c41e7b02a5d4f3e8d6a1c0b5e9f7d23","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"ty\":\"Par"}}]},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-9c41e7b02a5d4f3e8d6a1c0b5e9f7d23","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"is\"}"}}]},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-9c41e7b02a5d4f3e8d6a1c0b5e9f7d23","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls","logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-9c41e7b02a5d4f3e8d6a1c0b5e9f7d23","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[],"usage":{"prompt_tokens":196,"completion_tokens":48,"total_tokens":244,"prompt_tokens_details":{"cached_tokens":128},"completion_tokens_details":{"reasoning_tokens":37}}}
+
+data: [DONE]
+

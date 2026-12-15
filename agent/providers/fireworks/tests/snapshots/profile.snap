@@ -1,0 +1,22 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+base_url: Some("https://api.fireworks.ai/inference/v1")
+base_url_env: Some("FIREWORKS_BASE_URL")
+auth: Bearer { env: "FIREWORKS_API_KEY", required: true }
+path: /chat/completions
+endpoint: ChatEndpoint(
+    Quirks {
+        provider: "fireworks",
+        max_tokens_field: MaxTokens,
+        developer_role: false,
+        reasoning_field: Some(
+            "reasoning_content",
+        ),
+        send_reasoning: Always,
+        usage_in_stream: End,
+        structured_output: JsonSchema,
+        finish_reasons: {},
+        error_codes: {},
+    },
+)

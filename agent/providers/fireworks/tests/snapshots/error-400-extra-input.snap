@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+InvalidRequest: extra inputs are not permitted, field: 'promptCacheKey', value: 'x' (provider: fireworks) (retry after: None)

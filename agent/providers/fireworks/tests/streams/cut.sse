@@ -1,0 +1,6 @@
+data: {"id":"chatcmpl-2d66fb38bfa74e939122c9f75cd76228","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-2d66fb38bfa74e939122c9f75cd76228","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[{"index":0,"delta":{"content":"The weather in Paris is "},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-2d66fb38bfa74e939122c9f75cd76228","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[{"index":0,"delta":{"content":"18 °C with "},"finish_reason":null,"logprobs":null}],"usage":null}
+

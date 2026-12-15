@@ -1,0 +1,10 @@
+# Inputs of the standard requests the provider suite sends through this profile
+# (`src/ai/providers/suite_tests.rs`): the model each one names and the `provider_options` it carries.
+
+[full]
+model   = "accounts/fireworks/models/kimi-k3"
+options = { reasoning_effort = "low", prompt_cache_key = "weather-1", service_tier = "priority" }
+
+[plain]
+model   = "accounts/fireworks/models/deepseek-v4p1-flash"
+options = { reasoning_effort = "low" }
