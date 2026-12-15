@@ -862,3 +862,113 @@ max_output_tokens = 4096
 reasoning         = false
 image             = false
 checked           = "2026-12-14"
+
+# Mistral's models. The context windows are the `max_context_length` of its model list, as rig
+# recorded it for 2026-12-13 (`GET /v1/models`, in
+# `crates/rig-cassette/fixtures/cassettes/mistral/models/list_models_smoke.yaml`); the list states
+# no output limit, so none is stated. Whether a model reasons and takes images is the AI SDK's
+# catalog (vercel-ai@a3cec8f `packages/mistral/src/mistral-model-catalog.ts`), completed by
+# aisdk's for the models it alone lists (`src/providers/mistral/capabilities.rs`). The aliases are
+# the model list's own.
+[[model]]
+provider       = "mistral"
+id             = "mistral-large-latest"
+aliases        = ["mistral-large-2512"]
+context_window = 262144
+reasoning      = false
+image          = true
+checked        = "2026-12-15"
+
+[[model]]
+provider       = "mistral"
+id             = "mistral-medium-latest"
+aliases        = ["mistral-medium", "mistral-medium-3-5", "mistral-medium-3.5", "mistral-medium-3", "mistral-medium-2604", "mistral-vibe-cli-latest", "mistral-vibe-cli-with-tools"]
+context_window = 262144
+reasoning      = true
+image          = true
+checked        = "2026-12-15"
+
+[[model]]
+provider       = "mistral"
+id             = "mistral-small-latest"
+aliases        = ["mistral-small-2603", "mistral-vibe-cli-fast", "magistral-small-latest"]
+context_window = 262144
+reasoning      = true
+image          = true
+checked        = "2026-12-15"
+
+# In the AI SDK's catalog and not in the recorded model list: no context window is stated.
+[[model]]
+provider       = "mistral"
+id             = "magistral-medium-latest"
+reasoning      = true
+image          = true
+checked        = "2026-12-15"
+
+[[model]]
+provider       = "mistral"
+id             = "ministral-14b-latest"
+aliases        = ["ministral-14b-2512"]
+context_window = 262144
+reasoning      = false
+image          = true
+checked        = "2026-12-15"
+
+[[model]]
+provider       = "mistral"
+id             = "ministral-8b-latest"
+aliases        = ["ministral-8b-2512"]
+context_window = 262144
+reasoning      = false
+image          = true
+checked        = "2026-12-15"
+
+[[model]]
+provider       = "mistral"
+id             = "ministral-3b-latest"
+aliases        = ["ministral-3b-2512"]
+context_window = 131072
+reasoning      = false
+image          = true
+checked        = "2026-12-15"
+
+# The AI SDK alone says whether Codestral reasons; neither reference says whether it takes images.
+[[model]]
+provider       = "mistral"
+id             = "codestral-latest"
+aliases        = ["codestral-2508", "mistral-code-latest", "mistral-code-fim-latest"]
+context_window = 256000
+reasoning      = true
+checked        = "2026-12-15"
+
+# The model list gives Devstral a deprecation date of 2026-08-31, and `mistral-medium-3-5` as its
+# replacement.
+[[model]]
+provider       = "mistral"
+id             = "devstral-medium-latest"
+aliases        = ["devstral-2512", "devstral-latest", "mistral-code-agent-latest"]
+context_window = 262144
+reasoning      = false
+image          = false
+retired        = true
+checked        = "2026-12-15"
+
+# The AI SDK and aisdk disagree on whether Voxtral takes images, so it is not said.
+[[model]]
+provider       = "mistral"
+id             = "voxtral-small-latest"
+aliases        = ["voxtral-small-2507"]
+context_window = 32768
+reasoning      = false
+checked        = "2026-12-15"
+
+# A model of Z.ai that Mistral serves. The AI SDK's audit of 2026-12-03 found it gone, and the
+# model list of 2026-12-13 still has it.
+[[model]]
+provider       = "mistral"
+id             = "zai-glm-5-2"
+aliases        = ["glm-5-2"]
+context_window = 1048576
+reasoning      = true
+image          = false
+checked        = "2026-12-15"

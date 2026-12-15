@@ -1,0 +1,24 @@
+---
+source: agent/src/ai/profiles.rs
+expression: pretty(&body)
+---
+{
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user"
+    }
+  ],
+  "model": "mistral-small-latest",
+  "response_format": {
+    "json_schema": {
+      "name": "output",
+      "schema": {
+        "type": "object"
+      },
+      "strict": true
+    },
+    "type": "json_schema"
+  },
+  "stream": true
+}

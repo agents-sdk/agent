@@ -1,0 +1,6 @@
+data: {"choices":[{"delta":{"content":"","role":"assistant"},"finish_reason":null,"index":0}],"created":0,"id":"86fdadeb7da147cfa4650139ff2d0faf","model":"mistral-large-latest","object":"chat.completion.chunk"}
+
+data: {"choices":[{"delta":{"content":"cache"},"finish_reason":null,"index":0}],"created":0,"id":"86fdadeb7da147cfa4650139ff2d0faf","model":"mistral-large-latest","object":"chat.completion.chunk","p":"abcdefghijklmnopqrstu"}
+
+data: {"choices":[{"delta":{"content":" probe ready"},"finish_reason":null,"index":0}],"created":0,"id":"86fdadeb7da147cfa4650139ff2d0faf","model":"mistral-large-latest","object":"chat.completion.chunk","p":"abcde"}
+

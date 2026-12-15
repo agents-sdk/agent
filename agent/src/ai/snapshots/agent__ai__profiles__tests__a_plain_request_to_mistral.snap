@@ -1,0 +1,16 @@
+---
+source: agent/src/ai/profiles.rs
+expression: "pretty(&request_body(&req, &mistral()).unwrap())"
+---
+{
+  "max_tokens": 256,
+  "messages": [
+    {
+      "content": "Which is larger, 9.9 or 9.11?",
+      "role": "user"
+    }
+  ],
+  "model": "mistral-large-latest",
+  "reasoning_effort": "none",
+  "stream": true
+}
