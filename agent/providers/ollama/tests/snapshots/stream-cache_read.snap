@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("ollama"), model: Some("qwen3:4b"), response_id: Some("chatcmpl-abcdefghijklmnopqrstuvwxyz"), state: None } }
+Text[0] ×2: "The weather in Paris is 18 °C with clear skies."
+Usage(Usage { input: 68, cache_read: 128, cache_write: 0, output: 11, reasoning: 0, cost: None })
+BlockDone { index: 0, content: Text(Text { text: "The weather in Paris is 18 °C with clear skies.", annotations: [] }) }
+Stop { reason: EndTurn, state: None }
+ended
