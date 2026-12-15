@@ -6,7 +6,9 @@
 use std::fs;
 use std::path::Path;
 
-use agent::provider::{Content, Executor, Message, Role};
+use agent::provider::{Content, Executor, Message, Role, StopReason, StreamEvent};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 
 fn samples(kind: &str) -> Vec<(String, serde_json::Value)> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -70,4 +72,97 @@ fn samples_mean_what_they_say() {
         matches!(&unknown.content[..], [Content::Unknown(a), Content::Unknown(b)]
         if a.kind == "hologram" && b.kind == "server_tool_use" && b.provider.as_deref() == Some("anthropic"))
     );
+}
+
+/// Reads a sample as `T`, writes it back, and checks that the writing is the sample (canonical v1)
+/// and reads back to the same value.
+fn canonical<T: Serialize + DeserializeOwned + PartialEq + std::fmt::Debug>(
+    name: &str,
+    json: &serde_json::Value,
+) -> T {
+    let value: T = serde_json::from_value(json.clone()).unwrap_or_else(|e| panic!("{name}: {e}"));
+    let rewritten = serde_json::to_value(&value).unwrap();
+    assert_eq!(&rewritten, json, "{name}: not canonical v1");
+    let again: T = serde_json::from_value(rewritten).unwrap();
+    assert_eq!(again, value, "{name}");
+    value
+}
+
+fn sequence<T: Serialize + DeserializeOwned + PartialEq + std::fmt::Debug>(
+    kind: &str,
+) -> Vec<(String, Vec<T>)> {
+    samples(kind)
+        .into_iter()
+        .map(|(name, json)| {
+            let items = json
+                .as_array()
+                .unwrap_or_else(|| panic!("{name}: an array of events"));
+            let read = items
+                .iter()
+                .map(|item| canonical::<T>(&name, item))
+                .collect();
+            (name, read)
+        })
+        .collect()
+}
+
+#[test]
+fn every_stream_event_sample_reads_and_is_canonical() {
+    let all: std::collections::HashMap<_, _> = sequence::<StreamEvent>("stream_event")
+        .into_iter()
+        .collect();
+    let tool = &all["tool_call.json"];
+    assert!(
+        matches!(tool.first(), Some(StreamEvent::Start { meta }) if meta.model.as_deref() == Some("gpt-5"))
+    );
+    assert!(matches!(
+        tool.last(),
+        Some(StreamEvent::Stop {
+            reason: StopReason::ToolUse,
+            ..
+        })
+    ));
+    let unknown = &all["unknown.json"];
+    assert!(matches!(&unknown[0], StreamEvent::Unknown(u) if u.kind == "image_delta"));
+    assert!(
+        matches!(&unknown[1], StreamEvent::Unknown(u) if u.provider.as_deref() == Some("anthropic"))
+    );
+    assert!(
+        matches!(&unknown[2], StreamEvent::Stop { reason: StopReason::Unknown(r), .. } if r == "pause_turn")
+    );
+}
+
+#[cfg(feature = "core")]
+#[test]
+fn every_agent_event_sample_reads_and_is_canonical() {
+    use agent::Event;
+    use agent::core::Outcome;
+
+    let all: std::collections::HashMap<_, _> = sequence::<Event>("event").into_iter().collect();
+    // History is a fold over events: the committed messages of a run are its history.
+    let history: Vec<Message> = all["tool_run.json"]
+        .iter()
+        .filter_map(|event| match event {
+            Event::Committed(messages) => Some(messages.clone()),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    assert_eq!(history.len(), 4);
+    assert!(
+        matches!(all["tool_run.json"].last(), Some(Event::Done(s)) if s.turns == 2 && s.outcome == Outcome::Completed)
+    );
+    assert!(matches!(&all["compacted_and_unknown.json"][1], Event::Raw(u) if u.kind == "handoff"));
+}
+
+#[cfg(feature = "core")]
+#[test]
+fn every_snapshot_sample_reads_and_is_canonical() {
+    for (name, json) in samples("snapshot") {
+        let snapshot: agent::Snapshot = canonical(&name, &json);
+        assert!(!snapshot.history.is_empty(), "{name}");
+        if name == "queued.json" {
+            assert_eq!(snapshot.queued[0].text(), "About autumn, please.");
+        }
+    }
 }

@@ -554,3 +554,25 @@ async fn arguments_a_closure_tool_cannot_read_go_back_to_the_model() {
         "{results:?}"
     );
 }
+
+#[tokio::test]
+async fn a_snapshot_carries_the_history_and_what_is_queued() {
+    let script = Script::new(vec![say("one"), say("two")]);
+    let agent = Agent::new(script.model());
+    agent.prompt("hi").await.unwrap();
+    let run = agent.prompt("go").stream();
+    agent.follow_up("and then?");
+    let snapshot = agent.snapshot();
+    drop(run);
+    let texts = |messages: &[Message]| messages.iter().map(Message::text).collect::<Vec<_>>();
+    assert_eq!(texts(&snapshot.history), ["hi", "one"]);
+    assert_eq!(texts(&snapshot.queued), ["and then?"]);
+
+    let json = serde_json::to_value(&snapshot).unwrap();
+    assert_eq!(json["v"], 1);
+    let read: agent::Snapshot = serde_json::from_value(json).unwrap();
+    assert_eq!(read, snapshot);
+
+    let restored = Agent::new(Script::default().model()).restore(read);
+    assert_eq!(texts(&restored.history()), ["hi", "one", "and then?"]);
+}

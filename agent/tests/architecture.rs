@@ -32,6 +32,9 @@ const PURE: &[&str] = &[
     "ai/protocols/endpoint.rs",
     "ai/protocols/quirk.rs",
     "ai/protocols/pipeline.rs",
+    "core/snapshot.rs",
+    "core/wire.rs",
+    "testing/tape.rs",
     "ai/protocols/*/quirks.rs",
     "ai/protocols/*/mod.rs",
     "ai/protocols/*/request.rs",
@@ -73,7 +76,8 @@ const SHELL: &[&str] = &[
     "core/hooks.rs",
     "core/run.rs",
     "core/tool_cx.rs",
-    "testing.rs",
+    "testing/mod.rs",
+    "testing/cassette.rs",
     "conformance.rs",
 ];
 

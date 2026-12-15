@@ -1,0 +1,37 @@
+{
+  "v": 1,
+  "interactions": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "https://api.deepseek.com/v1/chat/completions",
+        "headers": {
+          "content-type": "application/json",
+          "authorization": "<redacted>"
+        },
+        "body": {
+          "messages": [
+            {
+              "content": "Say hello.",
+              "role": "user"
+            }
+          ],
+          "model": "deepseek-chat",
+          "stream": true,
+          "stream_options": {
+            "include_usage": true
+          }
+        }
+      },
+      "response": {
+        "status": 429,
+        "headers": {
+          "retry-after": "2"
+        },
+        "chunks": [
+          "{\"error\": {\"message\": \"Rate limit reached\", \"type\": \"rate_limit_error\", \"code\": \"rate_limit_exceeded\"}}"
+        ]
+      }
+    }
+  ]
+}

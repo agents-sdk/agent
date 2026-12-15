@@ -226,7 +226,37 @@ protocol) is where rules 2 and 3 are proven across two real protocols.
 
 ## wire v1: serialization format
 
-The JSON form of messages, events and snapshots is defined separately from the Rust types:
+Everything that crosses a process boundary — persisted, recorded, sent to a UI — has a versioned JSON
+form defined here, separately from the Rust types. Five formats, one set of rules:
+
+| Format | Rust | Implements | Samples (never deleted) |
+| --- | --- | --- | --- |
+| message wire v1 | `Message`, `Content` | `Serialize`, `Deserialize` | `agent/testdata/wire/v1/message/` |
+| stream event wire v1 | `StreamEvent`, `Usage` | `Serialize`, `Deserialize` | `agent/testdata/wire/v1/stream_event/` |
+| agent event wire v1 | `Event<M>`, `Summary` | when `M` does | `agent/testdata/wire/v1/event/` |
+| snapshot wire v1 | `Snapshot<M>` | when `M` does | `agent/testdata/wire/v1/snapshot/` |
+| cassette format v1 | `testing::Cassette` | `from_json`, `to_json` | `agent/testdata/cassette/v1/` |
+
+Profile and catalog TOML (`schema = 1`) follow the same rules; their schemas are in
+[providers.md](providers.md#profile-schema-v1).
+
+**Rules, for every format:**
+
+- Every top-level object carries `"v": 1`. A reader refuses a version it does not know, never guesses;
+  an object written without `v` reads as v1.
+- Read leniently: unknown fields are ignored. An unknown `type` is kept, not refused: a content block
+  becomes `Content::Unknown`, a stream event `StreamEvent::Unknown`, an agent event `Event::Raw`. A
+  known type whose fields do not read is kept the same way. The exception is data that would change
+  meaning if dropped: a message in a history event or a snapshot that does not read is an error.
+- Write strictly: only fields defined by v1; something read as unknown is written back as it came
+  (`{"type": "<kind>", ..}`), anything else unknown as `{"type": "unknown", "kind", "provider", "raw"}`.
+- Samples are canonical v1: reading one and writing it again reproduces it. CI reads every sample on
+  every run. If a v2 appears, `wire::migrate` is added and the v1 read path is kept forever.
+- Application messages (`M` in `Event<M>`, `Snapshot<M>`) are written by their own `Serialize`; the
+  framework wraps them and adds nothing. (`#[serde(other)]` only supports unit variants, so all of this
+  is a custom implementation, not derives.)
+
+### Messages
 
 ```json
 { "v": 1, "role": "assistant",
@@ -235,14 +265,79 @@ The JSON form of messages, events and snapshots is defined separately from the R
   "meta": { "provider": "anthropic", "model": "claude-sonnet-4-5" } }
 ```
 
-- Read leniently: unknown fields are ignored; an unknown `type` becomes `Content::Unknown`, not an
-  error. (`#[serde(other)]` only supports unit variants, so this needs a custom implementation.)
-- Write strictly: only fields defined by v1.
-- Samples under `agent/testdata/wire/v1/` are never deleted; CI verifies on every run that they still read
-  back. If a v2 ever appears, `wire::migrate` is provided and the v1 read path is kept forever.
+### Stream events
 
-Profile TOML (`schema = 1`) and cassettes (raw HTTP and SSE bytes + a format version) follow the same
-rules: versioned, read leniently, samples never deleted.
+One object per `StreamEvent`, `type` in snake case; a stream is an array (or JSON lines) of them.
+
+```json
+{ "v": 1, "type": "start", "meta": { "provider": "openai", "model": "gpt-5" } }
+{ "v": 1, "type": "text_delta", "index": 1, "text": "Let me check." }
+{ "v": 1, "type": "tool_call_start", "index": 2, "id": "call_1", "name": "weather", "executor": "client" }
+{ "v": 1, "type": "tool_call_delta", "index": 2, "json": "{\"city\":" }
+{ "v": 1, "type": "tool_call_end", "index": 2 }
+{ "v": 1, "type": "block_done", "index": 1, "content": { "type": "text", "text": "Let me check." } }
+{ "v": 1, "type": "usage", "usage": { "input": 120, "cache_read": 64, "cache_write": 0, "output": 30, "reasoning": 12, "cost": 0.001 } }
+{ "v": 1, "type": "stop", "reason": "tool_use", "state": { "provider": "openai", "data": "resp_1" } }
+```
+
+`reasoning_delta` has the shape of `text_delta`. `usage` writes every counter (zero included); `cost`
+only when set. A stop reason this version does not know is kept as its string (`StopReason::Unknown`).
+
+### Agent events
+
+One object per `Event`; what a UI, a log or a persistence layer receives over a process boundary.
+
+| `type` | fields |
+| --- | --- |
+| `text`, `thinking` | `text` |
+| `tool_call` | `call`: the tool-call content block |
+| `tool_progress` | `id`, `data` (the tool's own JSON) |
+| `tool_result` | `result`: the tool-result content block |
+| `committed`, `compacted` | `messages`: `M` as written by its `Serialize` |
+| `turn_done` | `usage` |
+| `done` | `summary`: `{ message, usage, turns, outcome }`, `outcome` one of `completed`, `max_turns`, `aborted`, `failed` |
+
+Errors are not events: a failed run ends with `done` and outcome `failed`, and the error is returned
+where the run is awaited.
+
+### Snapshots
+
+```json
+{ "v": 1, "history": [ <M>, … ], "queued": [ <M>, … ] }
+```
+
+`queued` may be absent (empty). Restoring appends `queued` to `history` (runtime § Snapshots).
+
+### Cassette format v1
+
+Recorded HTTP exchanges, the input of a call rather than anything derived from it, so recordings stay
+valid when the event model changes and replay through current code.
+
+```json
+{ "v": 1,
+  "interactions": [
+    { "request":  { "method": "POST", "url": "https://api.deepseek.com/v1/chat/completions",
+                    "headers": { "authorization": "<redacted>", "content-type": "application/json" },
+                    "body": { "model": "deepseek-chat", "stream": true, … } },
+      "response": { "status": 200, "headers": { "retry-after": "2" },
+                    "chunks": [ "data: {…}\n\n", { "base64": "…" } ] } } ] }
+```
+
+- **Secrets never reach the file.** Header values the shell marks secret, and every credential header
+  by name (`authorization`, `x-api-key`, …), are written `<redacted>` while recording.
+- **Chunks are kept as delivered**, so replay exercises the same chunk boundaries; text when UTF-8,
+  `{ "base64": .. }` otherwise (binary event streams). A non-JSON request body is `body_base64`.
+- **Replay checks the request.** Interactions are played in order; a request body that differs from the
+  recorded one (compared as JSON) or one request too many is an `InvalidRequest` error naming the
+  differing keys. URLs and headers are not compared: base URLs differ between machines and gateways.
+- **Response headers** hold only what the shell reads (`retry-after`). Others are added as the shell
+  starts reading them.
+
+`Cassette::replay(id)` runs a built-in provider on a cassette with no key or network;
+`Cassette::record(id)` calls the real API (`reqwest`) and records. Both use the same HTTP shell as
+`agent::model`, so the cassette tests the whole path from `Request` to events. The per-protocol `.sse`
+files under `agent/testdata/<protocol>/` are bodies only, for decoder tests; cassettes are whole
+exchanges.
 
 ## Spec version
 

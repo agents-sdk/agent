@@ -1,4 +1,4 @@
-//! wire v1: the JSON form of messages, defined separately from the Rust types.
+//! wire v1: the JSON form of messages and stream events, defined separately from the Rust types.
 //!
 //! Read leniently: unknown fields are ignored and unknown content types become
 //! [`Content::Unknown`]. Write strictly: only fields defined by v1. The samples in
@@ -14,12 +14,33 @@ use serde_json::{Map, json};
 
 use super::{
     Annotation, Content, Executor, Json, Media, MediaSource, Message, Meta, ProviderState,
-    Reasoning, Role, Text, ToolCall, ToolCallId, ToolResult, Unknown,
+    Reasoning, Role, StopReason, StreamEvent, Text, ToolCall, ToolCallId, ToolResult, Unknown,
+    Usage,
 };
 
-const VERSION: u64 = 1;
+/// The wire version this crate writes and reads.
+pub(crate) const VERSION: u64 = 1;
 
-type Obj = Map<String, Json>;
+pub(crate) type Obj = Map<String, Json>;
+
+/// Checks an object's `v`: absent or 1 reads; any other version is refused, never guessed at.
+pub(crate) fn check_version(obj: &Obj) -> Result<(), String> {
+    match obj.get("v") {
+        None => Ok(()),
+        Some(v) if v.as_u64() == Some(VERSION) => Ok(()),
+        Some(v) => Err(format!(
+            "unsupported wire version {v}; this version reads v1"
+        )),
+    }
+}
+
+/// A new object with `v` and `type` set: the head of every event.
+pub(crate) fn event_head(kind: &str) -> Obj {
+    let mut obj = Obj::new();
+    obj.insert("v".into(), VERSION.into());
+    obj.insert("type".into(), kind.into());
+    obj
+}
 
 // ---------- write ----------
 
@@ -47,7 +68,7 @@ fn role_name(role: Role) -> &'static str {
     }
 }
 
-fn meta_to_json(meta: &Meta) -> Obj {
+pub(crate) fn meta_to_json(meta: &Meta) -> Obj {
     let mut obj = Obj::new();
     put_opt(&mut obj, "provider", meta.provider.as_deref());
     put_opt(&mut obj, "model", meta.model.as_deref());
@@ -67,7 +88,7 @@ fn put_opt(obj: &mut Obj, key: &str, value: Option<&str>) {
     }
 }
 
-fn content_to_json(c: &Content) -> Json {
+pub(crate) fn content_to_json(c: &Content) -> Json {
     match c {
         Content::Text(t) => {
             let mut obj = typed("text");
@@ -149,7 +170,7 @@ fn annotation_to_json(a: &Annotation) -> Json {
     }
 }
 
-fn unknown_to_json(u: &Unknown) -> Json {
+pub(crate) fn unknown_to_json(u: &Unknown) -> Json {
     let verbatim =
         u.provider.is_none() && u.raw.get("type").and_then(Json::as_str) == Some(u.kind.as_str());
     if verbatim {
@@ -168,15 +189,7 @@ fn message_from_json(v: Json) -> Result<Message, String> {
     let Json::Object(mut obj) = v else {
         return Err("a message must be a JSON object".into());
     };
-    match obj.get("v") {
-        None => {}
-        Some(v) if v.as_u64() == Some(VERSION) => {}
-        Some(v) => {
-            return Err(format!(
-                "unsupported wire version {v}; this version reads v1"
-            ));
-        }
-    }
+    check_version(&obj)?;
     let role = match obj.get("role").and_then(Json::as_str) {
         Some("system") => Role::System,
         Some("user") => Role::User,
@@ -202,7 +215,7 @@ fn message_from_json(v: Json) -> Result<Message, String> {
     })
 }
 
-fn meta_from_json(obj: &Obj) -> Meta {
+pub(crate) fn meta_from_json(obj: &Obj) -> Meta {
     let state = obj.get("state").and_then(|s| {
         Some(ProviderState::new(
             s.get("provider")?.as_str()?,
@@ -217,12 +230,12 @@ fn meta_from_json(obj: &Obj) -> Meta {
     }
 }
 
-fn str_field(obj: &Obj, key: &str) -> Option<String> {
+pub(crate) fn str_field(obj: &Obj, key: &str) -> Option<String> {
     obj.get(key).and_then(Json::as_str).map(str::to_owned)
 }
 
 /// Never fails: anything that is not a recognizable v1 content block becomes `Content::Unknown`.
-fn content_from_json(v: Json) -> Content {
+pub(crate) fn content_from_json(v: Json) -> Content {
     known_content(&v).unwrap_or_else(|| Content::Unknown(unknown_from_json(v)))
 }
 
@@ -296,7 +309,7 @@ fn annotation_from_json(v: Json) -> Annotation {
     known.unwrap_or_else(|| Annotation::Unknown(unknown_from_json(v)))
 }
 
-fn wrapped_unknown(obj: &Obj) -> Option<Unknown> {
+pub(crate) fn wrapped_unknown(obj: &Obj) -> Option<Unknown> {
     Some(Unknown {
         provider: str_field(obj, "provider"),
         kind: obj.get("kind")?.as_str()?.to_owned(),
@@ -304,7 +317,7 @@ fn wrapped_unknown(obj: &Obj) -> Option<Unknown> {
     })
 }
 
-fn unknown_from_json(v: Json) -> Unknown {
+pub(crate) fn unknown_from_json(v: Json) -> Unknown {
     let kind = v
         .get("type")
         .and_then(Json::as_str)
@@ -315,6 +328,211 @@ fn unknown_from_json(v: Json) -> Unknown {
         kind,
         raw: v,
     }
+}
+
+// ---------- stream events ----------
+
+fn stream_event_to_json(event: &StreamEvent) -> Json {
+    let (kind, fields): (&str, Vec<(&str, Json)>) = match event {
+        StreamEvent::Start { meta } => ("start", vec![("meta", Json::Object(meta_to_json(meta)))]),
+        StreamEvent::TextDelta { index, text } => (
+            "text_delta",
+            vec![("index", (*index).into()), ("text", text.clone().into())],
+        ),
+        StreamEvent::ReasoningDelta { index, text } => (
+            "reasoning_delta",
+            vec![("index", (*index).into()), ("text", text.clone().into())],
+        ),
+        StreamEvent::ToolCallStart {
+            index,
+            id,
+            name,
+            executor,
+        } => (
+            "tool_call_start",
+            vec![
+                ("index", (*index).into()),
+                ("id", id.as_str().into()),
+                ("name", name.clone().into()),
+                ("executor", executor_name(*executor).into()),
+            ],
+        ),
+        StreamEvent::ToolCallDelta { index, json } => (
+            "tool_call_delta",
+            vec![("index", (*index).into()), ("json", json.clone().into())],
+        ),
+        StreamEvent::ToolCallEnd { index } => ("tool_call_end", vec![("index", (*index).into())]),
+        StreamEvent::BlockDone { index, content } => (
+            "block_done",
+            vec![
+                ("index", (*index).into()),
+                ("content", content_to_json(content)),
+            ],
+        ),
+        StreamEvent::Usage(usage) => ("usage", vec![("usage", usage_to_json(usage))]),
+        StreamEvent::Stop { reason, state } => {
+            let mut fields = vec![("reason", stop_reason_name(reason).into())];
+            if let Some(state) = state {
+                fields.push((
+                    "state",
+                    json!({ "provider": state.provider, "data": state.data }),
+                ));
+            }
+            ("stop", fields)
+        }
+        StreamEvent::Unknown(unknown) => return unknown_event_to_json(unknown),
+    };
+    let mut obj = event_head(kind);
+    for (key, value) in fields {
+        obj.insert(key.into(), value);
+    }
+    Json::Object(obj)
+}
+
+/// An event this version could not read is written back as it came; any other unknown is wrapped.
+pub(crate) fn unknown_event_to_json(unknown: &Unknown) -> Json {
+    match unknown_to_json(unknown) {
+        Json::Object(mut obj) => {
+            obj.entry("v").or_insert(VERSION.into());
+            Json::Object(obj)
+        }
+        other => other,
+    }
+}
+
+fn executor_name(executor: Executor) -> &'static str {
+    match executor {
+        Executor::Client => "client",
+        Executor::Provider => "provider",
+    }
+}
+
+fn stop_reason_name(reason: &StopReason) -> &str {
+    match reason {
+        StopReason::EndTurn => "end_turn",
+        StopReason::ToolUse => "tool_use",
+        StopReason::MaxTokens => "max_tokens",
+        StopReason::StopSequence => "stop_sequence",
+        StopReason::ContentFilter => "content_filter",
+        StopReason::Aborted => "aborted",
+        StopReason::Unknown(other) => other,
+    }
+}
+
+fn stop_reason_from_name(name: &str) -> StopReason {
+    match name {
+        "end_turn" => StopReason::EndTurn,
+        "tool_use" => StopReason::ToolUse,
+        "max_tokens" => StopReason::MaxTokens,
+        "stop_sequence" => StopReason::StopSequence,
+        "content_filter" => StopReason::ContentFilter,
+        "aborted" => StopReason::Aborted,
+        other => StopReason::Unknown(other.to_owned()),
+    }
+}
+
+/// `Usage` as an object; zero counters are written too, so a reader sees every field.
+pub(crate) fn usage_to_json(usage: &Usage) -> Json {
+    let mut obj = Obj::new();
+    obj.insert("input".into(), usage.input.into());
+    obj.insert("cache_read".into(), usage.cache_read.into());
+    obj.insert("cache_write".into(), usage.cache_write.into());
+    obj.insert("output".into(), usage.output.into());
+    obj.insert("reasoning".into(), usage.reasoning.into());
+    if let Some(cost) = usage.cost {
+        obj.insert("cost".into(), cost.into());
+    }
+    Json::Object(obj)
+}
+
+/// A missing counter is zero; anything that is not a usage object is `None`.
+pub(crate) fn usage_from_json(v: &Json) -> Option<Usage> {
+    let obj = v.as_object()?;
+    let count = |key: &str| obj.get(key).and_then(Json::as_u64).unwrap_or(0);
+    Some(Usage {
+        input: count("input"),
+        cache_read: count("cache_read"),
+        cache_write: count("cache_write"),
+        output: count("output"),
+        reasoning: count("reasoning"),
+        cost: obj.get("cost").and_then(Json::as_f64),
+    })
+}
+
+/// Never fails on content: an event this version cannot read becomes `StreamEvent::Unknown`. Only
+/// a newer wire version is an error.
+fn stream_event_from_json(v: Json) -> Result<StreamEvent, String> {
+    if let Json::Object(obj) = &v {
+        check_version(obj)?;
+    }
+    Ok(known_stream_event(&v).unwrap_or_else(|| StreamEvent::Unknown(unknown_event_from_json(v))))
+}
+
+/// An unreadable event as `Unknown`: a wrapped one is unwrapped, anything else is kept whole.
+pub(crate) fn unknown_event_from_json(v: Json) -> Unknown {
+    let wrapped = v
+        .as_object()
+        .filter(|obj| obj.get("type").and_then(Json::as_str) == Some("unknown"))
+        .and_then(wrapped_unknown);
+    wrapped.unwrap_or_else(|| {
+        let mut v = v;
+        if let Json::Object(obj) = &mut v {
+            obj.remove("v");
+        }
+        unknown_from_json(v)
+    })
+}
+
+fn known_stream_event(v: &Json) -> Option<StreamEvent> {
+    let obj = v.as_object()?;
+    let index = || u32::try_from(obj.get("index")?.as_u64()?).ok();
+    let text = |key: &str| Some(obj.get(key)?.as_str()?.to_owned());
+    Some(match obj.get("type")?.as_str()? {
+        "start" => StreamEvent::Start {
+            meta: match obj.get("meta") {
+                Some(Json::Object(meta)) => meta_from_json(meta),
+                _ => Meta::default(),
+            },
+        },
+        "text_delta" => StreamEvent::TextDelta {
+            index: index()?,
+            text: text("text")?,
+        },
+        "reasoning_delta" => StreamEvent::ReasoningDelta {
+            index: index()?,
+            text: text("text")?,
+        },
+        "tool_call_start" => StreamEvent::ToolCallStart {
+            index: index()?,
+            id: ToolCallId::new(text("id")?),
+            name: text("name")?,
+            executor: match obj.get("executor").and_then(Json::as_str) {
+                None | Some("client") => Executor::Client,
+                Some("provider") => Executor::Provider,
+                Some(_) => return None,
+            },
+        },
+        "tool_call_delta" => StreamEvent::ToolCallDelta {
+            index: index()?,
+            json: text("json")?,
+        },
+        "tool_call_end" => StreamEvent::ToolCallEnd { index: index()? },
+        "block_done" => StreamEvent::BlockDone {
+            index: index()?,
+            content: content_from_json(obj.get("content")?.clone()),
+        },
+        "usage" => StreamEvent::Usage(usage_from_json(obj.get("usage")?)?),
+        "stop" => StreamEvent::Stop {
+            reason: stop_reason_from_name(obj.get("reason")?.as_str()?),
+            state: obj.get("state").and_then(|s| {
+                Some(ProviderState::new(
+                    s.get("provider")?.as_str()?,
+                    s.get("data").cloned().unwrap_or(Json::Null),
+                ))
+            }),
+        },
+        _ => return None,
+    })
 }
 
 // ---------- serde ----------
@@ -340,6 +558,31 @@ impl Serialize for Content {
 impl<'de> Deserialize<'de> for Content {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         Ok(content_from_json(Json::deserialize(deserializer)?))
+    }
+}
+
+impl Serialize for StreamEvent {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        stream_event_to_json(self).serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for StreamEvent {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        stream_event_from_json(Json::deserialize(deserializer)?).map_err(D::Error::custom)
+    }
+}
+
+impl Serialize for Usage {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        usage_to_json(self).serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for Usage {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        usage_from_json(&Json::deserialize(deserializer)?)
+            .ok_or_else(|| D::Error::custom("usage must be a JSON object"))
     }
 }
 
@@ -388,6 +631,71 @@ mod tests {
                 .with_response_id("msg_1")
                 .with_state(ProviderState::new("anthropic", json!({ "k": "v" }))),
         )
+    }
+
+    fn every_stream_event() -> Vec<StreamEvent> {
+        vec![
+            StreamEvent::Start {
+                meta: Meta::default().with_provider("openai").with_model("gpt-5"),
+            },
+            StreamEvent::ReasoningDelta {
+                index: 0,
+                text: "hm".into(),
+            },
+            StreamEvent::TextDelta {
+                index: 1,
+                text: "Sunny".into(),
+            },
+            StreamEvent::ToolCallStart {
+                index: 2,
+                id: ToolCallId::new("call_1"),
+                name: "weather".into(),
+                executor: Executor::Client,
+            },
+            StreamEvent::ToolCallDelta {
+                index: 2,
+                json: "{\"city\"".into(),
+            },
+            StreamEvent::ToolCallEnd { index: 2 },
+            StreamEvent::BlockDone {
+                index: 1,
+                content: Content::text("Sunny"),
+            },
+            StreamEvent::Usage(
+                Usage::new(10, 5)
+                    .with_cache(2, 1)
+                    .with_reasoning(3)
+                    .with_cost(0.5),
+            ),
+            StreamEvent::Stop {
+                reason: StopReason::Unknown("pause_turn".into()),
+                state: Some(ProviderState::new("openai", json!("resp_1"))),
+            },
+            StreamEvent::Unknown(Unknown::new("ping", json!({ "type": "ping" }))),
+            StreamEvent::Unknown(Unknown::new("x", json!(1)).with_provider("anthropic")),
+        ]
+    }
+
+    #[test]
+    fn roundtrips_every_stream_event() {
+        for event in every_stream_event() {
+            let v = serde_json::to_value(&event).unwrap();
+            assert_eq!(v["v"], 1, "{v}");
+            let back: StreamEvent = serde_json::from_value(v.clone()).unwrap();
+            assert_eq!(back, event, "{v}");
+        }
+    }
+
+    #[test]
+    fn an_event_this_version_cannot_read_is_kept_not_refused() {
+        let future = json!({ "v": 1, "type": "image_delta", "index": 0, "data": "…" });
+        let event: StreamEvent = serde_json::from_value(future).unwrap();
+        assert!(
+            matches!(&event, StreamEvent::Unknown(u) if u.kind == "image_delta"),
+            "{event:?}"
+        );
+        let newer = json!({ "v": 2, "type": "text_delta", "index": 0, "text": "x" });
+        assert!(serde_json::from_value::<StreamEvent>(newer).is_err());
     }
 
     #[test]

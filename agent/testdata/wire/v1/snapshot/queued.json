@@ -1,0 +1,7 @@
+{ "v": 1,
+  "history": [
+    { "v": 1, "role": "user", "content": [{ "type": "text", "text": "Write a haiku." }] }
+  ],
+  "queued": [
+    { "v": 1, "role": "user", "content": [{ "type": "text", "text": "About autumn, please." }] }
+  ] }

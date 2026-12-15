@@ -15,9 +15,11 @@ mod hooks;
 mod message;
 mod run;
 mod run_stream;
+mod snapshot;
 mod step;
 mod tool_cx;
 mod tools;
+mod wire;
 
 pub use agent::Agent;
 pub use approval::Approval;
@@ -26,5 +28,6 @@ pub use hooks::Hooks;
 pub use message::AppMessage;
 pub use run::{Run, RunFuture};
 pub use run_stream::RunStream;
+pub use snapshot::Snapshot;
 pub use tool_cx::ToolCx;
 pub use tools::{Output, Tool, ToolSet, Tools, tool};

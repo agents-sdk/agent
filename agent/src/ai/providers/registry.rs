@@ -52,8 +52,17 @@ pub(crate) fn resolve(
     id: &ModelId,
     env: &dyn Fn(&str) -> Option<String>,
 ) -> Result<Resolved, Error> {
+    resolve_with(id, env, Overrides::default())
+}
+
+/// [`resolve`], with what the caller sets in code winning over the environment and the profile.
+pub(crate) fn resolve_with(
+    id: &ModelId,
+    env: &dyn Fn(&str) -> Option<String>,
+    overrides: Overrides,
+) -> Result<Resolved, Error> {
     let profile = built_in(id.provider(), id)?;
-    let mut resolved = reach(&profile, id.provider(), env, Overrides::default())?;
+    let mut resolved = reach(&profile, id.provider(), env, overrides)?;
     resolved.info = catalog::lookup(id)?.map(|entry| entry.info());
     Ok(resolved)
 }
