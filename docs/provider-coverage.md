@@ -37,7 +37,7 @@ One line per unit, top to bottom is the priority. Edit only the line of the unit
 - [~] mistral — Mistral — hourly-provider, PR #25, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-15
 - [~] xai — xAI — hourly-provider, PR #26, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-15; the catalog entries of its models wait in 956f032 for a pull request of their own
 - [~] groq — Groq — hourly-provider, PR #32, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-15; `cargo clippy` fails on `main` since #27 and #28, in five lines a provider's pull request does not touch
-- [ ] cerebras — Cerebras
+- [~] cerebras — Cerebras — hourly-provider, PR #35, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-15; `cargo clippy` fails on `main` since #27 and #28, in five lines a provider's pull request does not touch
 - [ ] openrouter — OpenRouter
 - [ ] together — Together
 - [ ] fireworks — Fireworks

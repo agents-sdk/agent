@@ -1,0 +1,10 @@
+# Inputs of the standard requests the provider suite sends through this profile
+# (`src/ai/providers/suite_tests.rs`): the model each one names and the `provider_options` it carries.
+
+[full]
+model   = "zai-glm-4.7"
+options = { reasoning_effort = "low", reasoning_format = "parsed", prompt_cache_key = "weather-1" }
+
+[plain]
+model   = "gemma-4-31b"
+options = { reasoning_effort = "low" }

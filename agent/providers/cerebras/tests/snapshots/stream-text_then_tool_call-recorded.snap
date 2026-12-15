@@ -1,0 +1,15 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("cerebras"), model: Some("zai-glm-4.7"), response_id: Some("chatcmpl-f4bd7eab-cdbc-418d-896a-ea0b8d5e44ce"), state: None } }
+Reasoning[0] ×51: "The nonUsefulTool returned the number 2026 as the \"magic number\". Now I need to provide this result in the specified JSON format according to the schema provided.\n\nThe schema requires:\n- A JSON object with a \"result\" property of type string\n- The \"result\" property is required\n- No additional properties are allowed\n\nSo I need to return:\n```json\n{\"result\": \"2026\"}\n```\n\nNote that the result should be a string according to the schema, even though it's a number."
+BlockDone { index: 0, content: Reasoning(Reasoning { text: "The nonUsefulTool returned the number 2026 as the \"magic number\". Now I need to provide this result in the specified JSON format according to the schema provided.\n\nThe schema requires:\n- A JSON object with a \"result\" property of type string\n- The \"result\" property is required\n- No additional properties are allowed\n\nSo I need to return:\n```json\n{\"result\": \"2026\"}\n```\n\nNote that the result should be a string according to the schema, even though it's a number.", signature: None, encrypted: None }) }
+Text[1] ×7: "{\"result\": \"2026\"}"
+BlockDone { index: 1, content: Text(Text { text: "{\"result\": \"2026\"}", annotations: [] }) }
+ToolCallStart { index: 2, id: ToolCallId("e0ecf32e0"), name: "nonUsefulTool", executor: Client }
+ToolCallArgs[2] ×1: "{}"
+Usage(Usage { input: 177, cache_read: 256, cache_write: 0, output: 122, reasoning: 108, cost: None })
+ToolCallEnd { index: 2 }
+BlockDone { index: 2, content: ToolCall(ToolCall { id: ToolCallId("e0ecf32e0"), name: "nonUsefulTool", args: Object {}, executor: Client }) }
+Stop { reason: ToolUse, state: None }
+ended

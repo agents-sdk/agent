@@ -1,0 +1,29 @@
+# What is known about this provider's models, and when that was last checked. Read with the
+# provider's other files; the format is the catalog's (`docs/design/providers.md`). An entry is
+# never deleted: a model that is gone is marked `retired`, and its aliases stay valid.
+
+schema = 1
+
+# Cerebras's models. Whether a model reasons and takes images is the AI SDK's catalog
+# (vercel-ai@a3cec8f `packages/cerebras/src/cerebras-model-catalog.ts`), completed by its
+# recordings for the model they are of. No reference carries a context window or an output limit
+# for them, so none is stated; nor any alias.
+
+[[model]]
+id        = "gpt-oss-120b"
+reasoning = true
+image     = false
+checked   = "2026-12-15"
+
+[[model]]
+id        = "gemma-4-31b"
+reasoning = true
+image     = true
+checked   = "2026-12-15"
+
+# The model of the AI SDK's recordings: three replies with reasoning, tool calls and structured
+# output. Whether it takes images is not said.
+[[model]]
+id        = "zai-glm-4.7"
+reasoning = true
+checked   = "2026-12-15"

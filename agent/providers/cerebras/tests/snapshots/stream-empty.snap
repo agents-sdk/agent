@@ -1,0 +1,7 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("cerebras"), model: Some("zai-glm-4.7"), response_id: Some("chatcmpl-9e97f9ca-9626-4ef8-8543-6e3ee7cef659"), state: None } }
+Usage(Usage { input: 66, cache_read: 256, cache_write: 0, output: 1, reasoning: 0, cost: None })
+Stop { reason: EndTurn, state: None }
+ended
