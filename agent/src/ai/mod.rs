@@ -31,12 +31,16 @@ pub use response::{Response, ResponseStream, TextStream};
 ///
 /// | provider | key | base URL (override) |
 /// | --- | --- | --- |
+/// | `hunyuan` | `TENCENT_TOKENHUB_API_KEY` | `HUNYUAN_BASE_URL` |
 /// | `openai` | `OPENAI_API_KEY` | `OPENAI_BASE_URL` |
 /// | `deepseek` | `DEEPSEEK_API_KEY` | `DEEPSEEK_BASE_URL` |
 /// | `qianfan` | `QIANFAN_API_KEY` | `QIANFAN_BASE_URL` |
 /// | `openrouter` | `OPENROUTER_API_KEY` | `OPENROUTER_BASE_URL` |
+/// | `minimax` | `MINIMAX_API_KEY` | `MINIMAX_BASE_URL` |
 /// | `qwen` | `DASHSCOPE_API_KEY` | `DASHSCOPE_BASE_URL` |
+/// | `doubao` | `ARK_API_KEY` | `ARK_BASE_URL` |
 /// | `moonshot` | `MOONSHOT_API_KEY` | `MOONSHOT_BASE_URL` |
+/// | `zhipu` | `ZHIPU_API_KEY` | `ZHIPU_BASE_URL` |
 /// | `openai-chat` (any compatible endpoint) | `OPENAI_CHAT_API_KEY` (optional) | `OPENAI_CHAT_BASE_URL` (required) |
 ///
 /// Calls made with the returned model need a Tokio runtime (the default HTTP client is built on it).

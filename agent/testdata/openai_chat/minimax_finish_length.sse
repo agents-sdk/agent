@@ -1,0 +1,10 @@
+data: {"id":"chatcmpl-minimax","object":"chat.completion.chunk","created":1780220779,"model":"MiniMax-M4","choices":[{"index":0,"delta":{"role":"assistant","name":"MiniMax AI","content":""},"finish_reason":null}],"usage":null}
+
+data: {"id":"chatcmpl-minimax","object":"chat.completion.chunk","created":1780220779,"model":"MiniMax-M4","choices":[{"index":0,"delta":{"content":"The answer begins and"},"finish_reason":null}],"usage":null}
+
+data: {"id":"chatcmpl-minimax","object":"chat.completion.chunk","created":1780220779,"model":"MiniMax-M4","choices":[{"index":0,"delta":{},"finish_reason":"length"}],"usage":null}
+
+data: {"id":"chatcmpl-minimax","object":"chat.completion.chunk","created":1780220779,"model":"MiniMax-M4","choices":[],"usage":{"total_tokens":1033,"total_characters":0,"prompt_tokens":9,"completion_tokens":1024}}
+
+data: [DONE]
+

@@ -1,0 +1,23 @@
+# Hunyuan on TokenHub, Tencent Cloud's model platform, in its OpenAI-compatible Chat Completions API
+# (the address outside China; the ones in China and in the United States are reached through
+# `base_url_env`). Tencent Cloud's own API of Hunyuan, with its signed requests, is not spoken here.
+schema       = 1
+id           = "hunyuan"
+protocol     = "openai-chat"
+base_url     = "https://tokenhub-intl.tencentcloudmaas.com/v1"
+base_url_env = "HUNYUAN_BASE_URL"
+auth         = { env = "TENCENT_TOKENHUB_API_KEY", scheme = "bearer" }
+
+[quirks]
+# The API names `max_tokens` and `max_completion_tokens`, and gives the latter priority.
+max_tokens_field  = "max_completion_tokens"
+# The roles of a message are `system`, `user`, `assistant` and `tool`.
+developer_role    = false
+reasoning_field   = "reasoning_content"
+# The platform asks that an assistant message's reasoning go back as it came. It asks for every
+# turn's; `current_turn` is what this version of the profile reads.
+send_reasoning    = "current_turn"
+# Usage comes in the last chunk when `stream_options.include_usage` is set.
+usage_in_stream   = "end"
+# `response_format` is `text`, `json_object` or `json_schema`.
+structured_output = "json_schema"

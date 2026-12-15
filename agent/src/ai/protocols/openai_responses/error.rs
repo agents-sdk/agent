@@ -5,11 +5,12 @@
 //! a stream, and the wording that says the context window was exceeded.
 
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use serde_json::json;
 
-use crate::ai::protocols::openai_chat::{error_object, status_error as classify_status};
+use crate::ai::protocols::openai_chat::{Quirks, error_object, status_error as classify_status};
 use crate::provider::{Error, Json};
 
 /// Classifies a non-success HTTP response. The body's error object refines the status when present.
@@ -29,7 +30,7 @@ pub(crate) fn status_error(
         }
         None => Cow::Borrowed(body),
     };
-    classify_status(status, &body, retry_after, provider)
+    classify_status(status, &body, retry_after, &Quirks::neutral(provider))
 }
 
 /// Classifies an `error` event or a `response.failed` event.
@@ -53,7 +54,7 @@ pub(crate) fn stream_error(event: &Json, provider: &str) -> Error {
         _ => json!({ "message": "the response failed" }),
     };
     with_overflow_code(&mut object);
-    error_object(&object, provider)
+    error_object(&object, provider, &BTreeMap::new())
 }
 
 /// "Your input exceeds the context window of this model." Some compatible endpoints say it without

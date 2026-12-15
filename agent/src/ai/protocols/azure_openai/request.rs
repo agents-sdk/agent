@@ -5,6 +5,8 @@
 //! the deployment and the API version — and which header carries the key. The URL is built here, as
 //! a value; sending it is the transport's.
 
+use std::collections::BTreeMap;
+
 use crate::ai::protocols::openai_chat::{
     MaxTokensField, Quirks as ChatQuirks, SendReasoning, StructuredOutput, UsageInStream,
 };
@@ -26,6 +28,8 @@ pub(crate) fn chat_quirks() -> ChatQuirks {
         send_reasoning: SendReasoning::Never,
         usage_in_stream: UsageInStream::End,
         structured_output: StructuredOutput::JsonSchema,
+        finish_reasons: BTreeMap::new(),
+        error_codes: BTreeMap::new(),
     }
 }
 

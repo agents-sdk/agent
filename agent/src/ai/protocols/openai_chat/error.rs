@@ -1,28 +1,40 @@
 //! Chat Completions error bodies and HTTP statuses → `Error`. Pure.
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
+use super::Quirks;
 use crate::provider::{Error, ErrorKind, Json};
 
 /// Classifies an error object (`{"message", "type", "code"}`), from an error response body or an
 /// error chunk in the stream. A code that is an HTTP status (`"429"`, or the number — how Azure
-/// states it) is read as one: an error chunk has no status of its own.
-pub(crate) fn error_object(err: &Json, provider: &str) -> Error {
-    let (mut kind, message) = classify(err);
+/// states it) is read as one: an error chunk has no status of its own. `codes` says what the
+/// endpoint's profile makes of a code the protocol has no word for.
+pub(crate) fn error_object(
+    err: &Json,
+    provider: &str,
+    codes: &BTreeMap<String, ErrorKind>,
+) -> Error {
+    let (mut kind, message) = classify(err, codes);
     if kind == ErrorKind::Provider {
         kind = status_in(&err["code"]).map_or(kind, kind_of_status);
     }
     Error::new(kind, message).with_provider(provider)
 }
 
-fn classify(err: &Json) -> (ErrorKind, String) {
+fn classify(err: &Json, codes: &BTreeMap<String, ErrorKind>) -> (ErrorKind, String) {
     let message = err["message"]
         .as_str()
         .unwrap_or("unknown error")
         .to_owned();
-    let code = err["code"].as_str().unwrap_or_default();
+    // The code as the endpoint wrote it: a name, or a number it writes as a string or as a number.
+    let code = match &err["code"] {
+        Json::String(code) => code.clone(),
+        Json::Number(number) => number.to_string(),
+        _ => String::new(),
+    };
     let kind_name = err["type"].as_str().unwrap_or_default();
-    let kind = match (code, kind_name) {
+    let kind = match (code.as_str(), kind_name) {
         ("context_length_exceeded", _) => ErrorKind::ContextOverflow,
         ("rate_limit_exceeded" | "insufficient_quota", _) | (_, "rate_limit_error") => {
             ErrorKind::RateLimited
@@ -35,7 +47,8 @@ fn classify(err: &Json) -> (ErrorKind, String) {
             ErrorKind::Auth
         }
         (_, "invalid_request_error") => ErrorKind::InvalidRequest,
-        _ => ErrorKind::Provider,
+        // What the endpoint calls it when the protocol has no word for it.
+        _ => codes.get(&code).copied().unwrap_or(ErrorKind::Provider),
     };
     (kind, lowercase_first(&message))
 }
@@ -46,14 +59,14 @@ pub(crate) fn status_error(
     status: u16,
     body: &str,
     retry_after: Option<Duration>,
-    provider: &str,
+    quirks: &Quirks,
 ) -> Error {
     let parsed: Option<Json> = serde_json::from_str(body).ok();
     let from_body = parsed
         .as_ref()
         .and_then(|j| j.get("error"))
         .filter(|e| e.is_object())
-        .map(classify);
+        .map(|e| classify(e, &quirks.error_codes));
     let by_status = kind_of_status(status);
     let (kind, message) = match from_body {
         // The body is more specific, except that it must not turn a 429 or 401 into something milder.
@@ -65,7 +78,7 @@ pub(crate) fn status_error(
         Some((_, message)) => (by_status, message),
         None => (by_status, format!("http status {status}")),
     };
-    let err = Error::new(kind, message).with_provider(provider);
+    let err = Error::new(kind, message).with_provider(&quirks.provider);
     match retry_after {
         Some(delay) => err.with_retry_after(delay),
         None => err,
@@ -136,14 +149,18 @@ mod tests {
             ),
             (json!({ "message": "??" }), ErrorKind::Provider),
         ] {
-            assert_eq!(error_object(&obj, "openai").kind(), kind, "{obj}");
+            assert_eq!(
+                error_object(&obj, "openai", &BTreeMap::new()).kind(),
+                kind,
+                "{obj}"
+            );
         }
     }
 
     #[test]
     fn statuses_and_bodies() {
         let body = r#"{"error":{"message":"This model's maximum context length is 128000 tokens.","code":"context_length_exceeded","type":"invalid_request_error"}}"#;
-        let err = status_error(400, body, None, "openai");
+        let err = status_error(400, body, None, &Quirks::openai());
         assert_eq!(err.kind(), ErrorKind::ContextOverflow);
         assert_eq!(
             err.to_string(),
@@ -154,19 +171,69 @@ mod tests {
             429,
             r#"{"error":{"message":"x","type":"invalid_request_error"}}"#,
             Some(Duration::from_secs(2)),
-            "openai",
+            &Quirks::openai(),
         );
         assert_eq!(err.kind(), ErrorKind::RateLimited);
         assert_eq!(err.retry_after(), Some(Duration::from_secs(2)));
 
         assert_eq!(
-            status_error(401, "not json", None, "x").kind(),
+            status_error(401, "not json", None, &Quirks::neutral("x")).kind(),
             ErrorKind::Auth
         );
         assert_eq!(
-            status_error(503, "", None, "x").kind(),
+            status_error(503, "", None, &Quirks::neutral("x")).kind(),
             ErrorKind::Overloaded
         );
-        assert_eq!(status_error(418, "", None, "x").kind(), ErrorKind::Provider);
+        assert_eq!(
+            status_error(418, "", None, &Quirks::neutral("x")).kind(),
+            ErrorKind::Provider
+        );
+    }
+
+    /// A profile says what the endpoint's own codes mean; the protocol has no word for them.
+    #[test]
+    fn a_profile_names_the_codes_the_protocol_does_not_know() {
+        let mut quirks = Quirks::neutral("zhipu");
+        quirks
+            .error_codes
+            .insert("1261".into(), ErrorKind::ContextOverflow);
+        let codes = &quirks.error_codes;
+        // Zhipu writes its code as a string; a number is read the same.
+        for code in [json!("1261"), json!(1261)] {
+            let err = error_object(
+                &json!({ "code": code, "message": "Prompt too long" }),
+                "zhipu",
+                codes,
+            );
+            assert_eq!(err.kind(), ErrorKind::ContextOverflow);
+            assert_eq!(err.to_string(), "prompt too long (provider: zhipu)");
+        }
+        // A 400 whose body carries the code is the overflow, not any invalid request.
+        let body = r#"{"error":{"code":"1261","message":"Prompt too long"}}"#;
+        let err = status_error(400, body, None, &quirks);
+        assert_eq!(err.kind(), ErrorKind::ContextOverflow);
+        assert_eq!(err.provider(), Some("zhipu"));
+        // Without the quirk the same body is what its status says.
+        assert_eq!(
+            status_error(400, body, None, &Quirks::neutral("zhipu")).kind(),
+            ErrorKind::InvalidRequest
+        );
+        // A code the profile does not name either.
+        assert_eq!(
+            error_object(&json!({ "code": "1113", "message": "x" }), "zhipu", codes).kind(),
+            ErrorKind::Provider
+        );
+        // The profile's word does not turn a 429 or a 401 into something milder.
+        quirks
+            .error_codes
+            .insert("1308".into(), ErrorKind::InvalidRequest);
+        let err = status_error(
+            429,
+            r#"{"error":{"code":"1308","message":"limit"}}"#,
+            None,
+            &quirks,
+        );
+        assert_eq!(err.kind(), ErrorKind::RateLimited);
+        assert_eq!(err.to_string(), "limit (provider: zhipu)");
     }
 }
