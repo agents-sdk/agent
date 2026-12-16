@@ -105,7 +105,8 @@ Details and examples in [api.md](docs/design/api.md).
   `.with(middleware::from_fn(..))` / the one-method `Middleware` trait. Middleware never changes a type.
 - Hooks: closures for common cases (`.approve`, `.compact`), the `Hooks` trait for everything. The
   timing, order and concurrency of each hook is part of the contract; a new timing means a new hook.
-- Sub-agents are `agent.as_tool(name, description)`; their events nest in `Event::ToolResult`.
+- Sub-agents are `agent.as_tool(name, description)`; their events arrive in the parent run as
+  `Event::ToolProgress` for the call, each one's `data` the sub-agent's event in agent event wire v1.
 - Platform users get `Agent<M: AppMessage>`, the stateless `agent.run(history)` (every history
   change is an `Event::Committed` / `Event::Compacted`; persistence subscribes) and `snapshot()` /
   `restore`. `Agent::prompt` is a thin layer over `run`.

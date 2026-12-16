@@ -58,11 +58,17 @@ println!("{}", reply.text());
 let msg = Message::user("What's in this image?").image(Image::file("a.png")?);
 let reply = model.prompt(msg).await?;
 
-// typed output
-#[derive(Deserialize, JsonSchema)]
+// typed output: the type's `Schema` is sent as the request's output schema
+#[derive(Deserialize, Schema)]
 struct Recipe { name: String, steps: Vec<String> }
 let recipe = model.prompt("How do I make tomato and egg stir-fry?").parse::<Recipe>().await?;
 ```
+
+`parse::<T>()` takes `T: Deserialize + Schema`, the same trait tool arguments use. Each protocol maps
+the output schema to the vendor's structured-output mode (or its quirk says the vendor has none). An
+answer that is not a `T` is an `ErrorKind::Decode` error with the answer in `Error::partial()`: the
+library does not repair or retry, which is the application's policy (a retry middleware, a second
+prompt).
 
 `prompt` accepts `impl Into<Message>`: `&str`, `String` and `Message`, and no other implicit conversions.
 
@@ -250,8 +256,8 @@ pub enum Event<M = Message> {
     Text(String),
     Thinking(String),
     ToolCall(ToolCall),
-    ToolProgress { id: ToolCallId, data: Json },   // tool-defined data; display is the subscriber's job
-    ToolResult(ToolResult),             // a sub-agent's events nest here
+    ToolProgress { id: ToolCallId, data: Json },   // tool-defined data; a sub-agent's events, in wire v1
+    ToolResult(ToolResult),
     Committed(Vec<M>),                  // appended to the history: prompt, finished turn, steering
     Compacted(Vec<M>),                  // the compact hook replaced the history
     TurnDone(TurnSummary),              // one model call finished, with that turn's usage
@@ -274,8 +280,12 @@ let lead = Agent::new(agent::model("anthropic/claude-sonnet-4-5")?)
     .tool(researcher.as_tool("research", "Research a question and return the conclusion"));
 ```
 
-Sub-agents need no separate multi-agent framework; their events nest inside the parent's
-`Event::ToolResult`.
+Sub-agents need no separate multi-agent framework. The caller's model writes a `task` (the tool's one
+argument); the sub-agent runs it on a fresh history with the stateless `run`, and its final text is the
+result. Its events reach the caller's run on the channel every tool already has: `Event::ToolProgress`
+for the call, each one's `data` the sub-agent's event in agent event wire v1
+(`serde_json::from_value::<Event>(data)`). A sub-agent's sub-agents nest the same way, with no new
+event variant and nothing the subscriber cannot serialize.
 
 ## Intervention points: closures for common cases, a trait for the rest
 

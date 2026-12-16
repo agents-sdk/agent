@@ -10,12 +10,31 @@ publish = false
 # `agent`'s dev-dependencies. Run with `cargo run -p examples --example <name> -- <args>`.
 
 [dev-dependencies]
-agent = { path = "../agent" }
-tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+agent = { path = "../agent", features = ["testing"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "fs", "io-std"] }
 
 [[example]]
 name = "hello"
 path = "hello.rs"
+
+[[example]]
+name = "extract"
+path = "extract.rs"
+
+[[example]]
+name = "coding"
+path = "coding.rs"
+
+[[example]]
+name = "research"
+path = "research.rs"
+
+# The apps' own tests: each runs the app on a scripted model (`agent::testing::Faux`).
+[[test]]
+name = "apps"
+path = "tests/apps.rs"
 
 [lints]
 workspace = true

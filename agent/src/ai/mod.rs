@@ -19,6 +19,7 @@ pub(crate) mod protocols;
 #[cfg(profiles)]
 pub(crate) mod providers;
 mod response;
+pub(crate) mod schema;
 #[cfg(any(feature = "openai", feature = "anthropic", feature = "google"))]
 mod sse;
 #[cfg(feature = "tokio")]
@@ -29,6 +30,7 @@ pub use model::Model;
 pub use profile::Profile;
 pub use prompt::{Prompt, PromptFuture};
 pub use response::{Response, ResponseStream, TextStream};
+pub use schema::Schema;
 
 /// Creates a model from its ID, `<provider>/<model>`, reading the API key from the environment.
 ///

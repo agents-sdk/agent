@@ -31,15 +31,15 @@ pub mod conformance;
 pub use provider::{Error, ErrorKind, Message};
 
 #[cfg(feature = "ai")]
-pub use ai::{Model, Prompt, PromptFuture, Response, ResponseStream, TextStream};
+pub use ai::{Model, Prompt, PromptFuture, Response, ResponseStream, Schema, TextStream};
 
 #[cfg(all(feature = "reqwest", profiles))]
 pub use ai::{Profile, model};
 
 #[cfg(feature = "core")]
 pub use core::{
-    Agent, Approval, Event, Hooks, Output, Run, RunFuture, RunStream, Schema, Snapshot, Summary,
-    Tool, ToolCx, ToolSet, Tools,
+    Agent, Approval, Event, Hooks, Output, Run, RunFuture, RunStream, Snapshot, Summary, Tool,
+    ToolCx, ToolSet, Tools,
 };
 
 /// `Result` with this crate's [`Error`].
@@ -134,15 +134,14 @@ pub mod prelude {
     pub use crate::{Error, ErrorKind, Message, Result};
 
     #[cfg(feature = "ai")]
-    pub use crate::{Model, Prompt, PromptFuture, Response, ResponseStream, TextStream};
+    pub use crate::{Model, Prompt, PromptFuture, Response, ResponseStream, Schema, TextStream};
 
     #[cfg(all(feature = "reqwest", profiles))]
     pub use crate::model;
 
     #[cfg(feature = "core")]
     pub use crate::{
-        Agent, Approval, Event, Hooks, Output, RunStream, Schema, Summary, Tool, ToolCx, ToolSet,
-        Tools,
+        Agent, Approval, Event, Hooks, Output, RunStream, Summary, Tool, ToolCx, ToolSet, Tools,
     };
 
     #[cfg(feature = "macros")]
@@ -154,9 +153,11 @@ pub mod prelude {
 #[doc(hidden)]
 pub mod __private {
     #[cfg(feature = "macros")]
-    pub use crate::core::schema::Field;
+    pub use crate::ai::Schema;
     #[cfg(feature = "macros")]
-    pub use crate::core::{Output, Schema, Tool, ToolCx, ToolSet, Tools};
+    pub use crate::ai::schema::Field;
+    #[cfg(feature = "macros")]
+    pub use crate::core::{Output, Tool, ToolCx, ToolSet, Tools};
     #[cfg(feature = "macros")]
     pub use crate::provider::{Error, Json, JsonSchema, ToolSpec};
     #[cfg(feature = "macros")]
@@ -166,14 +167,14 @@ pub mod __private {
     #[cfg(feature = "macros")]
     #[must_use]
     pub fn object(fields: Vec<Field>, description: Option<&str>, closed: bool) -> JsonSchema {
-        crate::core::schema::object(fields, description, closed)
+        crate::ai::schema::object(fields, description, closed)
     }
 
     /// The schema of a string that is one of `values`: a derived enum of unit variants.
     #[cfg(feature = "macros")]
     #[must_use]
     pub fn one_of(values: &[&str], description: Option<&str>) -> JsonSchema {
-        crate::core::schema::one_of(values, description)
+        crate::ai::schema::one_of(values, description)
     }
 
     /// A tool's arguments, or the error that goes back to the model as the tool's result.
