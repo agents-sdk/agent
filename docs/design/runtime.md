@@ -200,9 +200,13 @@ shortcuts on `Agent`. Timing is contract ([extension-points.md](extension-points
 
 ## Sub-agents
 
-`agent.as_tool(name, description)` (with the tool macros, plan 2.2) wraps a run of another agent as a tool. The sub-run is a
-future owned by the parent run's tool call (so dropping the parent cancels it); its events are folded
-into the tool's result and, as progress, into the parent's `ToolProgress` events.
+`agent.as_tool(name, description)` wraps a run of another agent as a tool. The tool's one argument is
+`task`, a string (the description, as for every tool, is the caller's to write). Each call is a
+stateless `run(vec![task])` of the sub-agent, so calls are independent and may overlap; the sub-run is
+a future owned by the parent run's tool call, so dropping the parent cancels it. Every event of the
+sub-run is forwarded as progress (channel C5), so it reaches the parent's subscribers as
+`Event::ToolProgress { id, data }` with `data` the event in agent event wire v1; the sub-run's final text
+is the tool's result, and a failed sub-run is an error result the parent's model sees.
 
 ## Snapshots
 

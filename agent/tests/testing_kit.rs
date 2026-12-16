@@ -2,7 +2,12 @@
 //! called alone.
 
 #![cfg(all(feature = "testing", feature = "macros"))]
-#![allow(clippy::unwrap_used, clippy::panic, clippy::unused_async, reason = "test code")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::unused_async,
+    reason = "test code"
+)]
 
 use agent::core::Outcome;
 use agent::provider::{Error, ErrorKind, StopReason, StreamEvent, Usage};

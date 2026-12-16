@@ -3,9 +3,12 @@ use std::future::{Future, IntoFuture};
 use std::pin::Pin;
 use std::task::{Context, Poll};
 
+use serde::de::DeserializeOwned;
+
 use super::model::Model;
 use super::response::{Response, ResponseStream, TextStream};
-use crate::provider::{Error, Request};
+use super::schema::Schema;
+use crate::provider::{Error, ErrorKind, Request};
 
 /// One model call being configured. Pick how to receive it:
 ///
@@ -65,6 +68,49 @@ impl Prompt {
     /// Sends the call and returns only its text as it arrives.
     pub fn text_stream(self) -> TextStream {
         TextStream::new(self.stream())
+    }
+
+    /// Sends the call asking for an answer shaped as `T` (its [`Schema`], sent as the request's
+    /// output schema, which each protocol maps to the vendor's structured-output mode), and parses
+    /// the answer. The turbofish is the documented form: `.parse::<Invoice>()`.
+    ///
+    /// ```no_run
+    /// # async fn run() -> agent::Result<()> {
+    /// use agent::Schema;
+    /// use serde::Deserialize;
+    ///
+    /// #[derive(Debug, Deserialize, Schema)]
+    /// struct Invoice {
+    ///     /// The invoice number, as printed
+    ///     number: String,
+    ///     total_cents: u64,
+    /// }
+    ///
+    /// let model = agent::model("openai/gpt-5-mini")?;
+    /// let invoice = model.prompt("Invoice 0042, total $12.50").parse::<Invoice>().await?;
+    /// # Ok(()) }
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// The call's own errors; and [`ErrorKind::Decode`] when the answer is not a `T`, with the
+    /// answer in [`Error::partial`] so nothing the model wrote is lost.
+    pub fn parse<T: DeserializeOwned + Schema>(
+        mut self,
+    ) -> impl Future<Output = Result<T, Error>> + Send + 'static {
+        self.request.output_schema = Some(T::schema());
+        let response = self.stream().collect();
+        async move {
+            let response = response.await?;
+            let text = response.text();
+            serde_json::from_str::<T>(&text).map_err(|e| {
+                Error::new(
+                    ErrorKind::Decode,
+                    format!("the answer is not a `{}`: {e}", std::any::type_name::<T>()),
+                )
+                .with_partial(response.message.clone())
+            })
+        }
     }
 }
 

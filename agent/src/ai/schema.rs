@@ -1,4 +1,4 @@
-//! [`Schema`]: a Rust type's JSON Schema, for tool arguments. Pure.
+//! [`Schema`]: a Rust type's JSON Schema, for tool arguments and typed output. Pure.
 //!
 //! Hides from users: how each Rust type maps to JSON Schema, which fields are required, and where
 //! descriptions come from. The library owns the trait, so tool arguments depend on no schema crate.
@@ -11,7 +11,8 @@ use serde_json::{Map, json};
 
 use crate::provider::{Json, JsonSchema};
 
-/// A type whose values a tool takes as arguments, described as JSON Schema for the model.
+/// A type described as JSON Schema for the model: what a tool takes as arguments, and what
+/// [`Prompt::parse`](crate::Prompt::parse) asks the model to answer with.
 ///
 /// Implemented for strings, booleans, numbers, `Option`, `Vec`, maps with string keys, `Box`,
 /// `Arc`, `PathBuf` and [`Json`] (any value). For a struct of named fields or an enum of unit
