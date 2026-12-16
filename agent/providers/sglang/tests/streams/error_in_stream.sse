@@ -1,0 +1,10 @@
+data: {"id":"2f7a4c1e9b3d5f6a8c0e2b4d6f8a1c3e","object":"chat.completion.chunk","created":1797458400,"model":"deepseek-ai/DeepSeek-R1-Distill-Qwen-7B","choices":[{"index":0,"delta":{"reasoning_content":null,"role":"assistant","content":""},"logprobs":null,"finish_reason":null,"matched_stop":null}]}
+
+data: {"id":"2f7a4c1e9b3d5f6a8c0e2b4d6f8a1c3e","object":"chat.completion.chunk","created":1797458400,"model":"deepseek-ai/DeepSeek-R1-Distill-Qwen-7B","choices":[{"index":0,"delta":{"reasoning_content":null,"content":"The weather in Paris is "},"logprobs":null,"finish_reason":null,"matched_stop":null}]}
+
+data: {"error":{"object":"error","message":"Out of memory even after retracting all other requests in the decode batch. Aborting the last request.","type":"INTERNAL_SERVER_ERROR","param":null,"code":500}}
+
+data: {"id":"2f7a4c1e9b3d5f6a8c0e2b4d6f8a1c3e","object":"chat.completion.chunk","created":1797458400,"model":"deepseek-ai/DeepSeek-R1-Distill-Qwen-7B","choices":[],"usage":{"prompt_tokens":21,"total_tokens":26,"completion_tokens":5,"prompt_tokens_details":null,"reasoning_tokens":0,"completion_tokens_details":{"reasoning_tokens":0}}}
+
+data: [DONE]
+

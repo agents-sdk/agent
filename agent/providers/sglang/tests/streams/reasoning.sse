@@ -1,0 +1,16 @@
+data: {"id":"2f7a4c1e9b3d5f6a8c0e2b4d6f8a1c3e","object":"chat.completion.chunk","created":1797458400,"model":"deepseek-ai/DeepSeek-R1-Distill-Qwen-7B","choices":[{"index":0,"delta":{"reasoning_content":null,"role":"assistant","content":""},"logprobs":null,"finish_reason":null,"matched_stop":null}]}
+
+data: {"id":"2f7a4c1e9b3d5f6a8c0e2b4d6f8a1c3e","object":"chat.completion.chunk","created":1797458400,"model":"deepseek-ai/DeepSeek-R1-Distill-Qwen-7B","choices":[{"index":0,"delta":{"reasoning_content":"The user asks for the weather"},"logprobs":null,"finish_reason":null,"matched_stop":null}]}
+
+data: {"id":"2f7a4c1e9b3d5f6a8c0e2b4d6f8a1c3e","object":"chat.completion.chunk","created":1797458400,"model":"deepseek-ai/DeepSeek-R1-Distill-Qwen-7B","choices":[{"index":0,"delta":{"reasoning_content":" of Paris: that is"},"logprobs":null,"finish_reason":null,"matched_stop":null}]}
+
+data: {"id":"2f7a4c1e9b3d5f6a8c0e2b4d6f8a1c3e","object":"chat.completion.chunk","created":1797458400,"model":"deepseek-ai/DeepSeek-R1-Distill-Qwen-7B","choices":[{"index":0,"delta":{"reasoning_content":" the city to look up."},"logprobs":null,"finish_reason":null,"matched_stop":null}]}
+
+data: {"id":"2f7a4c1e9b3d5f6a8c0e2b4d6f8a1c3e","object":"chat.completion.chunk","created":1797458400,"model":"deepseek-ai/DeepSeek-R1-Distill-Qwen-7B","choices":[{"index":0,"delta":{"reasoning_content":null,"content":"The weather in Paris is 18 °C with clear skies."},"logprobs":null,"finish_reason":null,"matched_stop":null}]}
+
+data: {"id":"2f7a4c1e9b3d5f6a8c0e2b4d6f8a1c3e","object":"chat.completion.chunk","created":1797458400,"model":"deepseek-ai/DeepSeek-R1-Distill-Qwen-7B","choices":[{"index":0,"delta":{"reasoning_content":null},"logprobs":null,"finish_reason":"stop","matched_stop":151643}]}
+
+data: {"id":"2f7a4c1e9b3d5f6a8c0e2b4d6f8a1c3e","object":"chat.completion.chunk","created":1797458400,"model":"deepseek-ai/DeepSeek-R1-Distill-Qwen-7B","choices":[],"usage":{"prompt_tokens":58,"total_tokens":105,"completion_tokens":47,"prompt_tokens_details":null,"reasoning_tokens":39,"completion_tokens_details":{"reasoning_tokens":39}}}
+
+data: [DONE]
+

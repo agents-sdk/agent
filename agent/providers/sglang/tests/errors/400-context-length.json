@@ -1,0 +1,1 @@
+{"object":"error","message":"The input (42000 tokens) is longer than the model's context length (40960 tokens).","type":"BadRequestError","param":null,"code":400}

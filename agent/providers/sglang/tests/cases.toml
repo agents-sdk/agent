@@ -1,0 +1,14 @@
+# Inputs of the standard requests the provider suite sends through this profile
+# (`src/ai/providers/suite_tests.rs`): the model each one names and the `provider_options` it carries.
+# A server serves the model it was started with, under its path unless `--served-model-name` says
+# another name; this is the model of the documentation's reasoning example.
+
+[full]
+model   = "deepseek-ai/DeepSeek-R1-Distill-Qwen-7B"
+# Two parameters SGLang adds to OpenAI's, at the top of the JSON body: the reasoning kept apart
+# from the answer, and a sampling parameter.
+options = { separate_reasoning = true, top_k = 20 }
+
+[plain]
+model   = "deepseek-ai/DeepSeek-R1-Distill-Qwen-7B"
+options = { reasoning_effort = "none" }
