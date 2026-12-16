@@ -2,13 +2,13 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-#[cfg(any(feature = "reqwest", test))]
+#[cfg(any(feature = "reqwest", all(test, feature = "openai")))]
 use super::tape::Interaction;
 use super::tape::{self, Tape};
 use crate::ai::Model;
-#[cfg(any(feature = "reqwest", test))]
+#[cfg(any(feature = "reqwest", all(test, feature = "openai")))]
 use crate::ai::http::Header;
-use crate::ai::http::{ApiKey, Body, BoxFuture, HttpRequest, HttpResponse, Transport};
+use crate::ai::http::{Body, BoxFuture, HttpRequest, HttpResponse, Transport};
 use crate::ai::protocols::shell;
 use crate::ai::providers::{self, Overrides};
 use crate::provider::{Error, ModelId};
@@ -124,13 +124,9 @@ impl Cassette {
     ) -> Result<Model, Error> {
         let id = ModelId::parse(id)?;
         let resolved = providers::resolve_with(&id, env, overrides)?;
-        let provider = shell::connect(
-            resolved.endpoint,
-            transport,
-            &resolved.base_url,
-            resolved.key.map(ApiKey::new),
-        );
-        Ok(Model::catalogued(provider, id, resolved.info))
+        let info = resolved.info.clone();
+        let provider = shell::connect(resolved, transport);
+        Ok(Model::catalogued(provider, id, info))
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {
@@ -192,20 +188,20 @@ impl Body for Chunks {
 }
 
 /// Sends through `inner` and appends each exchange to the cassette as it happens.
-#[cfg(any(feature = "reqwest", test))]
+#[cfg(any(feature = "reqwest", all(test, feature = "openai")))]
 struct Record {
     cassette: Cassette,
     inner: Arc<dyn Transport>,
 }
 
-#[cfg(any(feature = "reqwest", test))]
+#[cfg(any(feature = "reqwest", all(test, feature = "openai")))]
 impl Transport for Record {
     fn post(&self, request: HttpRequest) -> BoxFuture<'static, Result<HttpResponse, Error>> {
         let recorded = tape::Request::redacted(
             &request.url,
             request.headers.iter().map(|(name, value)| {
                 (
-                    (*name).to_owned(),
+                    name.clone(),
                     value.as_str().to_owned(),
                     matches!(value, Header::Secret(_)),
                 )
@@ -242,14 +238,14 @@ impl Transport for Record {
 }
 
 /// A body whose chunks are copied into interaction `at` as they are read.
-#[cfg(any(feature = "reqwest", test))]
+#[cfg(any(feature = "reqwest", all(test, feature = "openai")))]
 struct Recording {
     cassette: Cassette,
     at: usize,
     inner: Box<dyn Body>,
 }
 
-#[cfg(any(feature = "reqwest", test))]
+#[cfg(any(feature = "reqwest", all(test, feature = "openai")))]
 impl Body for Recording {
     fn chunk(&mut self) -> BoxFuture<'_, Result<Option<Vec<u8>>, Error>> {
         Box::pin(async move {
@@ -266,7 +262,10 @@ impl Body for Recording {
 }
 
 #[cfg(test)]
+// The cassette is a DeepSeek one, an `openai-chat` provider.
+#[cfg(feature = "openai")]
 mod tests {
+
     use super::*;
 
     const TEXT: &str = include_str!("../../testdata/cassette/v1/deepseek_text.json");

@@ -28,9 +28,9 @@ publish = false # until the first release
 default     = ["core", "macros", "openai", "anthropic", "reqwest"]
 ai          = []
 core        = ["ai"]
-# Profiles are compiled in as TOML, so the protocol they describe reads that format.
+# Profiles are compiled in as TOML, so the protocols they describe read that format.
 openai      = ["ai", "dep:toml"]
-anthropic   = ["ai"]
+anthropic   = ["ai", "dep:toml"]
 google      = ["ai"]
 bedrock     = ["ai"]
 reqwest     = ["dep:reqwest", "tokio"]

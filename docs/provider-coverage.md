@@ -38,11 +38,12 @@ One line per unit, top to bottom is the priority. Edit only the line of the unit
 - [~] xai — xAI — hourly-provider, PR #26, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-15; the catalog entries of its models wait in 956f032 for a pull request of their own
 - [~] groq — Groq — hourly-provider, PR #32, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-15; `cargo clippy` fails on `main` since #27 and #28, in five lines a provider's pull request does not touch
 - [~] cerebras — Cerebras — hourly-provider, PR #35, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-15; `cargo clippy` fails on `main` since #27 and #28, in five lines a provider's pull request does not touch
-- [ ] openrouter — OpenRouter
-- [ ] together — Together
-- [ ] fireworks — Fireworks
 - [~] ollama — Ollama — hourly-provider, PR #38, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-15; `cargo clippy` fails on `main` since #27 and #28, in five lines a provider's pull request does not touch; the profile is the OpenAI-compatible API, the native `/api/chat` is not covered
-- [ ] vllm — vLLM
+- [ ] openrouter — OpenRouter 
+- [~] fireworks — Fireworks — hourly-provider, PR #37, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-15; `cargo clippy` fails on `main` since #27 and #28, in five lines a provider's pull request does not touch
+- [~] together — Together — hourly-provider, PR #36, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-15; `cargo clippy` fails on `main` since #27 and #28, in five lines a provider's pull request does not touch; no reply of the endpoint is recorded, the test data is written
+- [ ] ollama — Ollama
+- [~] vllm — vLLM — hourly-provider, PR #39, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-15; `cargo clippy` fails on `main` since #27 and #28, in five lines a provider's pull request does not touch; the profile is the OpenAI-compatible Chat Completions API, verified against the source of vLLM v0.35.0 and not against recordings, for none is in the references
 - [ ] sglang — SGLang
 - [ ] lm-studio — LM Studio
 - [ ] llama-cpp — llama.cpp server

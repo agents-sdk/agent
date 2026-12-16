@@ -1,0 +1,10 @@
+data: {"id":"chatcmpl-7d3a9c15e2b84f60b9c8d7e6f5a4b3c","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-7d3a9c15e2b84f60b9c8d7e6f5a4b3c","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[{"index":0,"delta":{"content":"The weather in Paris is "},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-7d3a9c15e2b84f60b9c8d7e6f5a4b3c","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[{"index":0,"delta":{"content":"18 °C with"},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-7d3a9c15e2b84f60b9c8d7e6f5a4b3c","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[{"index":0,"delta":{},"finish_reason":"length","logprobs":null}],"usage":{"prompt_tokens":214,"completion_tokens":8,"total_tokens":222}}
+
+data: [DONE]
+

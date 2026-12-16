@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+InvalidRequest: the model `no-such-model` does not exist. Valid aliases: Qwen/Qwen3-0.6B (provider: vllm) (retry after: None)

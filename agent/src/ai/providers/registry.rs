@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use super::catalog;
-use super::profile::{self, Auth, Profile};
+use super::profile::{self, Auth, KeyHeader, Profile};
 use crate::ai::protocols::Endpoint;
 use crate::provider::{Error, ErrorKind, ModelId, ModelInfo};
 
@@ -35,6 +35,8 @@ pub(crate) fn find(id: &str) -> Option<&'static BuiltIn> {
 pub(crate) struct Resolved {
     pub(crate) base_url: String,
     pub(crate) key: Option<String>,
+    /// The header the key travels in.
+    pub(crate) key_header: KeyHeader,
     pub(crate) endpoint: Arc<dyn Endpoint>,
     /// The catalog's entry for the model; `None` when the catalog does not know it.
     pub(crate) info: Option<ModelInfo>,
@@ -94,9 +96,13 @@ pub(crate) fn reach(
             .with_provider(provider),
         );
     };
-    let key = match &profile.auth {
-        Auth::None => None,
-        Auth::Bearer { env, required } => {
+    let (key, key_header) = match &profile.auth {
+        Auth::None => (None, KeyHeader::Bearer),
+        Auth::Key {
+            env,
+            required,
+            sent_as,
+        } => {
             let key = overrides.key.or_else(|| set(env));
             if key.is_none() && *required {
                 return Err(
@@ -104,12 +110,13 @@ pub(crate) fn reach(
                         .with_provider(provider),
                 );
             }
-            key
+            (key, sent_as.clone())
         }
     };
     Ok(Resolved {
         base_url,
         key,
+        key_header,
         endpoint: Arc::clone(&profile.endpoint),
         info: None,
     })
@@ -137,7 +144,10 @@ fn built_in(provider: &str, id: &ModelId) -> Result<Profile, Error> {
 }
 
 #[cfg(test)]
+// The examples resolve `openai-chat` providers.
+#[cfg(feature = "openai")]
 mod tests {
+
     use super::*;
 
     fn env(vars: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {

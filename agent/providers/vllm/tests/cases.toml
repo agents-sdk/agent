@@ -1,0 +1,15 @@
+# Inputs of the standard requests the provider suite sends through this profile
+# (`src/ai/providers/suite_tests.rs`): the model each one names and the `provider_options` it carries.
+# A server serves the model it was started with, under its path unless `--served-model-name` says
+# another name; this is the one a recording of a vLLM server in rig carries.
+
+[full]
+model   = "Qwen/Qwen3-0.6B"
+# Two of the parameters vLLM adds to OpenAI's, sent as the documentation says: merged into the JSON
+# body. `chat_template_kwargs` carries what the model's chat template takes, `top_k` is a sampling
+# parameter.
+options = { chat_template_kwargs = { enable_thinking = true }, top_k = 50 }
+
+[plain]
+model   = "Qwen/Qwen3-0.6B"
+options = { reasoning_effort = "none" }

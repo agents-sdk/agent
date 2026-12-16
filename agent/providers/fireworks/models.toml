@@ -1,0 +1,500 @@
+# What is known about this provider's models, and when that was last checked. Read with the
+# provider's other files; the format is the catalog's (`docs/design/providers.md`). An entry is
+# never deleted: a model that is gone is marked `retired`, and its aliases stay valid.
+
+schema = 1
+
+# Fireworks AI's chat models and routers as models.dev lists them on 2026-12-15 — the data pi's
+# generated catalog is built from (pi-mono@123d8d676 `packages/ai/catalog/providers/fireworks.ts`)
+# — with the context length it states, and an output limit where it states one below the context
+# length: where the two are equal the number is not known to be a limit of its own. Whether a
+# model reasons and takes images is the same list, which aisdk's capabilities agree with on every
+# model they share (aisdk@c981edb08 `src/providers/fireworks-ai/capabilities.rs`). A model takes
+# images where the list's input modalities name `image`; every other entry takes text alone. No
+# alias is stated anywhere.
+
+[[model]]
+id                = "accounts/fireworks/models/deepseek-v4p1-flash"
+context_window    = 1048576
+max_output_tokens = 384000
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/models/deepseek-v4p1-flash-1017"
+context_window    = 1048576
+max_output_tokens = 384000
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/models/deepseek-v4p1-flash-1214"
+context_window    = 1048576
+max_output_tokens = 384000
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/models/ember-1"
+context_window    = 1048576
+max_output_tokens = 131072
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/models/glm-5p3"
+context_window    = 1048573
+max_output_tokens = 262144
+reasoning         = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/models/glm-5p3-flash"
+context_window    = 1048573
+max_output_tokens = 131072
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/models/hy4-flash"
+context_window    = 524288
+max_output_tokens = 65536
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/models/inkling-2-mini"
+context_window    = 1048576
+max_output_tokens = 65536
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/models/inkling-2-small"
+context_window    = 1048576
+max_output_tokens = 262144
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/models/kimi-k3"
+context_window    = 1048576
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/models/kimi-k3p1-pro"
+context_window    = 1048576
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/models/minimax-m3"
+context_window    = 512000
+reasoning         = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/models/minimax-m3p1-flash"
+context_window    = 1048576
+max_output_tokens = 524288
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/models/muse-spark-open"
+context_window    = 1048576
+max_output_tokens = 131072
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/models/nemotron-3-ultra-nvfp4"
+context_window    = 262144
+max_output_tokens = 128000
+reasoning         = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b"
+context_window    = 262144
+reasoning         = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/models/qwen3p8-2p4t-a95b"
+context_window    = 262144
+max_output_tokens = 131072
+reasoning         = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/models/qwen3p8-max"
+context_window    = 262144
+max_output_tokens = 131072
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/models/qwen4-max"
+context_window    = 262144
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/models/ultramarine-1-flash-us"
+context_window    = 1048576
+max_output_tokens = 131072
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/deepseek-flash-latest"
+context_window    = 1000000
+max_output_tokens = 384000
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/deepseek-v4p1-flash-1017-flex"
+context_window    = 1048576
+max_output_tokens = 384000
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/deepseek-v4p1-flash-1017-flex-spot"
+context_window    = 1048576
+max_output_tokens = 384000
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/deepseek-v4p1-flash-1017-spot"
+context_window    = 1000000
+max_output_tokens = 384000
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast"
+context_window    = 1000000
+max_output_tokens = 384000
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/deepseek-v4p1-flash-1017-us"
+context_window    = 1048576
+max_output_tokens = 384000
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/deepseek-v4p1-flash-1017-us-spot"
+context_window    = 1048576
+max_output_tokens = 384000
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/deepseek-v4p1-flash-1214-ultrafast"
+context_window    = 1048576
+max_output_tokens = 384000
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/deepseek-v4p1-flash-1214-us"
+context_window    = 1048576
+max_output_tokens = 384000
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/deepseek-v4p1-flash-spot"
+context_window    = 1000000
+max_output_tokens = 384000
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/deepseek-v4p1-flash-us"
+context_window    = 1048576
+max_output_tokens = 384000
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/deepseek-v4p1-flash-us-spot"
+context_window    = 1048576
+max_output_tokens = 384000
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/ember-1-spot"
+context_window    = 1048576
+max_output_tokens = 131072
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/glm-5p3-fast"
+context_window    = 1048572
+max_output_tokens = 262144
+reasoning         = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/glm-5p3-flash-flex"
+context_window    = 1048573
+max_output_tokens = 131072
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/glm-5p3-flash-flex-spot"
+context_window    = 1048573
+max_output_tokens = 131072
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/glm-5p3-flash-spot"
+context_window    = 1048573
+max_output_tokens = 131072
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/glm-5p3-flash-us"
+context_window    = 1048573
+max_output_tokens = 131072
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/glm-5p3-flash-us-spot"
+context_window    = 1048573
+max_output_tokens = 131072
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/glm-5p3-flex"
+context_window    = 1048573
+max_output_tokens = 262144
+reasoning         = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/glm-5p3-flex-spot"
+context_window    = 1048573
+max_output_tokens = 262144
+reasoning         = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/glm-5p3-spot"
+context_window    = 1048573
+max_output_tokens = 262144
+reasoning         = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/glm-5p3-us"
+context_window    = 1048573
+max_output_tokens = 262144
+reasoning         = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/glm-5p3-us-spot"
+context_window    = 1048573
+max_output_tokens = 262144
+reasoning         = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/glm-fast-latest"
+context_window    = 1048572
+max_output_tokens = 262144
+reasoning         = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/glm-flash-latest"
+context_window    = 1048573
+max_output_tokens = 131072
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/glm-latest"
+context_window    = 1048573
+max_output_tokens = 262144
+reasoning         = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/hy4-flash-spot"
+context_window    = 524288
+max_output_tokens = 65536
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/inkling-2-mini-spot"
+context_window    = 1048576
+max_output_tokens = 65536
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/kimi-fast-latest"
+context_window    = 1048576
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/kimi-k3-fast"
+context_window    = 1048576
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/kimi-k3-spot"
+context_window    = 1048576
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/kimi-k3-us"
+context_window    = 1048576
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/kimi-k3-us-spot"
+context_window    = 1048576
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/kimi-k3p1-pro-spot"
+context_window    = 1048576
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/kimi-k3p1-pro-ultrafast"
+context_window    = 1048576
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/kimi-k3p1-pro-us"
+context_window    = 1048576
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/kimi-k3p1-pro-us-spot"
+context_window    = 1048576
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/kimi-latest"
+context_window    = 1048576
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/minimax-latest"
+context_window    = 512000
+reasoning         = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/muse-spark-open-spot"
+context_window    = 1048576
+max_output_tokens = 131072
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/nemotron-3-ultra-nvfp4-spot"
+context_window    = 262144
+max_output_tokens = 128000
+reasoning         = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/nemotron-lightning-3p5-30b-a3b-spot"
+context_window    = 262144
+reasoning         = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/qwen-max-latest"
+context_window    = 262144
+max_output_tokens = 131072
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "accounts/fireworks/routers/qwen4-max-spot"
+context_window    = 262144
+reasoning         = true
+image             = true
+checked           = "2026-12-15"

@@ -1,0 +1,9 @@
+# A Messages-compatible endpoint that expects another `anthropic-version`.
+schema   = 1
+id       = "messages-api-version"
+protocol = "anthropic-messages"
+base_url = "http://localhost:8000/v1"
+auth     = { scheme = "header", header = "x-api-key", env = "MESSAGES_API_VERSION_API_KEY" }
+
+[quirks]
+api_version = "2025-06-01"

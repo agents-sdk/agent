@@ -1,0 +1,252 @@
+{
+  "interactions": [
+    {
+      "request": {
+        "body": {
+          "max_tokens": 128000,
+          "messages": [
+            {
+              "content": "Reply with exactly this text: Hello!",
+              "role": "user"
+            }
+          ],
+          "model": "claude-sonnet-5-5",
+          "stream": true
+        },
+        "headers": {
+          "anthropic-version": "2023-06-01",
+          "content-type": "application/json",
+          "x-api-key": "<redacted>"
+        },
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages"
+      },
+      "response": {
+        "chunks": [
+          "event: message_start\ndata: {\"message\":{\"content\":[],\"id\":\"msg_01Conformance\",\"model\":\"claude-sonnet-5-5\",\"role\":\"assistant\",\"stop_reason\":null,\"stop_sequence\":null,\"type\":\"message\",\"usage\":{\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"input_tokens\":18,\"output_tokens\":1}},\"type\":\"message_start\"}\n\n",
+          "event: content_block_start\ndata: {\"content_block\":{\"text\":\"\",\"type\":\"text\"},\"index\":0,\"type\":\"content_block_start\"}\n\n",
+          "event: content_block_delta\ndata: {\"delta\":{\"text\":\"Hel\",\"type\":\"text_delta\"},\"index\":0,\"type\":\"content_block_delta\"}\n\n",
+          "event: content_block_delta\ndata: {\"delta\":{\"text\":\"lo!\",\"type\":\"text_delta\"},\"index\":0,\"type\":\"content_block_delta\"}\n\n",
+          "event: content_block_stop\ndata: {\"index\":0,\"type\":\"content_block_stop\"}\n\n",
+          "event: message_delta\ndata: {\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null},\"type\":\"message_delta\",\"usage\":{\"output_tokens\":8}}\n\n",
+          "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+        ],
+        "status": 200
+      }
+    },
+    {
+      "request": {
+        "body": {
+          "max_tokens": 128000,
+          "messages": [
+            {
+              "content": "What is the weather in Paris? Use the get_weather tool.",
+              "role": "user"
+            }
+          ],
+          "model": "claude-sonnet-5-5",
+          "stream": true,
+          "tools": [
+            {
+              "description": "Get the current weather in a city.",
+              "input_schema": {
+                "properties": {
+                  "city": {
+                    "description": "The city name",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city"
+                ],
+                "type": "object"
+              },
+              "name": "get_weather"
+            }
+          ]
+        },
+        "headers": {
+          "anthropic-version": "2023-06-01",
+          "content-type": "application/json",
+          "x-api-key": "<redacted>"
+        },
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages"
+      },
+      "response": {
+        "chunks": [
+          "event: message_start\ndata: {\"message\":{\"content\":[],\"id\":\"msg_01Conformance\",\"model\":\"claude-sonnet-5-5\",\"role\":\"assistant\",\"stop_reason\":null,\"stop_sequence\":null,\"type\":\"message\",\"usage\":{\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"input_tokens\":420,\"output_tokens\":1}},\"type\":\"message_start\"}\n\n",
+          "event: content_block_start\ndata: {\"content_block\":{\"id\":\"toolu_00Conformance\",\"input\":{},\"name\":\"get_weather\",\"type\":\"tool_use\"},\"index\":0,\"type\":\"content_block_start\"}\n\n",
+          "event: content_block_delta\ndata: {\"delta\":{\"partial_json\":\"\",\"type\":\"input_json_delta\"},\"index\":0,\"type\":\"content_block_delta\"}\n\n",
+          "event: content_block_delta\ndata: {\"delta\":{\"partial_json\":\"{\\\"city\\\": \",\"type\":\"input_json_delta\"},\"index\":0,\"type\":\"content_block_delta\"}\n\n",
+          "event: content_block_delta\ndata: {\"delta\":{\"partial_json\":\"\\\"Paris\\\"}\",\"type\":\"input_json_delta\"},\"index\":0,\"type\":\"content_block_delta\"}\n\n",
+          "event: content_block_stop\ndata: {\"index\":0,\"type\":\"content_block_stop\"}\n\n",
+          "event: message_delta\ndata: {\"delta\":{\"stop_reason\":\"tool_use\",\"stop_sequence\":null},\"type\":\"message_delta\",\"usage\":{\"output_tokens\":40}}\n\n",
+          "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+        ],
+        "status": 200
+      }
+    },
+    {
+      "request": {
+        "body": {
+          "max_tokens": 128000,
+          "messages": [
+            {
+              "content": "What is the weather in Paris and in Tokyo? Call get_weather once for each city, in parallel.",
+              "role": "user"
+            }
+          ],
+          "model": "claude-sonnet-5-5",
+          "stream": true,
+          "tools": [
+            {
+              "description": "Get the current weather in a city.",
+              "input_schema": {
+                "properties": {
+                  "city": {
+                    "description": "The city name",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city"
+                ],
+                "type": "object"
+              },
+              "name": "get_weather"
+            }
+          ]
+        },
+        "headers": {
+          "anthropic-version": "2023-06-01",
+          "content-type": "application/json",
+          "x-api-key": "<redacted>"
+        },
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages"
+      },
+      "response": {
+        "chunks": [
+          "event: message_start\ndata: {\"message\":{\"content\":[],\"id\":\"msg_01Conformance\",\"model\":\"claude-sonnet-5-5\",\"role\":\"assistant\",\"stop_reason\":null,\"stop_sequence\":null,\"type\":\"message\",\"usage\":{\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"input_tokens\":420,\"output_tokens\":1}},\"type\":\"message_start\"}\n\n",
+          "event: content_block_start\ndata: {\"content_block\":{\"id\":\"toolu_00Conformance\",\"input\":{},\"name\":\"get_weather\",\"type\":\"tool_use\"},\"index\":0,\"type\":\"content_block_start\"}\n\n",
+          "event: content_block_delta\ndata: {\"delta\":{\"partial_json\":\"\",\"type\":\"input_json_delta\"},\"index\":0,\"type\":\"content_block_delta\"}\n\n",
+          "event: content_block_delta\ndata: {\"delta\":{\"partial_json\":\"{\\\"city\\\": \",\"type\":\"input_json_delta\"},\"index\":0,\"type\":\"content_block_delta\"}\n\n",
+          "event: content_block_delta\ndata: {\"delta\":{\"partial_json\":\"\\\"Paris\\\"}\",\"type\":\"input_json_delta\"},\"index\":0,\"type\":\"content_block_delta\"}\n\n",
+          "event: content_block_stop\ndata: {\"index\":0,\"type\":\"content_block_stop\"}\n\n",
+          "event: content_block_start\ndata: {\"content_block\":{\"id\":\"toolu_01Conformance\",\"input\":{},\"name\":\"get_weather\",\"type\":\"tool_use\"},\"index\":1,\"type\":\"content_block_start\"}\n\n",
+          "event: content_block_delta\ndata: {\"delta\":{\"partial_json\":\"\",\"type\":\"input_json_delta\"},\"index\":1,\"type\":\"content_block_delta\"}\n\n",
+          "event: content_block_delta\ndata: {\"delta\":{\"partial_json\":\"{\\\"city\\\": \",\"type\":\"input_json_delta\"},\"index\":1,\"type\":\"content_block_delta\"}\n\n",
+          "event: content_block_delta\ndata: {\"delta\":{\"partial_json\":\"\\\"Tokyo\\\"}\",\"type\":\"input_json_delta\"},\"index\":1,\"type\":\"content_block_delta\"}\n\n",
+          "event: content_block_stop\ndata: {\"index\":1,\"type\":\"content_block_stop\"}\n\n",
+          "event: message_delta\ndata: {\"delta\":{\"stop_reason\":\"tool_use\",\"stop_sequence\":null},\"type\":\"message_delta\",\"usage\":{\"output_tokens\":40}}\n\n",
+          "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+        ],
+        "status": 200
+      }
+    },
+    {
+      "request": {
+        "body": {
+          "max_tokens": 128000,
+          "messages": [
+            {
+              "content": "What is the weather in Paris? Use the get_weather tool.",
+              "role": "user"
+            },
+            {
+              "content": [
+                {
+                  "id": "call_conformance_1",
+                  "input": {
+                    "city": "Paris"
+                  },
+                  "name": "get_weather",
+                  "type": "tool_use"
+                }
+              ],
+              "role": "assistant"
+            },
+            {
+              "content": [
+                {
+                  "content": "Sunny, 22°C",
+                  "tool_use_id": "call_conformance_1",
+                  "type": "tool_result"
+                }
+              ],
+              "role": "user"
+            }
+          ],
+          "model": "claude-sonnet-5-5",
+          "stream": true,
+          "tools": [
+            {
+              "description": "Get the current weather in a city.",
+              "input_schema": {
+                "properties": {
+                  "city": {
+                    "description": "The city name",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city"
+                ],
+                "type": "object"
+              },
+              "name": "get_weather"
+            }
+          ]
+        },
+        "headers": {
+          "anthropic-version": "2023-06-01",
+          "content-type": "application/json",
+          "x-api-key": "<redacted>"
+        },
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages"
+      },
+      "response": {
+        "chunks": [
+          "event: message_start\ndata: {\"message\":{\"content\":[],\"id\":\"msg_01Conformance\",\"model\":\"claude-sonnet-5-5\",\"role\":\"assistant\",\"stop_reason\":null,\"stop_sequence\":null,\"type\":\"message\",\"usage\":{\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"input_tokens\":470,\"output_tokens\":1}},\"type\":\"message_start\"}\n\n",
+          "event: content_block_start\ndata: {\"content_block\":{\"text\":\"\",\"type\":\"text\"},\"index\":0,\"type\":\"content_block_start\"}\n\n",
+          "event: content_block_delta\ndata: {\"delta\":{\"text\":\"It is sunny and\",\"type\":\"text_delta\"},\"index\":0,\"type\":\"content_block_delta\"}\n\n",
+          "event: content_block_delta\ndata: {\"delta\":{\"text\":\" 22°C in Paris.\",\"type\":\"text_delta\"},\"index\":0,\"type\":\"content_block_delta\"}\n\n",
+          "event: content_block_stop\ndata: {\"index\":0,\"type\":\"content_block_stop\"}\n\n",
+          "event: message_delta\ndata: {\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null},\"type\":\"message_delta\",\"usage\":{\"output_tokens\":8}}\n\n",
+          "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+        ],
+        "status": 200
+      }
+    },
+    {
+      "request": {
+        "body": {
+          "messages": [
+            {
+              "content": "Reply with exactly this text: Hello!",
+              "role": "user"
+            }
+          ],
+          "model": "agent-conformance-no-such-model",
+          "stream": true
+        },
+        "headers": {
+          "anthropic-version": "2023-06-01",
+          "content-type": "application/json",
+          "x-api-key": "<redacted>"
+        },
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages"
+      },
+      "response": {
+        "chunks": [
+          "{\"error\":{\"message\":\"model: agent-conformance-no-such-model\",\"type\":\"not_found_error\"},\"request_id\":\"req_011Conformance\",\"type\":\"error\"}"
+        ],
+        "status": 404
+      }
+    }
+  ],
+  "v": 1
+}

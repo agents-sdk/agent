@@ -1,0 +1,21 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+{
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user"
+    }
+  ],
+  "model": "claude-haiku-5-5",
+  "output_config": {
+    "format": {
+      "schema": {
+        "type": "object"
+      },
+      "type": "json_schema"
+    }
+  },
+  "stream": true
+}

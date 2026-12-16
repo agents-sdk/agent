@@ -31,8 +31,21 @@ pub(crate) struct Profile {
 pub(crate) enum Auth {
     /// No credential: a local server, or a gateway that is open.
     None,
-    /// `Authorization: Bearer <the variable's value>`, when the variable is set.
-    Bearer { env: String, required: bool },
+    /// The key in the variable `env`, sent as `sent_as` says, when the variable is set.
+    Key {
+        env: String,
+        required: bool,
+        sent_as: KeyHeader,
+    },
+}
+
+/// The header a key travels in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum KeyHeader {
+    /// `Authorization: Bearer <key>` (`scheme = "bearer"`).
+    Bearer,
+    /// `<name>: <key>` (`scheme = "header"`, `header = "<name>"`): `x-api-key`.
+    Named(String),
 }
 
 /// A profile read from its file, and what was left out while reading it.
@@ -78,6 +91,12 @@ pub(crate) fn parse(text: &str) -> Result<Parsed, Error> {
     let written =
         take_text(&mut root, "protocol")?.ok_or_else(|| invalid(&id, "`protocol` is missing"))?;
     let protocol = protocols::find(&written).ok_or_else(|| {
+        if let Some((_, feature)) = protocols::FEATURES.iter().find(|(p, _)| *p == written) {
+            return invalid(
+                &id,
+                format!("protocol `{written}` is not compiled in: enable the `{feature}` feature"),
+            );
+        }
         let known: Vec<&str> = protocols::PROTOCOLS.iter().map(|p| p.id).collect();
         invalid(
             &id,
@@ -127,6 +146,8 @@ fn read_auth(root: &mut toml::Table, id: &str, warnings: &mut Vec<String>) -> Re
         .ok_or_else(|| invalid(id, "`auth.scheme` is missing"))?;
     let env =
         take_text(&mut table, "env").map_err(|_| invalid(id, "`auth.env` must be a string"))?;
+    let header = take_text(&mut table, "header")
+        .map_err(|_| invalid(id, "`auth.header` must be a string"))?;
     let required = match table.remove("required") {
         None => true,
         Some(toml::Value::Boolean(required)) => required,
@@ -135,22 +156,65 @@ fn read_auth(root: &mut toml::Table, id: &str, warnings: &mut Vec<String>) -> Re
     for key in table.keys() {
         warnings.push(format!("profile `{id}`: unknown key `auth.{key}` left out"));
     }
-    match (scheme.as_str(), env) {
-        ("none", None) => Ok(Auth::None),
-        ("none", Some(_)) => Err(invalid(
+    let sent_as = match (scheme.as_str(), header) {
+        ("none", None) => {
+            return match env {
+                None => Ok(Auth::None),
+                Some(_) => Err(invalid(
+                    id,
+                    "`auth` with scheme `none` sends no key, so it takes no `env`",
+                )),
+            };
+        }
+        ("bearer", None) => KeyHeader::Bearer,
+        ("header", Some(name)) if is_header_name(&name) => {
+            KeyHeader::Named(name.to_ascii_lowercase())
+        }
+        ("header", Some(name)) => {
+            return Err(invalid(
+                id,
+                format!("`auth.header` `{name}` is not a header name"),
+            ));
+        }
+        ("header", None) => {
+            return Err(invalid(
+                id,
+                "`auth` with scheme `header` needs `header`, the header's name",
+            ));
+        }
+        ("none" | "bearer", Some(_)) => {
+            return Err(invalid(
+                id,
+                format!("`auth` with scheme `{scheme}` takes no `header`"),
+            ));
+        }
+        (scheme, _) => {
+            return Err(invalid(
+                id,
+                format!("`auth.scheme` is `{scheme}`; one of `bearer`, `header`, `none`"),
+            ));
+        }
+    };
+    let env = env.ok_or_else(|| {
+        invalid(
             id,
-            "`auth` with scheme `none` sends no key, so it takes no `env`",
-        )),
-        ("bearer", Some(env)) => Ok(Auth::Bearer { env, required }),
-        ("bearer", None) => Err(invalid(
-            id,
-            "`auth` with scheme `bearer` needs `env`, the variable that holds the key",
-        )),
-        (scheme, _) => Err(invalid(
-            id,
-            format!("`auth.scheme` is `{scheme}`; one of `bearer`, `none`"),
-        )),
-    }
+            format!("`auth` with scheme `{scheme}` needs `env`, the variable that holds the key"),
+        )
+    })?;
+    Ok(Auth::Key {
+        env,
+        required,
+        sent_as,
+    })
+}
+
+/// An HTTP header name (RFC 9110 token), and not one the shell sets itself.
+fn is_header_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b))
+        && !name.eq_ignore_ascii_case("content-type")
 }
 
 /// The provider segment of a model ID: lowercase ASCII letters, digits and `-`.
@@ -178,7 +242,10 @@ fn malformed(what: impl Display) -> Error {
 }
 
 #[cfg(test)]
+// The examples are `openai-chat` and `anthropic-messages` profiles.
+#[cfg(all(feature = "openai", feature = "anthropic"))]
 mod tests {
+
     use super::*;
 
     /// The example profile of `docs/design/providers.md`, as it stands there.
@@ -229,9 +296,10 @@ structured_output   = "json_object"       # json_schema | json_object | none
         assert_eq!(profile.base_url_env, None);
         assert_eq!(
             profile.auth,
-            Auth::Bearer {
+            Auth::Key {
                 env: "DEEPSEEK_API_KEY".into(),
-                required: true
+                required: true,
+                sent_as: KeyHeader::Bearer,
             }
         );
     }
@@ -267,8 +335,8 @@ structured_output   = "json_object"       # json_schema | json_object | none
                 "invalid profile `x`: `protocol` is missing (provider: x)",
             ),
             (
-                "schema = 1\nid = \"x\"\nprotocol = \"anthropic-messages\"\n",
-                "invalid profile `x`: protocol `anthropic-messages`: this version reads `openai-chat` (provider: x)",
+                "schema = 1\nid = \"x\"\nprotocol = \"carrier-pigeon\"\n",
+                "invalid profile `x`: protocol `carrier-pigeon`: this version reads `openai-chat`, `anthropic-messages` (provider: x)",
             ),
             (
                 "schema = \"1\"\nid = \"x\"\n",
@@ -332,9 +400,10 @@ structured_output   = "json_object"       # json_schema | json_object | none
             read(&with("auth = { env = \"X_KEY\", scheme = \"bearer\" }\n"))
                 .profile
                 .auth,
-            Auth::Bearer {
+            Auth::Key {
                 env: "X_KEY".into(),
-                required: true
+                required: true,
+                sent_as: KeyHeader::Bearer,
             }
         );
         assert_eq!(
@@ -343,9 +412,22 @@ structured_output   = "json_object"       # json_schema | json_object | none
             ))
             .profile
             .auth,
-            Auth::Bearer {
+            Auth::Key {
                 env: "X_KEY".into(),
-                required: false
+                required: false,
+                sent_as: KeyHeader::Bearer,
+            }
+        );
+        assert_eq!(
+            read(&with(
+                "auth = { scheme = \"header\", header = \"X-Api-Key\", env = \"X_KEY\" }\n"
+            ))
+            .profile
+            .auth,
+            Auth::Key {
+                env: "X_KEY".into(),
+                required: true,
+                sent_as: KeyHeader::Named("x-api-key".into()),
             }
         );
         assert_eq!(
@@ -361,7 +443,19 @@ structured_output   = "json_object"       # json_schema | json_object | none
             ),
             (
                 "auth = { env = \"X_KEY\", scheme = \"x-api-key\" }\n",
-                "`auth.scheme` is `x-api-key`; one of `bearer`, `none`",
+                "`auth.scheme` is `x-api-key`; one of `bearer`, `header`, `none`",
+            ),
+            (
+                "auth = { env = \"X_KEY\", scheme = \"header\" }\n",
+                "`auth` with scheme `header` needs `header`, the header's name",
+            ),
+            (
+                "auth = { env = \"X_KEY\", scheme = \"header\", header = \"x api key\" }\n",
+                "`auth.header` `x api key` is not a header name",
+            ),
+            (
+                "auth = { env = \"X_KEY\", scheme = \"bearer\", header = \"x-api-key\" }\n",
+                "`auth` with scheme `bearer` takes no `header`",
             ),
             (
                 "auth = { env = 7, scheme = \"bearer\" }\n",

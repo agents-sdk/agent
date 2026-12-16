@@ -1,0 +1,24 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+base_url: Some("https://api.together.ai/v1")
+base_url_env: Some("TOGETHER_BASE_URL")
+auth: Bearer { env: "TOGETHER_API_KEY", required: true }
+path: /chat/completions
+endpoint: ChatEndpoint(
+    Quirks {
+        provider: "together",
+        max_tokens_field: MaxTokens,
+        developer_role: false,
+        reasoning_field: Some(
+            "reasoning",
+        ),
+        send_reasoning: Always,
+        usage_in_stream: End,
+        structured_output: JsonSchema,
+        finish_reasons: {
+            "eos": EndTurn,
+        },
+        error_codes: {},
+    },
+)

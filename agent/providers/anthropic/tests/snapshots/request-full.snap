@@ -1,0 +1,97 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+{
+  "max_tokens": 1024,
+  "messages": [
+    {
+      "content": "Weather in Paris?",
+      "role": "user"
+    },
+    {
+      "content": [
+        {
+          "id": "call_Paris",
+          "input": {
+            "city": "Paris"
+          },
+          "name": "weather",
+          "type": "tool_use"
+        }
+      ],
+      "role": "assistant"
+    },
+    {
+      "content": [
+        {
+          "content": "15°C",
+          "tool_use_id": "call_Paris",
+          "type": "tool_result"
+        },
+        {
+          "text": "And in Shanghai?",
+          "type": "text"
+        }
+      ],
+      "role": "user"
+    },
+    {
+      "content": [
+        {
+          "id": "call_Shanghai",
+          "input": {
+            "city": "Shanghai"
+          },
+          "name": "weather",
+          "type": "tool_use"
+        }
+      ],
+      "role": "assistant"
+    },
+    {
+      "content": [
+        {
+          "content": "22°C",
+          "tool_use_id": "call_Shanghai",
+          "type": "tool_result"
+        }
+      ],
+      "role": "user"
+    },
+    {
+      "content": "Shanghai is at 22°C.",
+      "role": "assistant"
+    }
+  ],
+  "model": "claude-sonnet-5-5",
+  "output_config": {
+    "effort": "low"
+  },
+  "stream": true,
+  "system": [
+    {
+      "text": "You are a weather assistant",
+      "type": "text"
+    }
+  ],
+  "thinking": {
+    "type": "adaptive"
+  },
+  "tools": [
+    {
+      "description": "Look up the weather for a city",
+      "input_schema": {
+        "properties": {
+          "city": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "city"
+        ],
+        "type": "object"
+      },
+      "name": "weather"
+    }
+  ]
+}

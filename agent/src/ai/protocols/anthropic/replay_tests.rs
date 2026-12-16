@@ -2,6 +2,9 @@
 //! normalization → accumulation. Each recording is also replayed split at random byte positions and
 //! once at every single byte, which is where stream parsers usually break.
 
+// `Role` and `ToolCall` are used by the cross-protocol test, which needs `openai`.
+#![cfg_attr(not(feature = "openai"), allow(unused_imports))]
+
 use proptest::prelude::*;
 use serde_json::json;
 
@@ -479,6 +482,7 @@ fn sent(message: Message) -> Json {
 }
 
 /// What went back, as blocks: a lone text block travels as a plain string.
+#[cfg(feature = "openai")]
 fn sent_blocks(message: Message) -> Vec<Json> {
     match sent(message) {
         Json::Array(blocks) => blocks,

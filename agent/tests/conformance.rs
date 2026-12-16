@@ -24,6 +24,18 @@ async fn openai_chat_reaches_l2_on_its_contract_cassette() {
     assert_eq!(cassette.unplayed(), 0);
 }
 
+#[cfg(feature = "anthropic")]
+#[tokio::test]
+async fn anthropic_messages_reaches_l2_on_its_contract_cassette() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("testdata/conformance/v1/anthropic_messages.json");
+    let cassette = cassette(&path);
+    let report =
+        agent::conformance::run(&cassette.replay("anthropic/claude-sonnet-5-5").unwrap()).await;
+    report.assert_level(Level::Tools);
+    assert_eq!(cassette.unplayed(), 0);
+}
+
 /// A provider directory with a recording proves the level its catalog claims for the model the
 /// recording was made with (`tests/conformance.toml`: `model`, `level`).
 #[tokio::test]

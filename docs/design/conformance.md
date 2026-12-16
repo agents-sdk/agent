@@ -113,7 +113,8 @@ feature brings), prints the report and fails unless the level is reached. `run(&
 A built-in provider proves a level with a live recording in its directory: `tests/conformance.json`
 (the cassette) and `tests/conformance.toml` (`model`, `level`). The repository's tests replay every
 such recording and assert its level; a `level` in `models.toml` must be backed by one, or the build
-fails. The framework's own contract cassette is `agent/testdata/conformance/v1/openai_chat.json`.
+fails. The framework's own contract cassettes, `openai_chat.json` and `anthropic_messages.json` in
+`agent/testdata/conformance/v1/`, each reach L2.
 
 ## Feeding the public matrix
 
