@@ -253,8 +253,8 @@ prepared for the external reviewers.
 ## After G1 — listed, not planned here
 
 Planned in a revision of this document once G1 passes: remaining core protocols (OpenAI Responses,
-Gemini, Bedrock) and hosted variants; the first batch of compatible-endpoint profiles; catalog data and
-pricing; structured output (`parse::<T>()`); middleware implementations; integrations (MCP, AI SDK UI
+Gemini, Bedrock) and hosted variants; the first batch of compatible-endpoint profiles; catalog data
+(prices stay out: the framework holds none); middleware behavior beyond the signatures; integrations (MCP, AI SDK UI
 stream, OTel) as subscribers of the event stream; the docs site, cookbook and templates; performance
 work and benchmarks; a public `Transport`.
 
@@ -280,10 +280,10 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 - [x] 1.7 Conformance framework
 - [x] 1.8 Standards in CI
 - [x] 1.9 RFC baseline
-- [ ] Skeleton review
+- [x] Skeleton review (in docs/review/g1.md § 6)
 - [x] 2.1 Second protocol: Anthropic Messages
 - [x] 2.2 `#[tool]` / `#[tools]`
 - [x] 2.3 Testing kit
 - [x] 2.4 Reference apps (minimal)
-- [ ] 2.5 G1 review package
+- [x] 2.5 G1 review package
 - [ ] Gate G1
