@@ -1,0 +1,221 @@
+# What is known about this provider's models, and when that was last checked. Read with the
+# provider's other files; the format is the catalog's (`docs/design/providers.md`). An entry is
+# never deleted: a model that is gone is marked `retired`, and its aliases stay valid.
+
+schema = 1
+
+# A local daemon serves whatever was pulled into it, so its models are not listed. `qwen3:4b` is
+# the model of rig's recordings (rig@78933865c `crates/rig-cassette/fixtures/cassettes/ollama/`):
+# it reasons and calls tools; whether it takes images, and its limits, are said nowhere. The
+# other 27 are Ollama Cloud's models, as models.dev lists them on 2026-12-15 (provider
+# `ollama-cloud`) and as the official list names them (`https://ollama.com/v1/models`, read the
+# same day); aisdk's capabilities (aisdk@c981edb08 `src/providers/ollama-cloud/capabilities.rs`)
+# agree wherever they speak. The output limit is left out where models.dev's equals the context
+# length, for it is not known to be a limit of its own. A model takes images where the list's
+# input modalities name `image`. No alias is stated anywhere. The cloud is reached through this
+# profile with `OLLAMA_BASE_URL` and `OLLAMA_API_KEY`.
+
+[[model]]
+id                = "qwen3:4b"
+reasoning         = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "beam"
+context_window    = 1048576
+max_output_tokens = 131072
+reasoning         = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "deepseek-v4-pro:0813"
+context_window    = 1048576
+max_output_tokens = 65536
+reasoning         = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "deepseek-v4.1-flash"
+context_window    = 1048576
+max_output_tokens = 384000
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "deepseek-v4.1-flash:1017"
+context_window    = 1048576
+max_output_tokens = 384000
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "deepseek-v4.1-flash:1214"
+context_window    = 1048576
+max_output_tokens = 384000
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "ergo"
+context_window    = 1048576
+max_output_tokens = 131072
+reasoning         = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "gemma4:31b"
+context_window    = 262144
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "glm-5.2"
+context_window    = 976000
+max_output_tokens = 131072
+reasoning         = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "glm-5.3"
+context_window    = 1048576
+max_output_tokens = 131072
+reasoning         = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "glm-5.3-flash"
+context_window    = 1000000
+max_output_tokens = 131072
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "glm-5.4"
+context_window    = 1048576
+max_output_tokens = 131072
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "gpt-oss:120b"
+context_window    = 131072
+reasoning         = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "gpt-oss:20b"
+context_window    = 131072
+reasoning         = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "hy4"
+context_window    = 1048576
+max_output_tokens = 65536
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "inkling-2-small"
+context_window    = 1048576
+max_output_tokens = 262144
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "kimi-k2.6"
+context_window    = 262144
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "kimi-k2.7-code"
+context_window    = 262144
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "kimi-k3"
+context_window    = 1048576
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "kimi-k3.1-pro"
+context_window    = 1048576
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "mimo-v2.6-flash"
+context_window    = 1048576
+max_output_tokens = 131072
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "mimo-v2.6-pro"
+context_window    = 1048576
+max_output_tokens = 131072
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "minimax-m3"
+context_window    = 512000
+max_output_tokens = 131072
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "minimax-m3.1-flash"
+context_window    = 1000000
+max_output_tokens = 524288
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "mistral-large-4"
+context_window    = 1048576
+max_output_tokens = 262144
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "muse-spark-open"
+context_window    = 1048576
+max_output_tokens = 131072
+reasoning         = true
+image             = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "nemotron-3-super"
+context_window    = 262144
+max_output_tokens = 65536
+reasoning         = true
+checked           = "2026-12-15"
+
+[[model]]
+id                = "nemotron-3-ultra"
+context_window    = 262144
+max_output_tokens = 128000
+reasoning         = true
+checked           = "2026-12-15"

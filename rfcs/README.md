@@ -30,7 +30,9 @@ The unresolved questions of every RFC, in one place before milestone M2:
 | 0001 | realtime and voice as a later trait | after 1.0 |
 | 0001 | xAI `cost_in_usd_ticks` read by name in the `openai-chat` mapper; should be a quirk | a protocol PR |
 | 0001 | `EmbedRequest` before the first embedding protocol | the first embedding protocol |
-| 0002 | sub-agents (`as_tool`) and `.describe(..)`; nested events | plan 2.2 |
+| 0002 | sub-agents (`as_tool`) and their nested events (`.describe(..)` landed in 2.2) | plan 2.4, reference app 5 (multi-agent research) |
+| 2.2 | a tool's own failure has no `ErrorKind`; it is wrapped as `Provider`. An `ErrorKind::Tool` would be a spec addition | G1 review |
+| 2.2 | one struct parameter nests (`{"query": {..}}`); a `#[tool(flatten)]` or "the only parameter is the arguments" rule | G1 review, from the reference apps |
 | 0002 | an opt-in bound on queues for chatty tools | M2 benchmarks |
 | 0002 | `Faux` and event assertions | plan 2.3 |
 | 0003 | sealing traits not meant for outside implementation | before 1.0 |

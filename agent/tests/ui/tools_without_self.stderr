@@ -1,0 +1,5 @@
+error: every method of a `#[tools]` block is a tool and takes `&self`; put other functions in another `impl` block
+ --> tests/ui/tools_without_self.rs:8:8
+  |
+8 |     fn open(root: String) -> String {
+  |        ^^^^

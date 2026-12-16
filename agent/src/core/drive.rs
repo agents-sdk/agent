@@ -50,6 +50,7 @@ pub(crate) async fn drive<M: AppMessage>(
         tasks: TaskSet::default(),
         mailbox_open: true,
         progress: progress_rx,
+        finished: None,
     };
     let mut queued = VecDeque::from([first]);
     loop {
@@ -134,6 +135,9 @@ struct Sources<M> {
     tasks: TaskSet<Input<M>>,
     mailbox_open: bool,
     progress: Receiver<Progress>,
+    /// A finished task's input, held back until the progress its tool reported on the way has been
+    /// delivered: a tool that reports and returns within one poll still has its progress emitted.
+    finished: Option<Input<M>>,
 }
 
 impl<M: AppMessage> Sources<M> {
@@ -155,6 +159,9 @@ impl<M: AppMessage> Sources<M> {
         if let Poll::Ready(Some((id, data))) = self.progress.poll_recv(cx) {
             return Poll::Ready(Input::Progress(id, data));
         }
+        if let Some(input) = self.finished.take() {
+            return Poll::Ready(input);
+        }
         if let Some(model) = &mut self.model {
             match model.poll_event(cx) {
                 Poll::Ready(Some(Ok(event))) => return Poll::Ready(Input::Model(event)),
@@ -168,6 +175,11 @@ impl<M: AppMessage> Sources<M> {
             }
         }
         if let Poll::Ready(Some(input)) = self.tasks.poll_next(cx) {
+            // The task may have reported progress while it was polled just now.
+            if let Poll::Ready(Some((id, data))) = self.progress.poll_recv(cx) {
+                self.finished = Some(input);
+                return Poll::Ready(Input::Progress(id, data));
+            }
             return Poll::Ready(input);
         }
         Poll::Pending

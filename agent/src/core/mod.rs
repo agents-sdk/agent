@@ -17,6 +17,7 @@ mod run;
 mod run_stream;
 mod snapshot;
 mod step;
+mod sub_agent;
 mod tool_cx;
 mod tools;
 mod wire;

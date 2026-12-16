@@ -6,40 +6,132 @@
 //! here; ordering is guaranteed by the normalizer and accumulation by the library. The HTTP shell
 //! only feeds body bytes to [`MessagesDecoder`] and forwards what comes out.
 
-#![allow(
-    dead_code,
-    unused_imports,
-    reason = "the pure core has no HTTP shell until the transport is public"
+#![cfg_attr(
+    not(feature = "reqwest"),
+    allow(
+        dead_code,
+        unused_imports,
+        reason = "the pure core is driven by the HTTP shell, which needs `reqwest` until the transport is public"
+    )
 )]
 
 mod error;
 mod request;
 mod response;
 
-pub(crate) use error::{status_error, stream_error};
+pub(crate) use error::status_error;
+#[cfg(any(test, feature = "google"))]
 pub(crate) use request::request_body;
+pub(crate) use request::request_body_for;
+
+use std::sync::Arc;
+use std::time::Duration;
 
 use super::pipeline::{Mapper, Pipeline};
+use super::{Decoder, Endpoint, quirk};
 use crate::ai::sse::{SseDecoder, SseEvent};
-use crate::provider::{Error, ErrorKind, StreamEvent};
-use response::{ResponseMapper, incomplete};
+use crate::provider::{Error, Json, ModelInfo, Request, StreamEvent};
+use response::ResponseMapper;
+
+/// The API version Anthropic's own endpoint is sent (`anthropic-version`): the version whose wire
+/// format this module maps. A compatible endpoint that expects another sets the `api_version` quirk.
+const API_VERSION: &str = "2023-06-01";
 
 /// The `provider_options` namespace, and the provider in message metadata.
+#[cfg_attr(
+    not(test),
+    allow(
+        dead_code,
+        reason = "the tests name Anthropic's own endpoint; profiles name theirs"
+    )
+)]
 pub(crate) const PROVIDER: &str = "anthropic";
 
-/// How a Messages-compatible endpoint differs from Anthropic's own. Today only its name: the
-/// `provider_options` namespace and the provider in message metadata.
+/// How a Messages-compatible endpoint differs from Anthropic's own.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Quirks {
+    /// The `provider_options` namespace, and the provider in message metadata.
     pub(crate) provider: String,
+    /// The `anthropic-version` header every request carries.
+    pub(crate) api_version: String,
 }
 
 impl Quirks {
     /// Anthropic's own endpoint.
+    #[cfg_attr(
+        not(test),
+        allow(
+            dead_code,
+            reason = "the tests name Anthropic's own endpoint; profiles name theirs"
+        )
+    )]
     pub(crate) fn anthropic() -> Self {
+        Self::neutral(PROVIDER)
+    }
+
+    /// A Messages endpoint that differs from Anthropic's in nothing but its name.
+    pub(crate) fn neutral(provider: &str) -> Self {
         Self {
-            provider: PROVIDER.into(),
+            provider: provider.into(),
+            api_version: API_VERSION.into(),
         }
+    }
+}
+
+/// This protocol as a provider's profile configures it (`super::PROTOCOLS`): reads its `[quirks]`.
+/// A key this version does not know is left out with a warning or, marked `required`, refused.
+pub(crate) fn configure(
+    id: &str,
+    table: Option<toml::Table>,
+    warnings: &mut Vec<String>,
+) -> Result<Arc<dyn Endpoint>, Error> {
+    let mut quirks = Quirks::neutral(id);
+    for (key, value) in table.unwrap_or_default() {
+        match key.as_str() {
+            "api_version" => {
+                let version = quirk::text(&quirk::value_of(value, &key, id)?, &key, id)?;
+                if version.trim().is_empty() || version.contains(['\r', '\n']) {
+                    return Err(quirk::invalid(
+                        id,
+                        format!("quirk `api_version` `{version}` is not a header value"),
+                    ));
+                }
+                quirks.api_version = version;
+            }
+            _ => quirk::unknown(id, &key, &value, warnings)?,
+        }
+    }
+    Ok(Arc::new(MessagesEndpoint(Arc::new(quirks))))
+}
+
+/// The Messages API with one provider's quirks.
+#[derive(Debug)]
+struct MessagesEndpoint(Arc<Quirks>);
+
+impl Endpoint for MessagesEndpoint {
+    fn provider(&self) -> &str {
+        &self.0.provider
+    }
+
+    fn path(&self) -> &'static str {
+        "/messages"
+    }
+
+    fn request_body(&self, req: &Request, model: Option<&ModelInfo>) -> Result<Json, Error> {
+        request_body_for(req, &self.0, model)
+    }
+
+    fn headers(&self) -> Vec<(&'static str, String)> {
+        vec![("anthropic-version", self.0.api_version.clone())]
+    }
+
+    fn decoder(&self) -> Box<dyn Decoder> {
+        Box::new(Some(MessagesDecoder::new(&self.0)))
+    }
+
+    fn status_error(&self, status: u16, body: &str, retry_after: Option<Duration>) -> Error {
+        // The `request-id` response header is not read by the shell yet; the body's ID is.
+        status_error(status, body, retry_after, None, &self.0.provider)
     }
 }
 
@@ -63,6 +155,48 @@ impl Mapper for ResponseMapper {
 
     fn finish(self) -> Result<Vec<StreamEvent>, Error> {
         ResponseMapper::finish(self)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn configured(quirks: &str) -> Result<(Arc<dyn Endpoint>, Vec<String>), Error> {
+        let table: toml::Table = quirks.parse().map_err(|e| quirk::invalid("x", e))?;
+        let mut warnings = Vec::new();
+        let endpoint = configure("x", Some(table), &mut warnings)?;
+        Ok((endpoint, warnings))
+    }
+
+    fn version(endpoint: &Arc<dyn Endpoint>) -> String {
+        endpoint
+            .headers()
+            .into_iter()
+            .find(|(name, _)| *name == "anthropic-version")
+            .map(|(_, value)| value)
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn the_api_version_is_anthropics_unless_the_profile_names_another() {
+        let (endpoint, warnings) = configured("").unwrap();
+        assert_eq!(version(&endpoint), API_VERSION);
+        assert!(warnings.is_empty());
+        let (endpoint, _) = configured("api_version = \"2025-01-01\"").unwrap();
+        assert_eq!(version(&endpoint), "2025-01-01");
+        let (endpoint, _) =
+            configured("api_version = { value = \"2025-01-01\", required = true }").unwrap();
+        assert_eq!(version(&endpoint), "2025-01-01");
+        assert!(configured("api_version = 2025").is_err());
+        assert!(configured("api_version = \"a\\nb\"").is_err());
+    }
+
+    #[test]
+    fn a_quirk_this_version_does_not_know_is_reported_or_refused() {
+        let (_, warnings) = configured("beta = \"x\"").unwrap();
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert!(configured("beta = { value = \"x\", required = true }").is_err());
     }
 }
 

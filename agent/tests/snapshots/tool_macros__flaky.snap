@@ -1,0 +1,19 @@
+---
+source: agent/tests/tool_macros.rs
+expression: "serde_json::to_string_pretty(&spec(&FlakyTool)).unwrap()"
+---
+{
+  "description": "Report progress, then fail",
+  "name": "flaky",
+  "parameters": {
+    "properties": {
+      "attempt": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "attempt"
+    ],
+    "type": "object"
+  }
+}

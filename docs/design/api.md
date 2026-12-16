@@ -58,11 +58,17 @@ println!("{}", reply.text());
 let msg = Message::user("What's in this image?").image(Image::file("a.png")?);
 let reply = model.prompt(msg).await?;
 
-// typed output
-#[derive(Deserialize, JsonSchema)]
+// typed output: the type's `Schema` is sent as the request's output schema
+#[derive(Deserialize, Schema)]
 struct Recipe { name: String, steps: Vec<String> }
 let recipe = model.prompt("How do I make tomato and egg stir-fry?").parse::<Recipe>().await?;
 ```
+
+`parse::<T>()` takes `T: Deserialize + Schema`, the same trait tool arguments use. Each protocol maps
+the output schema to the vendor's structured-output mode (or its quirk says the vendor has none). An
+answer that is not a `T` is an `ErrorKind::Decode` error with the answer in `Error::partial()`: the
+library does not repair or retry, which is the application's policy (a retry middleware, a second
+prompt).
 
 `prompt` accepts `impl Into<Message>`: `&str`, `String` and `Message`, and no other implicit conversions.
 
@@ -120,7 +126,8 @@ Schema descriptions.
 
 ### Macro expansion
 
-The original function is unchanged; the macro only adds code next to it:
+The original function is unchanged (only the doc comments on its parameters are removed, which Rust
+does not allow to stay there); the macro adds code next to it:
 
 ```rust
 async fn weather(city: String, unit: Option<Unit>) -> Result<String> { /* unchanged */ }
@@ -132,25 +139,53 @@ pub struct WeatherTool;                                   // the only public ite
 const _: () = {                                           // everything else is private; users cannot depend on it
     use ::agent::__private as p;                          // generated code only refers to this hidden path
 
-    #[derive(p::Deserialize, p::JsonSchema)]
-    struct Args { /// City name, e.g. "Shanghai"
-        city: String, unit: Option<Unit> }
+    #[derive(p::serde::Deserialize)]
+    #[serde(crate = "::agent::__private::serde")]
+    struct __AgentToolArgs { city: String, unit: Option<Unit> }
 
-    impl ::agent::Tool for WeatherTool {
-        fn spec(&self) -> ::agent::ToolSpec {
-            ::agent::ToolSpec::new("weather", "Look up the weather for a city", p::schema::<Args>())
+    impl p::Tool for WeatherTool {
+        fn spec(&self) -> p::ToolSpec {
+            p::ToolSpec::new("weather", "Look up the weather for a city", p::object(vec![
+                p::Field { name: "city", schema: <String as p::Schema>::schema(),
+                           description: Some("City name, e.g. \"Shanghai\""), required: !<String as p::Schema>::optional() },
+                p::Field { name: "unit", schema: <Option<Unit> as p::Schema>::schema(),
+                           description: None, required: !<Option<Unit> as p::Schema>::optional() },
+            ], None, false))
         }
-        fn call(&self, args: ::agent::Json, cx: ::agent::ToolCx)
-            -> impl Future<Output = ::agent::Result<::agent::Output>> + Send
+        fn call(&self, args: p::Json, cx: p::ToolCx)
+            -> impl Future<Output = Result<p::Output, p::Error>> + Send
         {
+            let parsed = p::parse_args::<__AgentToolArgs>("weather", args);   // a bad argument → the model's tool result
             async move {
-                let a: Args = p::parse_args(args)?;          // on failure the error goes back to the model as a tool result
-                weather(a.city, a.unit).await.into_output()
+                let __AgentToolArgs { city, unit } = parsed?;
+                let _ = cx;                                    // passed where the function takes `cx: ToolCx`
+                match weather(city, unit).await {
+                    Ok(value) => p::output(value),             // String → text, Output → as is, () → nothing, else JSON
+                    Err(error) => Err(p::fail(error)),         // any `Display` error → the model's tool result
+                }
             }
         }
     }
 };
 ```
+
+**Schemas are the library's own.** Argument types implement `agent::Schema` (`fn schema() ->
+JsonSchema`, `fn optional() -> bool`): built in for strings, numbers, booleans, `Option`, `Vec`,
+string-keyed maps, `Box`, `Arc`, `PathBuf` and `Json`, and derived with `#[derive(Schema)]` for structs
+of named fields, newtype structs and enums of unit variants. The derive reads doc comments as
+descriptions and follows serde's `rename`, `rename_all`, `default`, `skip` and `deny_unknown_fields`, so
+the schema describes what deserializes; a serde attribute that changes the shape in a way it does not
+describe (`flatten`, `tag`, `untagged`, `with`, …) is a compile error, not a schema that lies. No schema
+crate appears in user code or in the public API (stability rule 3); a missing `Schema` is an error at
+the parameter's type that says how to derive it.
+
+Each parameter is one property: a tool taking `query: Query` takes `{"query": {..}}`.
+
+Every misuse is a compile error at the user's code, with one message and no cascade (`tests/ui/`,
+`trybuild`): no description, `#[tool]` on a method, `&str` parameters, generic tools, pattern
+parameters, a parameter type without `Schema`, unknown macro arguments; in `#[tools]`, a method without
+`&self`, `&mut self`, or without a description; in the derive, enums with data and unsupported serde
+attributes.
 
 `Tool::call` returns a `Send` future, fixed from 1.0 so the bound never has to be added later.
 `ToolCx` is an owned, cloneable value; the future borrows nothing. `agent` pins `agent-macros` with `=`;
@@ -186,7 +221,7 @@ provider's format.
 
 - Return types only need `Serialize`. To separate "content for the model" from "details for the UI",
   return `Output::text(..).details(..)`.
-- `cx: ToolCx` is optional: present only when written.
+- `cx: ToolCx` is optional: present only when written, anywhere among the parameters.
 - Without macros: `tool::from_fn("weather", "Look up weather", WeatherArgs::schema(), |args: WeatherArgs, cx| async move { … })`,
   the way `middleware::from_fn` makes a middleware. A group of tools sharing state implements
   `ToolSet` (what `#[tools]` generates) and is added with `.tools(..)`.
@@ -221,8 +256,8 @@ pub enum Event<M = Message> {
     Text(String),
     Thinking(String),
     ToolCall(ToolCall),
-    ToolProgress { id: ToolCallId, data: Json },   // tool-defined data; display is the subscriber's job
-    ToolResult(ToolResult),             // a sub-agent's events nest here
+    ToolProgress { id: ToolCallId, data: Json },   // tool-defined data; a sub-agent's events, in wire v1
+    ToolResult(ToolResult),
     Committed(Vec<M>),                  // appended to the history: prompt, finished turn, steering
     Compacted(Vec<M>),                  // the compact hook replaced the history
     TurnDone(TurnSummary),              // one model call finished, with that turn's usage
@@ -245,8 +280,12 @@ let lead = Agent::new(agent::model("anthropic/claude-sonnet-4-5")?)
     .tool(researcher.as_tool("research", "Research a question and return the conclusion"));
 ```
 
-Sub-agents need no separate multi-agent framework; their events nest inside the parent's
-`Event::ToolResult`.
+Sub-agents need no separate multi-agent framework. The caller's model writes a `task` (the tool's one
+argument); the sub-agent runs it on a fresh history with the stateless `run`, and its final text is the
+result. Its events reach the caller's run on the channel every tool already has: `Event::ToolProgress`
+for the call, each one's `data` the sub-agent's event in agent event wire v1
+(`serde_json::from_value::<Event>(data)`). A sub-agent's sub-agents nest the same way, with no new
+event variant and nothing the subscriber cannot serialize.
 
 ## Intervention points: closures for common cases, a trait for the rest
 
@@ -346,11 +385,28 @@ match agent.prompt(task).await {
     },
 }
 
-// tests: a scripted fake model, no tokens spent
-let model = Faux::new().call("weather", json!({ "city": "Shanghai" })).say("Sunny, 22°C");
-let done = Agent::new(model).tool(WeatherTool).prompt("Weather?").await?;
-assert_eq!(done.tool_calls(), ["weather"]);
+// tests: a scripted model, no tokens spent (agent::testing)
+let faux = Faux::new().call("weather", json!({ "city": "Shanghai" })).say("Sunny, 22°C");
+let agent = Agent::new(faux.model()).tool(WeatherTool);
+let run = Transcript::of(agent.prompt("Weather?")).await;  // every event, and how the run ended
+run.assert_valid();                                          // the run event rules (runtime § Run events)
+assert_eq!(run.tool_calls(), ["weather"]);
+assert_eq!(faux.requests()[1].messages.len(), 3);            // what the model was sent
+
+let output = testing::call(&WeatherTool, json!({ "city": "Rome" })).await?;  // one tool, no run
 ```
+
+`agent::testing` has four pieces, each a mechanism the application's own tests compose:
+
+| Piece | For | What it hides |
+| --- | --- | --- |
+| `Faux` | a scripted model: `say`, `call`, `calls`, `fail`, raw `events`; keeps the requests | the conforming stream each reply becomes; tool call IDs `call_1`, `call_2`, … |
+| `Cassette` | recorded HTTP exchanges replayed through a real provider (cassette format v1) | redaction, chunking, request checks |
+| `Transcript` | everything a run emitted, its history fold, and the run event rules | driving the stream, the rule checks |
+| `testing::call` | one tool call outside a run | the `ToolCx` a run would give |
+
+`Faux` replies report zero usage and set no timing: nothing is invented that a test would then depend
+on. Running past the end of a script is an error that says how many replies there were.
 
 ## Stability contract: auto traits and defaults
 

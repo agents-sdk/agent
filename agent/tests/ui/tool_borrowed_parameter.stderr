@@ -1,0 +1,5 @@
+error: tool parameters are owned values (`String`, not `&str`): the arguments are deserialized for each call
+ --> tests/ui/tool_borrowed_parameter.rs:5:16
+  |
+5 | fn greet(name: &str) -> String {
+  |                ^^^^

@@ -138,6 +138,22 @@ read it this way.
 - **Abort** is dropping the `RunStream` (channel C3, rule 2). The `Abort` input exists so that the pure
   machine can express it in tests. Messages still in the mailbox of an aborted run are dropped with it.
 
+## Run events
+
+What every run emits keeps these rules; `testing::Transcript::assert_valid` checks them, and each
+can fail (`testing::rules` tests a run broken in each way):
+
+| Rule | Requires |
+| --- | --- |
+| `run.done` | exactly one `Done`, the last event; none when the run fails (the stream ends with `Err`) |
+| `run.calls` | a client tool call is made once |
+| `run.results` | each `ToolResult` answers a call made before it, once; a `Completed` or `MaxTurns` run answers every call (an aborted one may not) |
+| `run.progress` | `ToolProgress` only for a call that is running: made, not yet answered |
+| `run.turns` | one `TurnDone` per turn the summary counts |
+
+Progress a tool reports is delivered before its result even when the tool reports and returns within
+one poll: the shell holds the finished call back until the progress it sent on the way is out.
+
 ## The shell
 
 The machine above is `core::step` (pure). `core::drive` is the only code that runs it: it feeds inputs
@@ -184,9 +200,13 @@ shortcuts on `Agent`. Timing is contract ([extension-points.md](extension-points
 
 ## Sub-agents
 
-`agent.as_tool(name, description)` (with the tool macros, plan 2.2) wraps a run of another agent as a tool. The sub-run is a
-future owned by the parent run's tool call (so dropping the parent cancels it); its events are folded
-into the tool's result and, as progress, into the parent's `ToolProgress` events.
+`agent.as_tool(name, description)` wraps a run of another agent as a tool. The tool's one argument is
+`task`, a string (the description, as for every tool, is the caller's to write). Each call is a
+stateless `run(vec![task])` of the sub-agent, so calls are independent and may overlap; the sub-run is
+a future owned by the parent run's tool call, so dropping the parent cancels it. Every event of the
+sub-run is forwarded as progress (channel C5), so it reaches the parent's subscribers as
+`Event::ToolProgress { id, data }` with `data` the event in agent event wire v1; the sub-run's final text
+is the tool's result, and a failed sub-run is an error result the parent's model sees.
 
 ## Snapshots
 

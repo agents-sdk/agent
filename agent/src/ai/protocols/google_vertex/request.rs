@@ -42,9 +42,8 @@ pub(crate) fn gemini_quirks() -> GeminiQuirks {
 
 /// Claude on Vertex AI. Today only its name differs from the Messages API's.
 pub(crate) fn claude_quirks() -> MessagesQuirks {
-    MessagesQuirks {
-        provider: PROVIDER.into(),
-    }
+    // Vertex names its version in the body (`anthropic_version`), not in a header.
+    MessagesQuirks::neutral(PROVIDER)
 }
 
 /// The body of a request to Claude on Vertex AI: the Messages API's, without the model — the URL
@@ -404,12 +403,7 @@ mod tests {
                 provider: PROVIDER.into(),
             }
         );
-        assert_eq!(
-            claude_quirks(),
-            MessagesQuirks {
-                provider: PROVIDER.into(),
-            }
-        );
+        assert_eq!(claude_quirks(), MessagesQuirks::neutral(PROVIDER));
     }
 
     #[test]

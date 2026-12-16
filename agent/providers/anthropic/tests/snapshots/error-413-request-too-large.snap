@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+ContextOverflow: request exceeds the maximum allowed number of bytes (provider: anthropic, request: req_011CSHoEeqs5C35K2UUqR7Fy) (retry after: None)

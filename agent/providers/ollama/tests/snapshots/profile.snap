@@ -1,0 +1,22 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+base_url: Some("http://localhost:11434/v1")
+base_url_env: Some("OLLAMA_BASE_URL")
+auth: Bearer { env: "OLLAMA_API_KEY", required: false }
+path: /chat/completions
+endpoint: ChatEndpoint(
+    Quirks {
+        provider: "ollama",
+        max_tokens_field: MaxTokens,
+        developer_role: false,
+        reasoning_field: Some(
+            "reasoning",
+        ),
+        send_reasoning: Always,
+        usage_in_stream: End,
+        structured_output: JsonSchema,
+        finish_reasons: {},
+        error_codes: {},
+    },
+)

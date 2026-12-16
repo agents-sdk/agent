@@ -11,9 +11,9 @@ use tokio::sync::oneshot;
 
 use super::configure;
 use crate::ai::Model;
-use crate::ai::http::ApiKey;
 use crate::ai::http::reqwest_transport::ReqwestTransport;
 use crate::ai::protocols::shell;
+use crate::ai::providers::{KeyHeader, Resolved};
 use crate::provider::{ErrorKind, ModelId};
 
 const TEXT: &str = include_str!("../../../../testdata/openai_chat/text.sse");
@@ -107,12 +107,14 @@ async fn read_request(socket: &mut TcpStream) -> Captured {
 }
 
 fn model(base_url: &str) -> Model {
-    let provider = shell::connect(
-        configure("openai", None, &mut Vec::new()).unwrap(),
-        Arc::new(ReqwestTransport::shared().unwrap()),
-        base_url,
-        Some(ApiKey::new("sk-test")),
-    );
+    let resolved = Resolved {
+        base_url: base_url.to_owned(),
+        key: Some("sk-test".to_owned()),
+        key_header: KeyHeader::Bearer,
+        endpoint: configure("openai", None, &mut Vec::new()).unwrap(),
+        info: None,
+    };
+    let provider = shell::connect(resolved, Arc::new(ReqwestTransport::shared().unwrap()));
     Model::from_arc(provider, ModelId::parse("openai/gpt-5").unwrap())
 }
 

@@ -1,0 +1,12 @@
+data: {"id":"chatcmpl-abcdefghijklmnopqrstuvwxyz","object":"chat.completion.chunk","created":1766122800,"model":"qwen3:4b","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-abcdefghijklmnopqrstuvwxyz","object":"chat.completion.chunk","created":1766122800,"model":"qwen3:4b","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{"content":"The weather in Paris is "},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-abcdefghijklmnopqrstuvwxyz","object":"chat.completion.chunk","created":1766122800,"model":"qwen3:4b","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{"content":"18 °C with clear skies."},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-abcdefghijklmnopqrstuvwxyz","object":"chat.completion.chunk","created":1766122800,"model":"qwen3:4b","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}
+
+data: {"id":"chatcmpl-abcdefghijklmnopqrstuvwxyz","object":"chat.completion.chunk","created":1766122800,"model":"qwen3:4b","system_fingerprint":"fp_ollama","choices":[],"usage":{"prompt_tokens":196,"prompt_tokens_details":{"cached_tokens":128},"completion_tokens":11,"total_tokens":207},"timings":{"prompt_n":196,"prompt_ms":8511.0,"prompt_per_token_ms":43.423469,"prompt_per_second":23.03,"predicted_n":11,"predicted_ms":519.0,"predicted_per_token_ms":47.181818,"predicted_per_second":21.19}}
+
+data: [DONE]
+

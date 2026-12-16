@@ -6,29 +6,31 @@
 
 pub(crate) mod accumulate;
 // The HTTP shell runs on a real client (`reqwest`) or on a cassette (`testing`).
-#[cfg(all(feature = "openai", any(feature = "reqwest", feature = "testing")))]
+#[cfg(all(profiles, any(feature = "reqwest", feature = "testing")))]
 pub(crate) mod http;
 pub mod middleware;
 mod model;
 mod normalize;
-#[cfg(all(feature = "openai", feature = "reqwest"))]
+#[cfg(all(profiles, feature = "reqwest"))]
 mod profile;
 mod prompt;
 pub(crate) mod protocols;
-// Profiles are TOML, read by the protocols that have profiles; `openai-chat` is the first.
-#[cfg(feature = "openai")]
+// Profiles are TOML, read by the protocols that have profiles (`cfg(profiles)`, set by build.rs).
+#[cfg(profiles)]
 pub(crate) mod providers;
 mod response;
+pub(crate) mod schema;
 #[cfg(any(feature = "openai", feature = "anthropic", feature = "google"))]
 mod sse;
 #[cfg(feature = "tokio")]
 mod time;
 
 pub use model::Model;
-#[cfg(all(feature = "openai", feature = "reqwest"))]
+#[cfg(all(profiles, feature = "reqwest"))]
 pub use profile::Profile;
 pub use prompt::{Prompt, PromptFuture};
 pub use response::{Response, ResponseStream, TextStream};
+pub use schema::Schema;
 
 /// Creates a model from its ID, `<provider>/<model>`, reading the API key from the environment.
 ///
@@ -54,18 +56,14 @@ pub use response::{Response, ResponseStream, TextStream};
 ///   or a required base URL is not set;
 /// - [`ErrorKind::Auth`](crate::ErrorKind::Auth): the API key is not set;
 /// - [`ErrorKind::Network`](crate::ErrorKind::Network): the HTTP client could not be created.
-#[cfg(all(feature = "reqwest", feature = "openai"))]
+#[cfg(all(feature = "reqwest", profiles))]
 pub fn model(id: &str) -> Result<Model, crate::Error> {
     use std::sync::Arc;
 
     let id = crate::provider::ModelId::parse(id)?;
     let resolved = providers::resolve(&id, &|name| std::env::var(name).ok())?;
     let transport = http::reqwest_transport::ReqwestTransport::shared()?;
-    let provider = protocols::shell::connect(
-        resolved.endpoint,
-        Arc::new(transport),
-        &resolved.base_url,
-        resolved.key.map(http::ApiKey::new),
-    );
-    Ok(Model::catalogued(provider, id, resolved.info))
+    let info = resolved.info.clone();
+    let provider = protocols::shell::connect(resolved, Arc::new(transport));
+    Ok(Model::catalogued(provider, id, info))
 }

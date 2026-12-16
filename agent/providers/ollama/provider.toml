@@ -1,0 +1,27 @@
+# Ollama's OpenAI-compatible Chat Completions API, `/v1` under a local daemon: OpenAI's wire, with
+# the differences the quirks name. The reasoning of its thinking models comes in `reasoning`, and
+# goes back on every assistant message. A local daemon takes no credential.
+schema       = 1
+id           = "ollama"
+protocol     = "openai-chat"
+base_url     = "http://localhost:11434/v1"
+base_url_env = "OLLAMA_BASE_URL"
+auth         = { env = "OLLAMA_API_KEY", scheme = "bearer", required = false }
+
+[quirks]
+# The field of the official types, which have no `max_completion_tokens`; rig's recordings carry
+# it. aisdk sends the other name, which the endpoint ignores.
+max_tokens_field  = "max_tokens"
+# The official types have the `system`, `user`, `assistant` and `tool` roles; no reference sends
+# `developer`.
+developer_role    = false
+# The field of the official types and of rig's recordings, on a delta and on the assistant
+# messages rig sends back.
+reasoning_field   = "reasoning"
+# On every assistant message: the official types read `reasoning` on a message, and the second
+# turn of rig's recordings sends it back.
+send_reasoning    = "always"
+# Unasked, a stream carries no usage; asked with `stream_options.include_usage`, it ends with a
+# chunk of usage and no choice, as every recording does.
+usage_in_stream   = "end"
+structured_output = "json_schema"

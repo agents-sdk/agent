@@ -281,9 +281,9 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 - [x] 1.8 Standards in CI
 - [x] 1.9 RFC baseline
 - [ ] Skeleton review
-- [ ] 2.1 Second protocol: Anthropic Messages
-- [ ] 2.2 `#[tool]` / `#[tools]`
-- [ ] 2.3 Testing kit
-- [ ] 2.4 Reference apps (minimal)
+- [x] 2.1 Second protocol: Anthropic Messages
+- [x] 2.2 `#[tool]` / `#[tools]`
+- [x] 2.3 Testing kit
+- [x] 2.4 Reference apps (minimal)
 - [ ] 2.5 G1 review package
 - [ ] Gate G1

@@ -28,17 +28,19 @@ publish = false # until the first release
 default     = ["core", "macros", "openai", "anthropic", "reqwest"]
 ai          = []
 core        = ["ai"]
-# Profiles are compiled in as TOML, so the protocol they describe reads that format.
+# Profiles are compiled in as TOML, so the protocols they describe read that format.
 openai      = ["ai", "dep:toml"]
-anthropic   = ["ai"]
+anthropic   = ["ai", "dep:toml"]
 google      = ["ai"]
 bedrock     = ["ai"]
 reqwest     = ["dep:reqwest", "tokio"]
 # A timer for the middleware that waits (`Retry::backoff`, `Model::timeout`). `reqwest` runs on
 # Tokio, so it brings this; on another runtime, these two are not available.
 tokio       = ["ai", "dep:tokio"]
-macros      = ["dep:agent-macros"]
-testing     = []
+# `#[tool]`, `#[tools]` and `#[derive(Schema)]`; the generated code derives serde's `Deserialize`.
+macros      = ["core", "dep:agent-macros", "serde/derive"]
+# Test doubles: `Faux` needs `ai`; `Transcript` and `call` come with `core`, `Cassette` with a protocol.
+testing     = ["ai"]
 # The suite's macro runs on a Tokio current-thread runtime.
 conformance = ["testing", "ai", "tokio", "tokio/rt"]
 
@@ -66,6 +68,8 @@ toml = { version = "1", default-features = false, features = ["std", "serde", "p
 serde = { version = "1", features = ["derive"] }
 proptest = { version = "1", default-features = false, features = ["std"] }
 insta = "1"
+# The errors of `#[tool]`, `#[tools]` and `#[derive(Schema)]` point at user code (tests/ui).
+trybuild = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "test-util"] }
 
 [lints]

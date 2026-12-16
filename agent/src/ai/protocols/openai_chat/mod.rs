@@ -27,7 +27,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::{Decoder, Endpoint};
-use crate::provider::{Error, Json, Request, StreamEvent};
+use crate::provider::{Error, Json, ModelInfo, Request, StreamEvent};
 use response::ResponseMapper;
 
 /// Response body bytes → spec-conformant events: this protocol's mapper in the shared pipeline
@@ -73,7 +73,7 @@ pub(crate) fn configure(
 struct ChatEndpoint(Arc<Quirks>);
 
 impl Endpoint for ChatEndpoint {
-    fn request_body(&self, req: &Request) -> Result<Json, Error> {
+    fn request_body(&self, req: &Request, _model: Option<&ModelInfo>) -> Result<Json, Error> {
         request_body(req, &self.0)
     }
 

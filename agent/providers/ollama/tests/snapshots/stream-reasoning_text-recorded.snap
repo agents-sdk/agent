@@ -1,0 +1,11 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("ollama"), model: Some("qwen3:4b"), response_id: Some("chatcmpl-584"), state: None } }
+Reasoning[0] ×134: "Hmm, the user wants me to reply with exactly one word: \"streamed\" and nothing else. \n\nThis seems straightforward - they're testing if I can follow precise instructions without adding anything. \n\nI recall the instruction says \"exactly this one word and nothing else\" so I must avoid any extra spaces, punctuation, or text. \n\nThe word \"streamed\" is already in the correct format. \n\nI'll just output it as requested - no explanations, no modifications. \n\nUser probably wants to see if I can be minimalist in responses. Maybe they're debugging something or testing AI behavior. \n\nOkay, response is locked in: just \"streamed\"\n"
+BlockDone { index: 0, content: Reasoning(Reasoning { text: "Hmm, the user wants me to reply with exactly one word: \"streamed\" and nothing else. \n\nThis seems straightforward - they're testing if I can follow precise instructions without adding anything. \n\nI recall the instruction says \"exactly this one word and nothing else\" so I must avoid any extra spaces, punctuation, or text. \n\nThe word \"streamed\" is already in the correct format. \n\nI'll just output it as requested - no explanations, no modifications. \n\nUser probably wants to see if I can be minimalist in responses. Maybe they're debugging something or testing AI behavior. \n\nOkay, response is locked in: just \"streamed\"\n", signature: None, encrypted: None }) }
+Text[1] ×2: "streamed"
+Usage(Usage { input: 21, cache_read: 0, cache_write: 0, output: 139, reasoning: 0, cost: None })
+BlockDone { index: 1, content: Text(Text { text: "streamed", annotations: [] }) }
+Stop { reason: EndTurn, state: None }
+ended
