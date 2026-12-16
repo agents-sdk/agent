@@ -93,7 +93,7 @@ async fn run(
         endpoint
             .headers()
             .into_iter()
-            .map(|(name, value)| (name.to_owned(), Header::Plain(value.to_owned()))),
+            .map(|(name, value)| (name.to_owned(), Header::Plain(value))),
     );
     if let Some((name, key)) = sent.key {
         headers.push((name, Header::Secret(key)));

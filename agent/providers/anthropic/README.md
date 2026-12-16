@@ -5,7 +5,7 @@ The profile, catalog entries and test data of `anthropic`, the reference of the
 [`../README.md`](../README.md) for the layout and how the suite reads it.
 
 The key goes in the `x-api-key` header (`auth.scheme = "header"`); the protocol adds
-`anthropic-version`. The Messages API requires `max_tokens`: a request that sets no output limit is
+`anthropic-version` (`2023-06-01`, the `api_version` quirk's default, so this profile sets no quirk). The Messages API requires `max_tokens`: a request that sets no output limit is
 sent the model's own from `models.toml`, and a model the catalog does not list goes without one, so
 the API's error says what is missing.
 

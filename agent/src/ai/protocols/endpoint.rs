@@ -26,7 +26,7 @@ pub(crate) trait Endpoint: Debug + Send + Sync {
 
     /// Headers the protocol sends with every request (an API version), besides the content type
     /// and the key.
-    fn headers(&self) -> Vec<(&'static str, &'static str)> {
+    fn headers(&self) -> Vec<(&'static str, String)> {
         Vec::new()
     }
 

@@ -79,9 +79,14 @@ value.
 
 ### Quirks (`anthropic-messages`)
 
-None yet: an endpoint that speaks the Messages API speaks it as Anthropic does. The protocol sends
-`anthropic-version` itself, and fills the required `max_tokens` from the model's `max_output_tokens` in
-`models.toml` when a request sets no limit.
+`src/ai/protocols/anthropic/mod.rs` reads them. A quirk that is not in the table has Anthropic's value.
+
+| Quirk | Values |
+| --- | --- |
+| `api_version` | The `anthropic-version` header every request carries; Anthropic's is `2023-06-01`. A compatible endpoint that expects another names it here. |
+
+The protocol fills the required `max_tokens` from the model's `max_output_tokens` in `models.toml`
+when a request sets no limit.
 
 A quirk this version does not know is left out and reported as a warning. To say that a version
 which does not know it must refuse the profile instead, mark it:

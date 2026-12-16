@@ -203,6 +203,9 @@ A value the wire format requires and the request may leave out is taken from the
 entry, never invented: the Messages API's `max_tokens` is the model's `max_output_tokens` when the
 request sets none, and absent when the catalog does not know the model (the vendor's error then says
 what is missing). The key travels in the header the profile names (`auth.scheme`); the shell sets it.
+A protocol's own headers are configuration too: the Messages API's `anthropic-version` is the
+`api_version` quirk, Anthropic's version by default, so a compatible endpoint that expects another
+needs a profile, not code.
 
 Two protocols implement this today: `openai-chat` and `anthropic-messages`. Every protocol a profile
 can name is listed with its feature (`protocols::FEATURES`); the profile registry, `agent::model`,
