@@ -1,0 +1,29 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+{
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user"
+    }
+  ],
+  "model": "deepseek-ai/DeepSeek-V4.1-Flash",
+  "reasoning": {
+    "enabled": false
+  },
+  "response_format": {
+    "json_schema": {
+      "name": "output",
+      "schema": {
+        "type": "object"
+      },
+      "strict": true
+    },
+    "type": "json_schema"
+  },
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  }
+}

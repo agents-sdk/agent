@@ -1,0 +1,15 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("vllm"), model: Some("Qwen/Qwen3-0.6B"), response_id: Some("chatcmpl-1b7e3d2a9c4f5e6a"), state: None } }
+ToolCallStart { index: 0, id: ToolCallId("chatcmpl-tool-0d4c6b8a2f1e3d5c"), name: "get_weather", executor: Client }
+ToolCallArgs[0] ×2: "{\"city\":\"Paris\"}"
+ToolCallEnd { index: 0 }
+BlockDone { index: 0, content: ToolCall(ToolCall { id: ToolCallId("chatcmpl-tool-0d4c6b8a2f1e3d5c"), name: "get_weather", args: Object {"city": String("Paris")}, executor: Client }) }
+ToolCallStart { index: 1, id: ToolCallId("chatcmpl-tool-9f1e3d5c7b9a0d2c"), name: "get_time", executor: Client }
+ToolCallArgs[1] ×1: "{\"zone\":\"UTC\"}"
+Usage(Usage { input: 59, cache_read: 0, cache_write: 0, output: 38, reasoning: 0, cost: None })
+ToolCallEnd { index: 1 }
+BlockDone { index: 1, content: ToolCall(ToolCall { id: ToolCallId("chatcmpl-tool-9f1e3d5c7b9a0d2c"), name: "get_time", args: Object {"zone": String("UTC")}, executor: Client }) }
+Stop { reason: ToolUse, state: None }
+ended

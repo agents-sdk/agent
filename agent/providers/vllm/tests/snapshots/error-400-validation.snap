@@ -1,0 +1,5 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+InvalidRequest: 1 validation error:
+  {'type': 'int_parsing', 'loc': 'body.max_completion_tokens', 'msg': 'Input should be a valid integer, unable to parse string as an integer', 'input': 'many', 'url': 'https://errors.pydantic.dev/2.12/v/int_parsing'} (provider: vllm) (retry after: None)

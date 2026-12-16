@@ -1,0 +1,10 @@
+# Inputs of the standard requests the provider suite sends through this profile
+# (`src/ai/providers/suite_tests.rs`): the model each one names and the `provider_options` it carries.
+
+[full]
+model   = "moonshotai/Kimi-K3"
+options = { reasoning = { enabled = true }, top_k = 40 }
+
+[plain]
+model   = "deepseek-ai/DeepSeek-V4.1-Flash"
+options = { reasoning = { enabled = false } }
