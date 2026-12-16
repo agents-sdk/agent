@@ -1,0 +1,22 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+base_url: Some("http://localhost:30000/v1")
+base_url_env: Some("SGLANG_BASE_URL")
+auth: Bearer { env: "SGLANG_API_KEY", required: false }
+path: /chat/completions
+endpoint: ChatEndpoint(
+    Quirks {
+        provider: "sglang",
+        max_tokens_field: MaxCompletionTokens,
+        developer_role: false,
+        reasoning_field: Some(
+            "reasoning_content",
+        ),
+        send_reasoning: Always,
+        usage_in_stream: End,
+        structured_output: JsonSchema,
+        finish_reasons: {},
+        error_codes: {},
+    },
+)

@@ -1,0 +1,28 @@
+# SGLang's OpenAI-compatible Chat Completions API, `/v1` on the server that `sglang.launch_server`
+# starts. OpenAI's wire with the differences the quirks name: the reasoning of a thinking model
+# comes in `reasoning_content` when the server was started with a reasoning parser, and goes back
+# on every assistant message. A server started without `--api-key` takes no credential.
+schema       = 1
+id           = "sglang"
+protocol     = "openai-chat"
+base_url     = "http://localhost:30000/v1"
+base_url_env = "SGLANG_BASE_URL"
+auth         = { env = "SGLANG_API_KEY", scheme = "bearer", required = false }
+
+[quirks]
+# The field the request type reads first; `max_tokens` is marked deprecated. The references that
+# send a cap to an OpenAI-compatible endpoint send this name.
+max_tokens_field  = "max_completion_tokens"
+# The request type accepts `developer`, but no reference sends it to a compatible endpoint (pi
+# sends `system` unless the endpoint is api.openai.com), and SGLang's own examples use `system`.
+developer_role    = false
+# The field of the response types, of a delta and of the assistant messages sent back, as the
+# documentation states it: "the contract follows the DeepSeek API design".
+reasoning_field   = "reasoning_content"
+# On every assistant message: the request type reads `reasoning_content` on a message, and the
+# server uses it as the reasoning of the history.
+send_reasoning    = "always"
+# Unasked, a stream carries no usage; asked with `stream_options.include_usage`, it ends with a
+# chunk of usage and no choice.
+usage_in_stream   = "end"
+structured_output = "json_schema"
