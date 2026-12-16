@@ -9,7 +9,7 @@ use std::time::Duration;
 use std::sync::Arc;
 
 use super::Decoder;
-use crate::provider::{Error, Json, Request};
+use crate::provider::{Error, Json, ModelInfo, Request};
 
 /// A protocol with one provider's quirks.
 pub(crate) trait Endpoint: Debug + Send + Sync {
@@ -19,8 +19,16 @@ pub(crate) trait Endpoint: Debug + Send + Sync {
     /// Where requests go, after the base URL: `/chat/completions`.
     fn path(&self) -> &'static str;
 
-    /// The body of the request this provider is sent.
-    fn request_body(&self, req: &Request) -> Result<Json, Error>;
+    /// The body of the request this provider is sent. `model` is the model's catalog entry, when
+    /// the catalog has one: a protocol whose wire format requires a value the request may leave out
+    /// (the Messages API's `max_tokens`) takes the model's own from it, never a number of its own.
+    fn request_body(&self, req: &Request, model: Option<&ModelInfo>) -> Result<Json, Error>;
+
+    /// Headers the protocol sends with every request (an API version), besides the content type
+    /// and the key.
+    fn headers(&self) -> Vec<(&'static str, String)> {
+        Vec::new()
+    }
 
     /// A fresh decoder of this provider's response body.
     fn decoder(&self) -> Box<dyn Decoder>;
@@ -45,10 +53,26 @@ pub(crate) type Configure =
 
 /// Every protocol that profiles can name. Adding a protocol adds an entry; adding a provider
 /// adds none.
-pub(crate) const PROTOCOLS: &[Protocol] = &[Protocol {
-    id: "openai-chat",
-    configure: super::openai_chat::configure,
-}];
+pub(crate) const PROTOCOLS: &[Protocol] = &[
+    #[cfg(feature = "openai")]
+    Protocol {
+        id: "openai-chat",
+        configure: super::openai_chat::configure,
+    },
+    #[cfg(feature = "anthropic")]
+    Protocol {
+        id: "anthropic-messages",
+        configure: super::anthropic::configure,
+    },
+];
+
+/// Every protocol a profile may name, compiled in or not, with the feature that compiles it in:
+/// a profile naming one that is left out is refused with the feature to enable. `build.rs` keeps
+/// the same list, to compile each provider's suite only with its protocol.
+pub(crate) const FEATURES: &[(&str, &str)] = &[
+    ("openai-chat", "openai"),
+    ("anthropic-messages", "anthropic"),
+];
 
 /// The protocol a profile names.
 pub(crate) fn find(id: &str) -> Option<&'static Protocol> {

@@ -2,7 +2,8 @@
 //!
 //! The Messages API takes alternating `user` and `assistant` turns, so consecutive messages with the
 //! same role become one turn, and tool results lead the user turn that carries them. Content the API
-//! cannot carry is handled by rule: thinking goes back only with its signature or encrypted, blocks
+//! cannot carry is handled by rule: thinking goes back only with its signature or encrypted, and only
+//! to the provider that signed it; blocks
 //! this version does not know go back to the provider that produced them, and media the API does not
 //! accept is an `InvalidRequest` error, never a silent drop.
 //!
@@ -13,8 +14,8 @@ use serde_json::{Map, json};
 
 use super::Quirks;
 use crate::provider::{
-    Content, Error, ErrorKind, Executor, Json, Media, MediaSource, Message, Reasoning, Request,
-    Role, ToolCall, ToolResult, Unknown,
+    Content, Error, ErrorKind, Executor, Json, Media, MediaSource, Message, ModelInfo, Reasoning,
+    Request, Role, ToolCall, ToolResult, Unknown,
 };
 
 /// An `InvalidRequest` error that already names the provider and the model.
@@ -25,6 +26,24 @@ struct Turn {
     role: Role,
     results: Vec<Json>,
     rest: Vec<Json>,
+}
+
+/// [`request_body`] for a model the catalog may know. The wire format requires `max_tokens`; a
+/// request that sets no output limit is sent the model's own (`ModelInfo::max_output_tokens`), the
+/// value the vendor would otherwise ask the caller to look up. Without one either, the request goes
+/// without, and the vendor's answer says what is missing: the protocol invents no number.
+pub(crate) fn request_body_for(
+    req: &Request,
+    quirks: &Quirks,
+    model: Option<&ModelInfo>,
+) -> Result<Json, Error> {
+    match (
+        req.max_output_tokens,
+        model.and_then(|info| info.max_output_tokens),
+    ) {
+        (None, Some(limit)) => request_body(&req.clone().with_max_output_tokens(limit), quirks),
+        _ => request_body(req, quirks),
+    }
 }
 
 /// Builds the streaming request body. Vendor options under the provider's namespace in
@@ -289,13 +308,21 @@ fn assistant_blocks(
     invalid: Invalid<'_>,
 ) -> Result<Vec<Json>, Error> {
     let mut blocks = Vec::new();
+    // Signatures and encrypted thinking are verified by the provider that made them; sent anywhere
+    // else they are rejected, so they go back only to their producer (cross-model rule 2). A message
+    // that names no provider is taken as this one's.
+    let own = message
+        .meta
+        .provider
+        .as_deref()
+        .is_none_or(|origin| origin == provider);
     for content in &message.content {
         match content {
             Content::Text(text) if !text.text.is_empty() => {
                 blocks.push(json!({ "type": "text", "text": text.text }));
             }
             // Thinking goes back only as the API can verify it: signed, or encrypted.
-            Content::Reasoning(reasoning) => blocks.extend(thinking(reasoning)),
+            Content::Reasoning(reasoning) if own => blocks.extend(thinking(reasoning)),
             Content::ToolCall(call) if call.executor == Executor::Client => {
                 blocks.push(tool_use(call));
             }
@@ -709,5 +736,23 @@ mod tests {
         ] {
             assert_eq!(tool_use(&ToolCall::new("c", "t", args))["input"], input);
         }
+    }
+
+    /// The wire format requires `max_tokens`: the request's own wins, then the model's limit from
+    /// the catalog; with neither, none is invented.
+    #[test]
+    fn the_output_limit_comes_from_the_request_then_the_catalog() {
+        let id = ModelId::parse("anthropic/claude-x").unwrap();
+        let info = ModelInfo::new(id.clone()).with_max_output_tokens(128_000);
+        let req = Request::new(id).with_message(Message::user("hi"));
+        let sent = |req: &Request, info: Option<&ModelInfo>| {
+            request_body_for(req, &Quirks::anthropic(), info).unwrap()["max_tokens"].clone()
+        };
+        assert_eq!(sent(&req, Some(&info)), json!(128_000));
+        assert_eq!(
+            sent(&req.clone().with_max_output_tokens(64), Some(&info)),
+            json!(64)
+        );
+        assert_eq!(sent(&req, None), Json::Null);
     }
 }
