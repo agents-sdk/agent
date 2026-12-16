@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+InvalidRequest: max_tokens: Field required (provider: anthropic, request: req_011CSHoEeqs5C35K2UUqR7Fy) (retry after: None)

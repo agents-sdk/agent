@@ -33,7 +33,7 @@ pub use provider::{Error, ErrorKind, Message};
 #[cfg(feature = "ai")]
 pub use ai::{Model, Prompt, PromptFuture, Response, ResponseStream, TextStream};
 
-#[cfg(all(feature = "reqwest", feature = "openai"))]
+#[cfg(all(feature = "reqwest", profiles))]
 pub use ai::{Profile, model};
 
 #[cfg(feature = "core")]
@@ -56,7 +56,7 @@ pub mod prelude {
     #[cfg(feature = "ai")]
     pub use crate::{Model, Prompt, PromptFuture, Response, ResponseStream, TextStream};
 
-    #[cfg(all(feature = "reqwest", feature = "openai"))]
+    #[cfg(all(feature = "reqwest", profiles))]
     pub use crate::model;
 
     #[cfg(feature = "core")]

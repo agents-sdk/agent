@@ -8,7 +8,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use super::Model;
-use super::http::{ApiKey, reqwest_transport::ReqwestTransport};
+use super::http::reqwest_transport::ReqwestTransport;
 use super::protocols::shell;
 use super::providers::{self, Overrides};
 use crate::provider::{Error, ModelId};
@@ -115,12 +115,7 @@ impl Profile {
             self.overrides.clone(),
         )?;
         let transport = ReqwestTransport::shared()?;
-        let provider = shell::connect(
-            resolved.endpoint,
-            Arc::new(transport),
-            &resolved.base_url,
-            resolved.key.map(ApiKey::new),
-        );
+        let provider = shell::connect(resolved, Arc::new(transport));
         Ok(Model::from_arc(provider, id))
     }
 }
@@ -138,7 +133,10 @@ impl fmt::Debug for Profile {
 }
 
 #[cfg(test)]
+// The example is an `openai-chat` profile.
+#[cfg(feature = "openai")]
 mod tests {
+
     use super::*;
     use crate::ErrorKind;
 

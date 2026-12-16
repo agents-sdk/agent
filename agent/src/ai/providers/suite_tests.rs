@@ -21,7 +21,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::catalog;
-use super::profile::{self, Auth, Profile};
+use super::profile::{self, Auth, KeyHeader, Profile};
 use super::registry::{BUILT_IN, find};
 use crate::ai::normalize::check_order;
 use crate::provider::{
@@ -68,9 +68,13 @@ fn every_directory_is_compiled_in() {
 fn no_two_providers_read_the_same_variable() {
     let mut seen: BTreeMap<String, &str> = BTreeMap::new();
     for built_in in BUILT_IN {
-        let profile = profile::parse(built_in.profile).unwrap().profile;
+        // A provider whose protocol is not compiled in has no suite to run in this build.
+        let Ok(parsed) = profile::parse(built_in.profile) else {
+            continue;
+        };
+        let profile = parsed.profile;
         let key = match profile.auth {
-            Auth::Bearer { env, .. } => Some(env),
+            Auth::Key { env, .. } => Some(env),
             Auth::None => None,
         };
         for variable in key.into_iter().chain(profile.base_url_env) {
@@ -118,11 +122,31 @@ fn read_models(id: &str, text: &str) {
 }
 
 fn describe(profile: &Profile) -> String {
+    // Written as the profile writes it, so the form of `Auth` can change without touching every
+    // provider's snapshot.
+    let auth = match &profile.auth {
+        Auth::None => "None".to_owned(),
+        Auth::Key {
+            env,
+            required,
+            sent_as: KeyHeader::Bearer,
+        } => format!("Bearer {{ env: {env:?}, required: {required} }}"),
+        Auth::Key {
+            env,
+            required,
+            sent_as: KeyHeader::Named(header),
+        } => format!("Header {{ header: {header:?}, env: {env:?}, required: {required} }}"),
+    };
+    let headers = profile.endpoint.headers();
+    let headers = if headers.is_empty() {
+        String::new()
+    } else {
+        format!("headers: {headers:?}\n")
+    };
     format!(
-        "base_url: {:?}\nbase_url_env: {:?}\nauth: {:?}\npath: {}\nendpoint: {:#?}\n",
+        "base_url: {:?}\nbase_url_env: {:?}\nauth: {auth}\npath: {}\n{headers}endpoint: {:#?}\n",
         profile.base_url,
         profile.base_url_env,
-        profile.auth,
         profile.endpoint.path(),
         profile.endpoint
     )
@@ -226,7 +250,7 @@ fn requests(dir: &Path, profile: &Profile) {
         ("request-parallel-tool-results", parallel),
         ("request-structured-output", structured),
     ] {
-        let shown = match profile.endpoint.request_body(&req) {
+        let shown = match profile.endpoint.request_body(&req, None) {
             Ok(body) => serde_json::to_string_pretty(&body).unwrap(),
             Err(err) => format!("refused: {}", show_error(&err)),
         };

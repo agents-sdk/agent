@@ -181,7 +181,7 @@ every provider that speaks it is configured, not coded. A protocol is a module o
 
 | Part | Shape | Job |
 | --- | --- | --- |
-| encode | `request_body(&Request) -> Result<Json>` | spec request → wire body, following the conversion rules below |
+| encode | `request_body(&Request, Option<&ModelInfo>) -> Result<Json>`, `headers()` | spec request → wire body, following the conversion rules below; the protocol's own headers (an API version) |
 | map | `impl Mapper` (`map(self, &Frame) -> (Self, Result<Vec<StreamEvent>>)`, `finish`) | wire frames → spec events; nothing else |
 | classify | `status_error(status, body, retry_after) -> Error`, plus in-stream error frames | wire errors → `ErrorKind`, keeping the vendor's message and request ID |
 | quirks | `read(id, [quirks], warnings) -> Quirks` | the protocol's vocabulary of differences, each with a neutral default |
@@ -199,7 +199,17 @@ Everything else is shared and written once:
   decoder. It knows no protocol.
 - **Accumulation, partial JSON, usage folding, cancellation**: in `ai`, for every provider.
 
-`Endpoint` (provider name, path, request body, decoder, status error) is what `configure` returns:
+A value the wire format requires and the request may leave out is taken from the model's catalog
+entry, never invented: the Messages API's `max_tokens` is the model's `max_output_tokens` when the
+request sets none, and absent when the catalog does not know the model (the vendor's error then says
+what is missing). The key travels in the header the profile names (`auth.scheme`); the shell sets it.
+
+Two protocols implement this today: `openai-chat` and `anthropic-messages`. Every protocol a profile
+can name is listed with its feature (`protocols::FEATURES`); the profile registry, `agent::model`,
+`Profile` and the HTTP shell compile when any of them does (`cfg(profiles)`, set by `build.rs`), and a
+provider's suite runs only in builds that have its protocol.
+
+`Endpoint` (provider name, path, request body, headers, decoder, status error) is what `configure` returns:
 the protocol with one profile's quirks applied. Adding a protocol is these parts, a `PROTOCOLS` row,
 and its fixtures (cassettes, snapshots); `ai`'s public surface and `core` do not change.
 
@@ -221,8 +231,11 @@ the same rules, so a history written by one protocol is accepted by another:
 5. **IDs survive.** Tool call IDs are kept; a protocol that constrains their shape maps them reversibly
    within its own module.
 
-The property tests of engineering.md check rules 1 and 5 over random histories; 2.1 (the second
-protocol) is where rules 2 and 3 are proven across two real protocols.
+`ai::protocols::conversion_tests` proves the rules across `openai-chat` and `anthropic-messages`: what
+the user saw and tool call IDs carry over both ways (1, 5); signatures, provider state and unknown
+blocks reach only their producer — a signature from another Messages endpoint is not sent to
+Anthropic (2); reasoning goes into a reasoning field where the target has one and is never turned into
+text (3); encoding never rewrites the history it is given, so A → B → A is lossless.
 
 ## wire v1: serialization format
 

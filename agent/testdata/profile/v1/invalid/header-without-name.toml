@@ -1,0 +1,5 @@
+schema   = 1
+id       = "header-without-name"
+protocol = "openai-chat"
+base_url = "http://localhost:8000/v1"
+auth     = { scheme = "header", env = "HEADER_WITHOUT_NAME_API_KEY" }

@@ -88,13 +88,13 @@ fn snapshot_auto_traits() {
     data::<agent::Snapshot>();
 }
 
-#[cfg(all(feature = "testing", feature = "openai"))]
+#[cfg(all(feature = "testing", profiles))]
 #[test]
 fn cassette_auto_traits() {
     data::<agent::testing::Cassette>();
 }
 
-#[cfg(all(feature = "openai", feature = "reqwest"))]
+#[cfg(all(profiles, feature = "reqwest"))]
 #[test]
 fn profile_auto_traits() {
     data::<agent::Profile>();

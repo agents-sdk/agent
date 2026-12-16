@@ -26,24 +26,28 @@ pub(crate) mod google;
 #[cfg(all(feature = "anthropic", feature = "google"))]
 pub(crate) mod google_vertex;
 
-// The protocols that providers can speak through a profile. Without `reqwest` nothing resolves
-// a model ID yet, so the table is read by the tests alone.
-#[cfg(feature = "openai")]
+// The protocols that providers can speak through a profile (`cfg(profiles)`: `openai` or
+// `anthropic`). Without `reqwest` nothing resolves a model ID yet, so the table is read by the tests
+// alone.
+#[cfg(profiles)]
 #[cfg_attr(
-    not(feature = "reqwest"),
-    allow(dead_code, reason = "read by `agent::model`, which needs `reqwest`")
+    not(all(feature = "openai", feature = "reqwest")),
+    allow(
+        dead_code,
+        reason = "read by `agent::model`, which needs `reqwest`; only `openai-chat` has quirks of its own yet"
+    )
 )]
 pub(crate) mod quirk;
 
-#[cfg(feature = "openai")]
+#[cfg(profiles)]
 #[cfg_attr(
     not(feature = "reqwest"),
     allow(dead_code, reason = "read by `agent::model`, which needs `reqwest`")
 )]
 mod endpoint;
 
-#[cfg(feature = "openai")]
-pub(crate) use endpoint::{Endpoint, PROTOCOLS, find};
+#[cfg(profiles)]
+pub(crate) use endpoint::{Endpoint, FEATURES, PROTOCOLS, find};
 
 // The decoder every protocol shares; a protocol writes only its `Mapper`.
 #[cfg(any(
@@ -53,16 +57,19 @@ pub(crate) use endpoint::{Endpoint, PROTOCOLS, find};
     feature = "bedrock"
 ))]
 #[cfg_attr(
-    not(all(feature = "openai", feature = "reqwest")),
+    not(all(profiles, any(feature = "reqwest", feature = "testing"))),
     allow(
         dead_code,
-        reason = "driven by the HTTP shell, which needs `openai` and `reqwest`"
+        reason = "driven by the HTTP shell, which needs a profile protocol and `reqwest` or `testing`"
     )
 )]
 pub(crate) mod pipeline;
 
-#[cfg(feature = "openai")]
+#[cfg(profiles)]
 pub(crate) use pipeline::Decoder;
 
-#[cfg(all(feature = "openai", any(feature = "reqwest", feature = "testing")))]
+#[cfg(all(profiles, any(feature = "reqwest", feature = "testing")))]
 pub(crate) mod shell;
+
+#[cfg(all(test, feature = "openai", feature = "anthropic"))]
+mod conversion_tests;

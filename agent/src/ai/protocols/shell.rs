@@ -6,33 +6,44 @@ use std::sync::Arc;
 
 use super::Endpoint;
 use crate::ai::http::{ApiKey, Header, HttpRequest, Transport, read_to_string};
-use crate::provider::{Error, EventSender, EventStream, Provider, Request};
+use crate::ai::providers::{KeyHeader, Resolved};
+use crate::provider::{Error, EventSender, EventStream, ModelInfo, Provider, Request};
 
 /// Largest error body read; enough for any JSON error object.
 const ERROR_BODY_LIMIT: usize = 64 * 1024;
 
-/// The provider that sends `endpoint`'s requests to `base_url` over `transport`, with `key` as a
-/// bearer token when there is one.
-pub(crate) fn connect(
-    endpoint: Arc<dyn Endpoint>,
-    transport: Arc<dyn Transport>,
-    base_url: &str,
-    key: Option<ApiKey>,
-) -> Arc<dyn Provider> {
-    let url = format!("{}{}", base_url.trim_end_matches('/'), endpoint.path());
+/// The provider that sends a resolved profile's requests over `transport`: to its base URL, with
+/// its key in the header its profile names, and the model's catalog entry for the protocol to read.
+pub(crate) fn connect(resolved: Resolved, transport: Arc<dyn Transport>) -> Arc<dyn Provider> {
+    let endpoint = resolved.endpoint;
+    let url = format!(
+        "{}{}",
+        resolved.base_url.trim_end_matches('/'),
+        endpoint.path()
+    );
+    let key = resolved.key.map(|key| match resolved.key_header {
+        KeyHeader::Bearer => (
+            "authorization".to_owned(),
+            ApiKey::new(format!("Bearer {key}")),
+        ),
+        KeyHeader::Named(name) => (name, ApiKey::new(key)),
+    });
     Arc::new(HttpProvider {
         transport,
         url,
         key,
         endpoint,
+        info: resolved.info,
     })
 }
 
 struct HttpProvider {
     transport: Arc<dyn Transport>,
     url: String,
-    key: Option<ApiKey>,
+    /// The key's header: its name and its value, secret.
+    key: Option<(String, ApiKey)>,
     endpoint: Arc<dyn Endpoint>,
+    info: Option<ModelInfo>,
 }
 
 impl Provider for HttpProvider {
@@ -41,14 +52,27 @@ impl Provider for HttpProvider {
         let endpoint = Arc::clone(&self.endpoint);
         let url = self.url.clone();
         let key = self.key.clone();
+        let info = self.info.clone();
         EventStream::new(move |tx| async move {
             let model = req.model.model().to_owned();
-            if let Err(err) = run(&tx, transport.as_ref(), endpoint.as_ref(), url, key, &req).await
-            {
+            // The catalog entry is the connected model's; a request for another model goes without.
+            let sent = Sent {
+                url,
+                key,
+                info: info.as_ref().filter(|info| info.id == req.model),
+            };
+            if let Err(err) = run(&tx, transport.as_ref(), endpoint.as_ref(), sent, &req).await {
                 let _ = tx.fail(err.with_model(model));
             }
         })
     }
+}
+
+/// Where and how one request goes.
+struct Sent<'a> {
+    url: String,
+    key: Option<(String, ApiKey)>,
+    info: Option<&'a ModelInfo>,
 }
 
 /// Cancellation: when the consumer drops the stream, this future is dropped mid-await, which drops
@@ -57,20 +81,25 @@ async fn run(
     tx: &EventSender,
     transport: &dyn Transport,
     endpoint: &dyn Endpoint,
-    url: String,
-    key: Option<ApiKey>,
+    sent: Sent<'_>,
     req: &Request,
 ) -> Result<(), Error> {
-    let body = endpoint.request_body(req)?;
-    let mut headers = vec![("content-type", Header::Plain("application/json".to_owned()))];
-    if let Some(key) = key {
-        headers.push((
-            "authorization",
-            Header::Secret(ApiKey::new(format!("Bearer {}", key.expose()))),
-        ));
+    let body = endpoint.request_body(req, sent.info)?;
+    let mut headers = vec![(
+        "content-type".to_owned(),
+        Header::Plain("application/json".to_owned()),
+    )];
+    headers.extend(
+        endpoint
+            .headers()
+            .into_iter()
+            .map(|(name, value)| (name.to_owned(), Header::Plain(value.to_owned()))),
+    );
+    if let Some((name, key)) = sent.key {
+        headers.push((name, Header::Secret(key)));
     }
     let request = HttpRequest {
-        url,
+        url: sent.url,
         headers,
         body: serde_json::to_vec(&body).unwrap_or_default(),
     };

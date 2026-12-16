@@ -1,0 +1,6 @@
+# The key in a named header (`x-api-key: <key>`), as the Messages API takes it.
+schema   = 1
+id       = "header-auth"
+protocol = "openai-chat"
+base_url = "http://localhost:8000/v1"
+auth     = { scheme = "header", header = "x-api-key", env = "HEADER_AUTH_API_KEY" }

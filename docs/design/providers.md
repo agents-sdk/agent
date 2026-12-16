@@ -98,10 +98,10 @@ variables the profile names, else from the profile. Warnings are data; the libra
 | --- | --- | --- | --- |
 | `schema` | integer | yes | `1`; any other version is refused whole |
 | `id` | string `[a-z0-9-]+` | yes | provider segment of model IDs, `provider_options` namespace, name on errors and events; a built-in id equals its directory |
-| `protocol` | string | yes | a row of `PROTOCOLS` (`openai-chat` today); unknown is refused |
+| `protocol` | string | yes | a row of `PROTOCOLS`: `openai-chat` (feature `openai`), `anthropic-messages` (feature `anthropic`); unknown is refused, and one not compiled in is refused naming its feature |
 | `base_url` | string | no | where requests go |
 | `base_url_env` | string | no | the variable that overrides `base_url` (and stands in for it when there is none) |
-| `auth` | `{ scheme, env, required }` | no (none) | `scheme = "none"`, or `"bearer"` with `env` naming the key's variable; `required` defaults to `true` |
+| `auth` | `{ scheme, env, header, required }` | no (none) | `scheme = "none"`; `"bearer"` (`Authorization: Bearer <key>`) or `"header"` with `header` naming it (`x-api-key: <key>`), each with `env` naming the key's variable; `required` defaults to `true` |
 | `maintainer` | string | no | for people; read for its shape only |
 | `[quirks]` | table | no | the protocol's vocabulary; a quirk is a value or `{ value, required }` |
 

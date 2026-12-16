@@ -54,10 +54,10 @@ The format is the one `docs/design/providers.md` describes. What this version re
 | --- | --- |
 | `schema` | `1`. A file written for another version is refused whole. |
 | `id` | The provider segment of the model IDs the profile serves: `a-z`, `0-9` and `-`. It is also the `provider_options` namespace and the name on events and errors. |
-| `protocol` | The protocol the provider speaks, from the table in `src/ai/protocols/endpoint.rs`: `openai-chat` in this version. |
+| `protocol` | The protocol the provider speaks, from the table in `src/ai/protocols/endpoint.rs`: `openai-chat` or `anthropic-messages` in this version. |
 | `base_url` | Where the requests go. Optional when `base_url_env` can stand in for it. |
 | `base_url_env` | A variable that overrides `base_url` when set, and that is the only source of the URL when there is none. |
-| `auth` | `{ scheme = "bearer", env = "VARIABLE", required = true }` sends `Authorization: Bearer <the variable>`; `required = false` makes the key optional; `{ scheme = "none" }` sends no credential. No `auth` table means `none`. |
+| `auth` | `{ scheme = "bearer", env = "VARIABLE", required = true }` sends `Authorization: Bearer <the variable>`; `required = false` makes the key optional; `{ scheme = "header", header = "x-api-key", env = "VARIABLE" }` sends `x-api-key: <the variable>`; `{ scheme = "none" }` sends no credential. No `auth` table means `none`. |
 | `maintainer` | For the people reading the file. The library reads it and does nothing with it. |
 | `[quirks]` | How the provider differs from the protocol. A profile without the table speaks the protocol as its reference implementation does. |
 
@@ -76,6 +76,12 @@ value.
 | `structured_output` | `json_schema`, `json_object` or `none` |
 | `finish_reasons` | A table of the finish reasons the endpoint sends beyond the protocol's own (`stop`, `tool_calls`, `length`, `content_filter`) to what each means here: `end_turn`, `tool_use`, `max_tokens`, `stop_sequence` or `content_filter`. A reason not named is kept as written. |
 | `error_codes` | A table of the error codes the endpoint sends beyond the protocol's own to what each means here: `rate_limited`, `overloaded`, `auth`, `invalid_request`, `context_overflow`, `content_filter` or `timeout`. A code not named is read from the HTTP status. |
+
+### Quirks (`anthropic-messages`)
+
+None yet: an endpoint that speaks the Messages API speaks it as Anthropic does. The protocol sends
+`anthropic-version` itself, and fills the required `max_tokens` from the model's `max_output_tokens` in
+`models.toml` when a request sets no limit.
 
 A quirk this version does not know is left out and reported as a warning. To say that a version
 which does not know it must refuse the profile instead, mark it:

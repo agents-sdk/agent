@@ -1,0 +1,7 @@
+# Anthropic's own endpoint: the reference of the `anthropic-messages` protocol.
+schema       = 1
+id           = "anthropic"
+protocol     = "anthropic-messages"
+base_url     = "https://api.anthropic.com/v1"
+base_url_env = "ANTHROPIC_BASE_URL"
+auth         = { scheme = "header", header = "x-api-key", env = "ANTHROPIC_API_KEY" }

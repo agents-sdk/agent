@@ -16,7 +16,8 @@ pub(crate) type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 /// A POST request.
 pub(crate) struct HttpRequest {
     pub(crate) url: String,
-    pub(crate) headers: Vec<(&'static str, Header)>,
+    /// Lowercase names.
+    pub(crate) headers: Vec<(String, Header)>,
     pub(crate) body: Vec<u8>,
 }
 
@@ -55,8 +56,8 @@ impl fmt::Debug for HttpRequest {
             .headers
             .iter()
             .map(|(name, value)| match value {
-                Header::Plain(v) => (*name, v.as_str()),
-                Header::Secret(_) => (*name, "<redacted>"),
+                Header::Plain(v) => (name.as_str(), v.as_str()),
+                Header::Secret(_) => (name.as_str(), "<redacted>"),
             })
             .collect();
         f.debug_struct("HttpRequest")
@@ -161,7 +162,7 @@ pub(crate) mod reqwest_transport {
         fn post(&self, request: HttpRequest) -> BoxFuture<'static, Result<HttpResponse, Error>> {
             let mut builder = self.client.post(&request.url).body(request.body);
             for (name, value) in &request.headers {
-                builder = builder.header(*name, value.as_str());
+                builder = builder.header(name.as_str(), value.as_str());
             }
             Box::pin(async move {
                 let response = builder.send().await.map_err(|e| network_error(&e))?;
@@ -223,10 +224,13 @@ mod tests {
             url: "https://example.com".into(),
             headers: vec![
                 (
-                    "authorization",
+                    "authorization".into(),
                     Header::Secret(ApiKey::new("Bearer sk-secret")),
                 ),
-                ("content-type", Header::Plain("application/json".into())),
+                (
+                    "content-type".into(),
+                    Header::Plain("application/json".into()),
+                ),
             ],
             body: Vec::new(),
         };

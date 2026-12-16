@@ -17,6 +17,15 @@ use std::path::{Path, PathBuf};
 use std::{env, fs};
 
 fn main() -> Result<(), Box<dyn Error>> {
+    // `cfg(profiles)`: a protocol that providers speak through a profile is compiled in, so the
+    // profile registry, `agent::model` and the HTTP shell are too.
+    println!("cargo::rustc-check-cfg=cfg(profiles)");
+    if env::var_os("CARGO_FEATURE_OPENAI").is_some()
+        || env::var_os("CARGO_FEATURE_ANTHROPIC").is_some()
+    {
+        println!("cargo::rustc-cfg=profiles");
+    }
+
     let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR")?);
     let root = manifest.join("providers");
     println!("cargo::rerun-if-changed=providers");
@@ -49,10 +58,21 @@ fn main() -> Result<(), Box<dyn Error>> {
             "    BuiltIn {{ id: {id:?}, profile: include_str!({}), models: {models} }},",
             literal(&profile)
         )?;
-        docs.push_str(&doc_row(id, &fs::read_to_string(&profile)?)?);
+        let text = fs::read_to_string(&profile)?;
+        docs.push_str(&doc_row(id, &text)?);
+        // A provider's suite runs when its protocol is compiled in.
+        let protocol = toml::from_str::<toml::Table>(&text)?
+            .get("protocol")
+            .and_then(toml::Value::as_str)
+            .map(str::to_owned)
+            .unwrap_or_default();
+        let gate = match PROTOCOL_FEATURES.iter().find(|(name, _)| *name == protocol) {
+            Some((_, feature)) => format!("#[cfg(feature = {feature:?})]\n"),
+            None => String::new(),
+        };
         writeln!(
             tests,
-            "#[test]\nfn {}() {{\n    check({id:?});\n}}",
+            "{gate}#[test]\nfn {}() {{\n    check({id:?});\n}}",
             id.replace('-', "_")
         )?;
     }
@@ -64,6 +84,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     fs::write(out.join("providers.md"), docs)?;
     Ok(())
 }
+
+/// The feature that compiles in each protocol a profile may name: `protocols::FEATURES` in the crate.
+const PROTOCOL_FEATURES: &[(&str, &str)] = &[
+    ("openai-chat", "openai"),
+    ("anthropic-messages", "anthropic"),
+];
 
 /// A path as a string literal.
 fn literal(path: &Path) -> String {
