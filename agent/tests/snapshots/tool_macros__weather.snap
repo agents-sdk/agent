@@ -1,0 +1,28 @@
+---
+source: agent/tests/tool_macros.rs
+expression: "serde_json::to_string_pretty(&spec(&WeatherTool)).unwrap()"
+---
+{
+  "description": "Look up the weather for a city",
+  "name": "weather",
+  "parameters": {
+    "properties": {
+      "city": {
+        "description": "City name, e.g. \"Shanghai\"",
+        "type": "string"
+      },
+      "unit": {
+        "description": "A temperature unit",
+        "enum": [
+          "celsius",
+          "fahrenheit"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "city"
+    ],
+    "type": "object"
+  }
+}

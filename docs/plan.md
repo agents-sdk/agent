@@ -282,7 +282,7 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 - [x] 1.9 RFC baseline
 - [ ] Skeleton review
 - [x] 2.1 Second protocol: Anthropic Messages
-- [ ] 2.2 `#[tool]` / `#[tools]`
+- [x] 2.2 `#[tool]` / `#[tools]`
 - [ ] 2.3 Testing kit
 - [ ] 2.4 Reference apps (minimal)
 - [ ] 2.5 G1 review package

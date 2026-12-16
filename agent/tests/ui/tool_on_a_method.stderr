@@ -1,0 +1,5 @@
+error: `#[tool]` is for free functions; for methods, put `#[tools]` on the `impl` block
+ --> tests/ui/tool_on_a_method.rs:8:19
+  |
+8 |     async fn read(&self, path: String) -> String {
+  |                   ^^^^^

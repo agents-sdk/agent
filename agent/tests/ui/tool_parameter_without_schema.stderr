@@ -1,0 +1,22 @@
+error[E0277]: `Point` has no `Schema`: the model cannot be told what it looks like
+  --> tests/ui/tool_parameter_without_schema.rs:12:20
+   |
+12 | fn distance(point: Point) -> f64 {
+   |                    ^^^^^ a tool argument needs `agent::Schema`
+   |
+help: the trait `Schema` is not implemented for `Point`
+  --> tests/ui/tool_parameter_without_schema.rs:5:1
+   |
+ 5 | struct Point {
+   | ^^^^^^^^^^^^
+   = note: derive it with `#[derive(serde::Deserialize, agent::Schema)]`, or implement `agent::Schema` by hand
+   = help: the following other types implement trait `Schema`:
+             Arc<T>
+             BTreeMap<String, T>
+             Box<T>
+             HashMap<String, T, S>
+             PathBuf
+             String
+             Vec<T>
+             bool
+           and $N others

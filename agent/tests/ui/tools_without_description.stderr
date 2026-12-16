@@ -1,0 +1,5 @@
+error: a tool method needs a description for the model: add a `///` doc comment, or `#[tool(description = "..")]`
+  --> tests/ui/tools_without_description.rs:12:14
+   |
+12 |     async fn write(&self, path: String, content: String) -> usize {
+   |              ^^^^^

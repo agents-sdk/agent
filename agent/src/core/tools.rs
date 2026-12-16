@@ -40,6 +40,51 @@ pub trait Tool: Send + Sync + 'static {
 
     /// Runs one call. `Err` is not fatal: the model sees the error as the tool's result.
     fn call(&self, args: Json, cx: ToolCx) -> impl Future<Output = Result<Output, Error>> + Send;
+
+    /// The same tool with another description: the one the model reads, set where the tool is
+    /// registered. The highest-priority source of a description, above `#[tool(description)]`
+    /// and doc comments, so one tool can read differently in different agents.
+    ///
+    /// ```
+    /// # use agent::core::{Output, Tool, ToolCx};
+    /// # use agent::provider::{JsonSchema, ToolSpec};
+    /// # use serde_json::{Value, json};
+    /// # struct Clock;
+    /// # impl Tool for Clock {
+    /// #     fn spec(&self) -> ToolSpec { ToolSpec::new("now", "The current time", JsonSchema::new(json!({}))) }
+    /// #     fn call(&self, _: Value, _: ToolCx) -> impl Future<Output = agent::Result<Output>> + Send { async { Ok(Output::text("12:00")) } }
+    /// # }
+    /// let tool = Clock.describe("The current time in UTC, as HH:MM");
+    /// assert_eq!(tool.spec().description, "The current time in UTC, as HH:MM");
+    /// ```
+    #[must_use]
+    fn describe(self, description: impl Into<String>) -> impl Tool
+    where
+        Self: Sized,
+    {
+        Described {
+            tool: self,
+            description: description.into(),
+        }
+    }
+}
+
+/// A tool with the description its registration gave it.
+struct Described<T> {
+    tool: T,
+    description: String,
+}
+
+impl<T: Tool> Tool for Described<T> {
+    fn spec(&self) -> ToolSpec {
+        let mut spec = self.tool.spec();
+        spec.description.clone_from(&self.description);
+        spec
+    }
+
+    fn call(&self, args: Json, cx: ToolCx) -> impl Future<Output = Result<Output, Error>> + Send {
+        self.tool.call(args, cx)
+    }
 }
 
 /// What a tool call returns to the model.
@@ -79,6 +124,17 @@ impl Output {
     )]
     pub fn json(value: Json) -> Self {
         Self::text(value.to_string())
+    }
+}
+
+/// An output serializes as `{"content": [..]}`, its content in message wire v1, so a tool that
+/// returns another tool's output can pass it through.
+impl serde::Serialize for Output {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct as _;
+        let mut out = serializer.serialize_struct("Output", 1)?;
+        out.serialize_field("content", &self.content)?;
+        out.end()
     }
 }
 

@@ -1,0 +1,5 @@
+error: a tool needs a description for the model: add a `///` doc comment, or `#[tool(description = "..")]`
+ --> tests/ui/tool_without_description.rs:4:10
+  |
+4 | async fn weather(city: String) -> String {
+  |          ^^^^^^^

@@ -1,0 +1,5 @@
+error: `#[serde(flatten)]` changes what deserializes in a way `#[derive(Schema)]` does not describe yet; implement `agent::Schema` by hand
+  --> tests/ui/schema_flatten.rs:10:13
+   |
+10 |     #[serde(flatten)]
+   |             ^^^^^^^
