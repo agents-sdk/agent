@@ -1,0 +1,8 @@
+data: {"id":"chatcmpl-abcdefghijklmnopqrstuvwxyz","object":"chat.completion.chunk","created":1766122800,"model":"qwen3:4b","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-abcdefghijklmnopqrstuvwxyz","object":"chat.completion.chunk","created":1766122800,"model":"qwen3:4b","system_fingerprint":"fp_ollama","choices":[{"index":0,"delta":{"content":"The weather in Paris is "},"finish_reason":null}]}
+
+data: {"error":{"message":"generation failed","type":"api_error","param":null,"code":null}}
+
+data: [DONE]
+

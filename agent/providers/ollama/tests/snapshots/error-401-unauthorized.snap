@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Auth: unauthorized (provider: ollama) (retry after: None)

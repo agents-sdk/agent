@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("ollama"), model: Some("qwen3:4b"), response_id: Some("chatcmpl-96"), state: None } }
+Text[0] ×41: "{\n  \"city\": \"Tokyo\",\n  \"summary\": \"Sunny with light clouds, 72F (22C), humidity 45%, wind 8 mph NW\"\n}\n"
+Usage(Usage { input: 526, cache_read: 0, cache_write: 0, output: 42, reasoning: 0, cost: None })
+BlockDone { index: 0, content: Text(Text { text: "{\n  \"city\": \"Tokyo\",\n  \"summary\": \"Sunny with light clouds, 72F (22C), humidity 45%, wind 8 mph NW\"\n}\n", annotations: [] }) }
+Stop { reason: EndTurn, state: None }
+ended
