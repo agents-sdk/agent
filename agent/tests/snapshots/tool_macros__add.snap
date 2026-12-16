@@ -1,0 +1,23 @@
+---
+source: agent/tests/tool_macros.rs
+expression: "serde_json::to_string_pretty(&spec(&AddTool)).unwrap()"
+---
+{
+  "description": "Adds a and b; use it for arithmetic",
+  "name": "add_numbers",
+  "parameters": {
+    "properties": {
+      "a": {
+        "type": "integer"
+      },
+      "b": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "a",
+      "b"
+    ],
+    "type": "object"
+  }
+}

@@ -120,7 +120,8 @@ Schema descriptions.
 
 ### Macro expansion
 
-The original function is unchanged; the macro only adds code next to it:
+The original function is unchanged (only the doc comments on its parameters are removed, which Rust
+does not allow to stay there); the macro adds code next to it:
 
 ```rust
 async fn weather(city: String, unit: Option<Unit>) -> Result<String> { /* unchanged */ }
@@ -132,25 +133,53 @@ pub struct WeatherTool;                                   // the only public ite
 const _: () = {                                           // everything else is private; users cannot depend on it
     use ::agent::__private as p;                          // generated code only refers to this hidden path
 
-    #[derive(p::Deserialize, p::JsonSchema)]
-    struct Args { /// City name, e.g. "Shanghai"
-        city: String, unit: Option<Unit> }
+    #[derive(p::serde::Deserialize)]
+    #[serde(crate = "::agent::__private::serde")]
+    struct __AgentToolArgs { city: String, unit: Option<Unit> }
 
-    impl ::agent::Tool for WeatherTool {
-        fn spec(&self) -> ::agent::ToolSpec {
-            ::agent::ToolSpec::new("weather", "Look up the weather for a city", p::schema::<Args>())
+    impl p::Tool for WeatherTool {
+        fn spec(&self) -> p::ToolSpec {
+            p::ToolSpec::new("weather", "Look up the weather for a city", p::object(vec![
+                p::Field { name: "city", schema: <String as p::Schema>::schema(),
+                           description: Some("City name, e.g. \"Shanghai\""), required: !<String as p::Schema>::optional() },
+                p::Field { name: "unit", schema: <Option<Unit> as p::Schema>::schema(),
+                           description: None, required: !<Option<Unit> as p::Schema>::optional() },
+            ], None, false))
         }
-        fn call(&self, args: ::agent::Json, cx: ::agent::ToolCx)
-            -> impl Future<Output = ::agent::Result<::agent::Output>> + Send
+        fn call(&self, args: p::Json, cx: p::ToolCx)
+            -> impl Future<Output = Result<p::Output, p::Error>> + Send
         {
+            let parsed = p::parse_args::<__AgentToolArgs>("weather", args);   // a bad argument → the model's tool result
             async move {
-                let a: Args = p::parse_args(args)?;          // on failure the error goes back to the model as a tool result
-                weather(a.city, a.unit).await.into_output()
+                let __AgentToolArgs { city, unit } = parsed?;
+                let _ = cx;                                    // passed where the function takes `cx: ToolCx`
+                match weather(city, unit).await {
+                    Ok(value) => p::output(value),             // String → text, Output → as is, () → nothing, else JSON
+                    Err(error) => Err(p::fail(error)),         // any `Display` error → the model's tool result
+                }
             }
         }
     }
 };
 ```
+
+**Schemas are the library's own.** Argument types implement `agent::Schema` (`fn schema() ->
+JsonSchema`, `fn optional() -> bool`): built in for strings, numbers, booleans, `Option`, `Vec`,
+string-keyed maps, `Box`, `Arc`, `PathBuf` and `Json`, and derived with `#[derive(Schema)]` for structs
+of named fields, newtype structs and enums of unit variants. The derive reads doc comments as
+descriptions and follows serde's `rename`, `rename_all`, `default`, `skip` and `deny_unknown_fields`, so
+the schema describes what deserializes; a serde attribute that changes the shape in a way it does not
+describe (`flatten`, `tag`, `untagged`, `with`, …) is a compile error, not a schema that lies. No schema
+crate appears in user code or in the public API (stability rule 3); a missing `Schema` is an error at
+the parameter's type that says how to derive it.
+
+Each parameter is one property: a tool taking `query: Query` takes `{"query": {..}}`.
+
+Every misuse is a compile error at the user's code, with one message and no cascade (`tests/ui/`,
+`trybuild`): no description, `#[tool]` on a method, `&str` parameters, generic tools, pattern
+parameters, a parameter type without `Schema`, unknown macro arguments; in `#[tools]`, a method without
+`&self`, `&mut self`, or without a description; in the derive, enums with data and unsupported serde
+attributes.
 
 `Tool::call` returns a `Send` future, fixed from 1.0 so the bound never has to be added later.
 `ToolCx` is an owned, cloneable value; the future borrows nothing. `agent` pins `agent-macros` with `=`;
@@ -186,7 +215,7 @@ provider's format.
 
 - Return types only need `Serialize`. To separate "content for the model" from "details for the UI",
   return `Output::text(..).details(..)`.
-- `cx: ToolCx` is optional: present only when written.
+- `cx: ToolCx` is optional: present only when written, anywhere among the parameters.
 - Without macros: `tool::from_fn("weather", "Look up weather", WeatherArgs::schema(), |args: WeatherArgs, cx| async move { … })`,
   the way `middleware::from_fn` makes a middleware. A group of tools sharing state implements
   `ToolSet` (what `#[tools]` generates) and is added with `.tools(..)`.

@@ -1,0 +1,5 @@
+error: a tool cannot be generic: the model calls one concrete function
+ --> tests/ui/tool_generic.rs:5:8
+  |
+5 | fn echo<T: ToString>(value: T) -> String {
+  |        ^^^^^^^^^^^^^

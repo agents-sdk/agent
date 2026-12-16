@@ -1,0 +1,5 @@
+error: `#[derive(Schema)]` supports enums of unit variants (a string from a fixed set); implement `agent::Schema` by hand for others
+ --> tests/ui/schema_enum_with_data.rs:5:5
+  |
+5 |     Circle { radius: f64 },
+  |     ^^^^^^^^^^^^^^^^^^^^^^

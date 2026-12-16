@@ -1,0 +1,33 @@
+---
+source: agent/tests/tool_macros.rs
+expression: "serde_json::to_string_pretty(&spec(&SearchTool)).unwrap()"
+---
+{
+  "description": "Search the notes",
+  "name": "search",
+  "parameters": {
+    "properties": {
+      "query": {
+        "additionalProperties": false,
+        "description": "The arguments of a search",
+        "properties": {
+          "maxResults": {
+            "type": "integer"
+          },
+          "text": {
+            "description": "What to look for",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "type": "object"
+  }
+}

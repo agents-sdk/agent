@@ -22,6 +22,7 @@ agent                      crate root: the names most users need (see "Root and 
 ├── core                   the agent runtime                                     feature `core`
 │   ├── event              Event, Summary, Outcome, the C3 fold — pure
 │   ├── run_stream         RunStream (channel C3)
+│   ├── schema             Schema: a type's JSON Schema, for tool arguments
 │   ├── tool_cx            ToolCx (channel C5)
 │   ├── control            control messages (channel C4) — pure                  (internal)
 │   ├── agent              Agent, Run, RunFuture
@@ -73,7 +74,7 @@ test until it is classified, so the decision is made in review.
 
 | Kind | Files (today) |
 | --- | --- |
-| pure | `provider/{error,event,ids,message,model,order,request,wire}.rs`, `ai/{accumulate,normalize,sse}.rs`, `ai/providers/{mod,catalog,profile,registry}.rs`, `ai/protocols/{mod,endpoint,quirk,pipeline}.rs`, `ai/protocols/*/{mod,request,response,error,quirks}.rs`, `core/{approval,control,event,message,snapshot,step,wire}.rs`, `testing/tape.rs`, `conformance/{registry,scenario,check,report}.rs` |
+| pure | `provider/{error,event,ids,message,model,order,request,wire}.rs`, `ai/{accumulate,normalize,sse}.rs`, `ai/providers/{mod,catalog,profile,registry}.rs`, `ai/protocols/{mod,endpoint,quirk,pipeline}.rs`, `ai/protocols/*/{mod,request,response,error,quirks}.rs`, `core/{approval,control,event,message,schema,snapshot,step,wire}.rs`, `testing/tape.rs`, `conformance/{registry,scenario,check,report}.rs` |
 | shell | `lib.rs`, `provider/{mod,pipe,stream}.rs`, `ai/{mod,model,profile,prompt,response,http,time}.rs`, `ai/middleware/{mod,budget,cache,fallback,retry,timeout}.rs`, `provider/embed.rs`, `ai/protocols/shell.rs`, `core/{mod,agent,drive,hooks,run,run_stream,tools,tool_cx}.rs`, `testing/{mod,cassette}.rs`, `conformance/{mod,run}.rs` |
 | test | `**/*_tests.rs`, and everything after `#[cfg(test)]` in a file |
 
@@ -95,7 +96,7 @@ The crate root re-exports only what most programs name: today `Error`, `ErrorKin
 | `openai`, `anthropic`, `google` | that protocol inside `ai` |
 | `reqwest` | the default HTTP client; with a protocol, `agent::model` |
 | `core` | `core` |
-| `macros` | `#[tool]`, `#[tools]` |
+| `macros` | `#[tool]`, `#[tools]`, `#[derive(Schema)]` (brings `core` and serde's derive) |
 | `testing`, `conformance` | those modules |
 | `unstable-mcp`, `unstable-ui-stream`, `unstable-otel` | those modules (after G1) |
 
@@ -133,7 +134,8 @@ review.
 | `ToolCx` | `core` (root) | channel C5 | stable | communication § C5 |
 | `Agent<M = Message>` (`run`, `prompt`), `Run<M = Message>`, `RunFuture` | `core` (root) | handle, run handle | stable | runtime § Agent and Run; api § Running an agent |
 | `AppMessage` | `core` | trait | stable | extension-points § AppMessage |
-| `Tool`, `Output`, `ToolSet`, `Tools`, `tool::from_fn` | `core` (root: `Tool`, `Output`, `ToolSet`, `Tools`) | trait, data, fn | stable | extension-points § Tool and ToolSet |
+| `Tool`, `Output`, `ToolSet`, `Tools`, `tool::from_fn`, `Tool::describe` | `core` (root: `Tool`, `Output`, `ToolSet`, `Tools`) | trait, data, fn | stable | extension-points § Tool and ToolSet |
+| `Schema` (trait and derive), `#[tool]`, `#[tools]` | `core` (root) and `agent-macros` (re-exported at the root) | trait, macros | stable | api § Macro expansion |
 | `Hooks<M = Message>` | `core` (root) | trait | stable | extension-points § Hooks |
 | `Approval` | `core` (root) | data | stable | runtime § Transition table |
 | `Snapshot<M = Message>`, `Agent::{snapshot, restore}` | `core` (root: `Snapshot`) | data, methods | stable | runtime § Snapshots; protocol-v1 § wire v1 |
@@ -141,16 +143,14 @@ review.
 | `Cassette` (`new`, `from_json`, `to_json`, `replay`, `record`, `unplayed`) | `testing` | test double | stable | protocol-v1 § Cassette format v1 |
 | `conformance!`, `run`, `Report`, `Entry`, `Verdict`, `Invariant`, `invariants` | root (`conformance!`), `conformance` | macro, fn, data | stable | conformance |
 | `Result` | root | alias | stable | — |
-| `tool`, `tools` | root | macros | stable (stubs until 2.2) | api § Tools |
 | `prelude` | root | module | stable | this document |
 
 ### Planned
 
 | Item | Module | Step | Note |
 | --- | --- | --- | --- |
-| `Agent::as_tool`, `.describe(..)` | `core` | 2.2 | with the tool macros |
+| `Agent::as_tool` | `core` | 2.4 | with reference app 5, which needs sub-agents |
 | `Transport` | `ai` | RFC 0004 | internal until the RFC |
-| `#[tool]` / `#[tools]` expansion | `agent-macros` | 2.2 | |
 | `Faux` | `testing` | 2.3 | |
 | `Prompt::parse::<T>()` | `ai` | after G1 | structured output |
 | `mcp`, `ui_stream`, `otel` | root modules | after G1 | `unstable-*` |

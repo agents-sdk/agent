@@ -1,0 +1,5 @@
+error: a tool parameter is a plain name: its name is the argument's name for the model
+ --> tests/ui/tool_pattern_parameter.rs:5:8
+  |
+5 | fn add((a, b): (i64, i64)) -> i64 {
+  |        ^^^^^^

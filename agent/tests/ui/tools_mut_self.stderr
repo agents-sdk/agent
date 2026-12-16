@@ -1,0 +1,5 @@
+error: a tool method takes `&self`: its tools share the value, and calls may run at once
+ --> tests/ui/tools_mut_self.rs:8:13
+  |
+8 |     fn bump(&mut self) -> u64 {
+  |             ^^^^^^^^^
