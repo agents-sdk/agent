@@ -58,6 +58,19 @@ impl ModelId {
         })
     }
 
+    /// An ID the library names itself (`faux/scripted`): `provider` is already a valid provider
+    /// segment and `model` is not empty, so there is nothing to parse.
+    #[cfg_attr(
+        not(feature = "testing"),
+        allow(dead_code, reason = "named by the test doubles")
+    )]
+    pub(crate) fn known(provider: &'static str, model: &'static str) -> Self {
+        Self {
+            full: Arc::from(format!("{provider}/{model}")),
+            split: provider.len(),
+        }
+    }
+
     /// The provider or profile part, before the first `/`.
     #[must_use]
     pub fn provider(&self) -> &str {
