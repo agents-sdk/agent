@@ -39,7 +39,8 @@ reqwest     = ["dep:reqwest", "tokio"]
 tokio       = ["ai", "dep:tokio"]
 # `#[tool]`, `#[tools]` and `#[derive(Schema)]`; the generated code derives serde's `Deserialize`.
 macros      = ["core", "dep:agent-macros", "serde/derive"]
-testing     = []
+# Test doubles: `Faux` needs `ai`; `Transcript` and `call` come with `core`, `Cassette` with a protocol.
+testing     = ["ai"]
 # The suite's macro runs on a Tokio current-thread runtime.
 conformance = ["testing", "ai", "tokio", "tokio/rt"]
 

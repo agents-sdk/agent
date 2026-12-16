@@ -26,7 +26,7 @@ module map, the pure/shell classification of every file and the inventory of pub
 | `agent::ai::protocols::*` | OpenAI Chat Completions (with compatible-endpoint profiles), OpenAI Responses, Anthropic Messages, Google Gemini | `openai` / `anthropic` / `google` (first two default) |
 | `agent::core` | `Agent<M>`, stateless `run`, the pure state machine, `Event`, `Tool`, approval, steering / follow-up, `as_tool`, context-compaction hook, snapshot / restore | `core` (default) |
 | `#[agent::tool]` and friends | re-exported from the internal `agent-macros` | `macros` (default) |
-| `agent::testing` | `Faux` model, cassette record/replay, event-sequence assertions | `testing` |
+| `agent::testing` | `Faux` model, cassette record/replay, `Transcript` (run events and their rules), `call` | `testing` |
 | `agent::conformance` | the conformance suite and the `conformance!` macro | `conformance` |
 | `agent::mcp` / `ui_stream` / `otel` | MCP client, AI SDK UI stream, OTel GenAI | `unstable-mcp` / `unstable-ui-stream` / `unstable-otel` until mature |
 

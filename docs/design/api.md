@@ -375,11 +375,28 @@ match agent.prompt(task).await {
     },
 }
 
-// tests: a scripted fake model, no tokens spent
-let model = Faux::new().call("weather", json!({ "city": "Shanghai" })).say("Sunny, 22°C");
-let done = Agent::new(model).tool(WeatherTool).prompt("Weather?").await?;
-assert_eq!(done.tool_calls(), ["weather"]);
+// tests: a scripted model, no tokens spent (agent::testing)
+let faux = Faux::new().call("weather", json!({ "city": "Shanghai" })).say("Sunny, 22°C");
+let agent = Agent::new(faux.model()).tool(WeatherTool);
+let run = Transcript::of(agent.prompt("Weather?")).await;  // every event, and how the run ended
+run.assert_valid();                                          // the run event rules (runtime § Run events)
+assert_eq!(run.tool_calls(), ["weather"]);
+assert_eq!(faux.requests()[1].messages.len(), 3);            // what the model was sent
+
+let output = testing::call(&WeatherTool, json!({ "city": "Rome" })).await?;  // one tool, no run
 ```
+
+`agent::testing` has four pieces, each a mechanism the application's own tests compose:
+
+| Piece | For | What it hides |
+| --- | --- | --- |
+| `Faux` | a scripted model: `say`, `call`, `calls`, `fail`, raw `events`; keeps the requests | the conforming stream each reply becomes; tool call IDs `call_1`, `call_2`, … |
+| `Cassette` | recorded HTTP exchanges replayed through a real provider (cassette format v1) | redaction, chunking, request checks |
+| `Transcript` | everything a run emitted, its history fold, and the run event rules | driving the stream, the rule checks |
+| `testing::call` | one tool call outside a run | the `ToolCx` a run would give |
+
+`Faux` replies report zero usage and set no timing: nothing is invented that a test would then depend
+on. Running past the end of a script is an error that says how many replies there were.
 
 ## Stability contract: auto traits and defaults
 
