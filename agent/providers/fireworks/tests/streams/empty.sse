@@ -1,0 +1,8 @@
+data: {"id":"chatcmpl-0e5f4a3b2c1d09e87f6a5b4c3d2e1f0a","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-0e5f4a3b2c1d09e87f6a5b4c3d2e1f0a","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[{"index":0,"delta":{},"finish_reason":"stop","logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-0e5f4a3b2c1d09e87f6a5b4c3d2e1f0a","object":"chat.completion.chunk","created":1766122800,"model":"accounts/fireworks/models/kimi-k3","choices":[],"usage":{"prompt_tokens":189,"completion_tokens":1,"total_tokens":190}}
+
+data: [DONE]
+

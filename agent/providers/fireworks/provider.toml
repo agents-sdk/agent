@@ -1,0 +1,26 @@
+# Fireworks AI's Chat Completions API: OpenAI's wire, with the differences the quirks name. The
+# reasoning of its reasoning models comes in `reasoning_content`, and goes back on every assistant
+# message.
+schema       = 1
+id           = "fireworks"
+protocol     = "openai-chat"
+base_url     = "https://api.fireworks.ai/inference/v1"
+base_url_env = "FIREWORKS_BASE_URL"
+auth         = { env = "FIREWORKS_API_KEY", scheme = "bearer" }
+
+[quirks]
+# The field of the official schema; `max_completion_tokens` is an alias of it, which the AI SDK
+# does not send and the other references do.
+max_tokens_field  = "max_tokens"
+# The official message schema describes the `system`, `user` and `assistant` roles and names no
+# other; no reference sends `developer`.
+developer_role    = false
+# The official message and delta schemas carry reasoning in `reasoning_content` alone, and refuse
+# a field they do not name.
+reasoning_field   = "reasoning_content"
+# On every assistant message, as the official guide asks for interleaved thinking: a model that
+# does not interleave ignores it, and `reasoning_history` says what the others keep.
+send_reasoning    = "always"
+# A last chunk with the usage, which the endpoint adds unasked; asked for as the AI SDK asks.
+usage_in_stream   = "end"
+structured_output = "json_schema"

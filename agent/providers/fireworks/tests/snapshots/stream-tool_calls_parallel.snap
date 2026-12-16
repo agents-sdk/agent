@@ -1,0 +1,15 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("fireworks"), model: Some("accounts/fireworks/models/kimi-k3"), response_id: Some("chatcmpl-4b7e2f91c03d5a68e1f2a3b4c5d6e7f8"), state: None } }
+ToolCallStart { index: 0, id: ToolCallId("call_1a2b3c4d5e6f7081"), name: "weather", executor: Client }
+ToolCallArgs[0] ×1: "{\"city\":\"Paris\"}"
+ToolCallEnd { index: 0 }
+BlockDone { index: 0, content: ToolCall(ToolCall { id: ToolCallId("call_1a2b3c4d5e6f7081"), name: "weather", args: Object {"city": String("Paris")}, executor: Client }) }
+ToolCallStart { index: 1, id: ToolCallId("call_90a8b7c6d5e4f321"), name: "weather", executor: Client }
+ToolCallArgs[1] ×2: "{\"city\":\"London\"}"
+Usage(Usage { input: 238, cache_read: 0, cache_write: 0, output: 31, reasoning: 0, cost: None })
+ToolCallEnd { index: 1 }
+BlockDone { index: 1, content: ToolCall(ToolCall { id: ToolCallId("call_90a8b7c6d5e4f321"), name: "weather", args: Object {"city": String("London")}, executor: Client }) }
+Stop { reason: ToolUse, state: None }
+ended
