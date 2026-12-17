@@ -1,0 +1,6 @@
+data: {"id":"chatcmpl-6z9x3c6v2b5n8m1q4w7e0rt1","object":"chat.completion.chunk","created":1797485400,"model":"lmstudio-community/qwen2.5-7b-instruct","system_fingerprint":"lmstudio-community/qwen2.5-7b-instruct","choices":[{"index":0,"delta":{"role":"assistant","content":""},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-6z9x3c6v2b5n8m1q4w7e0rt1","object":"chat.completion.chunk","created":1797485400,"model":"lmstudio-community/qwen2.5-7b-instruct","system_fingerprint":"lmstudio-community/qwen2.5-7b-instruct","choices":[{"index":0,"delta":{"content":"The weather in Paris is "},"logprobs":null,"finish_reason":null}]}
+
+data: {"error":{"message":"tokens to keep from the initial prompt is greater than the context length","type":"server_error","param":null,"code":null}}
+

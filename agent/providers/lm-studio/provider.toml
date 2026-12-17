@@ -1,0 +1,30 @@
+# LM Studio's OpenAI-compatible Chat Completions API: `/v1` on the local server, on port 1234
+# unless another is chosen in the app. OpenAI's wire with the differences the quirks name: the
+# documented parameters name `max_tokens`, the reasoning of a model set to keep it apart comes in
+# `reasoning_content` and is not sent back, and the server takes no credential unless a token is
+# configured in its settings.
+schema       = 1
+id           = "lm-studio"
+protocol     = "openai-chat"
+base_url     = "http://localhost:1234/v1"
+base_url_env = "LMSTUDIO_BASE_URL"
+auth         = { env = "LMSTUDIO_API_KEY", scheme = "bearer", required = false }
+
+[quirks]
+# The documented list of the parameters `/v1/chat/completions` takes names `max_tokens` alone.
+max_tokens_field  = "max_tokens"
+# Every example sends the system prompt as `system`, and no reference sends `developer` to it.
+developer_role    = false
+# 0.3.9: DeepSeek R1 models, "following the pattern in DeepSeek's API". A gpt-oss model puts its
+# reasoning in `reasoning` (0.3.23): one field to a profile, and the other is left raw.
+reasoning_field   = "reasoning_content"
+# "per DeepSeek's docs, you should not pass back reasoning content to the model in the next
+# request" (the release post of 0.3.9).
+send_reasoning    = "never"
+# 0.3.18: `stream_options.include_usage` "returns prompt and completion token usage during
+# streaming".
+usage_in_stream   = "end"
+# A JSON schema in `response_format.json_schema` (the Structured Output page).
+structured_output = "json_schema"
+# A stream of LM Studio's may end with `end` where OpenAI's ends with `stop` (pi 0.58.1, #2142).
+finish_reasons    = { end = "end_turn" }

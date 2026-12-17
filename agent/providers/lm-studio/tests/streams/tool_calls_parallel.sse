@@ -1,0 +1,18 @@
+data: {"id":"chatcmpl-9b4j7c2f5g8h1d6m3p0kslaq","object":"chat.completion.chunk","created":1797485400,"model":"lmstudio-community/qwen2.5-7b-instruct","system_fingerprint":"lmstudio-community/qwen2.5-7b-instruct","choices":[{"index":0,"delta":{"role":"assistant","content":""},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-9b4j7c2f5g8h1d6m3p0kslaq","object":"chat.completion.chunk","created":1797485400,"model":"lmstudio-community/qwen2.5-7b-instruct","system_fingerprint":"lmstudio-community/qwen2.5-7b-instruct","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"209317654","type":"function","function":{"name":"get_current_weather","arguments":""}}]},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-9b4j7c2f5g8h1d6m3p0kslaq","object":"chat.completion.chunk","created":1797485400,"model":"lmstudio-community/qwen2.5-7b-instruct","system_fingerprint":"lmstudio-community/qwen2.5-7b-instruct","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":null,"type":null,"function":{"name":null,"arguments":"{\"location\":"}}]},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-9b4j7c2f5g8h1d6m3p0kslaq","object":"chat.completion.chunk","created":1797485400,"model":"lmstudio-community/qwen2.5-7b-instruct","system_fingerprint":"lmstudio-community/qwen2.5-7b-instruct","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"id":"753829106","type":"function","function":{"name":"get_current_time","arguments":""}}]},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-9b4j7c2f5g8h1d6m3p0kslaq","object":"chat.completion.chunk","created":1797485400,"model":"lmstudio-community/qwen2.5-7b-instruct","system_fingerprint":"lmstudio-community/qwen2.5-7b-instruct","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"id":null,"type":null,"function":{"name":null,"arguments":"{}"}}]},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-9b4j7c2f5g8h1d6m3p0kslaq","object":"chat.completion.chunk","created":1797485400,"model":"lmstudio-community/qwen2.5-7b-instruct","system_fingerprint":"lmstudio-community/qwen2.5-7b-instruct","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":null,"type":null,"function":{"name":null,"arguments":"\"San Francisco\"}"}}]},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-9b4j7c2f5g8h1d6m3p0kslaq","object":"chat.completion.chunk","created":1797485400,"model":"lmstudio-community/qwen2.5-7b-instruct","system_fingerprint":"lmstudio-community/qwen2.5-7b-instruct","choices":[{"index":0,"delta":{},"logprobs":null,"finish_reason":"tool_calls"}]}
+
+data: {"id":"chatcmpl-9b4j7c2f5g8h1d6m3p0kslaq","object":"chat.completion.chunk","created":1797485400,"model":"lmstudio-community/qwen2.5-7b-instruct","system_fingerprint":"lmstudio-community/qwen2.5-7b-instruct","choices":[],"usage":{"prompt_tokens":231,"completion_tokens":29,"total_tokens":260}}
+
+data: [DONE]
+

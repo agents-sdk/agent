@@ -1,0 +1,8 @@
+data: {"id":"chatcmpl-5a8s2d5f8g1h4j7k0l3p6z9x","object":"chat.completion.chunk","created":1797485400,"model":"lmstudio-community/qwen2.5-7b-instruct","system_fingerprint":"lmstudio-community/qwen2.5-7b-instruct","choices":[{"index":0,"delta":{"role":"assistant","content":""},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-5a8s2d5f8g1h4j7k0l3p6z9x","object":"chat.completion.chunk","created":1797485400,"model":"lmstudio-community/qwen2.5-7b-instruct","system_fingerprint":"lmstudio-community/qwen2.5-7b-instruct","choices":[{"index":0,"delta":{},"logprobs":null,"finish_reason":"stop"}]}
+
+data: {"id":"chatcmpl-5a8s2d5f8g1h4j7k0l3p6z9x","object":"chat.completion.chunk","created":1797485400,"model":"lmstudio-community/qwen2.5-7b-instruct","system_fingerprint":"lmstudio-community/qwen2.5-7b-instruct","choices":[],"usage":{"prompt_tokens":21,"completion_tokens":0,"total_tokens":21}}
+
+data: [DONE]
+

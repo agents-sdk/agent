@@ -1,0 +1,14 @@
+# Inputs of the standard requests the provider suite sends through this profile
+# (`src/ai/providers/suite_tests.rs`): the model each one names and the `provider_options` it carries.
+# The models are those the user downloaded: `/v1/models` "returns the models visible to the server".
+# This is the model of the Tool Use page; the other that of the changelog's 0.3.9 entry.
+
+[full]
+model   = "lmstudio-community/qwen2.5-7b-instruct"
+# Two parameters of the documented list that OpenAI's request otherwise has no place for: the
+# penalty on a repeated token, and how many tokens each step may pick from.
+options = { repeat_penalty = 1.1, top_k = 40 }
+
+[plain]
+model   = "deepseek-r1-distill-qwen-7b"
+options = { seed = 42 }

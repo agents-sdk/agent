@@ -1,0 +1,7 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("lm-studio"), model: Some("lmstudio-community/qwen2.5-7b-instruct"), response_id: Some("chatcmpl-5a8s2d5f8g1h4j7k0l3p6z9x"), state: None } }
+Usage(Usage { input: 21, cache_read: 0, cache_write: 0, output: 0, reasoning: 0, cost: None })
+Stop { reason: EndTurn, state: None }
+ended

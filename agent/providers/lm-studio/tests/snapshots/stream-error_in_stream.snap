@@ -1,0 +1,6 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("lm-studio"), model: Some("lmstudio-community/qwen2.5-7b-instruct"), response_id: Some("chatcmpl-6z9x3c6v2b5n8m1q4w7e0rt1"), state: None } }
+Text[0] ×1: "The weather in Paris is "
+failed: Overloaded: tokens to keep from the initial prompt is greater than the context length (provider: lm-studio) (retry after: None)

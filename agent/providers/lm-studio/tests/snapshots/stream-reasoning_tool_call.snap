@@ -1,0 +1,13 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("lm-studio"), model: Some("deepseek-r1-distill-qwen-7b"), response_id: Some("chatcmpl-wwpstqqu94go4hvclqnpwn"), state: None } }
+Reasoning[0] ×3: "The user asks for the weather of Paris: that is the city to look up."
+BlockDone { index: 0, content: Reasoning(Reasoning { text: "The user asks for the weather of Paris: that is the city to look up.", signature: None, encrypted: None }) }
+ToolCallStart { index: 1, id: ToolCallId("416207350"), name: "get_weather", executor: Client }
+ToolCallArgs[1] ×2: "{\"city\":\"Paris\"}"
+Usage(Usage { input: 58, cache_read: 0, cache_write: 0, output: 47, reasoning: 0, cost: None })
+ToolCallEnd { index: 1 }
+BlockDone { index: 1, content: ToolCall(ToolCall { id: ToolCallId("416207350"), name: "get_weather", args: Object {"city": String("Paris")}, executor: Client }) }
+Stop { reason: ToolUse, state: None }
+ended
