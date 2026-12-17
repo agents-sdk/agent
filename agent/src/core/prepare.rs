@@ -107,6 +107,21 @@ impl<M> Default for Prepared<M> {
     }
 }
 
+impl<M: Clone> Upcoming<M> {
+    /// The call as it will be once `changes` apply: what the next `prepare` layer sees.
+    pub(crate) fn apply(&mut self, changes: &Prepared<M>) {
+        if let Some(history) = &changes.history {
+            self.history.clone_from(history);
+        }
+        if let Some(model) = &changes.model {
+            self.model = model.id().clone();
+        }
+        if let Some(tools) = &changes.tools {
+            self.tools.clone_from(tools);
+        }
+    }
+}
+
 impl<M> Prepared<M> {
     /// No changes.
     ///

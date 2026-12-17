@@ -392,6 +392,12 @@ Borrowed from: pi durable extensions (installed in order, first block wins), cod
 Acceptance: composition rules as table tests; two independent "libraries" each adding a hook in an
 example.
 
+Done: hooks are layers (`.hooks(h)` and each closure add one; nothing replaces). Rules per hook are
+pure steps in `core::layers` with table tests; `before_tool` is `approve` since 3.4 (first `Deny`
+ends, `Rewrite`s chain); `repair`: first repair wins; `compact` then `prepare`: chain, last setting
+wins. Example: `examples/apps/policies.rs` (`protect` + `redact` over the coding app). The bundle stays
+a documented `fn(Agent) -> Agent`; G1 may ask for a named trait.
+
 ### 3.8 Steering outcomes
 
 Borrowed from: AI SDK `Steering` (`interrupt`, delivered / not-delivered outcome).
@@ -485,7 +491,7 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 - [x] 3.4 Tool call lifecycle
 - [x] 3.5 Tool results and execution
 - [x] 3.6 Run context
-- [ ] 3.7 Composing hooks
+- [x] 3.7 Composing hooks
 - [ ] 3.8 Steering outcomes
 - [ ] 3.9 Observable runs
 - [ ] 3.10 Credentials per request

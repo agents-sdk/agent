@@ -9,10 +9,13 @@
 
 #[path = "apps/coding.rs"]
 mod app;
+#[path = "apps/policies.rs"]
+mod policies;
 
 use std::io::{BufRead as _, Write as _};
 
 use agent::{Approval, Event};
+use policies::{protect, redact};
 
 #[tokio::main]
 async fn main() -> agent::Result<()> {
@@ -41,6 +44,9 @@ async fn main() -> agent::Result<()> {
             }
         },
     );
+    // Two policy libraries, each adding a hook on top of the app's own. The person is asked
+    // first (the app's layer); `.env` stays protected even if they say yes.
+    let agent = redact::install(protect::install(agent, &[".env"]));
     let stdin = std::io::stdin();
     loop {
         print!("\n> ");

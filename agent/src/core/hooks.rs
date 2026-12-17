@@ -1,14 +1,15 @@
 //! The `Hooks` extension point: where an application intervenes in a run.
 //!
-//! Hides from users: how a hook's `impl Future` is stored and called, and how closures set with
-//! `Agent::approve` / `Agent::compact` / `Agent::finish_turn` combine with a `Hooks` value set with
-//! `Agent::hooks`.
+//! Hides from users: how a hook's `impl Future` is stored and called, and how the layers an agent
+//! collects (`Hooks` values and single closures, in the order they were added) run for each hook.
 
 use std::future::Future;
+use std::ops::ControlFlow;
 use std::sync::Arc;
 
 use super::approval::Approval;
 use super::context::RunContext;
+use super::layers;
 use super::message::AppMessage;
 use super::prepare::{Prepared, Upcoming};
 use super::tools::BoxFuture;
@@ -18,6 +19,10 @@ use crate::provider::{Message, ToolCall, ToolResult};
 /// The points where an application intervenes in a run. Every method has a default that changes
 /// nothing; implement the ones you need. When each is called, how often and how concurrently is
 /// part of the contract (`docs/design/extension-points.md`); a new timing is a new method.
+///
+/// A `Hooks` value is one layer: an agent may have several, set with
+/// [`Agent::hooks`](super::Agent::hooks), and the default methods answer so that a layer without a
+/// hook leaves the others' answers as they are.
 ///
 /// ```
 /// use agent::core::{Approval, Hooks, RunContext};
@@ -255,185 +260,291 @@ pub(crate) type AfterToolFn =
     dyn Fn(ToolCall, ToolResult, RunContext) -> BoxFuture<Option<ToolResult>> + Send + Sync;
 pub(crate) type FinishTurnFn<M> = dyn Fn(Turn) -> BoxFuture<Option<Decision<M>>> + Send + Sync;
 
-/// The hooks of an agent: a `Hooks` value, with any method a closure replaced. Which hooks are set
-/// decides whether the run has an approval, a compaction and a decision phase.
+/// One layer of an agent's hooks: a whole [`Hooks`] value, or one closure.
+enum Layer<M> {
+    Hooks(Arc<dyn ErasedHooks<M>>),
+    Approve(Arc<ApproveFn>),
+    Compact(Arc<CompactFn<M>>),
+    Prepare(Arc<PrepareFn<M>>),
+    Repair(Arc<RepairFn>),
+    AfterTool(Arc<AfterToolFn>),
+    FinishTurn(Arc<FinishTurnFn<M>>),
+}
+
+impl<M> Clone for Layer<M> {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Hooks(h) => Self::Hooks(Arc::clone(h)),
+            Self::Approve(f) => Self::Approve(Arc::clone(f)),
+            Self::Compact(f) => Self::Compact(Arc::clone(f)),
+            Self::Prepare(f) => Self::Prepare(Arc::clone(f)),
+            Self::Repair(f) => Self::Repair(Arc::clone(f)),
+            Self::AfterTool(f) => Self::AfterTool(Arc::clone(f)),
+            Self::FinishTurn(f) => Self::FinishTurn(Arc::clone(f)),
+        }
+    }
+}
+
+/// An agent's hooks: layers in the order they were added. Each hook runs through the layers that
+/// have it, combined by the rules in [`super::layers`].
 pub(crate) struct HookSet<M> {
-    base: Option<Arc<dyn ErasedHooks<M>>>,
-    approve: Option<Arc<ApproveFn>>,
-    compact: Option<Arc<CompactFn<M>>>,
-    prepare: Option<Arc<PrepareFn<M>>>,
-    repair: Option<Arc<RepairFn>>,
-    after_tool: Option<Arc<AfterToolFn>>,
-    finish_turn: Option<Arc<FinishTurnFn<M>>>,
+    layers: Vec<Layer<M>>,
 }
 
 impl<M> Clone for HookSet<M> {
     fn clone(&self) -> Self {
         Self {
-            base: self.base.clone(),
-            approve: self.approve.clone(),
-            compact: self.compact.clone(),
-            prepare: self.prepare.clone(),
-            repair: self.repair.clone(),
-            after_tool: self.after_tool.clone(),
-            finish_turn: self.finish_turn.clone(),
+            layers: self.layers.clone(),
         }
     }
 }
 
 impl<M> Default for HookSet<M> {
     fn default() -> Self {
-        Self {
-            base: None,
-            approve: None,
-            compact: None,
-            prepare: None,
-            repair: None,
-            after_tool: None,
-            finish_turn: None,
-        }
+        Self { layers: Vec::new() }
     }
 }
 
 impl<M: AppMessage> HookSet<M> {
-    /// Replaces every hook with `hooks`; closures set before are dropped.
-    pub(crate) fn with_hooks(hooks: impl Hooks<M>) -> Self {
-        Self {
-            base: Some(Arc::new(Erased(hooks))),
-            approve: None,
-            compact: None,
-            prepare: None,
-            repair: None,
-            after_tool: None,
-            finish_turn: None,
-        }
+    pub(crate) fn add_hooks(&mut self, hooks: impl Hooks<M>) {
+        self.layers.push(Layer::Hooks(Arc::new(Erased(hooks))));
     }
 
-    pub(crate) fn set_approve(&mut self, approve: Arc<ApproveFn>) {
-        self.approve = Some(approve);
+    pub(crate) fn add_approve(&mut self, f: Arc<ApproveFn>) {
+        self.layers.push(Layer::Approve(f));
     }
 
-    pub(crate) fn set_compact(&mut self, compact: Arc<CompactFn<M>>) {
-        self.compact = Some(compact);
+    pub(crate) fn add_compact(&mut self, f: Arc<CompactFn<M>>) {
+        self.layers.push(Layer::Compact(f));
     }
 
-    /// Whether anything decides approvals. A `Hooks` value counts, whichever methods it overrides:
-    /// its default allows, so the only cost is one ready future per call.
+    pub(crate) fn add_prepare(&mut self, f: Arc<PrepareFn<M>>) {
+        self.layers.push(Layer::Prepare(f));
+    }
+
+    pub(crate) fn add_repair(&mut self, f: Arc<RepairFn>) {
+        self.layers.push(Layer::Repair(f));
+    }
+
+    pub(crate) fn add_after_tool(&mut self, f: Arc<AfterToolFn>) {
+        self.layers.push(Layer::AfterTool(f));
+    }
+
+    pub(crate) fn add_finish_turn(&mut self, f: Arc<FinishTurnFn<M>>) {
+        self.layers.push(Layer::FinishTurn(f));
+    }
+
+    fn has(&self, wanted: impl Fn(&Layer<M>) -> bool) -> bool {
+        self.layers
+            .iter()
+            .any(|layer| matches!(layer, Layer::Hooks(_)) || wanted(layer))
+    }
+
     pub(crate) fn approves(&self) -> bool {
-        self.approve.is_some() || self.base.is_some()
-    }
-
-    pub(crate) fn set_finish_turn(&mut self, finish_turn: Arc<FinishTurnFn<M>>) {
-        self.finish_turn = Some(finish_turn);
-    }
-
-    pub(crate) fn finishes_turns(&self) -> bool {
-        self.finish_turn.is_some() || self.base.is_some()
-    }
-
-    pub(crate) fn set_repair(&mut self, repair: Arc<RepairFn>) {
-        self.repair = Some(repair);
-    }
-
-    pub(crate) fn set_after_tool(&mut self, after_tool: Arc<AfterToolFn>) {
-        self.after_tool = Some(after_tool);
+        self.has(|l| matches!(l, Layer::Approve(_)))
     }
 
     pub(crate) fn repairs(&self) -> bool {
-        self.repair.is_some() || self.base.is_some()
+        self.has(|l| matches!(l, Layer::Repair(_)))
     }
 
+    pub(crate) fn prepares(&self) -> bool {
+        self.has(|l| matches!(l, Layer::Compact(_) | Layer::Prepare(_)))
+    }
+
+    pub(crate) fn finishes_turns(&self) -> bool {
+        self.has(|l| matches!(l, Layer::FinishTurn(_)))
+    }
+
+    fn approvers(&self) -> Vec<Arc<ApproveFn>> {
+        self.layers
+            .iter()
+            .filter_map(|layer| match layer {
+                Layer::Approve(f) => Some(Arc::clone(f)),
+                Layer::Hooks(h) => {
+                    let h = Arc::clone(h);
+                    let f: Arc<ApproveFn> =
+                        Arc::new(move |call, context| Arc::clone(&h).approve(call, context));
+                    Some(f)
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn repairers(&self) -> Vec<Arc<RepairFn>> {
+        self.layers
+            .iter()
+            .filter_map(|layer| match layer {
+                Layer::Repair(f) => Some(Arc::clone(f)),
+                Layer::Hooks(h) => {
+                    let h = Arc::clone(h);
+                    let f: Arc<RepairFn> = Arc::new(move |call, problem, context| {
+                        Arc::clone(&h).repair(call, problem, context)
+                    });
+                    Some(f)
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn after_tools(&self) -> Vec<Arc<AfterToolFn>> {
+        self.layers
+            .iter()
+            .filter_map(|layer| match layer {
+                Layer::AfterTool(f) => Some(Arc::clone(f)),
+                Layer::Hooks(h) => {
+                    let h = Arc::clone(h);
+                    let f: Arc<AfterToolFn> = Arc::new(move |call, result, context| {
+                        Arc::clone(&h).after_tool(call, result, context)
+                    });
+                    Some(f)
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn compacters(&self) -> Vec<Arc<CompactFn<M>>> {
+        self.layers
+            .iter()
+            .filter_map(|layer| match layer {
+                Layer::Compact(f) => Some(Arc::clone(f)),
+                Layer::Hooks(h) => {
+                    let h = Arc::clone(h);
+                    let f: Arc<CompactFn<M>> =
+                        Arc::new(move |history| Arc::clone(&h).compact(history));
+                    Some(f)
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn preparers(&self) -> Vec<Arc<PrepareFn<M>>> {
+        self.layers
+            .iter()
+            .filter_map(|layer| match layer {
+                Layer::Prepare(f) => Some(Arc::clone(f)),
+                Layer::Hooks(h) => {
+                    let h = Arc::clone(h);
+                    let f: Arc<PrepareFn<M>> =
+                        Arc::new(move |upcoming| Arc::clone(&h).prepare(upcoming));
+                    Some(f)
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn finishers(&self) -> Vec<Arc<FinishTurnFn<M>>> {
+        self.layers
+            .iter()
+            .filter_map(|layer| match layer {
+                Layer::FinishTurn(f) => Some(Arc::clone(f)),
+                Layer::Hooks(h) => {
+                    let h = Arc::clone(h);
+                    let f: Arc<FinishTurnFn<M>> =
+                        Arc::new(move |turn| Arc::clone(&h).finish_turn(turn));
+                    Some(f)
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Every `approve` layer, in order: rewrites chain, the first deny ends.
+    pub(crate) fn approve(&self, call: ToolCall, context: RunContext) -> BoxFuture<Approval> {
+        let chain = self.approvers();
+        Box::pin(async move {
+            let mut state = (call, false);
+            for layer in chain {
+                let answer = layer(state.0.clone(), context.clone()).await;
+                match layers::approve(state, answer) {
+                    ControlFlow::Continue(next) => state = next,
+                    ControlFlow::Break(denied) => return denied,
+                }
+            }
+            layers::approve_done(state)
+        })
+    }
+
+    /// Every `repair` layer, in order, until one repairs the call.
     pub(crate) fn repair(
         &self,
         call: ToolCall,
         problem: String,
         context: RunContext,
     ) -> BoxFuture<Option<ToolCall>> {
-        match (&self.repair, &self.base) {
-            (Some(repair), _) => repair(call, problem, context),
-            (None, Some(base)) => Arc::clone(base).repair(call, problem, context),
-            (None, None) => Box::pin(async { None }),
-        }
-    }
-
-    /// The `after_tool` hook, when there is one.
-    pub(crate) fn after_tool(&self) -> Option<Arc<AfterToolFn>> {
-        match (&self.after_tool, &self.base) {
-            (Some(after_tool), _) => Some(Arc::clone(after_tool)),
-            (None, Some(base)) => {
-                let base = Arc::clone(base);
-                let f: Arc<AfterToolFn> = Arc::new(move |call, result, context| {
-                    Arc::clone(&base).after_tool(call, result, context)
-                });
-                Some(f)
-            }
-            (None, None) => None,
-        }
-    }
-
-    pub(crate) fn set_prepare(&mut self, prepare: Arc<PrepareFn<M>>) {
-        self.prepare = Some(prepare);
-    }
-
-    /// Whether anything runs before a model call (`compact` or `prepare`).
-    pub(crate) fn prepares(&self) -> bool {
-        self.compact.is_some() || self.prepare.is_some() || self.base.is_some()
-    }
-
-    pub(crate) fn approve(&self, call: ToolCall, context: RunContext) -> BoxFuture<Approval> {
-        match (&self.approve, &self.base) {
-            (Some(approve), _) => approve(call, context),
-            (None, Some(base)) => Arc::clone(base).approve(call, context),
-            (None, None) => Box::pin(async { Approval::Allow }),
-        }
-    }
-
-    /// Runs `compact` and then `prepare` on the upcoming call; their changes combined, the history
-    /// `prepare` returns winning over the one `compact` returned.
-    pub(crate) fn prepare(&self, upcoming: Upcoming<M>) -> BoxFuture<Option<Prepared<M>>> {
-        let compact = match (&self.compact, &self.base) {
-            (Some(compact), _) => Some(Arc::clone(compact)),
-            (None, Some(base)) => {
-                let base = Arc::clone(base);
-                let f: Arc<CompactFn<M>> =
-                    Arc::new(move |history| Arc::clone(&base).compact(history));
-                Some(f)
-            }
-            (None, None) => None,
-        };
-        let prepare = match (&self.prepare, &self.base) {
-            (Some(prepare), _) => Some(Arc::clone(prepare)),
-            (None, Some(base)) => {
-                let base = Arc::clone(base);
-                let f: Arc<PrepareFn<M>> =
-                    Arc::new(move |upcoming| Arc::clone(&base).prepare(upcoming));
-                Some(f)
-            }
-            (None, None) => None,
-        };
+        let chain = self.repairers();
         Box::pin(async move {
-            let mut upcoming = upcoming;
-            let mut changes: Option<Prepared<M>> = None;
-            if let Some(compact) = compact {
-                if let Some(history) = compact(upcoming.history.clone()).await {
-                    upcoming.history.clone_from(&history);
-                    changes = Some(Prepared::new().with_history(history));
+            let mut call = call;
+            for layer in chain {
+                let answer = layer(call.clone(), problem.clone(), context.clone()).await;
+                match layers::repair(call, answer) {
+                    ControlFlow::Continue(same) => call = same,
+                    ControlFlow::Break(repaired) => return Some(repaired),
                 }
             }
-            if let Some(prepare) = prepare {
-                if let Some(more) = prepare(upcoming).await {
-                    changes = Some(changes.unwrap_or_default().then(more));
-                }
-            }
-            changes
+            None
         })
     }
 
-    pub(crate) fn finish_turn(&self, turn: Turn) -> BoxFuture<Option<Decision<M>>> {
-        match (&self.finish_turn, &self.base) {
-            (Some(finish_turn), _) => finish_turn(turn),
-            (None, Some(base)) => Arc::clone(base).finish_turn(turn),
-            (None, None) => Box::pin(async { None }),
+    /// Every `after_tool` layer as one function, each seeing the result the ones before it left;
+    /// `None` when no layer has the hook, so the tool task skips it.
+    pub(crate) fn after_tool(&self) -> Option<Arc<AfterToolFn>> {
+        let chain = self.after_tools();
+        if chain.is_empty() {
+            return None;
         }
+        let chain: Arc<[Arc<AfterToolFn>]> = chain.into();
+        let f: Arc<AfterToolFn> = Arc::new(move |call, result, context| {
+            let chain = Arc::clone(&chain);
+            Box::pin(async move {
+                let mut state = (result, false);
+                for layer in chain.iter() {
+                    let answer = layer(call.clone(), state.0.clone(), context.clone()).await;
+                    state = layers::after_tool(state, answer);
+                }
+                layers::after_tool_done(state)
+            })
+        });
+        Some(f)
+    }
+
+    /// Every `compact` layer, then every `prepare` layer, each in order and each seeing what the
+    /// ones before it left.
+    pub(crate) fn prepare(&self, upcoming: Upcoming<M>) -> BoxFuture<Option<Prepared<M>>> {
+        let (compacters, preparers) = (self.compacters(), self.preparers());
+        Box::pin(async move {
+            let mut history = (upcoming.history.clone(), false);
+            for layer in compacters {
+                let answer = layer(history.0.clone()).await;
+                history = layers::compact(history, answer);
+            }
+            let mut state = layers::prepare_start(upcoming, history);
+            for layer in preparers {
+                let answer = layer(state.0.clone()).await;
+                state = layers::prepare(state, answer);
+            }
+            state.1
+        })
+    }
+
+    /// Every `finish_turn` layer, in order: any `Stop` stops; `Continue` messages add up.
+    pub(crate) fn finish_turn(&self, turn: Turn) -> BoxFuture<Option<Decision<M>>> {
+        let chain = self.finishers();
+        Box::pin(async move {
+            let mut decision = None;
+            for layer in chain {
+                let answer = layer(turn.clone()).await;
+                match layers::finish_turn(decision, answer) {
+                    ControlFlow::Continue(next) => decision = next,
+                    ControlFlow::Break(stop) => return Some(stop),
+                }
+            }
+            decision
+        })
     }
 }

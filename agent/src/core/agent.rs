@@ -178,16 +178,55 @@ impl<M: AppMessage> Agent<M> {
         self
     }
 
-    /// Sets every hook. Closures set before with [`approve`](Self::approve),
-    /// [`compact`](Self::compact) or [`finish_turn`](Self::finish_turn) are replaced; closures set
-    /// after replace one method each.
+    /// Adds `hooks` as a layer. An agent's hooks are layers run in the order they were added, each
+    /// closure set with [`approve`](Self::approve), [`prepare`](Self::prepare), … being a layer of
+    /// one method. How the layers' answers combine is fixed per hook:
+    ///
+    /// | Hook | Rule |
+    /// | --- | --- |
+    /// | `approve` | each layer sees the call as rewritten so far; the first `Deny` ends the chain |
+    /// | `repair` | the first layer that repairs the call ends the chain |
+    /// | `after_tool` | each layer sees the result the ones before it left |
+    /// | `compact`, then `prepare` | each layer sees what the ones before it left; per setting, the last wins |
+    /// | `finish_turn` | any `Stop` stops; the messages of every `Continue` are committed, in order |
+    ///
+    /// A bundle of tools and hooks is a function `fn(Agent) -> Agent`; two libraries that each add a
+    /// hook do not overwrite each other:
+    ///
+    /// ```
+    /// use agent::{Agent, Approval};
+    ///
+    /// mod guard {
+    ///     use agent::{Agent, Approval};
+    ///     /// Never lets the model delete.
+    ///     pub fn install(agent: Agent) -> Agent {
+    ///         agent.approve(|call, _| async move {
+    ///             if call.name == "delete" { Approval::deny("deleting is off") } else { Approval::Allow }
+    ///         })
+    ///     }
+    /// }
+    ///
+    /// mod audit {
+    ///     use agent::{Agent, Approval};
+    ///     /// Logs every call it is asked about.
+    ///     pub fn install(agent: Agent) -> Agent {
+    ///         agent.approve(|call, _| async move {
+    ///             eprintln!("tool call: {}", call.name);
+    ///             Approval::Allow
+    ///         })
+    ///     }
+    /// }
+    ///
+    /// let agent = audit::install(guard::install(Agent::new(agent::testing::Faux::new().model())));
+    /// # let _ = agent;
+    /// ```
     #[must_use]
     pub fn hooks(mut self, hooks: impl Hooks<M>) -> Self {
-        Arc::make_mut(&mut self.settings).hooks = HookSet::with_hooks(hooks);
+        Arc::make_mut(&mut self.settings).hooks.add_hooks(hooks);
         self
     }
 
-    /// Sets the [`Hooks::approve`] hook: whether each client tool call may run.
+    /// Adds a [`Hooks::approve`] layer (see [`hooks`](Self::hooks) for how layers combine): whether each client tool call may run.
     #[must_use]
     pub fn approve<F, Fut>(mut self, approve: F) -> Self
     where
@@ -197,11 +236,11 @@ impl<M: AppMessage> Agent<M> {
         let approve: Arc<ApproveFn> = Arc::new(move |call, context| -> BoxFuture<Approval> {
             Box::pin(approve(call, context))
         });
-        Arc::make_mut(&mut self.settings).hooks.set_approve(approve);
+        Arc::make_mut(&mut self.settings).hooks.add_approve(approve);
         self
     }
 
-    /// Sets the [`Hooks::compact`] hook: the history to continue with, before every model call.
+    /// Adds a [`Hooks::compact`] layer (see [`hooks`](Self::hooks) for how layers combine): the history to continue with, before every model call.
     #[must_use]
     pub fn compact<F, Fut>(mut self, compact: F) -> Self
     where
@@ -210,11 +249,11 @@ impl<M: AppMessage> Agent<M> {
     {
         let compact: Arc<CompactFn<M>> =
             Arc::new(move |history| -> BoxFuture<Option<Vec<M>>> { Box::pin(compact(history)) });
-        Arc::make_mut(&mut self.settings).hooks.set_compact(compact);
+        Arc::make_mut(&mut self.settings).hooks.add_compact(compact);
         self
     }
 
-    /// Sets the [`Hooks::repair`] hook: a fix for a tool call that names no tool of the agent or
+    /// Adds a [`Hooks::repair`] layer (see [`hooks`](Self::hooks) for how layers combine): a fix for a tool call that names no tool of the agent or
     /// whose arguments did not parse.
     ///
     /// ```
@@ -253,11 +292,11 @@ impl<M: AppMessage> Agent<M> {
                 Box::pin(repair(call, problem, context))
             },
         );
-        Arc::make_mut(&mut self.settings).hooks.set_repair(repair);
+        Arc::make_mut(&mut self.settings).hooks.add_repair(repair);
         self
     }
 
-    /// Sets the [`Hooks::after_tool`] hook: a replacement for a tool call's result.
+    /// Adds a [`Hooks::after_tool`] layer (see [`hooks`](Self::hooks) for how layers combine): a replacement for a tool call's result.
     ///
     /// ```
     /// use agent::provider::ToolResult;
@@ -298,11 +337,11 @@ impl<M: AppMessage> Agent<M> {
         );
         Arc::make_mut(&mut self.settings)
             .hooks
-            .set_after_tool(after_tool);
+            .add_after_tool(after_tool);
         self
     }
 
-    /// Sets the [`Hooks::prepare`] hook: changes to each model call before it is made.
+    /// Adds a [`Hooks::prepare`] layer (see [`hooks`](Self::hooks) for how layers combine): changes to each model call before it is made.
     ///
     /// ```
     /// use agent::core::Prepared;
@@ -344,11 +383,11 @@ impl<M: AppMessage> Agent<M> {
             Arc::new(move |upcoming| -> BoxFuture<Option<Prepared<M>>> {
                 Box::pin(prepare(upcoming))
             });
-        Arc::make_mut(&mut self.settings).hooks.set_prepare(prepare);
+        Arc::make_mut(&mut self.settings).hooks.add_prepare(prepare);
         self
     }
 
-    /// Sets the [`Hooks::finish_turn`] hook: whether the run goes on after each turn.
+    /// Adds a [`Hooks::finish_turn`] layer (see [`hooks`](Self::hooks) for how layers combine): whether the run goes on after each turn.
     ///
     /// ```
     /// use agent::core::{Decision, Outcome};
@@ -382,7 +421,7 @@ impl<M: AppMessage> Agent<M> {
             Arc::new(move |turn| -> BoxFuture<Option<Decision<M>>> { Box::pin(finish_turn(turn)) });
         Arc::make_mut(&mut self.settings)
             .hooks
-            .set_finish_turn(finish_turn);
+            .add_finish_turn(finish_turn);
         self
     }
 

@@ -181,6 +181,11 @@ pub trait Hooks<M: AppMessage = Message>: Send + Sync + 'static {
 | `prepare` | before every model call, after `compact`, on the upcoming call (turn number, history, model, tool names) | once per model call | sequential: the model call waits for it | `None` changes nothing; `Prepared` may replace the history (from then on, as `compact`) and set the model, system prompt, tool subset, reasoning, tool choice and provider options of **this call only** |
 | `finish_turn` | after a turn is committed and `Event::TurnDone` is emitted, before queued messages are taken | once per turn | sequential: the run waits for it | `None` keeps the loop's rule; `Stop` ends the run (`Outcome::Stopped`); `Continue(ms)` makes another model call after committing `ms`; `max_turns` applies |
 
+A `Hooks` value is one layer. An agent keeps every layer it is given (`.hooks(h)` and each closure
+shortcut), in order, and combines their answers per hook
+([runtime.md](runtime.md#layers)); the defaults above are the answers that leave other layers' as they
+are, so a layer overrides only the hooks it needs.
+
 `approve`, `repair` and `after_tool` receive the run's `RunContext` (the values the application set
 with `Agent::context` and `Run::context`); `Turn` and `Upcoming` carry it as a field. A hook that
 needs it reads it; one that does not ignores the argument.
@@ -194,10 +199,10 @@ needs it reads it; one that does not ignores the argument.
   gives turn ranges, so a compaction can keep or drop whole turns.
 - Changing tools reaches the model only as the request's tool list; the framework writes no message
   about it. A call to a registered tool that was not offered still runs.
-- `Agent::approve(closure)`, `Agent::compact(closure)`, `Agent::prepare(closure)` and
-  `Agent::finish_turn(closure)` set one hook each. `Agent::hooks(impl Hooks)`
-  sets all of them. The two closures are adapters over the same trait: a closure set later replaces
-  that one method of hooks set earlier.
+- `Agent::approve(closure)`, `Agent::repair`, `Agent::after_tool`, `Agent::compact`,
+  `Agent::prepare` and `Agent::finish_turn` each add a layer with one hook; `Agent::hooks(impl Hooks)`
+  adds a layer with all of them. Nothing replaces an earlier layer; layers combine per hook
+  ([runtime.md](runtime.md#layers)).
 - Only an implemented `approve` produces the `Approving` phase. With the default, no approval is asked
   for, which is the same as having no hook.
 - A hook that panics is a bug in the application. The panic propagates to whoever polls the run.

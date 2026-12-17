@@ -6,6 +6,8 @@
 mod coding;
 #[path = "../apps/extract.rs"]
 mod extract;
+#[path = "../apps/policies.rs"]
+mod policies;
 #[path = "../apps/research.rs"]
 mod research;
 
@@ -164,4 +166,36 @@ async fn the_research_lead_delegates_and_shows_the_nested_work() {
         "What makes a type thread-safe?"
     );
     assert!(format!("{:?}", asked[1].messages).contains("Thread-safety marker traits."));
+}
+
+#[tokio::test]
+async fn two_policy_libraries_layer_over_the_apps_own_hooks() {
+    let dir = std::env::temp_dir().join(format!("agent-policies-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("config"), "HOST=example.com\nAPI_KEY=hunter2\n").unwrap();
+    let faux = Faux::new()
+        .call("read_file", json!({ "path": "config" }))
+        .call("write_file", json!({ "path": ".env", "content": "x" }))
+        .say("Done.");
+    let asked = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let log = Arc::clone(&asked);
+    let agent = coding::coding_agent(
+        faux.model(),
+        coding::Workspace { root: dir.clone() },
+        move |call| {
+            log.lock().unwrap().push(call.name.clone());
+            async { Approval::Allow } // the person says yes to everything
+        },
+    );
+    let agent = policies::redact::install(policies::protect::install(agent, &[".env"]));
+    let run = Transcript::of(agent.prompt("Configure the app")).await;
+    run.assert_valid();
+    let results = run.tool_results();
+    let read = results[0].content_text();
+    assert!(read.contains("HOST=example.com") && read.contains("API_KEY=[redacted]"));
+    assert!(!format!("{:?}", faux.requests()).contains("hunter2"));
+    // The app's layer asked the person; the protect layer still denied.
+    assert_eq!(*asked.lock().unwrap(), ["write_file"]);
+    assert!(results[1].is_error && results[1].content_text().contains("protected"));
+    assert!(!dir.join(".env").exists());
 }
