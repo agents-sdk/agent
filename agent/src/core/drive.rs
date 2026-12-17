@@ -15,7 +15,7 @@ use super::control::Control;
 use super::event::Event;
 use super::hooks::HookSet;
 use super::message::AppMessage;
-use super::step::{Effect, Input, RunState, step};
+use super::step::{Effect, Input, RunState, ToolDone, step};
 use super::tool_cx::{Progress, ToolCx};
 use super::tools::{BoxFuture, Tools};
 use crate::ai::{Model, ResponseStream};
@@ -78,6 +78,12 @@ pub(crate) async fn drive<M: AppMessage>(
                             .push(Box::pin(async move { Input::Approval(id, decision.await) }));
                     }
                 }
+                Effect::FinishTurn(turn) => {
+                    let decision = env.hooks.finish_turn(turn);
+                    sources
+                        .tasks
+                        .push(Box::pin(async move { Input::Decided(decision.await) }));
+                }
                 Effect::RunTools(calls) => {
                     for call in calls {
                         sources.tasks.push(run_tool(&env.tools, &progress, call));
@@ -118,14 +124,19 @@ fn run_tool<M: AppMessage>(
     let cx = ToolCx::new(call.id.clone(), progress.clone());
     Box::pin(async move {
         // Errors are defined away: an unknown tool or a failed call is a result the model sees.
-        let result = match tool {
-            None => ToolResult::error(call.id.clone(), format!("unknown tool `{}`", call.name)),
+        let done = match tool {
+            None => {
+                ToolResult::error(call.id.clone(), format!("unknown tool `{}`", call.name)).into()
+            }
             Some(tool) => match tool.call(call.args, cx).await {
-                Ok(output) => ToolResult::new(call.id.clone(), output.content),
-                Err(err) => ToolResult::error(call.id.clone(), err.to_string()),
+                Ok(output) => ToolDone {
+                    result: ToolResult::new(call.id.clone(), output.content),
+                    terminate: output.terminate,
+                },
+                Err(err) => ToolResult::error(call.id.clone(), err.to_string()).into(),
             },
         };
-        Input::ToolFinished(call.id, result)
+        Input::ToolFinished(call.id, done)
     })
 }
 

@@ -138,6 +138,8 @@ where A: DeserializeOwned, F: Fn(A, ToolCx) -> Fut + Send + Sync + 'static,
   arguments, because a tool without them never reaches a model. A schema derived from the argument
   type comes with the macros (plan 2.2): `WeatherArgs::schema()` produces the `JsonSchema` passed
   here, so the signature does not change.
+- **Ending the run.** `Output::terminate()` asks to end the run after the turn; it takes effect only
+  when every call of the turn asks and no `finish_turn` decision says otherwise.
 - **Evolution.** New optional behavior (for example, whether a tool may run concurrently with
   others) is a new method with a default.
 
@@ -150,6 +152,7 @@ so implementing `Hooks` means overriding only what is needed. A new hook is a ne
 pub trait Hooks<M: AppMessage = Message>: Send + Sync + 'static {
     fn approve(&self, call: ToolCall) -> impl Future<Output = Approval> + Send { async { Approval::Allow } }
     fn compact(&self, history: Vec<M>) -> impl Future<Output = Option<Vec<M>>> + Send { async { None } }
+    fn finish_turn(&self, turn: Turn) -> impl Future<Output = Option<Decision<M>>> + Send { async { None } }
 }
 ```
 
@@ -157,8 +160,12 @@ pub trait Hooks<M: AppMessage = Message>: Send + Sync + 'static {
 | --- | --- | --- | --- | --- |
 | `approve` | after a response with client tool calls is complete, before any tool of that turn runs | once per client tool call | the calls of a turn concurrently | `Deny { reason }` becomes the call's error result, `reason` verbatim |
 | `compact` | before every model call, on the history that request will be built from | once per model call | sequential: the model call waits for it | `None` keeps the history; `Some(h)` replaces it from then on and is emitted as `Event::Compacted(h)` |
+| `finish_turn` | after a turn is committed and `Event::TurnDone` is emitted, before queued messages are taken | once per turn | sequential: the run waits for it | `None` keeps the loop's rule; `Stop` ends the run (`Outcome::Stopped`); `Continue(ms)` makes another model call after committing `ms`; `max_turns` applies |
 
-- `Agent::approve(closure)` and `Agent::compact(closure)` set one hook each. `Agent::hooks(impl Hooks)`
+- `Turn` (number, assistant message, tool results in request order, usage, whether every call asked
+  to end the run) is plain data; `turn.called(name)` covers the common "stop when this tool is
+  called" predicate without a helper module.
+- `Agent::approve(closure)`, `Agent::compact(closure)` and `Agent::finish_turn(closure)` set one hook each. `Agent::hooks(impl Hooks)`
   sets all of them. The two closures are adapters over the same trait: a closure set later replaces
   that one method of hooks set earlier.
 - Only an implemented `approve` produces the `Approving` phase. With the default, no approval is asked

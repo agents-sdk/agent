@@ -81,7 +81,8 @@ Rules that follow:
    wire format version) are not policy.
 2. **No framework prose in the prompt.** Text the model sees comes from the application (system prompt,
    tool descriptions, denial reasons, tool output). The only exceptions are mechanism messages the
-   loop cannot avoid (an unknown tool name, a tool error's display text); they are short, documented and
+   loop cannot avoid (an unknown tool name, a tool error's display text, a tool call not run because
+   its response hit the output limit); they are short, documented and
    locked by snapshots.
 3. **No ambient IO.** The library does not read configuration files or user directories. Reading API
    keys from documented environment variables in `agent::model(..)` is the one convenience, and every

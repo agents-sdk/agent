@@ -276,8 +276,8 @@ Borrowed from: pi `finishTurn` and result `terminate`, AI SDK `stopWhen` / `hasT
 `stoppedBy`, pi's rule for truncated responses.
 
 - A `finish_turn` hook after every turn (assistant message and results committed) decides
-  `Continue` or `Stop`; helpers for the common predicates (`stop::on_tool(name)`) are plain functions,
-  never defaults. `max_turns` stays as the safety net.
+  `Continue(messages)` or `Stop`; the common predicate is a method, `turn.called(name)`, never a
+  default. `max_turns` stays as the safety net.
 - A tool may ask to end the run (`Output::terminate`); the run ends after the turn when every
   result of the turn asks for it (pi's rule: one tool cannot cut off its siblings).
 - **Fix:** a response that stopped at `MaxTokens` with tool calls runs none of them; each gets an
@@ -471,7 +471,7 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 - [x] 2.3 Testing kit
 - [x] 2.4 Reference apps (minimal)
 - [x] 2.5 G1 review package
-- [ ] 3.1 Loop control
+- [x] 3.1 Loop control
 - [ ] 3.2 Request controls (RFC 0010)
 - [ ] 3.3 Turn preparation
 - [ ] 3.4 Tool call lifecycle

@@ -3,16 +3,17 @@
 //! Every behavior of a run is a row of the transition table in `docs/design/runtime.md`; this file is
 //! that table. The shell (`drive`) only feeds inputs and carries out effects.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use super::approval::Approval;
 use super::event::{Event, Outcome, Summary};
 use super::message::AppMessage;
+use super::turn::{Decision, Turn};
 use crate::ai::accumulate::Accumulator;
 use crate::provider::{
-    Content, Error, Executor, Json, Message, ModelId, Request, Role, StreamEvent, ToolCall,
-    ToolCallId, ToolResult, ToolSpec, Usage,
+    Content, Error, Executor, Json, Message, ModelId, Request, Role, StopReason, StreamEvent,
+    ToolCall, ToolCallId, ToolResult, ToolSpec, Usage,
 };
 
 /// Fixed for the whole run.
@@ -27,6 +28,30 @@ pub(crate) struct Config {
     pub(crate) approval: bool,
     /// Whether the `compact` hook sees the history before every model call.
     pub(crate) compaction: bool,
+    /// Whether the `finish_turn` hook decides after every turn.
+    pub(crate) deciding: bool,
+}
+
+/// The error text of a tool call in a response cut off by the output limit: its arguments may be
+/// incomplete, so it is not run. A mechanism message (`architecture.md`, rule 2).
+pub(crate) const TRUNCATED_CALL: &str =
+    "not run: the response hit the output token limit, so the arguments may be incomplete";
+
+/// What a finished tool call hands back to the machine.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct ToolDone {
+    pub(crate) result: ToolResult,
+    /// The tool asked to end the run (`Output::terminate`).
+    pub(crate) terminate: bool,
+}
+
+impl From<ToolResult> for ToolDone {
+    fn from(result: ToolResult) -> Self {
+        Self {
+            result,
+            terminate: false,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -37,7 +62,9 @@ pub(crate) enum Input<M> {
     Compacted(Option<Vec<M>>),
     Model(StreamEvent),
     ModelFailed(Error),
-    ToolFinished(ToolCallId, ToolResult),
+    ToolFinished(ToolCallId, ToolDone),
+    /// The `finish_turn` hook's answer.
+    Decided(Option<Decision<M>>),
     Approval(ToolCallId, Approval),
     /// A running tool reported progress.
     Progress(ToolCallId, Json),
@@ -62,6 +89,8 @@ pub(crate) enum Effect<M> {
     Compact(Vec<M>),
     AskApproval(Vec<ToolCall>),
     RunTools(Vec<ToolCall>),
+    /// Run the `finish_turn` hook on this turn, then answer with `Input::Decided`.
+    FinishTurn(Turn),
     Emit(Event<M>),
     Finish(Summary),
     Fail(Error),
@@ -74,6 +103,8 @@ pub(crate) enum Phase {
     Calling,
     Approving,
     RunningTools,
+    /// Waiting for the `finish_turn` hook.
+    Deciding,
     Done,
 }
 
@@ -86,6 +117,8 @@ pub(crate) struct RunState<M> {
     /// The current turn's client tool calls, in the order the model asked for them.
     calls: Vec<ToolCall>,
     results: BTreeMap<ToolCallId, ToolResult>,
+    /// The calls of the current turn whose tool asked to end the run.
+    terminating: BTreeSet<ToolCallId>,
     decided: BTreeMap<ToolCallId, Approval>,
     steer: Vec<M>,
     follow_up: Vec<M>,
@@ -104,6 +137,7 @@ impl<M: AppMessage> RunState<M> {
             response: Accumulator::new(),
             calls: Vec::new(),
             results: BTreeMap::new(),
+            terminating: BTreeSet::new(),
             decided: BTreeMap::new(),
             steer: Vec::new(),
             follow_up: Vec::new(),
@@ -154,22 +188,31 @@ pub(crate) fn step<M: AppMessage>(
         (Phase::Approving, Input::Approval(id, decision)) => {
             state.on_approval(id, decision, &mut fx);
         }
-        (Phase::RunningTools, Input::ToolFinished(id, result)) => {
-            state.on_tool_finished(id, result, &mut fx);
+        (Phase::RunningTools, Input::ToolFinished(id, done)) => {
+            state.on_tool_finished(id, done, &mut fx);
         }
+        (Phase::Deciding, Input::Decided(decision)) => state.decide(decision, &mut fx),
         (Phase::RunningTools, Input::Progress(id, data)) => {
             if state.calls.iter().any(|c| c.id == id) && !state.results.contains_key(&id) {
                 fx.push(Effect::Emit(Event::ToolProgress { id, data }));
             }
         }
         (
-            Phase::Compacting | Phase::Calling | Phase::Approving | Phase::RunningTools,
+            Phase::Compacting
+            | Phase::Calling
+            | Phase::Approving
+            | Phase::RunningTools
+            | Phase::Deciding,
             Input::Steer(m),
         ) => {
             state.steer.push(m);
         }
         (
-            Phase::Compacting | Phase::Calling | Phase::Approving | Phase::RunningTools,
+            Phase::Compacting
+            | Phase::Calling
+            | Phase::Approving
+            | Phase::RunningTools
+            | Phase::Deciding,
             Input::FollowUp(m),
         ) => {
             state.follow_up.push(m);
@@ -207,8 +250,18 @@ impl<M: AppMessage> RunState<M> {
             .cloned()
             .collect();
         self.results.clear();
+        self.terminating.clear();
         self.decided.clear();
         if self.calls.is_empty() {
+            self.end_of_turn(fx);
+        } else if self.response.stop_reason() == Some(&StopReason::MaxTokens) {
+            // Cut off by the output limit: any call may carry truncated arguments. None runs; each
+            // gets an error result, and the model sees why.
+            for call in &self.calls {
+                let result = ToolResult::error(call.id.clone(), TRUNCATED_CALL);
+                fx.push(Effect::Emit(Event::ToolResult(result.clone())));
+                self.results.insert(call.id.clone(), result);
+            }
             self.end_of_turn(fx);
         } else if self.config.approval {
             self.phase = Phase::Approving;
@@ -246,12 +299,15 @@ impl<M: AppMessage> RunState<M> {
         }
     }
 
-    fn on_tool_finished(&mut self, id: ToolCallId, result: ToolResult, fx: &mut Vec<Effect<M>>) {
+    fn on_tool_finished(&mut self, id: ToolCallId, done: ToolDone, fx: &mut Vec<Effect<M>>) {
         if !self.calls.iter().any(|c| c.id == id) || self.results.contains_key(&id) {
             return;
         }
-        fx.push(Effect::Emit(Event::ToolResult(result.clone())));
-        self.results.insert(id, result);
+        fx.push(Effect::Emit(Event::ToolResult(done.result.clone())));
+        if done.terminate {
+            self.terminating.insert(id.clone());
+        }
+        self.results.insert(id, done.result);
         if self.results.len() == self.calls.len() {
             self.end_of_turn(fx);
         }
@@ -259,32 +315,71 @@ impl<M: AppMessage> RunState<M> {
 
     /// The end-of-turn rule from `runtime.md`.
     fn end_of_turn(&mut self, fx: &mut Vec<Effect<M>>) {
+        let results: Vec<ToolResult> = self
+            .calls
+            .iter()
+            .filter_map(|c| self.results.get(&c.id).cloned())
+            .collect();
         let mut committed = vec![M::from(self.last.clone())];
         if !self.calls.is_empty() {
-            let results = self
-                .calls
-                .iter()
-                .filter_map(|c| self.results.get(&c.id).cloned())
-                .map(Content::ToolResult)
-                .collect();
-            committed.push(M::from(Message::new(Role::Tool, results)));
+            let content = results.iter().cloned().map(Content::ToolResult).collect();
+            committed.push(M::from(Message::new(Role::Tool, content)));
         }
         self.commit(committed, fx);
         let turn_usage = self.response.usage().clone();
         self.usage = std::mem::take(&mut self.usage) + turn_usage.clone();
-        fx.push(Effect::Emit(Event::TurnDone { usage: turn_usage }));
+        fx.push(Effect::Emit(Event::TurnDone {
+            usage: turn_usage.clone(),
+        }));
 
+        if self.config.deciding {
+            self.phase = Phase::Deciding;
+            fx.push(Effect::FinishTurn(Turn {
+                number: self.turns,
+                message: self.last.clone(),
+                results,
+                usage: turn_usage,
+                terminate: self.batch_terminates(),
+            }));
+        } else {
+            self.decide(None, fx);
+        }
+    }
+
+    /// Whether every tool call of the turn asked to end the run; a turn without calls never does.
+    fn batch_terminates(&self) -> bool {
+        !self.calls.is_empty() && self.calls.iter().all(|c| self.terminating.contains(&c.id))
+    }
+
+    /// The rest of the end-of-turn rule, with the `finish_turn` hook's decision (`None` without a
+    /// hook, or when it keeps the loop's rule).
+    fn decide(&mut self, decision: Option<Decision<M>>, fx: &mut Vec<Effect<M>>) {
         let tools_ran = !self.calls.is_empty();
-        let proceed = tools_ran || !self.steer.is_empty() || !self.follow_up.is_empty();
-        if !proceed {
-            self.finish(Outcome::Completed, fx);
-            return;
+        let mut prepared = Vec::new();
+        match decision {
+            Some(Decision::Stop) => {
+                self.finish(Outcome::Stopped, fx);
+                return;
+            }
+            Some(Decision::Continue(messages)) => prepared = messages,
+            None => {
+                if self.batch_terminates() {
+                    self.finish(Outcome::Terminated, fx);
+                    return;
+                }
+                let proceed = tools_ran || !self.steer.is_empty() || !self.follow_up.is_empty();
+                if !proceed {
+                    self.finish(Outcome::Completed, fx);
+                    return;
+                }
+            }
         }
         if self.config.max_turns.is_some_and(|max| self.turns >= max) {
             self.finish(Outcome::MaxTurns, fx);
             return;
         }
-        let mut queued = std::mem::take(&mut self.steer);
+        let mut queued = prepared;
+        queued.append(&mut self.steer);
         if !tools_ran && queued.is_empty() {
             queued = std::mem::take(&mut self.follow_up);
         }
@@ -370,6 +465,7 @@ mod tests {
             max_turns,
             approval,
             compaction: false,
+            deciding: false,
         })
     }
 
@@ -445,6 +541,7 @@ mod tests {
                 Effect::AskApproval(_) => "ask",
                 Effect::RunTools(_) => "tools",
                 Effect::Compact(_) => "compact",
+                Effect::FinishTurn(_) => "decide",
                 Effect::Emit(Event::Committed(_)) => "commit",
                 Effect::Emit(Event::Compacted(_)) => "compacted",
                 Effect::Emit(Event::Text(_)) => "text",
@@ -495,8 +592,14 @@ mod tests {
         let mut inputs = vec![Input::Start(vec![Message::user("go")])];
         inputs.extend(tool_reply(&["a", "b"]));
         // Completion order b, a; the committed tool message keeps request order a, b.
-        inputs.push(Input::ToolFinished("b".into(), ToolResult::text("b", "B")));
-        inputs.push(Input::ToolFinished("a".into(), ToolResult::text("a", "A")));
+        inputs.push(Input::ToolFinished(
+            "b".into(),
+            ToolResult::text("b", "B").into(),
+        ));
+        inputs.push(Input::ToolFinished(
+            "a".into(),
+            ToolResult::text("a", "A").into(),
+        ));
         inputs.extend(text_reply("done"));
         let (s, fx) = run(config(false, Some(5)), inputs);
         assert_eq!(
@@ -569,7 +672,10 @@ mod tests {
     fn max_turns_stops_a_tool_loop() {
         let mut inputs = vec![Input::Start(vec![Message::user("go")])];
         inputs.extend(tool_reply(&["a"]));
-        inputs.push(Input::ToolFinished("a".into(), ToolResult::text("a", "A")));
+        inputs.push(Input::ToolFinished(
+            "a".into(),
+            ToolResult::text("a", "A").into(),
+        ));
         let (_, fx) = run(config(false, Some(1)), inputs);
         assert_eq!(finish(&fx).outcome, Outcome::MaxTurns);
     }
@@ -579,7 +685,10 @@ mod tests {
         let mut inputs = vec![Input::Start(vec![Message::user("go")])];
         for id in ["a", "b", "c"] {
             inputs.extend(tool_reply(&[id]));
-            inputs.push(Input::ToolFinished(id.into(), ToolResult::text(id, "r")));
+            inputs.push(Input::ToolFinished(
+                id.into(),
+                ToolResult::text(id, "r").into(),
+            ));
         }
         inputs.extend(text_reply("done"));
         let (_, fx) = run(config(false, None), inputs);
@@ -618,7 +727,7 @@ mod tests {
         let mut inputs = vec![Input::Start(vec![Message::user("go")])];
         inputs.push(Input::ToolFinished(
             "ghost".into(),
-            ToolResult::text("ghost", "x"),
+            ToolResult::text("ghost", "x").into(),
         ));
         inputs.push(Input::Approval("ghost".into(), Approval::Allow));
         let (s, fx) = run(config(false, Some(5)), inputs);
@@ -635,6 +744,199 @@ mod tests {
         assert_eq!(s.history.len(), 1);
     }
 
+    fn deciding(max_turns: Option<u32>) -> Arc<Config> {
+        Arc::new(Config {
+            deciding: true,
+            ..(*config(false, max_turns)).clone()
+        })
+    }
+
+    fn done(id: &str, terminate: bool) -> Input<Message> {
+        Input::ToolFinished(
+            id.into(),
+            ToolDone {
+                result: ToolResult::text(id, "r"),
+                terminate,
+            },
+        )
+    }
+
+    fn turn(fx: &[Effect<Message>]) -> &Turn {
+        fx.iter()
+            .find_map(|e| match e {
+                Effect::FinishTurn(t) => Some(t),
+                _ => None,
+            })
+            .expect("a FinishTurn effect")
+    }
+
+    #[test]
+    fn tool_calls_cut_off_by_the_output_limit_do_not_run() {
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        let mut reply = tool_reply(&["a", "b"]);
+        reply.pop();
+        reply.push(Input::Model(StreamEvent::Stop {
+            reason: StopReason::MaxTokens,
+            state: None,
+        }));
+        inputs.extend(reply);
+        let (s, fx) = run(config(false, Some(5)), inputs);
+        assert_eq!(
+            kinds(&fx),
+            [
+                "commit", "call", "toolcall", "toolcall", "result", "result", "commit", "turn",
+                "call"
+            ]
+        );
+        for effect in &fx {
+            if let Effect::Emit(Event::ToolResult(r)) = effect {
+                assert!(r.is_error);
+                assert_eq!(r.content, [Content::text(TRUNCATED_CALL)]);
+            }
+        }
+        assert_eq!(s.phase(), Phase::Calling);
+    }
+
+    #[test]
+    fn the_same_cut_off_runs_with_approval_too() {
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        let mut reply = tool_reply(&["a"]);
+        reply.pop();
+        reply.push(Input::Model(StreamEvent::Stop {
+            reason: StopReason::MaxTokens,
+            state: None,
+        }));
+        inputs.extend(reply);
+        let (_, fx) = run(config(true, Some(5)), inputs);
+        assert!(
+            !kinds(&fx).contains(&"ask"),
+            "no approval for a call that will not run"
+        );
+    }
+
+    #[test]
+    fn finish_turn_sees_every_turn_and_can_stop() {
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.extend(tool_reply(&["a", "b"]));
+        inputs.push(done("b", false));
+        inputs.push(done("a", false));
+        let (s, fx) = run(deciding(Some(5)), inputs.clone());
+        assert_eq!(s.phase(), Phase::Deciding);
+        assert_eq!(kinds(&fx).last(), Some(&"decide"));
+        let t = turn(&fx);
+        assert_eq!(t.number, 1);
+        let ids: Vec<&str> = t.results.iter().map(|r| r.call_id.as_str()).collect();
+        assert_eq!(ids, ["a", "b"], "request order");
+        assert!(!t.terminate);
+
+        inputs.push(Input::Decided(Some(Decision::Stop)));
+        let (s, fx) = run(deciding(Some(5)), inputs);
+        assert_eq!(finish(&fx).outcome, Outcome::Stopped);
+        assert_eq!(
+            s.history.len(),
+            3,
+            "the turn was committed before the decision"
+        );
+    }
+
+    #[test]
+    fn no_decision_keeps_the_loops_rule() {
+        let mut inputs = vec![Input::Start(vec![Message::user("hi")])];
+        inputs.extend(text_reply("hello"));
+        inputs.push(Input::Decided(None));
+        let (_, fx) = run(deciding(Some(5)), inputs);
+        assert_eq!(
+            kinds(&fx),
+            [
+                "commit", "call", "text", "commit", "turn", "decide", "finish"
+            ]
+        );
+        assert_eq!(finish(&fx).outcome, Outcome::Completed);
+    }
+
+    #[test]
+    fn continue_commits_its_messages_and_the_queued_steering_then_calls() {
+        let mut inputs = vec![Input::Start(vec![Message::user("hi")])];
+        inputs.extend(text_reply("hello"));
+        inputs.push(Input::Steer(Message::user("steer")));
+        inputs.push(Input::Decided(Some(Decision::Continue(vec![
+            Message::user("keep going"),
+        ]))));
+        let (s, fx) = run(deciding(Some(5)), inputs);
+        assert_eq!(s.phase(), Phase::Calling);
+        let Some(Effect::Emit(Event::Committed(last))) = fx.iter().rev().nth(1) else {
+            panic!("{fx:?}")
+        };
+        let texts: Vec<String> = last.iter().map(Message::text).collect();
+        assert_eq!(texts, ["keep going", "steer"]);
+    }
+
+    #[test]
+    fn continue_respects_max_turns() {
+        let mut inputs = vec![Input::Start(vec![Message::user("hi")])];
+        inputs.extend(text_reply("hello"));
+        inputs.push(Input::Decided(Some(Decision::Continue(Vec::new()))));
+        let (_, fx) = run(deciding(Some(1)), inputs);
+        assert_eq!(finish(&fx).outcome, Outcome::MaxTurns);
+    }
+
+    #[test]
+    fn a_run_terminates_only_when_every_tool_asks() {
+        let mut both = vec![Input::Start(vec![Message::user("go")])];
+        both.extend(tool_reply(&["a", "b"]));
+        both.push(done("a", true));
+        both.push(done("b", true));
+        let (_, fx) = run(config(false, Some(5)), both);
+        assert_eq!(finish(&fx).outcome, Outcome::Terminated);
+
+        let mut one = vec![Input::Start(vec![Message::user("go")])];
+        one.extend(tool_reply(&["a", "b"]));
+        one.push(done("a", true));
+        one.push(done("b", false));
+        let (s, _) = run(config(false, Some(5)), one);
+        assert_eq!(
+            s.phase(),
+            Phase::Calling,
+            "one tool cannot cut off its sibling"
+        );
+    }
+
+    #[test]
+    fn a_decision_overrides_a_terminate_request() {
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.extend(tool_reply(&["a"]));
+        inputs.push(done("a", true));
+        let (_, fx) = run(deciding(Some(5)), inputs.clone());
+        assert!(turn(&fx).terminate);
+        inputs.push(Input::Decided(Some(Decision::Continue(Vec::new()))));
+        let (s, _) = run(deciding(Some(5)), inputs);
+        assert_eq!(s.phase(), Phase::Calling);
+    }
+
+    #[test]
+    fn a_denied_call_does_not_terminate() {
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.extend(tool_reply(&["a", "b"]));
+        inputs.push(Input::Approval("a".into(), Approval::deny("no")));
+        inputs.push(Input::Approval("b".into(), Approval::Allow));
+        inputs.push(done("b", true));
+        let (s, _) = run(config(true, Some(5)), inputs);
+        assert_eq!(s.phase(), Phase::Calling);
+    }
+
+    #[test]
+    fn abort_while_deciding_keeps_the_committed_turn() {
+        let mut inputs = vec![Input::Start(vec![Message::user("hi")])];
+        inputs.extend(text_reply("hello"));
+        inputs.push(Input::Abort);
+        let (_, fx) = run(deciding(Some(5)), inputs);
+        let summary = finish(&fx);
+        assert_eq!(
+            (summary.outcome, summary.text().as_str()),
+            (Outcome::Aborted, "hello")
+        );
+    }
+
     #[test]
     fn compaction_comes_before_every_model_call() {
         let cfg = Arc::new(Config {
@@ -645,7 +947,10 @@ mod tests {
         // Keep the history as it is before the first call; replace it before the second.
         inputs.push(Input::Compacted(None));
         inputs.extend(tool_reply(&["a"]));
-        inputs.push(Input::ToolFinished("a".into(), ToolResult::text("a", "A")));
+        inputs.push(Input::ToolFinished(
+            "a".into(),
+            ToolResult::text("a", "A").into(),
+        ));
         inputs.push(Input::Compacted(Some(vec![Message::user("summary")])));
         inputs.extend(text_reply("done"));
         let (s, fx) = run(cfg, inputs);
@@ -723,39 +1028,88 @@ mod tests {
             })),
             Just(Input::ModelFailed(Error::new(ErrorKind::Network, "x"))),
             id.clone()
-                .prop_map(|id| Input::ToolFinished(id.into(), ToolResult::text(id, "r"))),
-            id.prop_map(|id| Input::Approval(id.into(), Approval::Allow)),
+                .prop_map(|id| Input::ToolFinished(id.into(), ToolResult::text(id, "r").into())),
+            id.clone()
+                .prop_map(|id| Input::Approval(id.into(), Approval::Allow)),
             Just(Input::Steer(Message::user("s"))),
             Just(Input::FollowUp(Message::user("f"))),
             Just(Input::Abort),
+            Just(Input::Decided(None)),
+            Just(Input::Decided(Some(Decision::Stop))),
+            Just(Input::Decided(Some(Decision::Continue(vec![
+                Message::user("c")
+            ])))),
+            id.clone().prop_map(|id| Input::ToolFinished(
+                id.into(),
+                ToolDone {
+                    result: ToolResult::text(id, "r"),
+                    terminate: true
+                },
+            )),
+            Just(Input::Model(StreamEvent::Stop {
+                reason: StopReason::MaxTokens,
+                state: None
+            })),
         ]
     }
 
     proptest! {
-        /// `step` never panics, emits at most one terminal effect, and nothing after it; abort is
-        /// reachable from every state.
-        #[test]
-        fn terminal_effects_are_unique_and_last(
-            inputs in prop::collection::vec(arb_input(), 0..40),
-            approval in any::<bool>(),
-            compaction in any::<bool>(),
-        ) {
-            let cfg = Arc::new(Config { compaction, ..(*config(approval, Some(3))).clone() });
-            let (state, fx) = run(cfg, inputs);
-            let terminal: Vec<_> = fx.iter().enumerate()
-                .filter(|(_, e)| matches!(e, Effect::Finish(_) | Effect::Fail(_)))
-                .map(|(i, _)| i)
-                .collect();
-            prop_assert!(terminal.len() <= 1);
-            if let Some(&i) = terminal.first() {
-                prop_assert_eq!(i, fx.len() - 1);
-                prop_assert_eq!(state.phase(), Phase::Done);
+            /// `step` never panics, emits at most one terminal effect, and nothing after it; abort is
+            /// reachable from every state.
+            #[test]
+            fn terminal_effects_are_unique_and_last(
+                inputs in prop::collection::vec(arb_input(), 0..40),
+                approval in any::<bool>(),
+                compaction in any::<bool>(),
+                deciding in any::<bool>(),
+            ) {
+                let cfg = Arc::new(Config { compaction, deciding, ..(*config(approval, Some(3))).clone() });
+                let (state, fx) = run(cfg, inputs);
+                let terminal: Vec<_> = fx.iter().enumerate()
+                    .filter(|(_, e)| matches!(e, Effect::Finish(_) | Effect::Fail(_)))
+                    .map(|(i, _)| i)
+                    .collect();
+                prop_assert!(terminal.len() <= 1);
+                if let Some(&i) = terminal.first() {
+                    prop_assert_eq!(i, fx.len() - 1);
+                    prop_assert_eq!(state.phase(), Phase::Done);
+                }
+                let (aborted, fx) = step(state.clone(), Input::Abort);
+                prop_assert_eq!(aborted.phase(), Phase::Done);
+                if state.phase() != Phase::Done {
+                    prop_assert!(matches!(fx.as_slice(), [Effect::Finish(s)] if s.outcome == Outcome::Aborted));
+                }
             }
-            let (aborted, fx) = step(state.clone(), Input::Abort);
-            prop_assert_eq!(aborted.phase(), Phase::Done);
-            if state.phase() != Phase::Done {
-                prop_assert!(matches!(fx.as_slice(), [Effect::Finish(s)] if s.outcome == Outcome::Aborted));
+
+            /// Whatever the hooks and tools answer, every committed assistant message with client tool
+            /// calls is followed, in the same commit, by results for all of them.
+            #[test]
+            fn no_call_is_committed_without_its_result(
+                inputs in prop::collection::vec(arb_input(), 0..60),
+                approval in any::<bool>(),
+                deciding in any::<bool>(),
+            ) {
+                let cfg = Arc::new(Config { deciding, ..(*config(approval, Some(4))).clone() });
+                let (_, fx) = run(cfg, inputs);
+                for effect in &fx {
+                    let Effect::Emit(Event::Committed(messages)) = effect else { continue };
+                    for (i, m) in messages.iter().enumerate() {
+                        let calls: Vec<_> = m.tool_calls().filter(|c| c.executor == Executor::Client).collect();
+                        if calls.is_empty() {
+                            continue;
+                        }
+                        let answered: Vec<&ToolCallId> = messages
+                            .get(i + 1)
+                            .map(|next| next.content.iter().filter_map(|c| match c {
+                                Content::ToolResult(r) => Some(&r.call_id),
+                                _ => None,
+                            }).collect())
+                            .unwrap_or_default();
+                        for call in calls {
+                            prop_assert!(answered.contains(&&call.id), "{:?} has no result", call.id);
+                        }
+                    }
+                }
             }
-        }
     }
 }

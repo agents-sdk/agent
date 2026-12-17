@@ -89,6 +89,11 @@ pub enum Outcome {
     /// The model finished without asking for more tool calls.
     #[default]
     Completed,
+    /// The `finish_turn` hook decided to stop ([`Decision::Stop`](super::Decision::Stop)).
+    Stopped,
+    /// Every tool call of the last turn asked to end the run
+    /// ([`Output::terminate`](super::Output::terminate)).
+    Terminated,
     /// The `max_turns` safety limit was reached.
     MaxTurns,
     /// The run was aborted; the summary holds what was produced until then.

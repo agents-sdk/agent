@@ -101,13 +101,49 @@ impl<T: Tool> Tool for Described<T> {
 pub struct Output {
     /// What the model sees.
     pub content: Vec<Content>,
+    /// Asks to end the run after this turn. The run ends only when every tool call of the turn
+    /// asks, so one tool cannot cut off its siblings; the `finish_turn` hook can still decide
+    /// otherwise. Set it with [`terminate`](Self::terminate).
+    pub terminate: bool,
 }
 
 impl Output {
     /// Output made of content blocks.
     #[must_use]
     pub fn new(content: Vec<Content>) -> Self {
-        Self { content }
+        Self {
+            content,
+            terminate: false,
+        }
+    }
+
+    /// Asks to end the run after this turn: for a tool whose call is the answer (`final_answer`,
+    /// `submit`). The run ends with [`Outcome::Terminated`](super::Outcome::Terminated) when every
+    /// tool call of the turn asks.
+    ///
+    /// ```
+    /// use agent::testing::{Faux, Transcript};
+    /// use agent::core::Outcome;
+    /// use agent::{Agent, Output, tool};
+    /// use serde_json::json;
+    ///
+    /// /// Submit the final answer
+    /// #[tool]
+    /// fn submit(answer: String) -> Output {
+    ///     Output::text(format!("submitted: {answer}")).terminate()
+    /// }
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() {
+    /// let faux = Faux::new().call("submit", json!({ "answer": "42" }));
+    /// let agent = Agent::new(faux.model()).tool(SubmitTool);
+    /// let run = Transcript::of(agent.prompt("What is 6 × 7?")).await;
+    /// assert_eq!(run.summary().map(|s| s.outcome), Some(Outcome::Terminated));
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn terminate(mut self) -> Self {
+        self.terminate = true;
+        self
     }
 
     /// A text result.
@@ -132,8 +168,12 @@ impl Output {
 impl serde::Serialize for Output {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct as _;
-        let mut out = serializer.serialize_struct("Output", 1)?;
+        let fields = if self.terminate { 2 } else { 1 };
+        let mut out = serializer.serialize_struct("Output", fields)?;
         out.serialize_field("content", &self.content)?;
+        if self.terminate {
+            out.serialize_field("terminate", &true)?;
+        }
         out.end()
     }
 }
@@ -266,9 +306,12 @@ pub mod tool {
     ///     "required": ["city"]
     /// }));
     /// // Any `DeserializeOwned` type is the argument type; with serde's derive, a struct.
-    /// let weather = tool::from_fn("weather", "Look up the weather", schema, |args: Value, _cx| async move {
-    ///     Ok(Output::text(format!("22°C in {}", args["city"])))
-    /// });
+    /// let weather = tool::from_fn(
+    ///     "weather",
+    ///     "Look up the weather",
+    ///     schema,
+    ///     |args: Value, _cx| async move { Ok(Output::text(format!("22°C in {}", args["city"]))) },
+    /// );
     /// # let _ = weather;
     /// ```
     pub fn from_fn<A, F, Fut>(

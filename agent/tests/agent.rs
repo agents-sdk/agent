@@ -7,8 +7,8 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use agent::core::Outcome;
 use agent::core::tool;
+use agent::core::{Decision, Outcome, Turn};
 use agent::provider::ToolCall;
 use agent::provider::{
     Content, Error, ErrorKind, EventStream, Executor, JsonSchema, Message, ModelId, Provider,
@@ -575,4 +575,90 @@ async fn a_snapshot_carries_the_history_and_what_is_queued() {
 
     let restored = Agent::new(Script::default().model()).restore(read);
     assert_eq!(texts(&restored.history()), ["hi", "one", "and then?"]);
+}
+
+#[tokio::test]
+async fn calls_in_a_response_cut_off_by_the_output_limit_do_not_run() {
+    let mut cut_off = call(&[("c1", "sleep", 0)]);
+    cut_off.pop();
+    cut_off.push(StreamEvent::Stop {
+        reason: StopReason::MaxTokens,
+        state: None,
+    });
+    let script = Script::new(vec![cut_off, say("sorry")]);
+    let ran = Arc::new(Mutex::new(0));
+    let counted = Arc::clone(&ran);
+    let agent = Agent::new(script.model()).tool(tool::from_fn(
+        "sleep",
+        "Sleeps for a while",
+        JsonSchema::new(json!({ "type": "object" })),
+        move |_: Value, _| {
+            *counted.lock().unwrap() += 1;
+            async { Ok(Output::text("slept")) }
+        },
+    ));
+    let summary = agent.prompt("go").await.unwrap();
+    assert_eq!(summary.text(), "sorry");
+    assert_eq!(*ran.lock().unwrap(), 0);
+    let history = agent.history();
+    let (_, is_error, text) = results(&history[2]).remove(0);
+    assert!(is_error);
+    assert!(text.contains("output token limit"), "{text}");
+}
+
+/// Stops after the turn that called `sleep`, recording every turn it saw.
+#[derive(Clone, Default)]
+struct StopAfterSleep {
+    seen: Arc<Mutex<Vec<(u32, usize)>>>,
+}
+
+impl Hooks for StopAfterSleep {
+    async fn finish_turn(&self, turn: Turn) -> Option<Decision> {
+        self.seen
+            .lock()
+            .unwrap()
+            .push((turn.number, turn.results.len()));
+        turn.called("sleep").then_some(Decision::Stop)
+    }
+}
+
+#[tokio::test]
+async fn finish_turn_stops_a_run_through_hooks() {
+    let script = Script::new(vec![call(&[("c1", "sleep", 0)]), say("never asked for")]);
+    let hooks = StopAfterSleep::default();
+    let agent = Agent::new(script.model()).tool(Sleep).hooks(hooks.clone());
+    let summary = agent.prompt("go").await.unwrap();
+    assert_eq!(summary.outcome, Outcome::Stopped);
+    assert_eq!(script.requests().len(), 1);
+    assert_eq!(*hooks.seen.lock().unwrap(), [(1, 1)]);
+    assert_eq!(agent.history().len(), 3, "the stopped turn is committed");
+}
+
+#[tokio::test]
+async fn continue_keeps_a_finished_run_going_with_the_applications_message() {
+    let script = Script::new(vec![say("done?"), say("tests pass")]);
+    let agent = Agent::new(script.model()).finish_turn(|turn: Turn| async move {
+        (turn.number == 1).then(|| Decision::Continue(vec![Message::user("run the tests first")]))
+    });
+    let summary = agent.prompt("fix it").await.unwrap();
+    assert_eq!((summary.text().as_str(), summary.turns), ("tests pass", 2));
+    let second = script.requests().pop().unwrap();
+    assert_eq!(
+        second.messages.last().unwrap().text(),
+        "run the tests first"
+    );
+}
+
+#[tokio::test]
+async fn a_tool_ends_the_run_when_it_is_the_only_call() {
+    let script = Script::new(vec![call(&[("c1", "submit", 0)]), say("never asked for")]);
+    let agent = Agent::new(script.model()).tool(tool::from_fn(
+        "submit",
+        "Submit the answer",
+        JsonSchema::new(json!({ "type": "object" })),
+        |_: Value, _| async { Ok(Output::text("submitted").terminate()) },
+    ));
+    let summary = agent.prompt("go").await.unwrap();
+    assert_eq!(summary.outcome, Outcome::Terminated);
+    assert_eq!(script.requests().len(), 1);
 }

@@ -153,6 +153,14 @@ fn every_agent_event_sample_reads_and_is_canonical() {
         matches!(all["tool_run.json"].last(), Some(Event::Done(s)) if s.turns == 2 && s.outcome == Outcome::Completed)
     );
     assert!(matches!(&all["compacted_and_unknown.json"][1], Event::Raw(u) if u.kind == "handoff"));
+    let outcomes: Vec<Outcome> = all["outcomes.json"]
+        .iter()
+        .filter_map(|event| match event {
+            Event::Done(s) => Some(s.outcome),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(outcomes, [Outcome::Stopped, Outcome::Terminated]);
 }
 
 #[cfg(feature = "core")]

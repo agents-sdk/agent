@@ -24,10 +24,13 @@ The machine is a value. Its configuration is fixed when the run starts:
 | `tools` | the tool declarations (`ToolSpec`) offered to the model |
 | `max_turns` | safety limit (default from the defaults table in `api.md`) |
 | `approval` | whether tool calls go through the `approve` hook |
+| `compaction` | whether the `compact` hook sees the history before every model call |
+| `deciding` | whether the `finish_turn` hook decides after every turn |
 
 Its state: the history the run sees (the agent's history at start, plus what the run commits), the
 current **phase**, the response being received (an accumulator, `ai::accumulate`), the tool calls of
-the current turn and their results, queued steering and follow-up messages, turns made, and usage.
+the current turn, their results and which of them asked to end the run, queued steering and follow-up
+messages, turns made, and usage.
 
 ## Phases
 
@@ -38,9 +41,11 @@ the current turn and their results, queued steering and follow-up messages, turn
                            │  ▼                                  ▼              ▼
                            │ end of turn ◄── all results ── RunningTools ◄── Approving
                            │   │                                                 (all decided)
-                           └───┤ continue: tools ran, or steering / follow-up queued
+                           │   ▼ finish_turn hook?
+                           │ (Deciding)
+                           └───┤ continue: the hook said so, or tools ran, or steering / follow-up queued
                                ▼
-                             Done   (Completed · MaxTurns · Aborted · Failed)
+                             Done   (Completed · Stopped · Terminated · MaxTurns · Aborted · Failed)
 ```
 
 ## Inputs and effects
@@ -51,7 +56,8 @@ enum Input<M> {
     Compacted(Option<Vec<M>>),         // the compact hook's answer: a new history, or keep it
     Model(StreamEvent),                // one event of the current model response (normalized, C2)
     ModelFailed(Error),                // the model call failed
-    ToolFinished(ToolCallId, ToolResult),
+    ToolFinished(ToolCallId, ToolDone),  // the result, and whether the tool asked to end the run
+    Decided(Option<Decision<M>>),        // the finish_turn hook's answer
     Approval(ToolCallId, Approval),
     Progress(ToolCallId, Json),        // from a running tool's ToolCx (C5)
     Steer(M),                          // from the mailbox (C4)
@@ -64,6 +70,7 @@ enum Effect<M> {
     Compact(Vec<M>),                   // run the compact hook on this history
     AskApproval(Vec<ToolCall>),        // run the approve hook for each, concurrently
     RunTools(Vec<ToolCall>),           // run each tool, concurrently, no limit
+    FinishTurn(Turn),                  // run the finish_turn hook on the finished turn
     Emit(Event<M>),                    // send on the run's channel (C3); history changes are
                                        // Event::Committed and Event::Compacted
     Finish(Summary),
@@ -83,6 +90,7 @@ enum Effect<M> {
 | Calling | `Model(BlockDone` with a tool call`)` | Calling | `Emit(ToolCall)` |
 | Calling | `Model(Unknown)` | Calling | `Emit(Raw)` |
 | Calling | `Model(Start, Usage, other)` | Calling | — (accumulated) |
+| Calling | `Model(Stop { MaxTokens })`, client tool calls | *end of turn* | `Emit(ToolResult)` for each call: an error result with the truncation message, none runs |
 | Calling | `Model(Stop)`, client tool calls, approval on | Approving | `AskApproval(calls)` |
 | Calling | `Model(Stop)`, client tool calls, approval off | RunningTools | `RunTools(calls)` |
 | Calling | `Model(Stop)`, no client tool calls | *end of turn* | |
@@ -90,11 +98,12 @@ enum Effect<M> {
 | Approving | `Approval(id, Allow)` | Approving | — |
 | Approving | `Approval(id, Deny)` | Approving | `Emit(ToolResult)` (an error result whose text is the application's reason, verbatim) |
 | Approving | last decision arrives | RunningTools, or *end of turn* if none allowed | `RunTools(allowed)` |
-| RunningTools | `ToolFinished(id, r)` | RunningTools | `Emit(ToolResult)` |
+| RunningTools | `ToolFinished(id, r)` | RunningTools | `Emit(ToolResult)`; remember whether `r` asked to end the run |
 | RunningTools | `Progress(id, data)` of a call still running | RunningTools | `Emit(ToolProgress)` |
 | RunningTools | last result arrives | *end of turn* | |
-| Compacting, Calling, Approving, RunningTools | `Steer(m)` | unchanged | queued |
-| Compacting, Calling, Approving, RunningTools | `FollowUp(m)` | unchanged | queued |
+| Deciding | `Decided(d)` | see *end of turn*, step 4 | |
+| Compacting, Calling, Approving, RunningTools, Deciding | `Steer(m)` | unchanged | queued |
+| Compacting, Calling, Approving, RunningTools, Deciding | `FollowUp(m)` | unchanged | queued |
 | any but Done | `Abort` | Done | `Finish` (`Aborted`) |
 | Done | anything | Done | — |
 | any | an input that does not fit the phase (a stale tool result, a decision for an unknown call) | unchanged | — |
@@ -104,11 +113,20 @@ enum Effect<M> {
 1. `Emit(Committed)` the assistant message, followed by one tool message holding this turn's results
    in the order the model asked for them (so history never holds a tool call without its result);
 2. `Emit(TurnDone { usage })` with the turn's usage;
-3. decide whether to continue: tools ran, or steering is queued, or (no tools) follow-ups are queued;
-4. if continuing and `turns == max_turns`: `Finish` (`MaxTurns`);
-5. if continuing: `Emit(Committed)` the queued steering messages (or, when no tools ran, the
-   follow-ups), then `Compact` or `CallModel` as after `Start`;
-6. otherwise: `Finish` (`Completed`).
+3. with a `finish_turn` hook: `FinishTurn(turn)` and wait in Deciding for its answer; without one, the
+   answer is `None`;
+4. decide whether to continue:
+   - `Some(Stop)`: `Finish` (`Stopped`);
+   - `Some(Continue(ms))`: continue, committing `ms` first;
+   - `None`, and the turn had client tool calls that **all** asked to end the run: `Finish`
+     (`Terminated`). A denied, unknown, failed or truncated call never asks, so one tool cannot cut off
+     its siblings;
+   - `None` otherwise: continue if tools ran, or steering is queued, or (no tools) follow-ups are
+     queued; else `Finish` (`Completed`);
+5. if continuing and `turns == max_turns`: `Finish` (`MaxTurns`);
+6. if continuing: `Emit(Committed)` the `Continue` messages and the queued steering messages, in that
+   order (or, when no tools ran and there are none, the follow-ups), then `Compact` or `CallModel` as
+   after `Start`.
 
 `Finish` and `Fail` are always the last effect; after them the machine is Done. For `Finish` the
 shell closes the mailbox, emits what was still queued in it as one more `Committed` (so a message sent
@@ -129,6 +147,12 @@ read it this way.
   most the turn in progress, whose partial content is still in the `Summary` returned by `abort()`.
 - **Concurrency**: one turn's tool calls (and approvals) run concurrently, as futures owned by the run.
   Results are emitted in completion order and committed in request order.
+- **A response cut off by the output limit runs none of its tool calls.** Their arguments may be
+  truncated JSON that still parses; each gets an error result with the documented mechanism message
+  (`TRUNCATED_CALL`), so the model sees why, and the run continues.
+- **Stopping is the application's decision.** The loop's own rule (go on while tools ran) is the
+  default; `finish_turn` and `Output::terminate` change it per turn, and the `Summary` says which
+  ended the run. The framework sets no turn count.
 - **Errors defined away**: an unknown tool name or a tool returning `Err` becomes an error
   `ToolResult` the model sees; a denied call likewise. Only a failed model call fails the run.
 - **One prompt per agent at a time.** `prompt` while another prompt is active fails with
@@ -196,6 +220,7 @@ shortcuts on `Agent`. Timing is contract ([extension-points.md](extension-points
 | --- | --- | --- |
 | `approve` | `AskApproval`: once per client tool call of a turn, before any tool of it runs | concurrent across calls |
 | `compact` | `Compact`: before every `CallModel`, on the history that request is built from | once, sequential |
+| `finish_turn` | `FinishTurn`: after every turn's `TurnDone`, before queued messages are taken | once per turn, sequential |
 | context transform (`AppMessage::to_llm`) | while building each request | — |
 
 ## Sub-agents
