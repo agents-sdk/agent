@@ -409,6 +409,16 @@ Borrowed from: AI SDK `Steering` (`interrupt`, delivered / not-delivered outcome
 
 Acceptance: outcomes for every phase in the table; an interrupted call contributes no usage.
 
+Done: `steer`, `interrupt` and `follow_up` return a `Steering` future resolving to a `Delivery`
+(`Delivered { turn }`, `Appended`, `NotDelivered { Aborted | Failed }`); the core knows queued
+messages by tickets and reports with `Effect::Report`. Changed from the plan:
+- "removed by `prepare`" is not an outcome: the history is the application's (`M` has no equality,
+  and a compacted message was still seen by the calls before);
+- messages still queued when a run ends another way (stopped, terminated, turn limit) are committed
+  after its last turn (`Appended`) instead of being dropped, as for an idle agent;
+- an interrupted call's usage: whatever the provider reported before the drop counts (usually
+  nothing, sometimes input tokens). Counting nothing would under-report cost (principle 4).
+
 ### 3.9 Observable runs
 
 Borrowed from: pi `durationMs` / `timestamp` / `responseModel`, AI SDK model-call and
@@ -492,7 +502,7 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 - [x] 3.5 Tool results and execution
 - [x] 3.6 Run context
 - [x] 3.7 Composing hooks
-- [ ] 3.8 Steering outcomes
+- [x] 3.8 Steering outcomes
 - [ ] 3.9 Observable runs
 - [ ] 3.10 Credentials per request
 - [ ] 3.11 Opt-in middleware

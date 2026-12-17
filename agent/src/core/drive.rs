@@ -12,10 +12,14 @@ use std::pin::Pin;
 use std::task::{Context, Poll};
 
 use super::context::RunContext;
-use super::control::Control;
+use std::collections::BTreeMap;
+
+use super::control::{Control, Kind};
+use super::delivery::{Delivery, Ticket, Undelivered};
 use super::event::Event;
 use super::hooks::HookSet;
 use super::message::AppMessage;
+use super::steering::Notify;
 use super::step::{Effect, Input, RunState, ToolDone, step};
 use super::tool_cx::{Progress, ToolCx};
 use super::tools::{BoxFuture, Tools};
@@ -53,6 +57,8 @@ pub(crate) async fn drive<M: AppMessage>(
         mailbox_open: true,
         progress: progress_rx,
         finished: None,
+        notify: BTreeMap::new(),
+        tickets: 0,
     };
     let mut queued = VecDeque::from([first]);
     loop {
@@ -69,6 +75,8 @@ pub(crate) async fn drive<M: AppMessage>(
                     sources.model = Some(model.send(request));
                 }
                 Effect::Prepare(upcoming) => {
+                    // A call interrupted before it produced anything is dropped here.
+                    sources.model = None;
                     let prepared = env.hooks.prepare(upcoming);
                     sources
                         .tasks
@@ -110,19 +118,24 @@ pub(crate) async fn drive<M: AppMessage>(
                         return;
                     }
                 }
+                Effect::Report(tickets, delivery) => sources.report(tickets, delivery),
                 Effect::Finish(summary) => {
-                    let late: Vec<M> = mailbox
+                    let (late, notify): (Vec<M>, Vec<Notify>) = mailbox
                         .close()
                         .into_iter()
-                        .map(Control::into_message)
-                        .collect();
+                        .map(|c| (c.message, c.notify))
+                        .unzip();
                     if !late.is_empty() {
                         let _ = events.send(Ok(Event::Committed(late)));
+                    }
+                    for notify in notify {
+                        let _ = notify.send(Delivery::Appended);
                     }
                     let _ = events.send(Ok(Event::Done(summary)));
                     return;
                 }
                 Effect::Fail(err) => {
+                    sources.fail_queued(&mut mailbox);
                     let _ = events.send(Err(err));
                     return;
                 }
@@ -181,9 +194,30 @@ struct Sources<M> {
     /// A finished task's input, held back until the progress its tool reported on the way has been
     /// delivered: a tool that reports and returns within one poll still has its progress emitted.
     finished: Option<Input<M>>,
+    /// Where to report each queued message's delivery, by the ticket the core knows it by.
+    notify: BTreeMap<Ticket, Notify>,
+    tickets: u64,
 }
 
 impl<M: AppMessage> Sources<M> {
+    /// Tells the senders of these messages what became of them.
+    fn report(&mut self, tickets: Vec<Ticket>, delivery: Delivery) {
+        for ticket in tickets {
+            if let Some(notify) = self.notify.remove(&ticket) {
+                let _ = notify.send(delivery);
+            }
+        }
+    }
+
+    /// The run failed: every message it holds, or that waits in its mailbox, is lost with it.
+    fn fail_queued(&mut self, mailbox: &mut Receiver<Control<M>>) {
+        let failed = Delivery::not_delivered(Undelivered::Failed);
+        let queued = mailbox.close().into_iter().map(|c| c.notify);
+        for notify in std::mem::take(&mut self.notify).into_values().chain(queued) {
+            let _ = notify.send(failed);
+        }
+    }
+
     /// The next input, from whichever source is ready. Control messages first, so steering is never
     /// starved by a busy model stream.
     fn poll_input(
@@ -193,8 +227,17 @@ impl<M: AppMessage> Sources<M> {
     ) -> Poll<Input<M>> {
         if self.mailbox_open {
             match mailbox.poll_recv(cx) {
-                Poll::Ready(Some(Control::Steer(m))) => return Poll::Ready(Input::Steer(m)),
-                Poll::Ready(Some(Control::FollowUp(m))) => return Poll::Ready(Input::FollowUp(m)),
+                Poll::Ready(Some(control)) => {
+                    let ticket = Ticket(self.tickets);
+                    self.tickets += 1;
+                    self.notify.insert(ticket, control.notify);
+                    let message = control.message;
+                    return Poll::Ready(match control.kind {
+                        Kind::Steer => Input::Steer(ticket, message),
+                        Kind::Interrupt => Input::Interrupt(ticket, message),
+                        Kind::FollowUp => Input::FollowUp(ticket, message),
+                    });
+                }
                 Poll::Ready(None) => self.mailbox_open = false,
                 Poll::Pending => {}
             }

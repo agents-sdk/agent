@@ -158,6 +158,20 @@ read it this way.
   finished, never in the middle of a response. A steer that arrives during the last turn makes the run
   continue.
 - **Follow-ups** are applied only when the run would otherwise complete.
+- **Interrupt** is a steer that may also restart the call in flight. In *Calling* with no content
+  started yet (no text, reasoning or tool-call block), the call is dropped, the message committed, and
+  the call prepared and made again as the same turn (`TurnStart` with the same number again). During
+  *Preparing*, the hooks' answer is discarded and the call prepared again with the message. In every
+  other phase (output started, tools, approval, repair, `finish_turn`) it is an ordinary steer:
+  running tools and hooks are never interrupted. Usage the dropped call already reported (often its
+  input tokens) still counts, so the run's usage is never under-reported.
+- **Every queued message gets an outcome** (`Delivery`), reported where it happens:
+  `Delivered { turn }` when it is committed before model call `turn`; `Appended` when no prompt was
+  running or the run ended (completed, stopped, terminated, at its turn limit) with it still queued,
+  in which case it is committed after the last turn, as for an idle agent; `NotDelivered { Aborted }`
+  when the run is dropped first, `NotDelivered { Failed }` when it fails first. The core knows each
+  message by a ticket the shell gives it (`Effect::Report(tickets, delivery)`); the channel back to the
+  sender stays in the shell.
 - **History is committed per turn**, assistant message and tool results together. Aborting loses at
   most the turn in progress, whose partial content is still in the `Summary` returned by `abort()`.
 - **Concurrency**: one turn's tool calls (and approvals) run concurrently, as futures owned by the run.
@@ -183,11 +197,12 @@ read it this way.
 - **Errors defined away**: an unknown tool name or a tool returning `Err` becomes an error
   `ToolResult` the model sees; a denied call likewise. Only a failed model call fails the run.
 - **One prompt per agent at a time.** `prompt` while another prompt is active fails with
-  `InvalidRequest`; use `steer` or `follow_up` to talk to the active one. With no active prompt,
-  `steer` and `follow_up` append to the history, so the next run sees them. Stateless runs
+  `InvalidRequest`; use `steer`, `interrupt` or `follow_up` to talk to the active one. With no
+  active prompt they append to the history (`Delivery::Appended`), so the next run sees them. Stateless runs
   (`Agent::run`) take no part in this rule.
 - **Abort** is dropping the `RunStream` (channel C3, rule 2). The `Abort` input exists so that the pure
-  machine can express it in tests. Messages still in the mailbox of an aborted run are dropped with it.
+  machine can express it in tests. Messages still queued in an aborted run are dropped with it, and
+their senders learn it (`NotDelivered { Aborted }`).
 
 ## Run events
 

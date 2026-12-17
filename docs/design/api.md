@@ -260,7 +260,9 @@ while let Some(ev) = run.next().await {
 
 // intervene from any task while running: Agent is a cloneable handle
 agent.steer("Don't change the public API");   // injected before the next turn
+agent.interrupt("Stop, use Postgres");        // also restarts a model call that has produced nothing yet
 agent.follow_up("Add tests too");             // continues after the run finishes
+// each returns a `Steering`: `.await` it for Delivered { turn } / Appended / NotDelivered { reason }
 let partial = run.abort();                    // cancel and return what was generated; drop(run) only cancels
 ```
 

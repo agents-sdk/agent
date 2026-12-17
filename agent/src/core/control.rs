@@ -4,20 +4,23 @@
 //! read only at the points the lifecycle defines, so control never races the run. Abort is not a
 //! message: it is dropping the run's `RunStream`. Approval is not a message: it is the `approve` hook.
 
-/// A control message.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) enum Control<M> {
-    /// Injected before the next model call of the current run.
-    Steer(M),
-    /// Starts another round after the current run would otherwise finish.
-    FollowUp(M),
+use super::steering::Notify;
+
+/// How a message joins the run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Kind {
+    /// Before the next model call, after the current turn's tools.
+    Steer,
+    /// As `Steer`, and the model call in flight is made again with it if it has produced nothing.
+    Interrupt,
+    /// When the prompt would complete.
+    FollowUp,
 }
 
-impl<M> Control<M> {
-    /// The message, when there is no run to deliver it to.
-    pub(crate) fn into_message(self) -> M {
-        match self {
-            Self::Steer(m) | Self::FollowUp(m) => m,
-        }
-    }
+/// One message for a running prompt, and where to report what became of it.
+#[derive(Clone)]
+pub(crate) struct Control<M> {
+    pub(crate) kind: Kind,
+    pub(crate) message: M,
+    pub(crate) notify: Notify,
 }
