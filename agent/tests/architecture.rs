@@ -50,6 +50,7 @@ const PURE: &[&str] = &[
     "ai/protocols/*/response.rs",
     "ai/protocols/*/error.rs",
     "core/approval.rs",
+    "core/layers.rs",
     "core/context.rs",
     "core/control.rs",
     "core/event.rs",

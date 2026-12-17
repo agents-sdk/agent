@@ -271,6 +271,25 @@ Every hook is a method of `Hooks` with a default; each also has a closure shortc
 | `finish_turn` | `FinishTurn`: after every turn's `TurnDone`, before queued messages are taken | once per turn, sequential |
 | context transform (`AppMessage::to_llm`) | while building each request | — |
 
+### Layers
+
+An agent's hooks are layers, run in the order they were added: `.hooks(h)` adds a layer with every
+method, each closure (`.approve(f)`, `.prepare(f)`, …) a layer with one. Adding never replaces. Within
+one call of a hook the layers run sequentially; the concurrency in the table above is across calls.
+The combination rules are pure steps (`core::layers`) covered by table tests:
+
+| Hook | How layers combine |
+| --- | --- |
+| `approve` | in order; each layer sees the call as rewritten so far; the first `Deny` ends the chain; otherwise `Rewrite` with the last arguments if any layer rewrote, else `Allow` |
+| `repair` | in order; the first layer that repairs the call ends the chain |
+| `after_tool` | in order; each layer sees the result the ones before it left (the call's ID is kept) |
+| `compact` | every layer in order, each on the history the ones before it left |
+| `prepare` | after every `compact`; in order, each seeing the call with the earlier changes applied; per setting, the last layer that set it wins |
+| `finish_turn` | in order; any `Stop` stops and ends the chain; the messages of every `Continue` are committed, in layer order |
+
+A bundle of tools and hooks is a function `fn(Agent) -> Agent`; no trait. Installation order is the
+application's: a cheap policy installed before a person's approval spares the person the question.
+
 ## Sub-agents
 
 `agent.as_tool(name, description)` wraps a run of another agent as a tool. The tool's one argument is

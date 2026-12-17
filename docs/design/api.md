@@ -331,7 +331,10 @@ agent.prompt("my last order?").context(User { id }).await?;     // this run
 ```
 
 `approve`, `repair`, `after_tool`, `compact`, `prepare` and `finish_turn` are shortcuts for methods of the `Hooks` trait; platform users who need
-every intervention point implement `Hooks` and pass it with `.hooks(..)`. The timing, order and concurrency of every hook are part of
+every intervention point implement `Hooks` and pass it with `.hooks(..)`. Every call adds a layer and
+none replaces another, so libraries compose: a policy library is `fn(Agent) -> Agent`, and
+`redact::install(protect::install(agent))` keeps both and the app's own hooks
+([runtime.md](runtime.md#layers) has the rule per hook). The timing, order and concurrency of every hook are part of
 the contract (documented and covered by state-machine tests); changing when a hook fires is a breaking
 change, so a new timing means a new hook.
 
