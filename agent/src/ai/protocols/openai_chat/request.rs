@@ -5,7 +5,7 @@ use serde_json::{Map, json};
 use super::{MaxTokensField, Quirks, SendReasoning, StructuredOutput, UsageInStream};
 use crate::provider::{
     Content, Error, ErrorKind, Executor, Json, Media, MediaSource, Message, Request, Role,
-    ToolCall, ToolResult,
+    ToolCall, ToolChoice, ToolResult, Warning,
 };
 
 /// Builds the streaming request body.
@@ -78,6 +78,25 @@ pub(crate) fn request_body(req: &Request, quirks: &Quirks) -> Result<Json, Error
     if !req.stop.is_empty() {
         body.insert("stop".into(), req.stop.clone().into());
     }
+    if let Some(top_p) = req.top_p {
+        body.insert("top_p".into(), f32_to_json(top_p));
+    }
+    if let Some(seed) = req.seed {
+        body.insert("seed".into(), seed.into());
+    }
+    // Every effort name is sent as is; which ones a model takes is the vendor's rule.
+    if let Some(effort) = req.reasoning {
+        body.insert("reasoning_effort".into(), effort.name().into());
+    }
+    if let Some(choice) = &req.tool_choice {
+        let choice = match choice {
+            ToolChoice::Auto => json!("auto"),
+            ToolChoice::None => json!("none"),
+            ToolChoice::Required => json!("required"),
+            ToolChoice::Tool(name) => json!({ "type": "function", "function": { "name": name } }),
+        };
+        body.insert("tool_choice".into(), choice);
+    }
     if let Some(schema) = &req.output_schema {
         let format = match quirks.structured_output {
             StructuredOutput::JsonSchema => json!({
@@ -101,6 +120,31 @@ pub(crate) fn request_body(req: &Request, quirks: &Quirks) -> Result<Json, Error
         }
     }
     Ok(Json::Object(body))
+}
+
+/// The settings of `req` that the body does not carry: every portable setting is mapped, so only a
+/// `provider_options` entry that removes one (by setting it to `null`) leaves one out.
+pub(crate) fn warnings(req: &Request, body: &Json, quirks: &Quirks) -> Vec<Warning> {
+    let sent = |key: &str| body.get(key).is_some_and(|value| !value.is_null());
+    let settings = [
+        ("top_p", req.top_p.is_some(), "top_p"),
+        ("seed", req.seed.is_some(), "seed"),
+        ("reasoning", req.reasoning.is_some(), "reasoning_effort"),
+        ("tool_choice", req.tool_choice.is_some(), "tool_choice"),
+    ];
+    settings
+        .into_iter()
+        .filter(|(_, set, key)| *set && !sent(key))
+        .map(|(setting, _, _)| {
+            Warning::unsupported(
+                setting,
+                format!(
+                    "not sent to `{}`: removed by its provider options",
+                    quirks.provider
+                ),
+            )
+        })
+        .collect()
 }
 
 /// `f64::from(0.7f32)` is `0.699999988…`; going through the shortest decimal form sends `0.7`.
@@ -461,5 +505,59 @@ mod tests {
     fn invalid_arguments_are_sent_back_verbatim() {
         let call = ToolCall::new("c", "t", Json::String("{\"city\":".into()));
         assert_eq!(tool_call(&call)["function"]["arguments"], "{\"city\":");
+    }
+
+    #[test]
+    fn request_controls_map_to_chat_completions_names() {
+        let req = conversation()
+            .with_top_p(0.9)
+            .with_seed(7)
+            .with_reasoning(crate::provider::Effort::XHigh)
+            .with_tool_choice(ToolChoice::tool("weather"));
+        let body = request_body(&req, &Quirks::openai()).unwrap();
+        assert_eq!(body["top_p"], json!(0.9));
+        assert_eq!(body["seed"], 7);
+        assert_eq!(body["reasoning_effort"], "xhigh");
+        assert_eq!(
+            body["tool_choice"],
+            json!({ "type": "function", "function": { "name": "weather" } })
+        );
+        assert!(warnings(&req, &body, &Quirks::openai()).is_empty());
+        for (choice, wire) in [
+            (ToolChoice::Auto, json!("auto")),
+            (ToolChoice::None, json!("none")),
+            (ToolChoice::Required, json!("required")),
+        ] {
+            let body = request_body(&conversation().with_tool_choice(choice), &Quirks::openai());
+            assert_eq!(body.unwrap()["tool_choice"], wire);
+        }
+    }
+
+    #[test]
+    fn every_effort_name_is_sent_as_is() {
+        for effort in crate::provider::Effort::ALL {
+            let req = conversation().with_reasoning(effort);
+            let body = request_body(&req, &Quirks::openai()).unwrap();
+            assert_eq!(body["reasoning_effort"], effort.name());
+        }
+    }
+
+    #[test]
+    fn unset_controls_are_not_sent() {
+        let body = request_body(&conversation(), &Quirks::openai()).unwrap();
+        for key in ["top_p", "seed", "reasoning_effort", "tool_choice"] {
+            assert!(body.get(key).is_none(), "{key}");
+        }
+    }
+
+    #[test]
+    fn a_setting_removed_by_provider_options_is_reported() {
+        let req = conversation()
+            .with_reasoning(crate::provider::Effort::Low)
+            .with_provider_options("openai", json!({ "reasoning_effort": null }));
+        let body = request_body(&req, &Quirks::openai()).unwrap();
+        let w = warnings(&req, &body, &Quirks::openai());
+        assert_eq!(w.len(), 1);
+        assert_eq!(w[0].setting.as_deref(), Some("reasoning"));
     }
 }

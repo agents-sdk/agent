@@ -2,6 +2,7 @@
 
 use crate::provider::{
     Content, Json, Message, Reasoning, Role, ToolCall, ToolCallId, ToolResult, Unknown, Usage,
+    Warning,
 };
 
 /// What happens in a run, in order. The only outward interface of a run: UIs, logs, persistence and
@@ -45,6 +46,9 @@ pub enum Event<M = Message> {
         /// That turn's usage.
         usage: Usage,
     },
+    /// A setting of a model call's request did not take effect as asked (RFC 0010), for example a
+    /// seed the protocol cannot send.
+    Warning(Warning),
     /// The run finished. Always the last event.
     Done(Summary),
     /// Provider data this version does not recognize. No stability promise: the contents follow the
@@ -151,6 +155,7 @@ impl RunFold {
             Event::ToolProgress { .. }
             | Event::ToolResult(_)
             | Event::Raw(_)
+            | Event::Warning(_)
             | Event::Committed(_)
             | Event::Compacted(_) => {}
         }

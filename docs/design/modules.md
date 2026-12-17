@@ -120,6 +120,7 @@ review.
 | `ModelId`, `ToolCallId` | `provider` | id | stable | protocol-v1 § Model IDs |
 | `Error`, `ErrorKind` | `provider` (root) | error | stable | protocol-v1 § Errors |
 | `Provider`, `ModelInfo` | `provider` | trait, data | stable | protocol-v1 § Provider trait |
+| `Effort`, `ToolChoice`, `Warning`; `ModelInfo::efforts` | `provider` | data | stable | protocol-v1 § Request controls (RFC 0010) |
 | `Level` | `provider` | data | stable | protocol-v1 § Capability levels |
 | `EventStream`, `EventSender`, `StreamClosed` | `provider` | channel C1 | stable | protocol-v1 § Provider trait; communication (1.2) |
 | `Json`, `SPEC_VERSION` | `provider` | alias, const | stable | protocol-v1 |

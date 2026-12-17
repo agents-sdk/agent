@@ -67,6 +67,10 @@ pub enum StreamEvent {
     },
     /// Usage so far. Values never decrease; the last one is final.
     Usage(Usage),
+    /// A setting of the request that did not take effect as asked (RFC 0010): the protocol could
+    /// not express it, or had to leave it out. Comes after `Start` and before `Stop`; it belongs to
+    /// no block and changes nothing that is accumulated.
+    Warning(Warning),
     /// The response ended.
     Stop {
         /// Why it ended.
@@ -197,6 +201,54 @@ impl std::ops::Add for Usage {
             output: self.output + other.output,
             reasoning: self.reasoning + other.reasoning,
             cost: self.cost.zip(other.cost).map(|(a, b)| a + b),
+        }
+    }
+}
+
+/// A setting of a request that did not take effect as asked: sent in the stream, after `Start`,
+/// instead of failing the request or dropping the setting silently (RFC 0010).
+///
+/// ```
+/// use agent::provider::Warning;
+///
+/// let warning = Warning::unsupported("seed", "anthropic-messages has no seed; not sent");
+/// assert_eq!(warning.setting.as_deref(), Some("seed"));
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Warning {
+    /// The request setting it is about (`"seed"`, `"reasoning"`), if it is about one.
+    pub setting: Option<String>,
+    /// What happened, for people.
+    pub message: String,
+}
+
+impl Warning {
+    /// A warning about the request setting `setting`.
+    ///
+    /// ```
+    /// let warning = agent::provider::Warning::unsupported("top_p", "ignored with thinking on");
+    /// assert_eq!(warning.message, "ignored with thinking on");
+    /// ```
+    #[must_use]
+    pub fn unsupported(setting: impl Into<String>, message: impl Into<String>) -> Self {
+        Self {
+            setting: Some(setting.into()),
+            message: message.into(),
+        }
+    }
+
+    /// A warning about nothing in particular.
+    ///
+    /// ```
+    /// let warning = agent::provider::Warning::new("the response model differs from the request");
+    /// assert!(warning.setting.is_none());
+    /// ```
+    #[must_use]
+    pub fn new(message: impl Into<String>) -> Self {
+        Self {
+            setting: None,
+            message: message.into(),
         }
     }
 }

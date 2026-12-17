@@ -235,6 +235,7 @@ impl<M: AppMessage> RunState<M> {
                 ..
             } => fx.push(Effect::Emit(Event::ToolCall(call))),
             StreamEvent::Unknown(unknown) => fx.push(Effect::Emit(Event::Raw(unknown))),
+            StreamEvent::Warning(warning) => fx.push(Effect::Emit(Event::Warning(warning))),
             StreamEvent::Stop { .. } => self.on_model_stop(fx),
             _ => {}
         }
@@ -768,6 +769,21 @@ mod tests {
                 _ => None,
             })
             .expect("a FinishTurn effect")
+    }
+
+    #[test]
+    fn a_request_warning_reaches_the_run_events() {
+        let warning = crate::provider::Warning::unsupported("seed", "not sent");
+        let mut inputs = vec![Input::Start(vec![Message::user("hi")])];
+        let mut reply = text_reply("hello");
+        reply.insert(1, Input::Model(StreamEvent::Warning(warning.clone())));
+        inputs.extend(reply);
+        let (_, fx) = run(config(false, Some(5)), inputs);
+        assert!(
+            fx.iter()
+                .any(|e| matches!(e, Effect::Emit(Event::Warning(w)) if *w == warning))
+        );
+        assert_eq!(finish(&fx).outcome, Outcome::Completed);
     }
 
     #[test]

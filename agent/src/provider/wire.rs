@@ -15,7 +15,7 @@ use serde_json::{Map, json};
 use super::{
     Annotation, Content, Executor, Json, Media, MediaSource, Message, Meta, ProviderState,
     Reasoning, Role, StopReason, StreamEvent, Text, ToolCall, ToolCallId, ToolResult, Unknown,
-    Usage,
+    Usage, Warning,
 };
 
 /// The wire version this crate writes and reads.
@@ -370,6 +370,7 @@ fn stream_event_to_json(event: &StreamEvent) -> Json {
             ],
         ),
         StreamEvent::Usage(usage) => ("usage", vec![("usage", usage_to_json(usage))]),
+        StreamEvent::Warning(warning) => ("warning", warning_fields(warning)),
         StreamEvent::Stop { reason, state } => {
             let mut fields = vec![("reason", stop_reason_name(reason).into())];
             if let Some(state) = state {
@@ -387,6 +388,25 @@ fn stream_event_to_json(event: &StreamEvent) -> Json {
         obj.insert(key.into(), value);
     }
     Json::Object(obj)
+}
+
+/// A warning's fields: `setting` only when it names one.
+pub(crate) fn warning_fields(warning: &Warning) -> Vec<(&'static str, Json)> {
+    let mut fields = Vec::new();
+    if let Some(setting) = &warning.setting {
+        fields.push(("setting", setting.clone().into()));
+    }
+    fields.push(("message", warning.message.clone().into()));
+    fields
+}
+
+/// A warning from an event object that has a `message`.
+pub(crate) fn warning_from_json(obj: &Obj) -> Option<Warning> {
+    let message = obj.get("message")?.as_str()?;
+    Some(match obj.get("setting").and_then(Json::as_str) {
+        Some(setting) => Warning::unsupported(setting, message),
+        None => Warning::new(message),
+    })
 }
 
 /// An event this version could not read is written back as it came; any other unknown is wrapped.
@@ -522,6 +542,7 @@ fn known_stream_event(v: &Json) -> Option<StreamEvent> {
             content: content_from_json(obj.get("content")?.clone()),
         },
         "usage" => StreamEvent::Usage(usage_from_json(obj.get("usage")?)?),
+        "warning" => StreamEvent::Warning(warning_from_json(obj)?),
         "stop" => StreamEvent::Stop {
             reason: stop_reason_from_name(obj.get("reason")?.as_str()?),
             state: obj.get("state").and_then(|s| {

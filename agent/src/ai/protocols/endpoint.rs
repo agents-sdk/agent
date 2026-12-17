@@ -9,7 +9,7 @@ use std::time::Duration;
 use std::sync::Arc;
 
 use super::Decoder;
-use crate::provider::{Error, Json, ModelInfo, Request};
+use crate::provider::{Error, Json, ModelInfo, Request, Warning};
 
 /// A protocol with one provider's quirks.
 pub(crate) trait Endpoint: Debug + Send + Sync {
@@ -23,6 +23,13 @@ pub(crate) trait Endpoint: Debug + Send + Sync {
     /// the catalog has one: a protocol whose wire format requires a value the request may leave out
     /// (the Messages API's `max_tokens`) takes the model's own from it, never a number of its own.
     fn request_body(&self, req: &Request, model: Option<&ModelInfo>) -> Result<Json, Error>;
+
+    /// The settings of `req` that `body` does not carry as asked (RFC 0010): sent in the stream
+    /// right after `Start`. Pure; reads the request and the body it produced.
+    fn warnings(&self, req: &Request, body: &Json) -> Vec<Warning> {
+        let _ = (req, body);
+        Vec::new()
+    }
 
     /// Headers the protocol sends with every request (an API version), besides the content type
     /// and the key.

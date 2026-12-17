@@ -20,12 +20,13 @@ mod model;
 pub(crate) mod order;
 pub(crate) mod pipe;
 mod request;
+mod settings;
 mod stream;
 pub(crate) mod wire;
 
 pub use embed::{EmbedFuture, EmbedRequest, Embedder, Embeddings};
 pub use error::{Error, ErrorKind};
-pub use event::{StopReason, StreamEvent, Usage};
+pub use event::{StopReason, StreamEvent, Usage, Warning};
 pub use ids::{ModelId, ToolCallId};
 pub use message::{
     Annotation, Content, Executor, Media, MediaSource, Message, Meta, ProviderState, Reasoning,
@@ -33,6 +34,7 @@ pub use message::{
 };
 pub use model::{Level, ModelInfo, Provider};
 pub use request::{JsonSchema, Request, ToolSpec};
+pub use settings::{Effort, ToolChoice};
 pub use stream::{EventSender, EventStream, StreamClosed};
 
 /// A JSON value. The only JSON type that appears in public signatures.

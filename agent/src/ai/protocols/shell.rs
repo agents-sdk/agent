@@ -7,7 +7,9 @@ use std::sync::Arc;
 use super::Endpoint;
 use crate::ai::http::{ApiKey, Header, HttpRequest, Transport, read_to_string};
 use crate::ai::providers::{KeyHeader, Resolved};
-use crate::provider::{Error, EventSender, EventStream, ModelInfo, Provider, Request};
+use crate::provider::{
+    Error, EventSender, EventStream, ModelInfo, Provider, Request, StreamEvent, Warning,
+};
 
 /// Largest error body read; enough for any JSON error object.
 const ERROR_BODY_LIMIT: usize = 64 * 1024;
@@ -85,6 +87,7 @@ async fn run(
     req: &Request,
 ) -> Result<(), Error> {
     let body = endpoint.request_body(req, sent.info)?;
+    let mut warnings = endpoint.warnings(req, &body);
     let mut headers = vec![(
         "content-type".to_owned(),
         Header::Plain("application/json".to_owned()),
@@ -97,6 +100,11 @@ async fn run(
     );
     if let Some((name, key)) = sent.key {
         headers.push((name, Header::Secret(key)));
+    }
+    // The request's own headers come last and replace any earlier header of the same name.
+    for (name, value) in &req.headers {
+        headers.retain(|(earlier, _)| !earlier.eq_ignore_ascii_case(name));
+        headers.push((name.clone(), Header::Plain(value.clone())));
     }
     let request = HttpRequest {
         url: sent.url,
@@ -117,7 +125,7 @@ async fn run(
     loop {
         match response.body.chunk().await {
             Ok(Some(chunk)) => {
-                if forward(tx, decoder.feed(&chunk)).is_err() {
+                if forward(tx, decoder.feed(&chunk), &mut warnings).is_err() {
                     return Ok(());
                 }
             }
@@ -125,17 +133,28 @@ async fn run(
             Err(err) => return Err(err.with_provider(endpoint.provider())),
         }
     }
-    let _ = forward(tx, decoder.finish());
+    let _ = forward(tx, decoder.finish(), &mut warnings);
     Ok(())
 }
 
+/// Sends the decoder's output; the request's warnings go right after `Start`, the first event the
+/// pipeline emits.
 fn forward(
     tx: &EventSender,
-    items: Vec<Result<crate::provider::StreamEvent, Error>>,
+    items: Vec<Result<StreamEvent, Error>>,
+    warnings: &mut Vec<Warning>,
 ) -> Result<(), crate::provider::StreamClosed> {
     for item in items {
         match item {
-            Ok(event) => tx.send(event)?,
+            Ok(event) => {
+                let started = matches!(event, StreamEvent::Start { .. });
+                tx.send(event)?;
+                if started {
+                    for warning in warnings.drain(..) {
+                        tx.send(StreamEvent::Warning(warning))?;
+                    }
+                }
+            }
             Err(err) => tx.fail(err)?,
         }
     }

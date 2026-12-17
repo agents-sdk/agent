@@ -14,8 +14,8 @@ use serde_json::{Map, json};
 
 use super::Quirks;
 use crate::provider::{
-    Content, Error, ErrorKind, Executor, Json, Media, MediaSource, Message, ModelInfo, Reasoning,
-    Request, Role, ToolCall, ToolResult, Unknown,
+    Content, Effort, Error, ErrorKind, Executor, Json, Media, MediaSource, Message, ModelInfo,
+    Reasoning, Request, Role, ToolCall, ToolChoice, ToolResult, Unknown, Warning,
 };
 
 /// An `InvalidRequest` error that already names the provider and the model.
@@ -190,7 +190,66 @@ fn base_body(req: &Request, system: Vec<String>, messages: Vec<Json>) -> Map<Str
     if !req.stop.is_empty() {
         body.insert("stop_sequences".into(), json!(req.stop));
     }
+    if let Some(top_p) = req.top_p {
+        body.insert("top_p".into(), f32_to_json(top_p));
+    }
+    // The API's effort scale starts at `low`; lower values have no wire name (see `warnings`).
+    if let Some(effort) = req.reasoning.filter(|e| *e >= Effort::Low) {
+        body.insert("output_config".into(), json!({ "effort": effort.name() }));
+    }
+    if let Some(choice) = &req.tool_choice {
+        let choice = match choice {
+            ToolChoice::None => json!({ "type": "none" }),
+            ToolChoice::Required => json!({ "type": "any" }),
+            ToolChoice::Tool(name) => json!({ "type": "tool", "name": name }),
+            ToolChoice::Auto => json!({ "type": "auto" }),
+        };
+        body.insert("tool_choice".into(), choice);
+    }
     body
+}
+
+/// The settings of `req` that `body` does not carry as asked (RFC 0010), each with the reason.
+pub(crate) fn warnings(req: &Request, body: &Json) -> Vec<Warning> {
+    let mut out = Vec::new();
+    if req.seed.is_some() {
+        out.push(Warning::unsupported(
+            "seed",
+            "not sent: the Messages API has no seed",
+        ));
+    }
+    if let Some(effort) = req.reasoning {
+        let sent = body.pointer("/output_config/effort").and_then(Json::as_str);
+        if effort < Effort::Low {
+            out.push(Warning::unsupported(
+                "reasoning",
+                format!(
+                    "`{}` not sent: the Messages API's effort scale starts at `low`; thinking is \
+                     configured in provider options",
+                    effort.name()
+                ),
+            ));
+        } else if sent != Some(effort.name()) {
+            out.push(Warning::unsupported(
+                "reasoning",
+                format!("`{}` replaced by provider options", effort.name()),
+            ));
+        }
+    }
+    if req.top_p.is_some() && body.get("top_p").is_none() {
+        out.push(Warning::unsupported(
+            "top_p",
+            "not sent: the Messages API takes no sampling modifier next to thinking, and no \
+             `top_p` next to a `temperature`",
+        ));
+    }
+    if req.tool_choice.is_some() && body.get("tool_choice").is_none() {
+        out.push(Warning::unsupported(
+            "tool_choice",
+            "not sent: the request has no tools",
+        ));
+    }
+    out
 }
 
 fn thinking_on(body: &Map<String, Json>) -> bool {
@@ -754,5 +813,74 @@ mod tests {
             json!(64)
         );
         assert_eq!(sent(&req, None), Json::Null);
+    }
+
+    fn with_tool(req: Request) -> Request {
+        req.with_tool(ToolSpec::new(
+            "get_weather",
+            "Weather",
+            JsonSchema::new(json!({ "type": "object" })),
+        ))
+    }
+
+    #[test]
+    fn request_controls_map_to_messages_api_names() {
+        let req = with_tool(request())
+            .with_top_p(0.9)
+            .with_reasoning(Effort::XHigh)
+            .with_tool_choice(ToolChoice::Required);
+        let body = request_body(&req, &Quirks::anthropic()).unwrap();
+        assert_eq!(body["output_config"], json!({ "effort": "xhigh" }));
+        assert_eq!(body["tool_choice"], json!({ "type": "any" }));
+        for (choice, wire) in [
+            (ToolChoice::Auto, json!({ "type": "auto" })),
+            (ToolChoice::None, json!({ "type": "none" })),
+            (
+                ToolChoice::tool("get_weather"),
+                json!({ "type": "tool", "name": "get_weather" }),
+            ),
+        ] {
+            let req = with_tool(request()).with_tool_choice(choice);
+            let body = request_body(&req, &Quirks::anthropic());
+            assert_eq!(body.unwrap()["tool_choice"], wire);
+        }
+    }
+
+    #[test]
+    fn what_the_messages_api_cannot_take_is_a_warning_not_a_silent_drop() {
+        let req = request()
+            .with_seed(7)
+            .with_reasoning(Effort::Minimal)
+            .with_temperature(0.5)
+            .with_top_p(0.9);
+        let body = request_body(&req, &Quirks::anthropic()).unwrap();
+        assert!(body.get("seed").is_none());
+        assert!(body.get("output_config").is_none());
+        let settings: Vec<_> = warnings(&req, &body)
+            .into_iter()
+            .filter_map(|w| w.setting)
+            .collect();
+        // `top_p` yields to the temperature.
+        assert_eq!(settings, ["seed", "reasoning", "top_p"]);
+    }
+
+    #[test]
+    fn a_tool_choice_without_tools_is_reported() {
+        let req = request().with_tool_choice(ToolChoice::Required);
+        let body = request_body(&req, &Quirks::anthropic()).unwrap();
+        assert!(body.get("tool_choice").is_none());
+        let w = warnings(&req, &body);
+        assert_eq!(w[0].setting.as_deref(), Some("tool_choice"));
+    }
+
+    #[test]
+    fn effort_sits_beside_structured_output() {
+        let req = request().with_reasoning(Effort::Low).with_output_schema(
+            crate::provider::JsonSchema::new(json!({ "type": "object" })),
+        );
+        let body = request_body(&req, &Quirks::anthropic()).unwrap();
+        assert_eq!(body["output_config"]["effort"], "low");
+        assert_eq!(body["output_config"]["format"]["type"], "json_schema");
+        assert!(warnings(&req, &body).is_empty());
     }
 }

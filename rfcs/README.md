@@ -21,6 +21,7 @@ them like any other.
 | [0007](0007-tool-failures-and-results.md) | `ErrorKind::Tool`, `ToolResult::text()` | draft (G1 question 3) |
 | [0008](0008-sub-agents.md) | sub-agents: typed input and nested events | draft (G1 questions 4, 7) |
 | [0009](0009-history-turns.md) | history turns for compaction | draft (friction 3.2) |
+| [0010](0010-request-controls.md) | request controls: reasoning effort, tool choice, `top_p`, `seed`, headers, warnings | accepted (plan 3.2) |
 
 RFCs 0005–0009 answer G1 questions from the reference apps' friction log. Plan milestone M3 absorbs 0005 (3.4), 0007 (3.5) and 0009 (3.3); RFC 0010 (request
 controls) comes with step 3.2. They are drafts for the

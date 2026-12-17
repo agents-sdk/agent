@@ -32,6 +32,9 @@ fn provider_spec_auto_traits() {
     data::<StopReason>();
     data::<Usage>();
     data::<Request>();
+    data::<agent::provider::Effort>();
+    data::<agent::provider::ToolChoice>();
+    data::<agent::provider::Warning>();
     data::<ToolSpec>();
     data::<JsonSchema>();
     data::<ModelId>();

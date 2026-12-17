@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use crate::provider::{
     Content, Executor, Json, Message, Meta, Reasoning, Role, StopReason, StreamEvent, Text,
-    ToolCall, ToolCallId, Unknown, Usage,
+    ToolCall, ToolCallId, Unknown, Usage, Warning,
 };
 
 /// The state of one response being received.
@@ -22,6 +22,7 @@ pub(crate) struct Accumulator {
     usage: Usage,
     stop: Option<StopReason>,
     unknown: Vec<Unknown>,
+    warnings: Vec<Warning>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -104,6 +105,7 @@ impl Accumulator {
                 }
             }
             StreamEvent::Unknown(u) => self.unknown.push(u.clone()),
+            StreamEvent::Warning(w) => self.warnings.push(w.clone()),
         }
         self
     }
@@ -132,6 +134,11 @@ impl Accumulator {
     /// Why the response ended, once it has.
     pub(crate) fn stop_reason(&self) -> Option<&StopReason> {
         self.stop.as_ref()
+    }
+
+    /// The request's warnings, in arrival order.
+    pub(crate) fn warnings(&self) -> &[Warning] {
+        &self.warnings
     }
 
     /// Events this version did not recognize, in arrival order.

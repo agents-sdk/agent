@@ -196,6 +196,7 @@ fn shape(events: &[StreamEvent]) -> Vec<String> {
                 ),
                 other => format!("Done({index}, {other:?})"),
             },
+            StreamEvent::Warning(w) => format!("Warning({:?}) {}", w.setting, w.message),
             StreamEvent::Usage(u) => format!(
                 "Usage(in {}, cache {}, out {}, reasoning {})",
                 u.input, u.cache_read, u.output, u.reasoning

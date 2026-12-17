@@ -9,7 +9,7 @@
 
 use std::fmt::Display;
 
-use crate::provider::{Error, ErrorKind, Level, ModelId, ModelInfo};
+use crate::provider::{Effort, Error, ErrorKind, Level, ModelId, ModelInfo};
 
 /// The catalog format this version reads. A file written for another version is refused whole.
 const SCHEMA: i64 = 1;
@@ -37,6 +37,8 @@ pub(crate) struct Entry {
     pub(crate) image: Option<bool>,
     /// The level the conformance suite rated the provider at with this model. `None`: not rated.
     pub(crate) level: Option<Level>,
+    /// The reasoning efforts the model accepts. `None`: not known.
+    pub(crate) efforts: Option<Vec<Effort>>,
     /// The model is gone. Its entry and its names stay.
     pub(crate) retired: bool,
     /// The date (`YYYY-MM-DD`) the facts above were last checked.
@@ -56,6 +58,9 @@ impl Entry {
         }
         if let Some(level) = self.level {
             info = info.with_level(level);
+        }
+        if let Some(efforts) = &self.efforts {
+            info = info.with_efforts(efforts.clone());
         }
         info
     }
@@ -126,6 +131,28 @@ pub(crate) fn lookup_in<'a>(catalog: &'a Catalog, id: &ModelId) -> Option<&'a En
     })
 }
 
+/// The `efforts` key: effort names. A name from a later version is left out, as an unknown key is.
+fn efforts(
+    table: &mut toml::Table,
+    listed: &dyn Display,
+    warnings: &mut Vec<String>,
+) -> Result<Option<Vec<Effort>>, String> {
+    Ok(strings(table, "efforts")?.map(|names| {
+        names
+            .iter()
+            .filter_map(|name| {
+                let effort = Effort::from_name(name);
+                if effort.is_none() {
+                    warnings.push(format!(
+                        "{listed}: effort `{name}` is not one this version knows; left out"
+                    ));
+                }
+                effort
+            })
+            .collect()
+    }))
+}
+
 fn read_entry(
     row: toml::Value,
     provider: &str,
@@ -182,6 +209,7 @@ fn read_entry(
             level
         }
     };
+    let efforts = efforts(&mut table, &listed, warnings).map_err(invalid)?;
     let retired = flag(&mut table, "retired")
         .map_err(invalid)?
         .unwrap_or(false);
@@ -197,6 +225,7 @@ fn read_entry(
         reasoning,
         image,
         level,
+        efforts,
         retired,
         checked,
     };
@@ -537,6 +566,23 @@ mod tests {
                 "entry `x/m`: unknown key `knowledge_cutoff` left out",
             ]
         );
+    }
+
+    #[test]
+    fn efforts_are_read_and_unknown_names_left_out() {
+        let catalog = read(&format!(
+            "schema = 1\n{}efforts = [\"low\", \"adaptive\", \"max\"]\n",
+            entry("m")
+        ));
+        assert_eq!(
+            catalog.warnings,
+            ["entry `x/m`: effort `adaptive` is not one this version knows; left out"]
+        );
+        let info = catalog.models[0].info();
+        assert_eq!(info.efforts, Some(vec![Effort::Low, Effort::Max]));
+        // Not listed: not known, which is not the same as "takes none".
+        let plain = read(&format!("schema = 1\n{}", entry("m")));
+        assert_eq!(plain.models[0].info().efforts, None);
     }
 
     #[test]

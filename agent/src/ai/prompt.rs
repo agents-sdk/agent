@@ -8,7 +8,7 @@ use serde::de::DeserializeOwned;
 use super::model::Model;
 use super::response::{Response, ResponseStream, TextStream};
 use super::schema::Schema;
-use crate::provider::{Error, ErrorKind, Request};
+use crate::provider::{Effort, Error, ErrorKind, Request, ToolChoice};
 
 /// One model call being configured. Pick how to receive it:
 ///
@@ -57,6 +57,89 @@ impl Prompt {
     /// Sets the sampling temperature. When not set, the provider's default applies.
     pub fn temperature(mut self, temperature: f32) -> Self {
         self.request.temperature = Some(temperature);
+        self
+    }
+
+    /// Sets nucleus sampling. When not set, the provider's default applies.
+    ///
+    /// ```
+    /// use agent::testing::Faux;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let faux = Faux::new().say("ok");
+    /// faux.model().prompt("hi").top_p(0.9).await?;
+    /// assert_eq!(faux.requests()[0].top_p, Some(0.9));
+    /// # Ok(()) }
+    /// ```
+    pub fn top_p(mut self, top_p: f32) -> Self {
+        self.request.top_p = Some(top_p);
+        self
+    }
+
+    /// Sets the sampling seed, for providers that offer repeatable sampling; others report a
+    /// warning in [`Response::warnings`].
+    ///
+    /// ```
+    /// use agent::testing::Faux;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let faux = Faux::new().say("ok");
+    /// faux.model().prompt("hi").seed(42).await?;
+    /// assert_eq!(faux.requests()[0].seed, Some(42));
+    /// # Ok(()) }
+    /// ```
+    pub fn seed(mut self, seed: u64) -> Self {
+        self.request.seed = Some(seed);
+        self
+    }
+
+    /// Sets how much the model reasons. When not set, the model's default applies.
+    ///
+    /// ```
+    /// use agent::provider::Effort;
+    /// use agent::testing::Faux;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let faux = Faux::new().say("ok");
+    /// faux.model().prompt("Prove it").reasoning(Effort::High).await?;
+    /// assert_eq!(faux.requests()[0].reasoning, Some(Effort::High));
+    /// # Ok(()) }
+    /// ```
+    pub fn reasoning(mut self, effort: Effort) -> Self {
+        self.request.reasoning = Some(effort);
+        self
+    }
+
+    /// Sets whether, and which, tools the model must call.
+    ///
+    /// ```
+    /// use agent::provider::ToolChoice;
+    /// use agent::testing::Faux;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let faux = Faux::new().say("ok");
+    /// faux.model().prompt("hi").tool_choice(ToolChoice::None).await?;
+    /// assert_eq!(faux.requests()[0].tool_choice, Some(ToolChoice::None));
+    /// # Ok(()) }
+    /// ```
+    pub fn tool_choice(mut self, choice: ToolChoice) -> Self {
+        self.request.tool_choice = Some(choice);
+        self
+    }
+
+    /// Adds an HTTP header to this call.
+    ///
+    /// ```
+    /// use agent::testing::Faux;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let faux = Faux::new().say("ok");
+    /// faux.model().prompt("hi").header("x-trace-id", "abc").await?;
+    /// assert_eq!(faux.requests()[0].headers, [("x-trace-id".to_owned(), "abc".to_owned())]);
+    /// # Ok(()) }
+    /// ```
+    pub fn header(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
+        self.request.headers.push((name.into(), value.into()));
         self
     }
 
