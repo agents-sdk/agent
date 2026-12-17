@@ -137,7 +137,7 @@ not documented, and none is written.
 - **aisdk@c981edb089**: [lazy-hq/aisdk](https://github.com/lazy-hq/aisdk) at
   `c981edb089ad353a278b47c19724897d378a5024`, MIT (`LICENSE`):
   `src/providers/lmstudio/mod.rs:6-11` (`http://127.0.0.1:1234/v1`, `LMSTUDIO_API_KEY`),
-  `src/providers/lmstudio/capabilities.rs:14-33` (`openai/gpt-oss-20b`, with reasoning and
+  `src/providers/lmstudio/capabilities.rs:10-32` (`openai/gpt-oss-20b`, with reasoning and
   tools; `qwen/qwen3-30b-a3b-2507`; `qwen/qwen3-coder-30b`),
   `src/providers/openai_chat_completions/macros.rs:15-60` (the key defaults to an empty string),
   `src/providers/openai_chat_completions/conversions.rs:101` (`max_completion_tokens`),
@@ -164,8 +164,8 @@ not documented, and none is written.
   other compatible servers, configure a compatible endpoint"),
   `packages/ai/src/api/openai-completions.ts:505-530` (the first non-empty of `reasoning_content`,
   `reasoning`, `reasoning_text`), `:759` (`stream_options`), `:767-771` (`max_completion_tokens`
-  unless the endpoint is on a list LM Studio is not on), `:1234-1260` and `:1393-1425` (the
-  reasoning sent back in the field it was read in), `:1508-1530` (`mapStopReason`: `end` is
+  unless the endpoint is on a list LM Studio is not on), `:1234-1260` and `:1398-1418` (the
+  reasoning sent back in the field it was read in), `:1506-1530` (`mapStopReason`: `end` is
   `stop`);
   `packages/ai/src/utils/overflow.ts:24` and `:57` (the message of an overflowed context);
   `packages/ai/test/context-overflow.test.ts:706-737` (a running server, told by the message);
