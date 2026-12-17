@@ -11,7 +11,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use super::approval::Approval;
 use super::context::RunContext;
-use super::control::Control;
+use super::control::{Control, Kind};
+use super::delivery::Delivery;
 use super::drive::{Env, drive};
 use super::event::Event;
 use super::hooks::{
@@ -22,6 +23,7 @@ use super::prepare::{Prepared, Upcoming};
 use super::run::{ContextSlot, Run};
 use super::run_stream::RunStream;
 use super::snapshot::Snapshot;
+use super::steering::Steering;
 use super::step::{Approvals, Config, Input, RunState};
 use super::tools::{BoxFuture, Tool, ToolSet, Tools};
 use super::turn::{Decision, Turn};
@@ -501,15 +503,46 @@ impl<M: AppMessage> Agent<M> {
     }
 
     /// Steers the active prompt: `message` is added before its next model call, after the current
-    /// turn's tools finish. With no active prompt, it is appended to the conversation.
-    pub fn steer(&self, message: impl Into<M>) {
-        self.send(Control::Steer(message.into()));
+    /// turn's tools finish. With no active prompt, it is appended to the conversation. `.await` the
+    /// returned [`Steering`] to learn which happened ([`Delivery`]); dropping it changes nothing.
+    ///
+    /// ```
+    /// use agent::core::Delivery;
+    /// use agent::testing::Faux;
+    /// use agent::{Agent, Event};
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() {
+    /// let agent = Agent::new(Faux::new().say("first").say("second").model());
+    /// let mut run = agent.prompt("go").stream();
+    /// let mut steering = None;
+    /// while let Some(event) = run.next().await {
+    ///     if let Ok(Event::TurnStart { turn: 1, .. }) = event {
+    ///         steering = Some(agent.steer("and in French, please"));
+    ///     }
+    /// }
+    /// // A model call saw it (`Delivered { turn: 2 }`), or the prompt had already completed and
+    /// // the message waits in the conversation for the next one.
+    /// let delivery = steering.unwrap().await;
+    /// assert!(matches!(delivery, Delivery::Delivered { turn: 2 } | Delivery::Appended));
+    /// # }
+    /// ```
+    pub fn steer(&self, message: impl Into<M>) -> Steering {
+        self.send(Kind::Steer, message.into())
+    }
+
+    /// [`steer`](Self::steer), and if the active prompt's model call has produced no output yet,
+    /// that call is dropped and made again with `message`. Once output has started, or while tools
+    /// or hooks run, it is an ordinary steer: running tools are never interrupted. Usage the
+    /// dropped call already reported still counts.
+    pub fn interrupt(&self, message: impl Into<M>) -> Steering {
+        self.send(Kind::Interrupt, message.into())
     }
 
     /// Queues `message` for when the active prompt would complete; the run then continues with it.
-    /// With no active prompt, it is appended to the conversation.
-    pub fn follow_up(&self, message: impl Into<M>) {
-        self.send(Control::FollowUp(message.into()));
+    /// With no active prompt, or when the prompt ends another way (stopped, terminated, at its
+    /// turn limit), it is appended to the conversation. See [`Steering`].
+    pub fn follow_up(&self, message: impl Into<M>) -> Steering {
+        self.send(Kind::FollowUp, message.into())
     }
 
     /// The conversation so far: whole turns only.
@@ -538,7 +571,7 @@ impl<M: AppMessage> Agent<M> {
         let queued = shared.active.as_ref().map_or_else(Vec::new, |(_, tx)| {
             tx.pending()
                 .into_iter()
-                .map(Control::into_message)
+                .map(|control| control.message)
                 .collect()
         });
         Snapshot::new(shared.history.clone()).with_queued(queued)
@@ -600,15 +633,23 @@ impl<M: AppMessage> Agent<M> {
         (events, slot)
     }
 
-    fn send(&self, control: Control<M>) {
+    fn send(&self, kind: Kind, message: M) -> Steering {
+        let (notify, steering) = Steering::pending();
         let mut shared = lock(&self.shared);
         if let Some((_, tx)) = &shared.active {
+            let control = Control {
+                kind,
+                message: message.clone(),
+                notify: notify.clone(),
+            };
             // A refused send means the run closed its mailbox: it is finishing, or never started.
-            if tx.send(control.clone()).is_ok() {
-                return;
+            if tx.send(control).is_ok() {
+                return steering;
             }
         }
-        shared.history.push(control.into_message());
+        shared.history.push(message);
+        let _ = notify.send(Delivery::Appended);
+        steering
     }
 }
 

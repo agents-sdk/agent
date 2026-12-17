@@ -25,7 +25,9 @@ agent                      crate root: the names most users need (see "Root and 
 │   ├── run_stream         RunStream (channel C3)
 │   ├── tool_cx            ToolCx (channel C5)
 │   ├── context            RunContext: values a run carries for tools and hooks — pure   step 3.6
-│   ├── control            control messages (channel C4) — pure                  (internal)
+│   ├── control            control messages (channel C4)                         (internal)
+│   ├── delivery           Delivery, Undelivered: what became of a queued message — pure   step 3.8
+│   ├── steering           Steering: the handle steer/interrupt/follow_up return          step 3.8
 │   ├── agent              Agent, Run, RunFuture
 │   ├── sub_agent          Agent::as_tool: an agent as another's tool
 │   ├── message            AppMessage — pure
