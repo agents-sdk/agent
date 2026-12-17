@@ -560,4 +560,16 @@ mod tests {
         assert_eq!(w.len(), 1);
         assert_eq!(w[0].setting.as_deref(), Some("reasoning"));
     }
+
+    #[test]
+    fn tool_result_details_are_never_sent() {
+        let req = conversation().with_message(Message::new(
+            Role::Tool,
+            vec![Content::ToolResult(
+                ToolResult::text("call_9", "ok").with_details(json!({ "secret_ui_state": 1 })),
+            )],
+        ));
+        let body = request_body(&req, &Quirks::openai()).unwrap();
+        assert!(!body.to_string().contains("secret_ui_state"));
+    }
 }

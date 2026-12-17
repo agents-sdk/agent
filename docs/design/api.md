@@ -124,6 +124,10 @@ sources, lowest to highest priority:
 | --- | --- | --- |
 | doc comments (default) | `///` on the function is the tool description; `///` on a parameter is that parameter's description | description and code maintained together; rustdoc and the model see the same text |
 | macro argument | `#[tool(name = "get_weather", description = "…")]` | the model needs different wording from the rustdoc |
+
+`#[tool(..)]` also takes `needs_approval`, `exclusive` and `replay = "safe"` (on a function, or on a
+method of a `#[tools]` set), the macro form of `tool.needs_approval()`, `tool.exclusive()` and
+`tool.replayable()`.
 | override at registration | `.tool(WeatherTool.describe("Look up weather, always in Celsius"))` | the same tool needs different wording in different agents; tune prompts without touching tool code |
 
 No description at all is a compile error (`#[tool]` requires a doc comment or `description`), so a tool
@@ -451,7 +455,7 @@ never invents a number for them.
 | --- | --- |
 | loop end | stops when the model makes no more tool calls; no turn limit unless the application sets `.max_turns(n)` (then `Outcome::MaxTurns`); `.finish_turn(..)` and `Output::terminate()` let the application stop earlier or go on |
 | tool calls in a response cut off by the output limit | none runs; each gets an error result (a mechanism message) |
-| several tool calls in one turn | all run concurrently, no limit; a tool that needs a bound enforces it itself |
+| several tool calls in one turn | all run concurrently, no limit, unless the application sets `.tool_concurrency(n)`; a tool marked `exclusive` runs alone |
 | invalid tool arguments / tool returns an error | the error goes back to the model as the tool result; the run continues |
 | approval | allow everything |
 | retry, fallback, cache, cost cap | off; only when called explicitly |

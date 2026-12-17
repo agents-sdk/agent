@@ -53,6 +53,12 @@ fn samples_mean_what_they_say() {
         .map(|(name, json)| (name, serde_json::from_value::<Message>(json).unwrap()))
         .collect();
 
+    let Content::ToolResult(failed) = &all["tool_result_details.json"].content[0] else {
+        panic!("a tool result")
+    };
+    assert!(failed.is_error);
+    assert_eq!(failed.details.as_ref().unwrap()["failed"][1], "rounds_up");
+
     let call = &all["assistant_tool_call.json"];
     assert_eq!(call.role, Role::Assistant);
     assert_eq!(call.text(), "Let me check.");
@@ -166,6 +172,14 @@ fn every_agent_event_sample_reads_and_is_canonical() {
         })
         .collect();
     assert_eq!(outcomes, [Outcome::Stopped, Outcome::Terminated]);
+    let deltas: String = all["tool_input.json"]
+        .iter()
+        .filter_map(|e| match e {
+            Event::ToolInput { delta, .. } => Some(delta.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(deltas, r#"{"city": "Shanghai"}"#);
     assert!(
         matches!(&all["turn_start.json"][1], Event::TurnStart { turn: 2, model, .. } if model.provider() == "deepseek")
     );

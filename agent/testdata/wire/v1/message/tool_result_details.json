@@ -1,0 +1,7 @@
+{
+  "v": 1,
+  "role": "tool",
+  "content": [
+    { "type": "tool_result", "call_id": "call_1", "content": [{ "type": "text", "text": "2 tests failed" }], "is_error": true, "details": { "failed": ["parses_dates", "rounds_up"] } }
+  ]
+}

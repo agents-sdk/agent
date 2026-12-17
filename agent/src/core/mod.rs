@@ -36,5 +36,5 @@ pub use run::{Run, RunFuture};
 pub use run_stream::RunStream;
 pub use snapshot::Snapshot;
 pub use tool_cx::ToolCx;
-pub use tools::{Output, Tool, ToolSet, Tools, tool};
+pub use tools::{Output, Replay, Tool, ToolSet, Tools, tool};
 pub use turn::{Decision, Turn};

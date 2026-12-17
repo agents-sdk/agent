@@ -54,6 +54,7 @@ struct Settings<M> {
     system: Option<String>,
     tools: Tools,
     max_turns: Option<u32>,
+    tool_concurrency: Option<usize>,
     hooks: HookSet<M>,
 }
 
@@ -92,6 +93,7 @@ impl<M: AppMessage> Agent<M> {
                 system: None,
                 tools: Tools::new(),
                 max_turns: None,
+                tool_concurrency: None,
                 hooks: HookSet::default(),
             }),
             shared: Arc::new(Mutex::new(Shared {
@@ -133,6 +135,24 @@ impl<M: AppMessage> Agent<M> {
     #[must_use]
     pub fn max_turns(mut self, max_turns: u32) -> Self {
         Arc::make_mut(&mut self.settings).max_turns = Some(max_turns.max(1));
+        self
+    }
+
+    /// Limits how many tool calls of a turn run at once; the others wait, in the model's order.
+    ///
+    /// There is no limit by default: every call of a turn runs at once. A limit is the
+    /// application's decision (a rate-limited API, a small machine); a tool that must never overlap
+    /// with others is marked [`exclusive`](super::Tool::exclusive) instead.
+    ///
+    /// ```
+    /// use agent::Agent;
+    ///
+    /// let agent = Agent::new(agent::testing::Faux::new().model()).tool_concurrency(4);
+    /// # let _ = agent;
+    /// ```
+    #[must_use]
+    pub fn tool_concurrency(mut self, limit: usize) -> Self {
+        Arc::make_mut(&mut self.settings).tool_concurrency = Some(limit.max(1));
         self
     }
 
@@ -492,6 +512,8 @@ impl<M: AppMessage> Agent<M> {
                 }
             },
             repairing: settings.hooks.repairs(),
+            exclusive: settings.tools.exclusive(),
+            tool_concurrency: settings.tool_concurrency,
             preparing: settings.hooks.prepares(),
             deciding: settings.hooks.finishes_turns(),
         });

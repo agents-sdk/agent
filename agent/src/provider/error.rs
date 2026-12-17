@@ -171,4 +171,7 @@ pub enum ErrorKind {
     Provider,
     /// A spending limit the application set (`Model::budget`) was reached; the call was not made.
     BudgetExceeded,
+    /// A tool's own error (RFC 0007): what a tool function returned as `Err`. It never ends a run;
+    /// the model sees it as the tool's result.
+    Tool,
 }

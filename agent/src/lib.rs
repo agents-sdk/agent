@@ -157,7 +157,18 @@ pub mod __private {
     #[cfg(feature = "macros")]
     pub use crate::ai::schema::Field;
     #[cfg(feature = "macros")]
-    pub use crate::core::{Output, Tool, ToolCx, ToolSet, Tools};
+    pub use crate::core::{Output, Replay, Tool, ToolCx, ToolSet, Tools};
+
+    /// A marked tool's approval rule, as `#[tool(needs_approval)]` writes it.
+    #[cfg(feature = "macros")]
+    pub type ApprovalRule = std::sync::Arc<dyn Fn(&Json) -> bool + Send + Sync>;
+
+    /// The rule of `#[tool(needs_approval)]`: every call.
+    #[cfg(feature = "macros")]
+    #[must_use]
+    pub fn always() -> ApprovalRule {
+        std::sync::Arc::new(|_: &Json| true)
+    }
     #[cfg(feature = "macros")]
     pub use crate::provider::{Error, Json, JsonSchema, ToolSpec};
     #[cfg(feature = "macros")]
@@ -226,7 +237,7 @@ pub mod __private {
         let any: &dyn std::any::Any = &error;
         match any.downcast_ref::<Error>() {
             Some(error) => error.clone(),
-            None => Error::new(crate::ErrorKind::Provider, error.to_string()),
+            None => Error::new(crate::ErrorKind::Tool, error.to_string()),
         }
     }
 

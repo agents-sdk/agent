@@ -62,9 +62,9 @@ pub trait Tool: Send + Sync + 'static {
     where
         Self: Sized,
     {
-        Described {
-            tool: self,
-            description: description.into(),
+        Set {
+            description: Some(description.into()),
+            ..Set::of(self)
         }
     }
 
@@ -119,9 +119,9 @@ pub trait Tool: Send + Sync + 'static {
     where
         Self: Sized,
     {
-        Marked {
-            tool: self,
-            rule: Arc::new(|_: &Json| true),
+        Set {
+            rule: Some(Arc::new(|_: &Json| true)),
+            ..Set::of(self)
         }
     }
 
@@ -148,10 +148,98 @@ pub trait Tool: Send + Sync + 'static {
         Self: Sized,
         F: Fn(&Json) -> bool + Send + Sync + 'static,
     {
-        Marked {
-            tool: self,
-            rule: Arc::new(rule),
+        Set {
+            rule: Some(Arc::new(rule)),
+            ..Set::of(self)
         }
+    }
+
+    /// The same tool, running alone: no other call of the turn runs at the same time as one of its
+    /// calls. Calls still start in the order the model made them. For tools that must not overlap
+    /// with others (a shell command, a write to a shared file).
+    ///
+    /// ```
+    /// use agent::{Tool, tool};
+    ///
+    /// /// Run a shell command
+    /// #[tool]
+    /// fn shell(command: String) -> String {
+    ///     command
+    /// }
+    ///
+    /// let tool = ShellTool.exclusive();
+    /// assert!(tool.is_exclusive());
+    /// ```
+    #[must_use]
+    fn exclusive(self) -> impl Tool
+    where
+        Self: Sized,
+    {
+        Set {
+            exclusive: true,
+            ..Set::of(self)
+        }
+    }
+
+    /// Whether the tool runs alone; see [`exclusive`](Self::exclusive). `false` unless set.
+    ///
+    /// ```
+    /// use agent::{Tool, tool};
+    ///
+    /// /// Add two numbers
+    /// #[tool]
+    /// fn add(a: i64, b: i64) -> i64 {
+    ///     a + b
+    /// }
+    ///
+    /// assert!(!AddTool.is_exclusive());
+    /// ```
+    fn is_exclusive(&self) -> bool {
+        false
+    }
+
+    /// The same tool, marked safe to run again after a crash.
+    ///
+    /// ```
+    /// use agent::core::{Replay, Tool};
+    /// use agent::tool;
+    ///
+    /// /// Look up a word
+    /// #[tool]
+    /// fn define(word: String) -> String {
+    ///     word
+    /// }
+    ///
+    /// assert_eq!(DefineTool.replayable().replay(), Replay::Safe);
+    /// ```
+    #[must_use]
+    fn replayable(self) -> impl Tool
+    where
+        Self: Sized,
+    {
+        Set {
+            replay: Some(Replay::Safe),
+            ..Set::of(self)
+        }
+    }
+
+    /// Whether a call may run again after a crash interrupted it; [`Replay::Never`] unless set.
+    /// The run never reads it.
+    ///
+    /// ```
+    /// use agent::core::{Replay, Tool};
+    /// use agent::tool;
+    ///
+    /// /// Send an email
+    /// #[tool]
+    /// fn send(to: String) -> String {
+    ///     to
+    /// }
+    ///
+    /// assert_eq!(SendTool.replay(), Replay::Never);
+    /// ```
+    fn replay(&self) -> Replay {
+        Replay::Never
     }
 
     /// Plumbing for [`needs_approval`](Self::needs_approval): whether, and for which arguments, the
@@ -166,36 +254,58 @@ pub trait Tool: Send + Sync + 'static {
 /// When a marked tool's calls go to the `approve` hook: `true` for the call's arguments if it does.
 pub(crate) type ApprovalRule = Arc<dyn Fn(&Json) -> bool + Send + Sync>;
 
-/// A tool whose calls go to the `approve` hook when `rule` says so.
-struct Marked<T> {
+/// Whether a call of a tool may run again after a crash interrupted it: metadata for durable
+/// executors in other crates. The run itself never reads it.
+///
+/// ```
+/// use agent::core::{Replay, Tool};
+/// use agent::tool;
+///
+/// /// Read a file
+/// #[tool(replay = "safe")]
+/// fn read(path: String) -> String {
+///     path
+/// }
+///
+/// assert_eq!(ReadTool.replay(), Replay::Safe);
+/// ```
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Replay {
+    /// Never run a call again: it may have had an effect (a payment, a message sent).
+    #[default]
+    Never,
+    /// Running a call again is harmless (a read, an idempotent write).
+    Safe,
+}
+
+/// A tool with what its registration set: a description, an approval mark, exclusivity, replay.
+struct Set<T> {
     tool: T,
-    rule: ApprovalRule,
+    description: Option<String>,
+    rule: Option<ApprovalRule>,
+    exclusive: bool,
+    replay: Option<Replay>,
 }
 
-impl<T: Tool> Tool for Marked<T> {
-    fn spec(&self) -> ToolSpec {
-        self.tool.spec()
-    }
-
-    fn call(&self, args: Json, cx: ToolCx) -> impl Future<Output = Result<Output, Error>> + Send {
-        self.tool.call(args, cx)
-    }
-
-    fn approval_rule(&self) -> Option<ApprovalRule> {
-        Some(Arc::clone(&self.rule))
+impl<T> Set<T> {
+    fn of(tool: T) -> Self {
+        Self {
+            tool,
+            description: None,
+            rule: None,
+            exclusive: false,
+            replay: None,
+        }
     }
 }
 
-/// A tool with the description its registration gave it.
-struct Described<T> {
-    tool: T,
-    description: String,
-}
-
-impl<T: Tool> Tool for Described<T> {
+impl<T: Tool> Tool for Set<T> {
     fn spec(&self) -> ToolSpec {
         let mut spec = self.tool.spec();
-        spec.description.clone_from(&self.description);
+        if let Some(description) = &self.description {
+            spec.description.clone_from(description);
+        }
         spec
     }
 
@@ -204,11 +314,20 @@ impl<T: Tool> Tool for Described<T> {
     }
 
     fn approval_rule(&self) -> Option<ApprovalRule> {
-        self.tool.approval_rule()
+        self.rule.clone().or_else(|| self.tool.approval_rule())
+    }
+
+    fn is_exclusive(&self) -> bool {
+        self.exclusive || self.tool.is_exclusive()
+    }
+
+    fn replay(&self) -> Replay {
+        self.replay.unwrap_or_else(|| self.tool.replay())
     }
 }
 
-/// What a tool call returns to the model.
+/// What a tool call returns: content for the model, and optionally details for the application
+/// only.
 ///
 /// ```
 /// use agent::core::Output;
@@ -226,6 +345,12 @@ pub struct Output {
     /// asks, so one tool cannot cut off its siblings; the `finish_turn` hook can still decide
     /// otherwise. Set it with [`terminate`](Self::terminate).
     pub terminate: bool,
+    /// The call failed: the model sees `content` as an error result. Set by [`error`](Self::error),
+    /// for a failure that keeps its details, which an `Err` cannot.
+    pub is_error: bool,
+    /// Data for the application, never sent to the model: on `Event::ToolResult` and in the
+    /// history (`ToolResult::details`). Set with [`with_details`](Self::with_details).
+    pub details: Option<Json>,
 }
 
 impl Output {
@@ -235,7 +360,57 @@ impl Output {
         Self {
             content,
             terminate: false,
+            is_error: false,
+            details: None,
         }
+    }
+
+    /// A failed call: the model reads `message` as an error result. Unlike returning `Err`, the
+    /// output can carry details.
+    ///
+    /// ```
+    /// use agent::Output;
+    /// use serde_json::json;
+    ///
+    /// let out =
+    ///     Output::error("3 tests failed").with_details(json!({ "failed": ["a", "b", "c"] }));
+    /// assert!(out.is_error);
+    /// ```
+    #[must_use]
+    pub fn error(message: impl Into<String>) -> Self {
+        Self {
+            is_error: true,
+            ..Self::text(message)
+        }
+    }
+
+    /// Attaches data for the application: a UI's rendering, a diff, structured results. It stays in
+    /// the history, and no protocol sends it to a model.
+    ///
+    /// ```
+    /// use agent::testing::{Faux, Transcript};
+    /// use agent::{Agent, Event, Output, tool};
+    /// use serde_json::json;
+    ///
+    /// /// Edit a file
+    /// #[tool]
+    /// fn edit(path: String) -> Output {
+    ///     Output::text(format!("edited {path}")).with_details(json!({ "diff": "-old\n+new" }))
+    /// }
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() {
+    /// let faux = Faux::new().call("edit", json!({ "path": "a.rs" })).say("done");
+    /// let run = Transcript::of(Agent::new(faux.model()).tool(EditTool).prompt("Edit a.rs")).await;
+    /// let result = &run.tool_results()[0];
+    /// assert_eq!(result.details.as_ref().unwrap()["diff"], "-old\n+new");
+    /// // The model reads the content; protocols never send the details.
+    /// assert_eq!(result.content_text(), "edited a.rs");
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn with_details(mut self, details: Json) -> Self {
+        self.details = Some(details);
+        self
     }
 
     /// Asks to end the run after this turn: for a tool whose call is the answer (`final_answer`,
@@ -289,11 +464,20 @@ impl Output {
 impl serde::Serialize for Output {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct as _;
-        let fields = if self.terminate { 2 } else { 1 };
+        let fields = 1
+            + usize::from(self.terminate)
+            + usize::from(self.is_error)
+            + usize::from(self.details.is_some());
         let mut out = serializer.serialize_struct("Output", fields)?;
         out.serialize_field("content", &self.content)?;
         if self.terminate {
             out.serialize_field("terminate", &true)?;
+        }
+        if self.is_error {
+            out.serialize_field("is_error", &true)?;
+        }
+        if let Some(details) = &self.details {
+            out.serialize_field("details", details)?;
         }
         out.end()
     }
@@ -308,6 +492,7 @@ pub(crate) trait ErasedTool: Send + Sync + 'static {
     /// Takes the `Arc` so the returned future owns the tool and can outlive the borrow.
     fn call(self: Arc<Self>, args: Json, cx: ToolCx) -> BoxFuture<Result<Output, Error>>;
     fn approval_rule(&self) -> Option<ApprovalRule>;
+    fn is_exclusive(&self) -> bool;
 }
 
 impl<T: Tool> ErasedTool for T {
@@ -321,6 +506,10 @@ impl<T: Tool> ErasedTool for T {
 
     fn approval_rule(&self) -> Option<ApprovalRule> {
         Tool::approval_rule(self)
+    }
+
+    fn is_exclusive(&self) -> bool {
+        Tool::is_exclusive(self)
     }
 }
 
@@ -390,6 +579,15 @@ impl Tools {
 
     pub(crate) fn get(&self, name: &str) -> Option<Arc<dyn ErasedTool>> {
         self.by_name.get(name).cloned()
+    }
+
+    /// The names of the tools that run alone.
+    pub(crate) fn exclusive(&self) -> std::collections::BTreeSet<String> {
+        self.by_name
+            .iter()
+            .filter(|(_, tool)| tool.is_exclusive())
+            .map(|(name, _)| name.clone())
+            .collect()
     }
 
     /// The approval rules of the tools marked with `needs_approval`, by name.

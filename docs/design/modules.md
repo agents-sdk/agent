@@ -147,6 +147,7 @@ review.
 | `Upcoming<M = Message>`, `Prepared<M = Message>`, `turns` | `core` | data, fn | stable | extension-points § Hooks; runtime § Transition table |
 | `Turn`, `Decision<M = Message>` | `core` | data | stable | extension-points § Hooks; runtime § Transition table |
 | `Approval` (`Allow`, `Deny`, `Rewrite`) | `core` (root) | data | stable | runtime § Transition table |
+| `Tool::{exclusive, is_exclusive, replayable, replay}`, `Replay`; `Output::{error, with_details}`; `ToolResult::{details, content_text}`; `ErrorKind::Tool` | `core`, `provider` | trait methods, data | stable | extension-points § Tool and ToolSet (RFC 0007) |
 | `Tool::{needs_approval, needs_approval_if}` | `core` | trait methods (defaulted) | stable | extension-points § Tool and ToolSet (RFC 0005) |
 | `Snapshot<M = Message>`, `Agent::{snapshot, restore}` | `core` (root: `Snapshot`) | data, methods | stable | runtime § Snapshots; protocol-v1 § wire v1 |
 | `Serialize` / `Deserialize` for `StreamEvent`, `Usage`, `Event<M>`, `Summary`, `Snapshot<M>` | `provider`, `core` | trait impls | stable | protocol-v1 § wire v1 |

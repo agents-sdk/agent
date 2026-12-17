@@ -62,7 +62,8 @@ fn expand_impl(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream>
             .clone()
             .or_else(|| docs(&method.attrs))
             .ok_or_else(|| no_description(method.sig.ident.span(), "a tool method"))?;
-        let tool = ToolFn::read(&mut method.sig, args.name, description)?;
+        let mut tool = ToolFn::read(&mut method.sig, args.name, description)?;
+        tool.marks = args.marks;
         tools.push((method.sig.ident.clone(), tool));
     }
     let mut structs = Vec::new();

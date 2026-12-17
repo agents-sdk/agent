@@ -4,7 +4,7 @@
 #![cfg(feature = "macros")]
 #![allow(clippy::unwrap_used, clippy::panic, reason = "test code")]
 // The functions are tools, and also called directly to show they are untouched.
-#![allow(clippy::unused_async)]
+#![allow(clippy::unused_async, clippy::unused_self)]
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
@@ -13,7 +13,7 @@ use agent::provider::{
     Error, ErrorKind, EventStream, Executor, ModelId, Provider, Request, StopReason, StreamEvent,
     ToolCall, Usage,
 };
-use agent::{Agent, Event, Model, Schema, Tool, ToolCx, tool, tools};
+use agent::{Agent, Event, Model, Output, Schema, Tool, ToolCx, tool, tools};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -277,4 +277,97 @@ async fn calls_reach_the_functions_and_their_results_reach_the_model() {
     );
     let _ = ToolCall::new("x", "y", json!({}));
     let _ = ErrorKind::Provider;
+}
+
+#[cfg_attr(
+    not(feature = "testing"),
+    allow(dead_code, reason = "only the `testing` tests run it")
+)]
+struct Repo;
+
+#[cfg_attr(
+    not(feature = "testing"),
+    allow(dead_code, reason = "only the `testing` tests run it")
+)]
+#[tools]
+impl Repo {
+    /// Read a file
+    #[tool(replay = "safe")]
+    fn read(&self, path: String) -> String {
+        path
+    }
+
+    /// Write a file
+    #[tool(needs_approval, exclusive)]
+    fn write(&self, path: String) -> String {
+        path
+    }
+}
+
+/// Run the tests
+#[tool(exclusive)]
+fn test_suite() -> Output {
+    Output::error("2 failed").with_details(json!({ "failed": ["a", "b"] }))
+}
+
+/// Divide two numbers
+#[cfg_attr(
+    not(feature = "testing"),
+    allow(dead_code, reason = "only the `testing` tests run it")
+)]
+#[tool]
+fn divide(a: f64, b: f64) -> Result<f64, String> {
+    if b == 0.0 {
+        Err("division by zero".into())
+    } else {
+        Ok(a / b)
+    }
+}
+
+#[test]
+fn tool_attributes_set_how_calls_run() {
+    use agent::core::Replay;
+    assert!(TestSuiteTool.is_exclusive());
+    assert_eq!(TestSuiteTool.replay(), Replay::Never);
+    assert!(TestSuiteTool.approval_rule().is_none());
+}
+
+#[cfg(feature = "testing")]
+#[tokio::test]
+async fn a_tools_method_marked_needs_approval_is_the_only_one_asked_about() {
+    use agent::Approval;
+    use agent::testing::{Faux, Transcript};
+
+    let faux = Faux::new()
+        .calls([
+            ("read", json!({ "path": "a" })),
+            ("write", json!({ "path": "b" })),
+        ])
+        .say("done");
+    let asked = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let log = std::sync::Arc::clone(&asked);
+    let agent = agent::Agent::new(faux.model())
+        .tools(Repo)
+        .approve(move |call| {
+            log.lock().unwrap().push(call.name.clone());
+            async { Approval::Allow }
+        });
+    Transcript::of(agent.prompt("go")).await.assert_valid();
+    assert_eq!(*asked.lock().unwrap(), ["write"]);
+}
+
+#[cfg(feature = "testing")]
+#[tokio::test]
+async fn an_error_output_keeps_its_details_and_a_tool_error_has_its_kind() {
+    let out = agent::testing::call(&TestSuiteTool, json!({}))
+        .await
+        .unwrap();
+    assert!(out.is_error);
+    assert_eq!(out.details.unwrap()["failed"][1], "b");
+
+    let err = agent::testing::call(&DivideTool, json!({ "a": 1.0, "b": 0.0 }))
+        .await
+        .unwrap_err();
+    assert_eq!(err.kind(), agent::ErrorKind::Tool);
+    assert_eq!(err.to_string(), "division by zero");
 }

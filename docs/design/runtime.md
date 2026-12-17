@@ -25,6 +25,8 @@ The machine is a value. Its configuration is fixed when the run starts:
 | `max_turns` | safety limit (default from the defaults table in `api.md`) |
 | `approval` | which tool calls go through the `approve` hook: none, all, or the calls of tools marked `needs_approval` whose rule holds (then, without a hook, they are denied) |
 | `repairing` | whether the `repair` hook sees calls that cannot run as written |
+| `exclusive` | the tools whose calls run alone (`Tool::exclusive`, `#[tool(exclusive)]`) |
+| `tool_concurrency` | the most calls running at once; none unless the application sets `.tool_concurrency(n)` |
 | `preparing` | whether the `compact` and `prepare` hooks run before every model call |
 | `deciding` | whether the `finish_turn` hook decides after every turn |
 
@@ -104,13 +106,14 @@ prompt and tools, and `p`'s system prompt, tool subset, reasoning, tool choice a
 | Calling | `Model(Stop)`, client tool calls, a `repair` hook, and some call names no tool or has arguments that are not an object | Repairing | `Repair(those calls, problem)` |
 | Repairing | `Repaired(id, c)` | Repairing until all answered, then *dispatch* | `c` (ID kept) replaces the call in the turn and its message |
 | Calling | `Model(Stop)`, client tool calls, approval on | Approving | `AskApproval(calls)` (see *dispatch*) |
-| Calling | `Model(Stop)`, client tool calls, approval off | RunningTools | `RunTools(calls)` |
+| Calling | `Model(Stop)`, client tool calls, approval off | RunningTools | *schedule* |
+| Calling | `Model(ToolCallDelta)` of a call that started | Calling | `Emit(ToolInput { id, delta })` |
 | Calling | `Model(Stop)`, no client tool calls | *end of turn* | |
 | Calling | `ModelFailed(e)` | Done | `Fail(e)` |
 | Approving | `Approval(id, Allow)` | Approving | — |
 | Approving | `Approval(id, Deny)` | Approving | `Emit(ToolResult)` (an error result whose text is the application's reason, verbatim) |
-| Approving | last decision arrives | RunningTools, or *end of turn* if none allowed | `RunTools(allowed)` |
-| RunningTools | `ToolFinished(id, r)` | RunningTools | `Emit(ToolResult)`; remember whether `r` asked to end the run |
+| Approving | last decision arrives | RunningTools, or *end of turn* if none allowed | the allowed calls are queued; *schedule* |
+| RunningTools | `ToolFinished(id, r)` | RunningTools | `Emit(ToolResult)`; remember whether `r` asked to end the run; *schedule* |
 | RunningTools | `Progress(id, data)` of a call still running | RunningTools | `Emit(ToolProgress)` |
 | RunningTools | last result arrives | *end of turn* | |
 | Deciding | `Decided(d)` | see *end of turn*, step 4 | |
@@ -164,6 +167,10 @@ read it this way.
   error result with the mechanism message `APPROVAL_REQUIRED`. The rest go to `AskApproval`; once
   every call is decided, the allowed ones run. A `Rewrite(args)` decision runs the call with `args`
   and replaces them in the turn's message, so the history records what ran.
+- ***schedule***: start queued calls in the model's order with one `RunTools` for those that may
+  start now: none while an exclusive call runs; an exclusive call only when nothing runs; never
+  more than `tool_concurrency`. A call that cannot start holds back the ones after it, so calls start
+  in order. Without exclusive tools or a limit, every allowed call starts at once, as before.
 - **Per call, in order**: repair → approve → run → `after_tool`. A repaired or rewritten call keeps
   its ID; `Event::ToolCall` was already sent with the model's version, and `Committed` carries the
   one that ran.

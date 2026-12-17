@@ -439,6 +439,9 @@ pub struct ToolResult {
     pub content: Vec<Content>,
     /// Whether the tool failed. The model sees the error and may correct itself.
     pub is_error: bool,
+    /// Data for the application, never sent to a model: what a UI renders, a diff, structured
+    /// output. Kept with the history and in wire v1.
+    pub details: Option<Json>,
 }
 
 impl ToolResult {
@@ -449,6 +452,7 @@ impl ToolResult {
             call_id: call_id.into(),
             content,
             is_error: false,
+            details: None,
         }
     }
 
@@ -465,6 +469,40 @@ impl ToolResult {
             is_error: true,
             ..Self::text(call_id, message)
         }
+    }
+
+    /// Attaches data for the application; models never see it.
+    ///
+    /// ```
+    /// use agent::provider::ToolResult;
+    /// use serde_json::json;
+    ///
+    /// let result = ToolResult::text("call_1", "Wrote 3 lines")
+    ///     .with_details(json!({ "diff": "+a\n+b\n+c" }));
+    /// assert_eq!(result.details.unwrap()["diff"], "+a\n+b\n+c");
+    /// ```
+    #[must_use]
+    pub fn with_details(mut self, details: Json) -> Self {
+        self.details = Some(details);
+        self
+    }
+
+    /// The text parts of the result, joined, as `Message::text` joins a message's (RFC 0007).
+    ///
+    /// ```
+    /// use agent::provider::ToolResult;
+    ///
+    /// assert_eq!(ToolResult::text("call_1", "Sunny").content_text(), "Sunny");
+    /// ```
+    #[must_use]
+    pub fn content_text(&self) -> String {
+        self.content
+            .iter()
+            .filter_map(|c| match c {
+                Content::Text(t) => Some(t.text.as_str()),
+                _ => None,
+            })
+            .collect()
     }
 }
 

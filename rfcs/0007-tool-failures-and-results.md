@@ -1,7 +1,7 @@
 # RFC 0007: tool failures and results
 
 - Start date: 2026-12-17
-- Status: draft
+- Status: accepted, amended (plan 3.5)
 - Affects: provider spec (`ErrorKind`, `ToolResult`)
 - Answers: G1 question 3; friction X.1, X.3
 
@@ -50,3 +50,10 @@ Two additions to the provider spec (RFC 0001: additions only, each through an RF
 ## Unresolved questions
 
 - None known.
+
+## Amendment (plan 3.5)
+
+Implemented with two changes. The text helper is `ToolResult::content_text()`: `ToolResult::text` is
+already the constructor `ToolResult::text(call_id, text)`. And plan 3.5 adds
+`ToolResult::details: Option<Json>` (data for the application, never sent to a model) and
+`Output::error(..)` / `Output::with_details(..)`, so a failure can keep its details.

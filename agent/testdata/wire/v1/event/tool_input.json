@@ -1,0 +1,4 @@
+[
+  { "v": 1, "type": "tool_input", "id": "call_1", "delta": "{\"city\": \"Sha" },
+  { "v": 1, "type": "tool_input", "id": "call_1", "delta": "nghai\"}" }
+]
