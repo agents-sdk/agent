@@ -67,6 +67,123 @@ pub trait Tool: Send + Sync + 'static {
             description: description.into(),
         }
     }
+
+    /// The same tool, with every call going to the agent's `approve` hook (RFC 0005).
+    ///
+    /// Once any tool of an agent is marked, the hook sees only the calls of marked tools; the
+    /// others run without asking. An agent where no tool is marked asks the hook about every call,
+    /// as before. A marked call on an agent without an `approve` hook is not run: the model gets an
+    /// error result saying so.
+    ///
+    /// ```
+    /// use agent::core::{Approval, Outcome};
+    /// use agent::testing::{Faux, Transcript};
+    /// use agent::{Agent, Tool, tool};
+    /// use serde_json::json;
+    ///
+    /// /// Read a file
+    /// #[tool]
+    /// fn read(path: String) -> String {
+    ///     format!("contents of {path}")
+    /// }
+    ///
+    /// /// Write a file
+    /// #[tool]
+    /// fn write(path: String) -> String {
+    ///     format!("wrote {path}")
+    /// }
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() {
+    /// let faux = Faux::new()
+    ///     .calls([("read", json!({ "path": "a" })), ("write", json!({ "path": "b" }))])
+    ///     .say("done");
+    /// let agent = Agent::new(faux.model())
+    ///     .tool(ReadTool)
+    ///     .tool(WriteTool.needs_approval())
+    ///     .approve(|call| async move {
+    ///         assert_eq!(call.name, "write"); // `read` is not marked: never asked about
+    ///         Approval::deny("not now")
+    ///     });
+    /// let run = Transcript::of(agent.prompt("Copy a to b")).await;
+    /// let results = run.tool_results();
+    /// let denied: Vec<&str> = results
+    ///     .iter()
+    ///     .filter(|r| r.is_error)
+    ///     .map(|r| r.call_id.as_str())
+    ///     .collect();
+    /// assert_eq!(denied, ["call_2"]); // the `write` call; `read` ran
+    /// # }
+    /// ```
+    #[must_use]
+    fn needs_approval(self) -> impl Tool
+    where
+        Self: Sized,
+    {
+        Marked {
+            tool: self,
+            rule: Arc::new(|_: &Json| true),
+        }
+    }
+
+    /// The same tool, with the calls for which `rule` returns `true` going to the `approve` hook;
+    /// see [`needs_approval`](Self::needs_approval).
+    ///
+    /// ```
+    /// use agent::{Tool, tool};
+    ///
+    /// /// Pay an invoice
+    /// #[tool]
+    /// fn pay(amount: u64) -> String {
+    ///     format!("paid {amount}")
+    /// }
+    ///
+    /// // Small payments run; large ones wait for a person.
+    /// let tool =
+    ///     PayTool.needs_approval_if(|args| args["amount"].as_u64().is_none_or(|a| a > 1_000));
+    /// # let _ = tool;
+    /// ```
+    #[must_use]
+    fn needs_approval_if<F>(self, rule: F) -> impl Tool
+    where
+        Self: Sized,
+        F: Fn(&Json) -> bool + Send + Sync + 'static,
+    {
+        Marked {
+            tool: self,
+            rule: Arc::new(rule),
+        }
+    }
+
+    /// Plumbing for [`needs_approval`](Self::needs_approval): whether, and for which arguments, the
+    /// tool's calls go to the `approve` hook. `None`: the tool is not marked. Not part of the stable
+    /// API; mark tools with the two methods above.
+    #[doc(hidden)]
+    fn approval_rule(&self) -> Option<ApprovalRule> {
+        None
+    }
+}
+
+/// When a marked tool's calls go to the `approve` hook: `true` for the call's arguments if it does.
+pub(crate) type ApprovalRule = Arc<dyn Fn(&Json) -> bool + Send + Sync>;
+
+/// A tool whose calls go to the `approve` hook when `rule` says so.
+struct Marked<T> {
+    tool: T,
+    rule: ApprovalRule,
+}
+
+impl<T: Tool> Tool for Marked<T> {
+    fn spec(&self) -> ToolSpec {
+        self.tool.spec()
+    }
+
+    fn call(&self, args: Json, cx: ToolCx) -> impl Future<Output = Result<Output, Error>> + Send {
+        self.tool.call(args, cx)
+    }
+
+    fn approval_rule(&self) -> Option<ApprovalRule> {
+        Some(Arc::clone(&self.rule))
+    }
 }
 
 /// A tool with the description its registration gave it.
@@ -84,6 +201,10 @@ impl<T: Tool> Tool for Described<T> {
 
     fn call(&self, args: Json, cx: ToolCx) -> impl Future<Output = Result<Output, Error>> + Send {
         self.tool.call(args, cx)
+    }
+
+    fn approval_rule(&self) -> Option<ApprovalRule> {
+        self.tool.approval_rule()
     }
 }
 
@@ -186,6 +307,7 @@ pub(crate) trait ErasedTool: Send + Sync + 'static {
     fn spec(&self) -> ToolSpec;
     /// Takes the `Arc` so the returned future owns the tool and can outlive the borrow.
     fn call(self: Arc<Self>, args: Json, cx: ToolCx) -> BoxFuture<Result<Output, Error>>;
+    fn approval_rule(&self) -> Option<ApprovalRule>;
 }
 
 impl<T: Tool> ErasedTool for T {
@@ -195,6 +317,10 @@ impl<T: Tool> ErasedTool for T {
 
     fn call(self: Arc<Self>, args: Json, cx: ToolCx) -> BoxFuture<Result<Output, Error>> {
         Box::pin(async move { Tool::call(&*self, args, cx).await })
+    }
+
+    fn approval_rule(&self) -> Option<ApprovalRule> {
+        Tool::approval_rule(self)
     }
 }
 
@@ -264,6 +390,14 @@ impl Tools {
 
     pub(crate) fn get(&self, name: &str) -> Option<Arc<dyn ErasedTool>> {
         self.by_name.get(name).cloned()
+    }
+
+    /// The approval rules of the tools marked with `needs_approval`, by name.
+    pub(crate) fn approval_rules(&self) -> std::collections::BTreeMap<String, ApprovalRule> {
+        self.by_name
+            .iter()
+            .filter_map(|(name, tool)| Some((name.clone(), tool.approval_rule()?)))
+            .collect()
     }
 }
 

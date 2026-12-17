@@ -1,7 +1,7 @@
 # RFC 0005: per-tool approval
 
 - Start date: 2026-12-17
-- Status: draft
+- Status: accepted, amended (plan 3.4)
 - Affects: public API (`Tool`, `Agent`), runtime semantics (when the approve hook is called)
 - Answers: G1 question 1; friction 3.1 (`examples/FRICTION.md`)
 
@@ -64,3 +64,10 @@ goes into runtime.md's transition table and the run event tests.
 - Should the switch be explicit (`.approve_marked(f)` vs `.approve(f)`) instead of inferred from
   whether any tool is marked? Explicit is clearer; inferred keeps one method.
 - Wording of the mechanism message for a marked call with no hook.
+
+## Amendment (plan 3.4)
+
+Implemented as proposed, with the switch inferred (the first marked tool switches the agent to
+per-tool approval). The predicate receives the call's arguments (`Fn(&Json) -> bool`) rather than the
+whole `ToolCall`, since the tool is already known. The rule is read through a `#[doc(hidden)]`
+defaulted method, `Tool::approval_rule`, which is not part of the stable API.

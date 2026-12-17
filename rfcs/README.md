@@ -16,7 +16,7 @@ them like any other.
 | [0002](0002-runtime-and-communication.md) | runtime and communication | accepted (baseline) |
 | [0003](0003-extension-points.md) | extension points | accepted (baseline) |
 | [0004](0004-public-transport.md) | a public `Transport` | draft |
-| [0005](0005-per-tool-approval.md) | per-tool approval | draft (G1 question 1) |
+| [0005](0005-per-tool-approval.md) | per-tool approval | accepted, amended (plan 3.4) |
 | [0006](0006-tool-arguments.md) | tool arguments: a struct as the arguments, borrowed parameters | draft (G1 question 2) |
 | [0007](0007-tool-failures-and-results.md) | `ErrorKind::Tool`, `ToolResult::text()` | draft (G1 question 3) |
 | [0008](0008-sub-agents.md) | sub-agents: typed input and nested events | draft (G1 questions 4, 7) |

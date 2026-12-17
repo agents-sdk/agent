@@ -6,11 +6,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use super::approval::Approval;
+use super::approval::{APPROVAL_REQUIRED, Approval};
 use super::event::{Event, Outcome, Summary};
 use super::history;
 use super::message::AppMessage;
 use super::prepare::{Prepared, Upcoming};
+use super::tools::ApprovalRule;
 use super::turn::{Decision, Turn};
 use crate::ai::Model;
 use crate::ai::accumulate::Accumulator;
@@ -27,16 +28,48 @@ pub(crate) struct Config {
     pub(crate) tools: Vec<ToolSpec>,
     /// `None`: no limit.
     pub(crate) max_turns: Option<u32>,
-    /// Whether tool calls go through the `approve` hook.
-    pub(crate) approval: bool,
+    /// Which tool calls go through the `approve` hook.
+    pub(crate) approval: Approvals,
     /// Whether the `compact` / `prepare` hooks run before every model call.
     pub(crate) preparing: bool,
     /// Whether the `finish_turn` hook decides after every turn.
     pub(crate) deciding: bool,
+    /// Whether the `repair` hook sees tool calls that cannot run as written.
+    pub(crate) repairing: bool,
 }
 
 /// The error text of a tool call in a response cut off by the output limit: its arguments may be
 /// incomplete, so it is not run. A mechanism message (`architecture.md`, rule 2).
+/// Which tool calls go through the `approve` hook.
+#[derive(Clone, Default)]
+pub(crate) enum Approvals {
+    /// None: no hook, and no tool is marked.
+    #[default]
+    Off,
+    /// Every call (an `approve` hook, no tool marked).
+    All,
+    /// The calls of marked tools whose rule holds for their arguments (RFC 0005). `hook`: whether
+    /// there is an `approve` hook; without one, such calls are denied with `APPROVAL_REQUIRED`.
+    Marked {
+        rules: BTreeMap<String, ApprovalRule>,
+        hook: bool,
+    },
+}
+
+impl std::fmt::Debug for Approvals {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Approvals::Off => f.write_str("Off"),
+            Approvals::All => f.write_str("All"),
+            Approvals::Marked { rules, hook } => f
+                .debug_struct("Marked")
+                .field("tools", &rules.keys().collect::<Vec<_>>())
+                .field("hook", hook)
+                .finish(),
+        }
+    }
+}
+
 /// The start of the warning for a history from `compact` or `prepare` that breaks the rule every
 /// history keeps (a mechanism message).
 pub(crate) const REFUSED_HISTORY: &str =
@@ -73,6 +106,8 @@ pub(crate) enum Input<M> {
     ToolFinished(ToolCallId, ToolDone),
     /// The `finish_turn` hook's answer.
     Decided(Option<Decision<M>>),
+    /// The `repair` hook's answer for one call: a replacement, or `None` to leave it.
+    Repaired(ToolCallId, Option<ToolCall>),
     Approval(ToolCallId, Approval),
     /// A running tool reported progress.
     Progress(ToolCallId, Json),
@@ -97,6 +132,9 @@ pub(crate) enum Effect<M> {
     /// Run the `compact` and `prepare` hooks on the upcoming call, then answer with
     /// `Input::Prepared`.
     Prepare(Upcoming<M>),
+    /// Run the `repair` hook on each call, with what is wrong with it; each answers with
+    /// `Input::Repaired`.
+    Repair(Vec<(ToolCall, String)>),
     AskApproval(Vec<ToolCall>),
     RunTools(Vec<ToolCall>),
     /// Run the `finish_turn` hook on this turn, then answer with `Input::Decided`.
@@ -114,6 +152,8 @@ pub(crate) enum Phase {
     Calling,
     Approving,
     RunningTools,
+    /// Waiting for the `repair` hook.
+    Repairing,
     /// Waiting for the `finish_turn` hook.
     Deciding,
     Done,
@@ -128,6 +168,8 @@ pub(crate) struct RunState<M> {
     /// The current turn's client tool calls, in the order the model asked for them.
     calls: Vec<ToolCall>,
     results: BTreeMap<ToolCallId, ToolResult>,
+    /// The calls of the current turn waiting for the `repair` hook.
+    repairing: BTreeSet<ToolCallId>,
     /// The calls of the current turn whose tool asked to end the run.
     terminating: BTreeSet<ToolCallId>,
     decided: BTreeMap<ToolCallId, Approval>,
@@ -148,6 +190,7 @@ impl<M: AppMessage> RunState<M> {
             response: Accumulator::new(),
             calls: Vec::new(),
             results: BTreeMap::new(),
+            repairing: BTreeSet::new(),
             terminating: BTreeSet::new(),
             decided: BTreeMap::new(),
             steer: Vec::new(),
@@ -197,6 +240,7 @@ pub(crate) fn step<M: AppMessage>(
             state.on_tool_finished(id, done, &mut fx);
         }
         (Phase::Deciding, Input::Decided(decision)) => state.decide(decision, &mut fx),
+        (Phase::Repairing, Input::Repaired(id, call)) => state.on_repaired(id, call, &mut fx),
         (Phase::RunningTools, Input::Progress(id, data)) => {
             if state.calls.iter().any(|c| c.id == id) && !state.results.contains_key(&id) {
                 fx.push(Effect::Emit(Event::ToolProgress { id, data }));
@@ -206,6 +250,7 @@ pub(crate) fn step<M: AppMessage>(
             Phase::Preparing
             | Phase::Calling
             | Phase::Approving
+            | Phase::Repairing
             | Phase::RunningTools
             | Phase::Deciding,
             Input::Steer(m),
@@ -216,6 +261,7 @@ pub(crate) fn step<M: AppMessage>(
             Phase::Preparing
             | Phase::Calling
             | Phase::Approving
+            | Phase::Repairing
             | Phase::RunningTools
             | Phase::Deciding,
             Input::FollowUp(m),
@@ -258,6 +304,7 @@ impl<M: AppMessage> RunState<M> {
         self.results.clear();
         self.terminating.clear();
         self.decided.clear();
+        self.repairing.clear();
         if self.calls.is_empty() {
             self.end_of_turn(fx);
         } else if self.response.stop_reason() == Some(&StopReason::MaxTokens) {
@@ -269,12 +316,101 @@ impl<M: AppMessage> RunState<M> {
                 self.results.insert(call.id.clone(), result);
             }
             self.end_of_turn(fx);
-        } else if self.config.approval {
-            self.phase = Phase::Approving;
-            fx.push(Effect::AskApproval(self.calls.clone()));
         } else {
-            self.phase = Phase::RunningTools;
-            fx.push(Effect::RunTools(self.calls.clone()));
+            let broken: Vec<(ToolCall, String)> = if self.config.repairing {
+                self.calls
+                    .iter()
+                    .filter_map(|c| self.problem(c).map(|p| (c.clone(), p)))
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            if broken.is_empty() {
+                self.dispatch(fx);
+            } else {
+                self.phase = Phase::Repairing;
+                self.repairing = broken.iter().map(|(c, _)| c.id.clone()).collect();
+                fx.push(Effect::Repair(broken));
+            }
+        }
+    }
+
+    /// What keeps a call from running as written: a name no tool of the agent has, or arguments
+    /// that are not a JSON object (text that did not parse is kept as a string).
+    fn problem(&self, call: &ToolCall) -> Option<String> {
+        if !self.config.tools.iter().any(|t| t.name == call.name) {
+            Some(format!("unknown tool `{}`", call.name))
+        } else if !call.args.is_object() {
+            Some(format!(
+                "the arguments of `{}` are not a JSON object",
+                call.name
+            ))
+        } else {
+            None
+        }
+    }
+
+    fn on_repaired(&mut self, id: ToolCallId, call: Option<ToolCall>, fx: &mut Vec<Effect<M>>) {
+        if !self.repairing.remove(&id) {
+            return;
+        }
+        if let Some(mut call) = call {
+            call.id = id;
+            call.executor = Executor::Client;
+            self.replace_call(&call);
+        }
+        if self.repairing.is_empty() {
+            self.dispatch(fx);
+        }
+    }
+
+    /// Puts `call` in place of the call with its ID, in the turn's calls and in its message, so
+    /// the history records what runs.
+    fn replace_call(&mut self, call: &ToolCall) {
+        if let Some(slot) = self.calls.iter_mut().find(|c| c.id == call.id) {
+            slot.clone_from(call);
+        }
+        for content in &mut self.last.content {
+            if let Content::ToolCall(slot) = content {
+                if slot.id == call.id {
+                    slot.clone_from(call);
+                }
+            }
+        }
+    }
+
+    /// The calls go to approval, or straight to the tools.
+    fn dispatch(&mut self, fx: &mut Vec<Effect<M>>) {
+        let config = Arc::clone(&self.config);
+        let ask: Vec<ToolCall> = match &config.approval {
+            Approvals::Off => Vec::new(),
+            Approvals::All => self.calls.clone(),
+            Approvals::Marked { rules, hook } => {
+                let mut ask = Vec::new();
+                for call in self.calls.clone() {
+                    let needs = rules.get(&call.name).is_some_and(|rule| rule(&call.args));
+                    if !needs {
+                        self.decided.insert(call.id.clone(), Approval::Allow);
+                    } else if *hook {
+                        ask.push(call);
+                    } else {
+                        let denial = Approval::deny(APPROVAL_REQUIRED);
+                        self.decide_call(call.id, denial, fx);
+                    }
+                }
+                ask
+            }
+        };
+        if ask.is_empty() {
+            for call in &self.calls {
+                self.decided
+                    .entry(call.id.clone())
+                    .or_insert(Approval::Allow);
+            }
+            self.after_decisions(fx);
+        } else {
+            self.phase = Phase::Approving;
+            fx.push(Effect::AskApproval(ask));
         }
     }
 
@@ -282,12 +418,34 @@ impl<M: AppMessage> RunState<M> {
         if !self.calls.iter().any(|c| c.id == id) || self.decided.contains_key(&id) {
             return;
         }
-        if let Approval::Deny { reason } = &decision {
-            let result = ToolResult::error(id.clone(), reason.clone());
-            fx.push(Effect::Emit(Event::ToolResult(result.clone())));
-            self.results.insert(id.clone(), result);
-        }
+        self.decide_call(id, decision, fx);
+        self.after_decisions(fx);
+    }
+
+    /// Records one call's decision: a denial is its result; a rewrite replaces its arguments.
+    fn decide_call(&mut self, id: ToolCallId, decision: Approval, fx: &mut Vec<Effect<M>>) {
+        let decision = match decision {
+            Approval::Deny { reason } => {
+                let result = ToolResult::error(id.clone(), reason.clone());
+                fx.push(Effect::Emit(Event::ToolResult(result.clone())));
+                self.results.insert(id.clone(), result);
+                Approval::deny(reason)
+            }
+            Approval::Rewrite { args } => {
+                if let Some(call) = self.calls.iter().find(|c| c.id == id) {
+                    let mut call = call.clone();
+                    call.args = args;
+                    self.replace_call(&call);
+                }
+                Approval::Allow
+            }
+            other => other,
+        };
         self.decided.insert(id, decision);
+    }
+
+    /// Once every call is decided, the allowed ones run.
+    fn after_decisions(&mut self, fx: &mut Vec<Effect<M>>) {
         if self.decided.len() < self.calls.len() {
             return;
         }
@@ -518,9 +676,14 @@ mod tests {
             system: Some("sys".into()),
             tools: vec![ToolSpec::new("t", "a tool", JsonSchema::new(json!({})))],
             max_turns,
-            approval,
+            approval: if approval {
+                Approvals::All
+            } else {
+                Approvals::Off
+            },
             preparing: false,
             deciding: false,
+            repairing: false,
         })
     }
 
@@ -596,6 +759,7 @@ mod tests {
             .map(|e| match e {
                 Effect::CallModel(_, _) => "call",
                 Effect::AskApproval(_) => "ask",
+                Effect::Repair(_) => "repair",
                 Effect::RunTools(_) => "tools",
                 Effect::Prepare(_) => "prepare",
                 Effect::FinishTurn(_) => "decide",
@@ -1134,6 +1298,168 @@ mod tests {
         )));
     }
 
+    fn with(cfg: &Config, f: impl FnOnce(&mut Config)) -> Arc<Config> {
+        let mut c = cfg.clone();
+        f(&mut c);
+        Arc::new(c)
+    }
+
+    /// One response calling the tools `names`, with ids `c0`, `c1`, … and the arguments `args`.
+    fn calls_to(names: &[&str], args: &Json) -> Vec<Input<Message>> {
+        let mut events = vec![StreamEvent::Start {
+            meta: Meta::default(),
+        }];
+        for (i, name) in names.iter().enumerate() {
+            let index = u32::try_from(i).unwrap();
+            let call = ToolCall::new(format!("c{i}"), *name, args.clone());
+            events.push(StreamEvent::BlockDone {
+                index,
+                content: Content::ToolCall(call),
+            });
+        }
+        events.push(StreamEvent::Stop {
+            reason: StopReason::ToolUse,
+            state: None,
+        });
+        events.into_iter().map(Input::Model).collect()
+    }
+
+    fn committed_calls(fx: &[Effect<Message>]) -> Vec<ToolCall> {
+        fx.iter()
+            .filter_map(|e| match e {
+                Effect::Emit(Event::Committed(m)) => Some(m),
+                _ => None,
+            })
+            .flatten()
+            .flat_map(|m| m.tool_calls().cloned().collect::<Vec<_>>())
+            .collect()
+    }
+
+    fn ran(fx: &[Effect<Message>]) -> Vec<ToolCall> {
+        fx.iter()
+            .filter_map(|e| match e {
+                Effect::RunTools(calls) => Some(calls.clone()),
+                _ => None,
+            })
+            .flatten()
+            .collect()
+    }
+
+    #[test]
+    fn calls_that_cannot_run_as_written_go_to_repair() {
+        let cfg = with(&config(false, Some(5)), |c| c.repairing = true);
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.extend(calls_to(&["t", "nope"], &json!({})));
+        let (s, fx) = run(Arc::clone(&cfg), inputs.clone());
+        assert_eq!(s.phase(), Phase::Repairing);
+        let Some(Effect::Repair(broken)) = fx.last() else {
+            panic!("{fx:?}")
+        };
+        assert_eq!(broken.len(), 1, "the valid call is not repaired");
+        assert_eq!(broken[0].1, "unknown tool `nope`");
+
+        let fixed = ToolCall::new("other-id", "t", json!({ "fixed": true }));
+        inputs.push(Input::Repaired("c1".into(), Some(fixed)));
+        let (s, fx) = run(cfg, inputs);
+        assert_eq!(s.phase(), Phase::RunningTools);
+        let ran = ran(&fx);
+        assert_eq!(
+            ran[1].id.as_str(),
+            "c1",
+            "the repaired call keeps the original ID"
+        );
+        assert_eq!(
+            (ran[1].name.as_str(), &ran[1].args),
+            ("t", &json!({ "fixed": true }))
+        );
+    }
+
+    #[test]
+    fn arguments_that_did_not_parse_go_to_repair_and_none_leaves_the_call() {
+        let cfg = with(&config(false, Some(5)), |c| c.repairing = true);
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.extend(calls_to(&["t"], &json!("{\"city\": ")));
+        let (_, fx) = run(Arc::clone(&cfg), inputs.clone());
+        let Some(Effect::Repair(broken)) = fx.last() else {
+            panic!("{fx:?}")
+        };
+        assert!(broken[0].1.contains("not a JSON object"));
+        inputs.push(Input::Repaired("c0".into(), None));
+        let (_, fx) = run(cfg, inputs);
+        assert_eq!(ran(&fx)[0].args, json!("{\"city\": "), "left as it was");
+    }
+
+    #[test]
+    fn without_the_hook_nothing_is_repaired() {
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.extend(calls_to(&["nope"], &json!({})));
+        let (_, fx) = run(config(false, Some(5)), inputs);
+        assert!(!kinds(&fx).contains(&"repair"));
+        assert_eq!(ran(&fx).len(), 1);
+    }
+
+    #[test]
+    fn a_rewrite_runs_the_new_arguments_and_the_history_records_them() {
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.extend(calls_to(&["t"], &json!({ "path": "../etc" })));
+        inputs.push(Input::Approval(
+            "c0".into(),
+            Approval::rewrite(json!({ "path": "/work/etc" })),
+        ));
+        inputs.push(Input::ToolFinished(
+            "c0".into(),
+            ToolResult::text("c0", "ok").into(),
+        ));
+        let (_, fx) = run(config(true, Some(5)), inputs);
+        assert_eq!(ran(&fx)[0].args, json!({ "path": "/work/etc" }));
+        assert_eq!(committed_calls(&fx)[0].args, json!({ "path": "/work/etc" }));
+    }
+
+    fn marked(rule: ApprovalRule, hook: bool) -> Arc<Config> {
+        with(&config(false, Some(5)), |c| {
+            c.tools
+                .push(ToolSpec::new("u", "another", JsonSchema::new(json!({}))));
+            c.approval = Approvals::Marked {
+                rules: BTreeMap::from([("t".to_owned(), rule)]),
+                hook,
+            };
+        })
+    }
+
+    #[test]
+    fn only_marked_calls_are_asked_about() {
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.extend(calls_to(&["t", "u"], &json!({ "amount": 5_000 })));
+        let rule: ApprovalRule = Arc::new(|args: &Json| args["amount"].as_u64() > Some(1_000));
+        let (s, fx) = run(marked(rule, true), inputs.clone());
+        assert_eq!(s.phase(), Phase::Approving);
+        let Some(Effect::AskApproval(asked)) = fx.last() else {
+            panic!("{fx:?}")
+        };
+        let names: Vec<&str> = asked.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(names, ["t"]);
+
+        // The rule does not hold: nothing is asked, both run.
+        let small: ApprovalRule = Arc::new(|_: &Json| false);
+        let (_, fx) = run(marked(small, true), inputs);
+        assert!(!kinds(&fx).contains(&"ask"));
+        assert_eq!(ran(&fx).len(), 2);
+    }
+
+    #[test]
+    fn a_marked_call_without_a_hook_is_denied() {
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.extend(calls_to(&["t", "u"], &json!({})));
+        let (_, fx) = run(marked(Arc::new(|_: &Json| true), false), inputs);
+        assert!(!kinds(&fx).contains(&"ask"));
+        let names: Vec<String> = ran(&fx).into_iter().map(|c| c.name).collect();
+        assert_eq!(names, ["u"]);
+        assert!(fx.iter().any(|e| matches!(
+            e,
+            Effect::Emit(Event::ToolResult(r)) if r.is_error && r.content == [Content::text(APPROVAL_REQUIRED)]
+        )));
+    }
+
     #[test]
     fn compaction_comes_before_every_model_call() {
         let cfg = Arc::new(Config {
@@ -1245,6 +1571,13 @@ mod tests {
             Just(Input::FollowUp(Message::user("f"))),
             Just(Input::Abort),
             Just(Input::Decided(None)),
+            id.clone().prop_map(|id| Input::Repaired(
+                id.into(),
+                Some(ToolCall::new("x", "t", json!({})))
+            )),
+            id.clone().prop_map(|id| Input::Repaired(id.into(), None)),
+            id.clone()
+                .prop_map(|id| Input::Approval(id.into(), Approval::rewrite(json!({ "r": 1 })))),
             Just(Input::Decided(Some(Decision::Stop))),
             Just(Input::Decided(Some(Decision::Continue(vec![
                 Message::user("c")
@@ -1272,8 +1605,9 @@ mod tests {
                 approval in any::<bool>(),
                 preparing in any::<bool>(),
                 deciding in any::<bool>(),
+                repairing in any::<bool>(),
             ) {
-                let cfg = Arc::new(Config { preparing, deciding, ..(*config(approval, Some(3))).clone() });
+                let cfg = Arc::new(Config { preparing, deciding, repairing, ..(*config(approval, Some(3))).clone() });
                 let (state, fx) = run(cfg, inputs);
                 let terminal: Vec<_> = fx.iter().enumerate()
                     .filter(|(_, e)| matches!(e, Effect::Finish(_) | Effect::Fail(_)))
@@ -1298,8 +1632,15 @@ mod tests {
                 inputs in prop::collection::vec(arb_input(), 0..60),
                 approval in any::<bool>(),
                 deciding in any::<bool>(),
+                repairing in any::<bool>(),
+                marks in any::<bool>(),
             ) {
-                let cfg = Arc::new(Config { deciding, ..(*config(approval, Some(4))).clone() });
+                let mut cfg = Config { deciding, repairing, ..(*config(approval, Some(4))).clone() };
+                if marks {
+                    let rule: ApprovalRule = Arc::new(|args: &Json| args.get("r").is_some());
+                    cfg.approval = Approvals::Marked { rules: BTreeMap::from([("t".to_owned(), rule)]), hook: approval };
+                }
+                let cfg = Arc::new(cfg);
                 let (_, fx) = run(cfg, inputs);
                 for effect in &fx {
                 if let Effect::Emit(Event::Compacted(history)) = effect {

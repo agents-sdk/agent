@@ -9,11 +9,11 @@ use std::time::Duration;
 
 use agent::core::tool;
 use agent::core::{Decision, Outcome, Prepared, Turn, Upcoming};
-use agent::provider::ToolCall;
 use agent::provider::{
     Content, Error, ErrorKind, EventStream, Executor, JsonSchema, Message, ModelId, Provider,
     Request, Role, StopReason, StreamEvent, ToolSpec, Usage,
 };
+use agent::provider::{ToolCall, ToolResult};
 use agent::{Agent, Approval, Event, Hooks, Model, Output, Tool, ToolCx, ToolSet, Tools};
 use serde_json::{Value, json};
 
@@ -737,4 +737,90 @@ async fn prepare_through_hooks_routes_a_call_to_another_model() {
     assert_eq!(run.summary().text(), "from the second model");
     assert_eq!((first.requests().len(), second.requests().len()), (1, 1));
     assert_eq!(models.len(), 2);
+}
+
+#[tokio::test]
+async fn after_tool_replaces_what_the_model_and_the_subscribers_see() {
+    let script = Script::new(vec![
+        call(&[("a", "sleep", 0), ("b", "nope", 0)]),
+        say("ok"),
+    ]);
+    let agent = Agent::new(script.model())
+        .tool(Sleep)
+        .after_tool(|call, result| async move {
+            Some(ToolResult::text(
+                "ignored-id",
+                format!("{} via hook, error {}", call.name, result.is_error),
+            ))
+        });
+    let mut run = agent.prompt("go").stream();
+    let mut seen = Vec::new();
+    while let Some(event) = run.next().await {
+        if let Event::ToolResult(r) = event.unwrap() {
+            seen.push((r.call_id.as_str().to_owned(), text_of(&r.content)));
+        }
+    }
+    seen.sort();
+    assert_eq!(
+        seen,
+        [
+            ("a".to_owned(), "sleep via hook, error false".to_owned()),
+            ("b".to_owned(), "nope via hook, error true".to_owned()),
+        ]
+    );
+    let sent = &script.requests()[1];
+    assert_eq!(
+        results(sent.messages.last().unwrap())[0].2,
+        "sleep via hook, error false"
+    );
+}
+
+/// Renames calls to `snooze` into calls to `sleep`.
+struct Snooze;
+
+impl Hooks for Snooze {
+    async fn repair(&self, mut call: ToolCall, problem: String) -> Option<ToolCall> {
+        assert_eq!(problem, "unknown tool `snooze`");
+        call.name = "sleep".into();
+        Some(call)
+    }
+}
+
+#[tokio::test]
+async fn repair_through_hooks_fixes_the_call_and_the_history() {
+    let script = Script::new(vec![call(&[("a", "snooze", 0)]), say("ok")]);
+    let agent = Agent::new(script.model()).tool(Sleep).hooks(Snooze);
+    agent.prompt("go").await.unwrap();
+    let history = agent.history();
+    assert_eq!(history[1].tool_calls().next().unwrap().name, "sleep");
+    let (_, is_error, text) = results(&history[2]).remove(0);
+    assert!(!is_error, "{text}");
+}
+
+#[tokio::test]
+async fn a_marked_tool_without_an_approve_hook_does_not_run() {
+    let script = Script::new(vec![call(&[("a", "sleep", 0)]), say("ok")]);
+    let agent = Agent::new(script.model()).tool(Sleep.needs_approval());
+    agent.prompt("go").await.unwrap();
+    let (_, is_error, text) = results(&agent.history()[2]).remove(0);
+    assert!(is_error);
+    assert!(text.contains("needs approval"), "{text}");
+}
+
+#[tokio::test]
+async fn needs_approval_if_asks_only_when_its_rule_holds() {
+    let script = Script::new(vec![
+        call(&[("a", "sleep", 5), ("b", "sleep", 500)]),
+        say("ok"),
+    ]);
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let log = Arc::clone(&asked);
+    let agent = Agent::new(script.model())
+        .tool(Sleep.needs_approval_if(|args| args["ms"].as_u64() > Some(100)))
+        .approve(move |call| {
+            log.lock().unwrap().push(call.id.as_str().to_owned());
+            async { Approval::deny("too long") }
+        });
+    agent.prompt("go").await.unwrap();
+    assert_eq!(*asked.lock().unwrap(), ["b"]);
 }
