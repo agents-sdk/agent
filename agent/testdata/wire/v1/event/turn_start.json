@@ -1,0 +1,4 @@
+[
+  { "v": 1, "type": "turn_start", "turn": 1, "model": "openai/gpt-5" },
+  { "v": 1, "type": "turn_start", "turn": 2, "model": "deepseek/deepseek-v4-flash" }
+]

@@ -1,7 +1,7 @@
 # RFC 0009: history turns
 
 - Start date: 2026-12-17
-- Status: draft
+- Status: accepted, amended (plan 3.3)
 - Affects: public API (`core`), runtime semantics (checking a compacted history)
 - Answers: friction 3.2
 
@@ -48,3 +48,9 @@ request are refused instead; no valid compaction changes.
 ## Unresolved questions
 
 - Whether the refusal deserves a real event variant rather than `Raw`.
+
+## Amendment (plan 3.3)
+
+Implemented with two changes: the check covers every replaced history, from `compact` and from the
+new `prepare` hook; and a refusal is reported as `Event::Warning` (added by RFC 0010), not as
+`Event::Raw` with kind `compaction_refused`. `turns` lives at `agent::core::turns`.

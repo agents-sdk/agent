@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use agent::core::tool;
-use agent::core::{Decision, Outcome, Turn};
+use agent::core::{Decision, Outcome, Prepared, Turn, Upcoming};
 use agent::provider::ToolCall;
 use agent::provider::{
     Content, Error, ErrorKind, EventStream, Executor, JsonSchema, Message, ModelId, Provider,
@@ -428,9 +428,8 @@ async fn compaction_replaces_the_history_and_says_so() {
         Agent::new(script.model())
             .tool(Sleep)
             .compact(|history: Vec<Message>| async move {
-                // Keep only the last message once there is a tool result to summarize.
-                (history.len() > 2)
-                    .then(|| vec![Message::user("summary"), history.last().unwrap().clone()])
+                // Replace the finished tool turn with a summary once there is one.
+                (history.len() > 2).then(|| vec![Message::user("summary")])
             });
     let mut run = agent.prompt("go").stream();
     let mut compacted = Vec::new();
@@ -439,11 +438,36 @@ async fn compaction_replaces_the_history_and_says_so() {
             compacted.push(history.len());
         }
     }
-    assert_eq!(compacted, [2]);
-    assert_eq!(script.requests()[1].messages.len(), 2);
+    assert_eq!(compacted, [1]);
+    assert_eq!(script.requests()[1].messages.len(), 1);
     // The stored history is the compacted one plus what came after.
     let texts: Vec<_> = agent.history().iter().map(Message::text).collect();
-    assert_eq!(texts, ["summary", "", "ok"]);
+    assert_eq!(texts, ["summary", "ok"]);
+}
+
+#[tokio::test]
+async fn a_compaction_that_cuts_a_call_from_its_result_is_refused() {
+    let script = Script::new(vec![call(&[("a", "sleep", 0)]), say("ok")]);
+    let agent =
+        Agent::new(script.model())
+            .tool(Sleep)
+            .compact(|history: Vec<Message>| async move {
+                // Keeps the tool result but drops its call: not a history the model can read.
+                (history.len() > 2)
+                    .then(|| vec![Message::user("summary"), history.last().unwrap().clone()])
+            });
+    let mut run = agent.prompt("go").stream();
+    let mut warnings = Vec::new();
+    while let Some(event) = run.next().await {
+        match event.unwrap() {
+            Event::Warning(w) => warnings.push(w.message),
+            Event::Compacted(_) => panic!("a refused history is not emitted"),
+            _ => {}
+        }
+    }
+    assert_eq!(warnings.len(), 1);
+    assert!(warnings[0].contains("`a` has no call"), "{}", warnings[0]);
+    assert_eq!(script.requests()[1].messages.len(), 3, "the history it had");
 }
 
 #[tokio::test]
@@ -661,4 +685,56 @@ async fn a_tool_ends_the_run_when_it_is_the_only_call() {
     let summary = agent.prompt("go").await.unwrap();
     assert_eq!(summary.outcome, Outcome::Terminated);
     assert_eq!(script.requests().len(), 1);
+}
+
+#[tokio::test]
+async fn compact_runs_first_and_prepare_sees_its_history() {
+    let script = Script::new(vec![call(&[("a", "sleep", 0)]), say("ok")]);
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let log = Arc::clone(&seen);
+    let agent = Agent::new(script.model())
+        .tool(Sleep)
+        .compact(|history: Vec<Message>| async move {
+            (history.len() > 2).then(|| vec![Message::user("summary")])
+        })
+        .prepare(move |upcoming: Upcoming| {
+            log.lock()
+                .unwrap()
+                .push((upcoming.turn, upcoming.history.len()));
+            async move { (upcoming.turn == 2).then(|| Prepared::new().with_system("final turn")) }
+        });
+    agent.prompt("go").await.unwrap();
+    assert_eq!(*seen.lock().unwrap(), [(1, 1), (2, 1)]);
+    let requests = script.requests();
+    assert_eq!(requests[0].system, None);
+    assert_eq!(requests[1].system.as_deref(), Some("final turn"));
+    assert_eq!(requests[1].messages.len(), 1);
+}
+
+/// Routes every call after the first to another model.
+struct Route(Model);
+
+impl Hooks for Route {
+    async fn prepare(&self, upcoming: Upcoming) -> Option<Prepared> {
+        (upcoming.turn > 1).then(|| Prepared::new().with_model(self.0.clone()))
+    }
+}
+
+#[tokio::test]
+async fn prepare_through_hooks_routes_a_call_to_another_model() {
+    let first = Script::new(vec![call(&[("a", "sleep", 0)])]);
+    let second = Script::new(vec![say("from the second model")]);
+    let agent = Agent::new(first.model())
+        .tool(Sleep)
+        .hooks(Route(second.model()));
+    let mut run = agent.prompt("go").stream();
+    let mut models = Vec::new();
+    while let Some(event) = run.next().await {
+        if let Event::TurnStart { turn, model, .. } = event.unwrap() {
+            models.push((turn, model.as_str().to_owned()));
+        }
+    }
+    assert_eq!(run.summary().text(), "from the second model");
+    assert_eq!((first.requests().len(), second.requests().len()), (1, 1));
+    assert_eq!(models.len(), 2);
 }

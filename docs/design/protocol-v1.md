@@ -332,6 +332,7 @@ One object per `Event`; what a UI, a log or a persistence layer receives over a 
 | `tool_progress` | `id`, `data` (the tool's own JSON) |
 | `tool_result` | `result`: the tool-result content block |
 | `committed`, `compacted` | `messages`: `M` as written by its `Serialize` |
+| `turn_start` | `turn`, `model` (a model ID) |
 | `turn_done` | `usage` |
 | `warning` | `setting` (optional), `message` |
 | `done` | `summary`: `{ message, usage, turns, outcome }`, `outcome` one of `completed`, `stopped`, `terminated`, `max_turns`, `aborted`, `failed` |

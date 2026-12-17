@@ -24,7 +24,7 @@ The machine is a value. Its configuration is fixed when the run starts:
 | `tools` | the tool declarations (`ToolSpec`) offered to the model |
 | `max_turns` | safety limit (default from the defaults table in `api.md`) |
 | `approval` | whether tool calls go through the `approve` hook |
-| `compaction` | whether the `compact` hook sees the history before every model call |
+| `preparing` | whether the `compact` and `prepare` hooks run before every model call |
 | `deciding` | whether the `finish_turn` hook decides after every turn |
 
 Its state: the history the run sees (the agent's history at start, plus what the run commits), the
@@ -36,7 +36,7 @@ messages, turns made, and usage.
 
 ```
               Start                        Stop with client tool calls
-   Idle ──► (Compacting) ──► Calling ─────────────────────────┬──────────────┐
+   Idle ──► (Preparing)  ──► Calling ─────────────────────────┬──────────────┐
                            ▲  │ Stop, no tool calls              │ approval?    │ no
                            │  ▼                                  ▼              ▼
                            │ end of turn ◄── all results ── RunningTools ◄── Approving
@@ -53,7 +53,7 @@ messages, turns made, and usage.
 ```rust
 enum Input<M> {
     Start(Vec<M>),                     // messages to commit first: the prompt, or none (stateless run)
-    Compacted(Option<Vec<M>>),         // the compact hook's answer: a new history, or keep it
+    Prepared(Option<Prepared<M>>),     // compact + prepare: changes to the next call, if any
     Model(StreamEvent),                // one event of the current model response (normalized, C2)
     ModelFailed(Error),                // the model call failed
     ToolFinished(ToolCallId, ToolDone),  // the result, and whether the tool asked to end the run
@@ -66,8 +66,8 @@ enum Input<M> {
 }
 
 enum Effect<M> {
-    CallModel(Request),
-    Compact(Vec<M>),                   // run the compact hook on this history
+    CallModel(Request, Option<Model>), // to this model instead of the agent's, when prepare chose one
+    Prepare(Upcoming<M>),              // run compact, then prepare, on the upcoming call
     AskApproval(Vec<ToolCall>),        // run the approve hook for each, concurrently
     RunTools(Vec<ToolCall>),           // run each tool, concurrently, no limit
     FinishTurn(Turn),                  // run the finish_turn hook on the finished turn
@@ -82,9 +82,16 @@ enum Effect<M> {
 
 | Phase | Input | Next phase | Effects |
 | --- | --- | --- | --- |
-| Idle | `Start(ms)` | Compacting, or Calling without a `compact` hook | `Emit(Committed(ms))` unless empty, then `Compact(history)` or `CallModel` |
-| Compacting | `Compacted(None)` | Calling | `CallModel` |
-| Compacting | `Compacted(Some(h))` | Calling | history = h, `Emit(Compacted(h))`, `CallModel` |
+| Idle | `Start(ms)` | Preparing, or Calling without `compact` / `prepare` | `Emit(Committed(ms))` unless empty, then `Prepare(upcoming)` or *call* |
+| Preparing | `Prepared(p)` | Calling | *call* with `p` |
+
+*call* with changes `p`: if `p` replaces the history and the new history keeps the rule (every client
+call answered before the next assistant message, every result answering an earlier call), history =
+it and `Emit(Compacted)`; if it breaks the rule, `Emit(Warning)` with the mechanism message
+`REFUSED_HISTORY` and the history stays. Then build the request from the history, the agent's system
+prompt and tools, and `p`'s system prompt, tool subset, reasoning, tool choice and provider options
+(this call only; unknown tool names: `Emit(Warning)`), `Emit(TurnStart { turn, model })`, and
+`CallModel(request, p.model)`.
 | Calling | `Model(TextDelta)` | Calling | `Emit(Text)` |
 | Calling | `Model(ReasoningDelta)` | Calling | `Emit(Thinking)` |
 | Calling | `Model(BlockDone` with a tool call`)` | Calling | `Emit(ToolCall)` |
@@ -102,8 +109,8 @@ enum Effect<M> {
 | RunningTools | `Progress(id, data)` of a call still running | RunningTools | `Emit(ToolProgress)` |
 | RunningTools | last result arrives | *end of turn* | |
 | Deciding | `Decided(d)` | see *end of turn*, step 4 | |
-| Compacting, Calling, Approving, RunningTools, Deciding | `Steer(m)` | unchanged | queued |
-| Compacting, Calling, Approving, RunningTools, Deciding | `FollowUp(m)` | unchanged | queued |
+| Preparing, Calling, Approving, RunningTools, Deciding | `Steer(m)` | unchanged | queued |
+| Preparing, Calling, Approving, RunningTools, Deciding | `FollowUp(m)` | unchanged | queued |
 | any but Done | `Abort` | Done | `Finish` (`Aborted`) |
 | Done | anything | Done | — |
 | any | an input that does not fit the phase (a stale tool result, a decision for an unknown call) | unchanged | — |
@@ -125,7 +132,7 @@ enum Effect<M> {
      queued; else `Finish` (`Completed`);
 5. if continuing and `turns == max_turns`: `Finish` (`MaxTurns`);
 6. if continuing: `Emit(Committed)` the `Continue` messages and the queued steering messages, in that
-   order (or, when no tools ran and there are none, the follow-ups), then `Compact` or `CallModel` as
+   order (or, when no tools ran and there are none, the follow-ups), then `Prepare` or *call* as
    after `Start`.
 
 `Finish` and `Fail` are always the last effect; after them the machine is Done. For `Finish` the
@@ -189,7 +196,7 @@ from five sources and carries out effects, deciding nothing itself.
 | the model's `ResponseStream` (C2, normalized) | `Model(event)`, `ModelFailed(err)` | one per `CallModel` |
 | tool progress (C5) | `Progress(id, data)` | |
 | tool-call futures | `ToolFinished(id, result)` | all of a turn's calls at once; the framework sets no limit |
-| hook futures | `Approval(id, decision)`, `Compacted(history)` | asked for only when the agent has the hook |
+| hook futures | `Approval(id, decision)`, `Prepared(changes)`, `Decided(decision)` | asked for only when the agent has the hook |
 
 All of these are owned by the drive future, which is the producer of the run's `RunStream` pipe:
 nothing is spawned, and dropping the stream drops every call in flight (`communication.md`, rule 2).
@@ -201,7 +208,7 @@ The stateless run is the primitive; `Agent` is a thin layer over it
 
 - `Agent::new(model)` keeps `Message`s; `Agent::app(model)` keeps an application type
   `M: AppMessage`, whose `to_llm` decides what reaches the model. Builder methods (`system`, `tool`,
-  `tools`, `max_turns`, `hooks`, `approve`, `compact`) configure the handle they are called on;
+  `tools`, `max_turns`, `hooks`, `approve`, `compact`, `prepare`, `finish_turn`) configure the handle they are called on;
   clones share the conversation.
 - `agent.run(history)` runs the configuration on a history the application owns. It reads and writes
   nothing of the agent's, and the application stores what the `Committed` and `Compacted` events say.
@@ -213,13 +220,13 @@ The stateless run is the primitive; `Agent` is a thin layer over it
 
 ## Hook points
 
-Every hook is a method of `Hooks` with a default; `approve` and `compact` also have closure
-shortcuts on `Agent`. Timing is contract ([extension-points.md](extension-points.md#hooks)).
+Every hook is a method of `Hooks` with a default; each also has a closure shortcut on `Agent`. Timing is contract ([extension-points.md](extension-points.md#hooks)).
 
 | Hook | When | Concurrency |
 | --- | --- | --- |
 | `approve` | `AskApproval`: once per client tool call of a turn, before any tool of it runs | concurrent across calls |
-| `compact` | `Compact`: before every `CallModel`, on the history that request is built from | once, sequential |
+| `compact` | `Prepare`: before every model call, on the history that call would be built from | once, sequential |
+| `prepare` | `Prepare`: after `compact`, on the upcoming call with the history `compact` returned | once, sequential |
 | `finish_turn` | `FinishTurn`: after every turn's `TurnDone`, before queued messages are taken | once per turn, sequential |
 | context transform (`AppMessage::to_llm`) | while building each request | — |
 

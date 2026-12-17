@@ -269,7 +269,9 @@ pub enum Event<M = Message> {
     ToolProgress { id: ToolCallId, data: Json },   // tool-defined data; a sub-agent's events, in wire v1
     ToolResult(ToolResult),
     Committed(Vec<M>),                  // appended to the history: prompt, finished turn, steering
-    Compacted(Vec<M>),                  // the compact hook replaced the history
+    Compacted(Vec<M>),                  // compact or prepare replaced the history
+    TurnStart { turn, model },          // a model call is about to be made, to this model
+    Warning(Warning),                   // a request setting that did not take effect; a refused history
     TurnDone(TurnSummary),              // one model call finished, with that turn's usage
     Done(Summary),                      // the run finished: stop = Completed | MaxTurns | Aborted | Failed
     Raw(RawEvent),                      // { provider, json }; no stability promise
@@ -306,12 +308,15 @@ let agent = Agent::new(model)
         if call.name == "write" { ask_user(&call).await } else { Approval::Allow }
     })
     .compact(|history| summarize_old_turns(history)) // context compaction: Some(new history) or None
+    .prepare(|upcoming| async move {                 // per call: model, system, tools, reasoning, tool choice
+        (upcoming.turn > 1).then(|| Prepared::new().with_model(strong.clone()).with_tools(["write"]))
+    })
     .finish_turn(|turn| async move {                 // stop or go on after each turn
         turn.called("final_answer").then_some(Decision::Stop)
     });
 ```
 
-`approve`, `compact` and `finish_turn` are shortcuts for methods of the `Hooks` trait; platform users who need
+`approve`, `compact`, `prepare` and `finish_turn` are shortcuts for methods of the `Hooks` trait; platform users who need
 every intervention point implement `Hooks` and pass it with `.hooks(..)`. The timing, order and concurrency of every hook are part of
 the contract (documented and covered by state-machine tests); changing when a hook fires is a breaking
 change, so a new timing means a new hook.

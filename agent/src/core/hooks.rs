@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use super::approval::Approval;
 use super::message::AppMessage;
+use super::prepare::{Prepared, Upcoming};
 use super::tools::BoxFuture;
 use super::turn::{Decision, Turn};
 use crate::provider::{Message, ToolCall};
@@ -55,6 +56,30 @@ pub trait Hooks<M: AppMessage = Message>: Send + Sync + 'static {
         async { None }
     }
 
+    /// Changes to the next model call: its model, system prompt, tools, reasoning, tool choice or
+    /// provider options, and the history from then on.
+    ///
+    /// Called once before every model call, after `compact`, on the history `compact` returned; the
+    /// call waits for it. `None` changes nothing. A replaced history that separates a tool call from
+    /// its result is refused with an `Event::Warning`, and the run goes on with the history it had.
+    ///
+    /// ```
+    /// use agent::core::{Hooks, Prepared, Upcoming};
+    ///
+    /// /// Offers only `search` until something was found, then every tool.
+    /// struct SearchFirst;
+    ///
+    /// impl Hooks for SearchFirst {
+    ///     async fn prepare(&self, upcoming: Upcoming) -> Option<Prepared> {
+    ///         (upcoming.turn == 1).then(|| Prepared::new().with_tools(["search"]))
+    ///     }
+    /// }
+    /// ```
+    fn prepare(&self, upcoming: Upcoming<M>) -> impl Future<Output = Option<Prepared<M>>> + Send {
+        let _ = upcoming;
+        async { None }
+    }
+
     /// Whether the run goes on after a turn.
     ///
     /// Called once per turn, after the turn is committed and `Event::TurnDone` is emitted, and
@@ -85,6 +110,7 @@ pub trait Hooks<M: AppMessage = Message>: Send + Sync + 'static {
 pub(crate) trait ErasedHooks<M>: Send + Sync + 'static {
     fn approve(self: Arc<Self>, call: ToolCall) -> BoxFuture<Approval>;
     fn compact(self: Arc<Self>, history: Vec<M>) -> BoxFuture<Option<Vec<M>>>;
+    fn prepare(self: Arc<Self>, upcoming: Upcoming<M>) -> BoxFuture<Option<Prepared<M>>>;
     fn finish_turn(self: Arc<Self>, turn: Turn) -> BoxFuture<Option<Decision<M>>>;
 }
 
@@ -100,6 +126,10 @@ impl<M: AppMessage, H: Hooks<M>> ErasedHooks<M> for Erased<H> {
         Box::pin(async move { self.0.compact(history).await })
     }
 
+    fn prepare(self: Arc<Self>, upcoming: Upcoming<M>) -> BoxFuture<Option<Prepared<M>>> {
+        Box::pin(async move { self.0.prepare(upcoming).await })
+    }
+
     fn finish_turn(self: Arc<Self>, turn: Turn) -> BoxFuture<Option<Decision<M>>> {
         Box::pin(async move { self.0.finish_turn(turn).await })
     }
@@ -107,6 +137,7 @@ impl<M: AppMessage, H: Hooks<M>> ErasedHooks<M> for Erased<H> {
 
 pub(crate) type ApproveFn = dyn Fn(ToolCall) -> BoxFuture<Approval> + Send + Sync;
 pub(crate) type CompactFn<M> = dyn Fn(Vec<M>) -> BoxFuture<Option<Vec<M>>> + Send + Sync;
+pub(crate) type PrepareFn<M> = dyn Fn(Upcoming<M>) -> BoxFuture<Option<Prepared<M>>> + Send + Sync;
 pub(crate) type FinishTurnFn<M> = dyn Fn(Turn) -> BoxFuture<Option<Decision<M>>> + Send + Sync;
 
 /// The hooks of an agent: a `Hooks` value, with any method a closure replaced. Which hooks are set
@@ -115,6 +146,7 @@ pub(crate) struct HookSet<M> {
     base: Option<Arc<dyn ErasedHooks<M>>>,
     approve: Option<Arc<ApproveFn>>,
     compact: Option<Arc<CompactFn<M>>>,
+    prepare: Option<Arc<PrepareFn<M>>>,
     finish_turn: Option<Arc<FinishTurnFn<M>>>,
 }
 
@@ -124,6 +156,7 @@ impl<M> Clone for HookSet<M> {
             base: self.base.clone(),
             approve: self.approve.clone(),
             compact: self.compact.clone(),
+            prepare: self.prepare.clone(),
             finish_turn: self.finish_turn.clone(),
         }
     }
@@ -135,6 +168,7 @@ impl<M> Default for HookSet<M> {
             base: None,
             approve: None,
             compact: None,
+            prepare: None,
             finish_turn: None,
         }
     }
@@ -147,6 +181,7 @@ impl<M: AppMessage> HookSet<M> {
             base: Some(Arc::new(Erased(hooks))),
             approve: None,
             compact: None,
+            prepare: None,
             finish_turn: None,
         }
     }
@@ -173,8 +208,13 @@ impl<M: AppMessage> HookSet<M> {
         self.finish_turn.is_some() || self.base.is_some()
     }
 
-    pub(crate) fn compacts(&self) -> bool {
-        self.compact.is_some() || self.base.is_some()
+    pub(crate) fn set_prepare(&mut self, prepare: Arc<PrepareFn<M>>) {
+        self.prepare = Some(prepare);
+    }
+
+    /// Whether anything runs before a model call (`compact` or `prepare`).
+    pub(crate) fn prepares(&self) -> bool {
+        self.compact.is_some() || self.prepare.is_some() || self.base.is_some()
     }
 
     pub(crate) fn approve(&self, call: ToolCall) -> BoxFuture<Approval> {
@@ -185,12 +225,45 @@ impl<M: AppMessage> HookSet<M> {
         }
     }
 
-    pub(crate) fn compact(&self, history: Vec<M>) -> BoxFuture<Option<Vec<M>>> {
-        match (&self.compact, &self.base) {
-            (Some(compact), _) => compact(history),
-            (None, Some(base)) => Arc::clone(base).compact(history),
-            (None, None) => Box::pin(async { None }),
-        }
+    /// Runs `compact` and then `prepare` on the upcoming call; their changes combined, the history
+    /// `prepare` returns winning over the one `compact` returned.
+    pub(crate) fn prepare(&self, upcoming: Upcoming<M>) -> BoxFuture<Option<Prepared<M>>> {
+        let compact = match (&self.compact, &self.base) {
+            (Some(compact), _) => Some(Arc::clone(compact)),
+            (None, Some(base)) => {
+                let base = Arc::clone(base);
+                let f: Arc<CompactFn<M>> =
+                    Arc::new(move |history| Arc::clone(&base).compact(history));
+                Some(f)
+            }
+            (None, None) => None,
+        };
+        let prepare = match (&self.prepare, &self.base) {
+            (Some(prepare), _) => Some(Arc::clone(prepare)),
+            (None, Some(base)) => {
+                let base = Arc::clone(base);
+                let f: Arc<PrepareFn<M>> =
+                    Arc::new(move |upcoming| Arc::clone(&base).prepare(upcoming));
+                Some(f)
+            }
+            (None, None) => None,
+        };
+        Box::pin(async move {
+            let mut upcoming = upcoming;
+            let mut changes: Option<Prepared<M>> = None;
+            if let Some(compact) = compact {
+                if let Some(history) = compact(upcoming.history.clone()).await {
+                    upcoming.history.clone_from(&history);
+                    changes = Some(Prepared::new().with_history(history));
+                }
+            }
+            if let Some(prepare) = prepare {
+                if let Some(more) = prepare(upcoming).await {
+                    changes = Some(changes.unwrap_or_default().then(more));
+                }
+            }
+            changes
+        })
     }
 
     pub(crate) fn finish_turn(&self, turn: Turn) -> BoxFuture<Option<Decision<M>>> {

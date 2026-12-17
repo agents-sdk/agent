@@ -13,8 +13,9 @@ use super::approval::Approval;
 use super::control::Control;
 use super::drive::{Env, drive};
 use super::event::Event;
-use super::hooks::{ApproveFn, CompactFn, FinishTurnFn, HookSet, Hooks};
+use super::hooks::{ApproveFn, CompactFn, FinishTurnFn, HookSet, Hooks, PrepareFn};
 use super::message::AppMessage;
+use super::prepare::{Prepared, Upcoming};
 use super::run::Run;
 use super::run_stream::RunStream;
 use super::snapshot::Snapshot;
@@ -165,6 +166,52 @@ impl<M: AppMessage> Agent<M> {
         let compact: Arc<CompactFn<M>> =
             Arc::new(move |history| -> BoxFuture<Option<Vec<M>>> { Box::pin(compact(history)) });
         Arc::make_mut(&mut self.settings).hooks.set_compact(compact);
+        self
+    }
+
+    /// Sets the [`Hooks::prepare`] hook: changes to each model call before it is made.
+    ///
+    /// ```
+    /// use agent::core::Prepared;
+    /// use agent::provider::ToolChoice;
+    /// use agent::testing::Faux;
+    /// use agent::{Agent, tool};
+    /// use serde_json::json;
+    ///
+    /// /// Search the notes
+    /// #[tool]
+    /// fn search(query: String) -> String {
+    ///     format!("found: {query}")
+    /// }
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let cheap = Faux::new().call("search", json!({ "query": "rust" }));
+    /// let strong = Faux::new().say("Rust is a systems language.");
+    /// let fallback = strong.model();
+    /// let agent = Agent::new(cheap.model()).tool(SearchTool).prepare(move |upcoming| {
+    ///     // The cheap model searches; the strong one writes the answer, without tools.
+    ///     let strong = fallback.clone();
+    ///     async move {
+    ///         (upcoming.turn > 1)
+    ///             .then(|| Prepared::new().with_model(strong).with_tool_choice(ToolChoice::None))
+    ///     }
+    /// });
+    /// let summary = agent.prompt("What is Rust?").await?;
+    /// assert_eq!(summary.text(), "Rust is a systems language.");
+    /// assert_eq!(strong.requests()[0].tool_choice, Some(ToolChoice::None));
+    /// # Ok(()) }
+    /// ```
+    #[must_use]
+    pub fn prepare<F, Fut>(mut self, prepare: F) -> Self
+    where
+        F: Fn(Upcoming<M>) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Option<Prepared<M>>> + Send + 'static,
+    {
+        let prepare: Arc<PrepareFn<M>> =
+            Arc::new(move |upcoming| -> BoxFuture<Option<Prepared<M>>> {
+                Box::pin(prepare(upcoming))
+            });
+        Arc::make_mut(&mut self.settings).hooks.set_prepare(prepare);
         self
     }
 
@@ -347,7 +394,7 @@ impl<M: AppMessage> Agent<M> {
             tools: settings.tools.specs(),
             max_turns: settings.max_turns,
             approval: settings.hooks.approves(),
-            compaction: settings.hooks.compacts(),
+            preparing: settings.hooks.prepares(),
             deciding: settings.hooks.finishes_turns(),
         });
         let env = Env {
