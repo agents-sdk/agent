@@ -152,6 +152,7 @@ so implementing `Hooks` means overriding only what is needed. A new hook is a ne
 pub trait Hooks<M: AppMessage = Message>: Send + Sync + 'static {
     fn approve(&self, call: ToolCall) -> impl Future<Output = Approval> + Send { async { Approval::Allow } }
     fn compact(&self, history: Vec<M>) -> impl Future<Output = Option<Vec<M>>> + Send { async { None } }
+    fn prepare(&self, upcoming: Upcoming<M>) -> impl Future<Output = Option<Prepared<M>>> + Send { async { None } }
     fn finish_turn(&self, turn: Turn) -> impl Future<Output = Option<Decision<M>>> + Send { async { None } }
 }
 ```
@@ -160,12 +161,20 @@ pub trait Hooks<M: AppMessage = Message>: Send + Sync + 'static {
 | --- | --- | --- | --- | --- |
 | `approve` | after a response with client tool calls is complete, before any tool of that turn runs | once per client tool call | the calls of a turn concurrently | `Deny { reason }` becomes the call's error result, `reason` verbatim |
 | `compact` | before every model call, on the history that request will be built from | once per model call | sequential: the model call waits for it | `None` keeps the history; `Some(h)` replaces it from then on and is emitted as `Event::Compacted(h)` |
+| `prepare` | before every model call, after `compact`, on the upcoming call (turn number, history, model, tool names) | once per model call | sequential: the model call waits for it | `None` changes nothing; `Prepared` may replace the history (from then on, as `compact`) and set the model, system prompt, tool subset, reasoning, tool choice and provider options of **this call only** |
 | `finish_turn` | after a turn is committed and `Event::TurnDone` is emitted, before queued messages are taken | once per turn | sequential: the run waits for it | `None` keeps the loop's rule; `Stop` ends the run (`Outcome::Stopped`); `Continue(ms)` makes another model call after committing `ms`; `max_turns` applies |
 
 - `Turn` (number, assistant message, tool results in request order, usage, whether every call asked
   to end the run) is plain data; `turn.called(name)` covers the common "stop when this tool is
   called" predicate without a helper module.
-- `Agent::approve(closure)`, `Agent::compact(closure)` and `Agent::finish_turn(closure)` set one hook each. `Agent::hooks(impl Hooks)`
+- A history replaced by `compact` or `prepare` must keep the history rule (each client call answered
+  before the next assistant message, each result answering an earlier call); one that breaks it is
+  refused with `Event::Warning` and the run goes on with the history it had. `core::turns(&history)`
+  gives turn ranges, so a compaction can keep or drop whole turns.
+- Changing tools reaches the model only as the request's tool list; the framework writes no message
+  about it. A call to a registered tool that was not offered still runs.
+- `Agent::approve(closure)`, `Agent::compact(closure)`, `Agent::prepare(closure)` and
+  `Agent::finish_turn(closure)` set one hook each. `Agent::hooks(impl Hooks)`
   sets all of them. The two closures are adapters over the same trait: a closure set later replaces
   that one method of hooks set earlier.
 - Only an implemented `approve` produces the `Approving` phase. With the default, no approval is asked
@@ -195,7 +204,7 @@ every change it makes to the history:
 pub enum Event<M = Message> {
     // … Text, Thinking, ToolCall, ToolProgress, ToolResult, TurnDone, Done, Raw (plan 1.2, 1.3)
     Committed(Vec<M>),       // appended to the history: the prompt, a turn, queued steering
-    Compacted(Vec<M>),       // the history was replaced by the `compact` hook's result
+    Compacted(Vec<M>),       // the history was replaced by `compact` or `prepare`
 }
 ```
 

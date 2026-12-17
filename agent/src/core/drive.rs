@@ -62,12 +62,15 @@ pub(crate) async fn drive<M: AppMessage>(
         state = next;
         for effect in effects {
             match effect {
-                Effect::CallModel(request) => sources.model = Some(env.model.send(request)),
-                Effect::Compact(history) => {
-                    let compacted = env.hooks.compact(history);
+                Effect::CallModel(request, model) => {
+                    let model = model.as_ref().unwrap_or(&env.model);
+                    sources.model = Some(model.send(request));
+                }
+                Effect::Prepare(upcoming) => {
+                    let prepared = env.hooks.prepare(upcoming);
                     sources
                         .tasks
-                        .push(Box::pin(async move { Input::Compacted(compacted.await) }));
+                        .push(Box::pin(async move { Input::Prepared(prepared.await) }));
                 }
                 Effect::AskApproval(calls) => {
                     for call in calls {

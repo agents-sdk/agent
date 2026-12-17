@@ -1,8 +1,8 @@
 //! The items of channel C3 and their fold. Pure.
 
 use crate::provider::{
-    Content, Json, Message, Reasoning, Role, ToolCall, ToolCallId, ToolResult, Unknown, Usage,
-    Warning,
+    Content, Json, Message, ModelId, Reasoning, Role, ToolCall, ToolCallId, ToolResult, Unknown,
+    Usage, Warning,
 };
 
 /// What happens in a run, in order. The only outward interface of a run: UIs, logs, persistence and
@@ -40,6 +40,15 @@ pub enum Event<M = Message> {
     Committed(Vec<M>),
     /// The `compact` hook replaced the history; this is the whole history from now on.
     Compacted(Vec<M>),
+    /// A model call is about to be made: the turn's number, from 1, and the model it goes to (which
+    /// the `prepare` hook may have changed).
+    #[non_exhaustive]
+    TurnStart {
+        /// The turn's number.
+        turn: u32,
+        /// The model the call goes to.
+        model: ModelId,
+    },
     /// One model call finished.
     #[non_exhaustive]
     TurnDone {
@@ -156,6 +165,7 @@ impl RunFold {
             | Event::ToolResult(_)
             | Event::Raw(_)
             | Event::Warning(_)
+            | Event::TurnStart { .. }
             | Event::Committed(_)
             | Event::Compacted(_) => {}
         }

@@ -311,12 +311,13 @@ reasoning and tool choice at L2/L3; wire fixtures for the new fields (`"v": 1`, 
 
 Borrowed from: AI SDK `prepareStep`, pi `prepareRequest` / `prepareNextTurn`.
 
-- One `prepare` hook before every model call returns changes for that call and the rest of the run:
-  history (as `compact` does now), model, system prompt, the active subset of the registered tools,
-  reasoning, tool choice, provider options. `compact` stays as the closure shortcut for the history
-  part. The run's configuration becomes per-turn state in the machine.
-- A replaced history that separates a tool call from its result is refused (RFC 0009), and the run
-  goes on with the history it had.
+- One `prepare` hook before every model call returns changes: the history (from then on, as
+  `compact`), and the model, system prompt, active subset of the registered tools, reasoning, tool
+  choice and provider options **for that call only** — a hook that wants a change to last returns it
+  each time, so the machine keeps no per-run copy of settings. `compact` stays, and runs first.
+- A replaced history that separates a tool call from its result is refused with an
+  `Event::Warning` (RFC 0009), and the run goes on with the history it had; `core::turns` gives
+  turn ranges for compactions.
 - `Event::TurnStart { turn, model }` so subscribers see which model a turn used.
 - Changing tools is visible to the model only through the request's tool list; the framework writes
   no message about it.
@@ -473,7 +474,7 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 - [x] 2.5 G1 review package
 - [x] 3.1 Loop control
 - [x] 3.2 Request controls (RFC 0010)
-- [ ] 3.3 Turn preparation
+- [x] 3.3 Turn preparation
 - [ ] 3.4 Tool call lifecycle
 - [ ] 3.5 Tool results and execution
 - [ ] 3.6 Run context

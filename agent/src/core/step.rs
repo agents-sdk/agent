@@ -8,12 +8,15 @@ use std::sync::Arc;
 
 use super::approval::Approval;
 use super::event::{Event, Outcome, Summary};
+use super::history;
 use super::message::AppMessage;
+use super::prepare::{Prepared, Upcoming};
 use super::turn::{Decision, Turn};
+use crate::ai::Model;
 use crate::ai::accumulate::Accumulator;
 use crate::provider::{
     Content, Error, Executor, Json, Message, ModelId, Request, Role, StopReason, StreamEvent,
-    ToolCall, ToolCallId, ToolResult, ToolSpec, Usage,
+    ToolCall, ToolCallId, ToolResult, ToolSpec, Usage, Warning,
 };
 
 /// Fixed for the whole run.
@@ -26,14 +29,19 @@ pub(crate) struct Config {
     pub(crate) max_turns: Option<u32>,
     /// Whether tool calls go through the `approve` hook.
     pub(crate) approval: bool,
-    /// Whether the `compact` hook sees the history before every model call.
-    pub(crate) compaction: bool,
+    /// Whether the `compact` / `prepare` hooks run before every model call.
+    pub(crate) preparing: bool,
     /// Whether the `finish_turn` hook decides after every turn.
     pub(crate) deciding: bool,
 }
 
 /// The error text of a tool call in a response cut off by the output limit: its arguments may be
 /// incomplete, so it is not run. A mechanism message (`architecture.md`, rule 2).
+/// The start of the warning for a history from `compact` or `prepare` that breaks the rule every
+/// history keeps (a mechanism message).
+pub(crate) const REFUSED_HISTORY: &str =
+    "the replaced history was refused, the run goes on with the one it had";
+
 pub(crate) const TRUNCATED_CALL: &str =
     "not run: the response hit the output token limit, so the arguments may be incomplete";
 
@@ -58,8 +66,8 @@ impl From<ToolResult> for ToolDone {
 pub(crate) enum Input<M> {
     /// Begin: commit these messages (none for a stateless run), then call the model.
     Start(Vec<M>),
-    /// The `compact` hook's answer: the history to continue with, or `None` to keep it.
-    Compacted(Option<Vec<M>>),
+    /// The answer of the `compact` and `prepare` hooks: changes to the next model call, if any.
+    Prepared(Option<Prepared<M>>),
     Model(StreamEvent),
     ModelFailed(Error),
     ToolFinished(ToolCallId, ToolDone),
@@ -84,9 +92,11 @@ pub(crate) enum Input<M> {
 
 #[derive(Clone, Debug)]
 pub(crate) enum Effect<M> {
-    CallModel(Request),
-    /// Run the `compact` hook on this history, then answer with `Input::Compacted`.
-    Compact(Vec<M>),
+    /// Send this request, to this model instead of the agent's when one is given.
+    CallModel(Request, Option<Model>),
+    /// Run the `compact` and `prepare` hooks on the upcoming call, then answer with
+    /// `Input::Prepared`.
+    Prepare(Upcoming<M>),
     AskApproval(Vec<ToolCall>),
     RunTools(Vec<ToolCall>),
     /// Run the `finish_turn` hook on this turn, then answer with `Input::Decided`.
@@ -99,7 +109,8 @@ pub(crate) enum Effect<M> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Phase {
     Idle,
-    Compacting,
+    /// Waiting for the `compact` and `prepare` hooks.
+    Preparing,
     Calling,
     Approving,
     RunningTools,
@@ -173,13 +184,7 @@ pub(crate) fn step<M: AppMessage>(
             }
             state.call_model(&mut fx);
         }
-        (Phase::Compacting, Input::Compacted(history)) => {
-            if let Some(history) = history {
-                state.history.clone_from(&history);
-                fx.push(Effect::Emit(Event::Compacted(history)));
-            }
-            state.request_model(&mut fx);
-        }
+        (Phase::Preparing, Input::Prepared(changes)) => state.request_model(changes, &mut fx),
         (Phase::Calling, Input::Model(event)) => state.on_model(event, &mut fx),
         (Phase::Calling, Input::ModelFailed(err)) => {
             state.phase = Phase::Done;
@@ -198,7 +203,7 @@ pub(crate) fn step<M: AppMessage>(
             }
         }
         (
-            Phase::Compacting
+            Phase::Preparing
             | Phase::Calling
             | Phase::Approving
             | Phase::RunningTools
@@ -208,7 +213,7 @@ pub(crate) fn step<M: AppMessage>(
             state.steer.push(m);
         }
         (
-            Phase::Compacting
+            Phase::Preparing
             | Phase::Calling
             | Phase::Approving
             | Phase::RunningTools
@@ -390,34 +395,83 @@ impl<M: AppMessage> RunState<M> {
         self.call_model(fx);
     }
 
-    /// Before every model call the `compact` hook, when there is one, sees the history.
+    /// Before every model call the `compact` and `prepare` hooks, when there are any, see it.
     fn call_model(&mut self, fx: &mut Vec<Effect<M>>) {
-        if self.config.compaction {
-            self.phase = Phase::Compacting;
-            fx.push(Effect::Compact(self.history.clone()));
+        if self.config.preparing {
+            self.phase = Phase::Preparing;
+            fx.push(Effect::Prepare(Upcoming {
+                turn: self.turns + 1,
+                history: self.history.clone(),
+                model: self.config.model.clone(),
+                tools: self.config.tools.iter().map(|t| t.name.clone()).collect(),
+            }));
         } else {
-            self.request_model(fx);
+            self.request_model(None, fx);
         }
     }
 
-    fn request_model(&mut self, fx: &mut Vec<Effect<M>>) {
+    /// Builds the request from the history and the agent's configuration, with the hooks' changes
+    /// for this call.
+    fn request_model(&mut self, changes: Option<Prepared<M>>, fx: &mut Vec<Effect<M>>) {
+        let changes = changes.unwrap_or_default();
+        if let Some(history) = changes.history {
+            match history::check(&history) {
+                Ok(()) => {
+                    self.history.clone_from(&history);
+                    fx.push(Effect::Emit(Event::Compacted(history)));
+                }
+                Err(reason) => fx.push(Effect::Emit(Event::Warning(Warning::new(format!(
+                    "{REFUSED_HISTORY}: {reason}"
+                ))))),
+            }
+        }
         self.phase = Phase::Calling;
         self.response = Accumulator::new();
         self.calls.clear();
-        let mut request = Request::new(self.config.model.clone()).with_messages(
+        let model_id = changes
+            .model
+            .as_ref()
+            .map_or_else(|| self.config.model.clone(), |m| m.id().clone());
+        let mut request = Request::new(model_id.clone()).with_messages(
             self.history
                 .iter()
                 .filter_map(AppMessage::to_llm)
                 .cloned()
                 .collect(),
         );
-        if let Some(system) = &self.config.system {
+        if let Some(system) = changes.system.as_ref().or(self.config.system.as_ref()) {
             request = request.with_system(system.clone());
         }
-        for tool in &self.config.tools {
-            request = request.with_tool(tool.clone());
+        match &changes.tools {
+            None => request.tools.clone_from(&self.config.tools),
+            Some(names) => {
+                for name in names {
+                    if !self.config.tools.iter().any(|t| &t.name == name) {
+                        fx.push(Effect::Emit(Event::Warning(Warning::unsupported(
+                            "tools",
+                            format!("`{name}` is not a tool of this agent; not offered"),
+                        ))));
+                    }
+                }
+                request.tools = self
+                    .config
+                    .tools
+                    .iter()
+                    .filter(|t| names.contains(&t.name))
+                    .cloned()
+                    .collect();
+            }
         }
-        fx.push(Effect::CallModel(request));
+        request.reasoning = changes.reasoning;
+        request.tool_choice = changes.tool_choice;
+        if let Some(options) = changes.provider_options {
+            request.provider_options = options;
+        }
+        fx.push(Effect::Emit(Event::TurnStart {
+            turn: self.turns + 1,
+            model: model_id,
+        }));
+        fx.push(Effect::CallModel(request, changes.model));
     }
 
     fn commit(&mut self, messages: Vec<M>, fx: &mut Vec<Effect<M>>) {
@@ -465,7 +519,7 @@ mod tests {
             tools: vec![ToolSpec::new("t", "a tool", JsonSchema::new(json!({})))],
             max_turns,
             approval,
-            compaction: false,
+            preparing: false,
             deciding: false,
         })
     }
@@ -535,13 +589,15 @@ mod tests {
         model(events)
     }
 
+    /// The effects in short, without `TurnStart` (every model call has one; tests of it look for it).
     fn kinds(fx: &[Effect<Message>]) -> Vec<&'static str> {
         fx.iter()
+            .filter(|e| !matches!(e, Effect::Emit(Event::TurnStart { .. })))
             .map(|e| match e {
-                Effect::CallModel(_) => "call",
+                Effect::CallModel(_, _) => "call",
                 Effect::AskApproval(_) => "ask",
                 Effect::RunTools(_) => "tools",
-                Effect::Compact(_) => "compact",
+                Effect::Prepare(_) => "prepare",
                 Effect::FinishTurn(_) => "decide",
                 Effect::Emit(Event::Committed(_)) => "commit",
                 Effect::Emit(Event::Compacted(_)) => "compacted",
@@ -578,8 +634,12 @@ mod tests {
             ("hello", 1, Outcome::Completed)
         );
         assert_eq!(s.history.len(), 2);
-        match &fx[1] {
-            Effect::CallModel(req) => {
+        assert!(matches!(
+            &fx[1],
+            Effect::Emit(Event::TurnStart { turn: 1, .. })
+        ));
+        match &fx[2] {
+            Effect::CallModel(req, _) => {
                 assert_eq!(req.system.as_deref(), Some("sys"));
                 assert_eq!(req.tools.len(), 1);
                 assert_eq!(req.messages.len(), 1);
@@ -880,7 +940,10 @@ mod tests {
         ]))));
         let (s, fx) = run(deciding(Some(5)), inputs);
         assert_eq!(s.phase(), Phase::Calling);
-        let Some(Effect::Emit(Event::Committed(last))) = fx.iter().rev().nth(1) else {
+        let Some(last) = fx.iter().rev().find_map(|e| match e {
+            Effect::Emit(Event::Committed(m)) => Some(m),
+            _ => None,
+        }) else {
             panic!("{fx:?}")
         };
         let texts: Vec<String> = last.iter().map(Message::text).collect();
@@ -953,35 +1016,155 @@ mod tests {
         );
     }
 
+    fn preparing() -> Arc<Config> {
+        Arc::new(Config {
+            preparing: true,
+            tools: vec![
+                ToolSpec::new("a", "tool a", JsonSchema::new(json!({}))),
+                ToolSpec::new("b", "tool b", JsonSchema::new(json!({}))),
+            ],
+            ..(*config(false, Some(5))).clone()
+        })
+    }
+
+    fn requests(fx: &[Effect<Message>]) -> Vec<&Request> {
+        fx.iter()
+            .filter_map(|e| match e {
+                Effect::CallModel(req, _) => Some(req),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn prepare_sees_the_upcoming_call() {
+        let (_, fx) = run(preparing(), vec![Input::Start(vec![Message::user("go")])]);
+        let Some(Effect::Prepare(upcoming)) = fx.last() else {
+            panic!("{fx:?}")
+        };
+        assert_eq!(upcoming.turn, 1);
+        assert_eq!(upcoming.tools, ["a", "b"]);
+        assert_eq!(upcoming.history.len(), 1);
+        assert_eq!(upcoming.model.as_str(), "test/m");
+    }
+
+    #[test]
+    fn prepared_changes_apply_to_one_call() {
+        let changes = Prepared::new()
+            .with_system("other")
+            .with_tools(["b", "nope"])
+            .with_reasoning(crate::provider::Effort::Low)
+            .with_tool_choice(crate::provider::ToolChoice::Required)
+            .with_provider_options(json!({ "test": { "k": 1 } }));
+        let mut inputs = vec![
+            Input::Start(vec![Message::user("go")]),
+            Input::Prepared(Some(changes)),
+        ];
+        inputs.extend(tool_reply(&["x"]));
+        inputs.push(Input::ToolFinished(
+            "x".into(),
+            ToolResult::text("x", "r").into(),
+        ));
+        inputs.push(Input::Prepared(None));
+        let (_, fx) = run(preparing(), inputs);
+        let reqs = requests(&fx);
+        let first = reqs[0];
+        assert_eq!(first.system.as_deref(), Some("other"));
+        let names: Vec<&str> = first.tools.iter().map(|t| t.name.as_str()).collect();
+        assert_eq!(names, ["b"]);
+        assert_eq!(first.reasoning, Some(crate::provider::Effort::Low));
+        assert_eq!(
+            first.tool_choice,
+            Some(crate::provider::ToolChoice::Required)
+        );
+        assert_eq!(first.provider_options["test"]["k"], 1);
+        assert!(fx.iter().any(|e| matches!(
+            e,
+            Effect::Emit(Event::Warning(w)) if w.message.contains("`nope`")
+        )));
+        // The next call is built from the agent's own configuration again.
+        let second = reqs[1];
+        assert_eq!(second.system.as_deref(), Some("sys"));
+        assert_eq!(second.tools.len(), 2);
+        assert_eq!((second.reasoning, second.tool_choice.clone()), (None, None));
+    }
+
+    #[test]
+    fn every_model_call_starts_a_numbered_turn() {
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.extend(tool_reply(&["a"]));
+        inputs.push(Input::ToolFinished(
+            "a".into(),
+            ToolResult::text("a", "r").into(),
+        ));
+        let (_, fx) = run(config(false, Some(5)), inputs);
+        let turns: Vec<u32> = fx
+            .iter()
+            .filter_map(|e| match e {
+                Effect::Emit(Event::TurnStart { turn, model }) => {
+                    assert_eq!(model.as_str(), "test/m");
+                    Some(*turn)
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(turns, [1, 2]);
+    }
+
+    #[test]
+    fn a_history_that_cuts_a_call_from_its_result_is_refused() {
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.push(Input::Prepared(None));
+        inputs.extend(tool_reply(&["a"]));
+        inputs.push(Input::ToolFinished(
+            "a".into(),
+            ToolResult::text("a", "r").into(),
+        ));
+        let before = run(preparing(), inputs.clone()).0.history.clone();
+        // Keeps the result, drops its call.
+        inputs.push(Input::Prepared(Some(
+            Prepared::new().with_history(vec![Message::user("summary"), before[2].clone()]),
+        )));
+        let (s, fx) = run(preparing(), inputs);
+        assert_eq!(s.history, before, "the run goes on with the history it had");
+        assert!(!kinds(&fx).contains(&"compacted"));
+        assert!(fx.iter().any(|e| matches!(
+            e,
+            Effect::Emit(Event::Warning(w)) if w.message.starts_with(REFUSED_HISTORY)
+        )));
+    }
+
     #[test]
     fn compaction_comes_before_every_model_call() {
         let cfg = Arc::new(Config {
-            compaction: true,
+            preparing: true,
             ..(*config(false, Some(5))).clone()
         });
         let mut inputs = vec![Input::Start(vec![Message::user("go")])];
         // Keep the history as it is before the first call; replace it before the second.
-        inputs.push(Input::Compacted(None));
+        inputs.push(Input::Prepared(None));
         inputs.extend(tool_reply(&["a"]));
         inputs.push(Input::ToolFinished(
             "a".into(),
             ToolResult::text("a", "A").into(),
         ));
-        inputs.push(Input::Compacted(Some(vec![Message::user("summary")])));
+        inputs.push(Input::Prepared(Some(
+            Prepared::new().with_history(vec![Message::user("summary")]),
+        )));
         inputs.extend(text_reply("done"));
         let (s, fx) = run(cfg, inputs);
         assert_eq!(
             kinds(&fx),
             [
                 "commit",
-                "compact",
+                "prepare",
                 "call",
                 "toolcall",
                 "tools",
                 "result",
                 "commit",
                 "turn",
-                "compact",
+                "prepare",
                 "compacted",
                 "call",
                 "text",
@@ -991,9 +1174,9 @@ mod tests {
             ]
         );
         // The request after compaction is built from the replaced history.
-        let Some(Effect::CallModel(second)) = fx
+        let Some(Effect::CallModel(second, _)) = fx
             .iter()
-            .filter(|e| matches!(e, Effect::CallModel(_)))
+            .filter(|e| matches!(e, Effect::CallModel(_, _)))
             .nth(1)
         else {
             panic!()
@@ -1024,7 +1207,18 @@ mod tests {
         let id = prop::sample::select(vec!["a", "b", "c"]);
         prop_oneof![
             Just(Input::Start(vec![Message::user("p")])),
-            Just(Input::Compacted(None)),
+            Just(Input::Prepared(None)),
+            Just(Input::Prepared(Some(
+                Prepared::new().with_history(vec![Message::user("summary"),])
+            ))),
+            id.clone()
+                .prop_map(|id| Input::Prepared(Some(Prepared::new().with_history(vec![
+                    Message::user("summary"),
+                    Message::new(
+                        Role::Tool,
+                        vec![Content::ToolResult(ToolResult::text(id, "orphan"))]
+                    ),
+                ])))),
             id.clone()
                 .prop_map(|id| Input::Progress(id.into(), json!(1))),
             Just(Input::Model(StreamEvent::TextDelta {
@@ -1076,10 +1270,10 @@ mod tests {
             fn terminal_effects_are_unique_and_last(
                 inputs in prop::collection::vec(arb_input(), 0..40),
                 approval in any::<bool>(),
-                compaction in any::<bool>(),
+                preparing in any::<bool>(),
                 deciding in any::<bool>(),
             ) {
-                let cfg = Arc::new(Config { compaction, deciding, ..(*config(approval, Some(3))).clone() });
+                let cfg = Arc::new(Config { preparing, deciding, ..(*config(approval, Some(3))).clone() });
                 let (state, fx) = run(cfg, inputs);
                 let terminal: Vec<_> = fx.iter().enumerate()
                     .filter(|(_, e)| matches!(e, Effect::Finish(_) | Effect::Fail(_)))
@@ -1108,6 +1302,11 @@ mod tests {
                 let cfg = Arc::new(Config { deciding, ..(*config(approval, Some(4))).clone() });
                 let (_, fx) = run(cfg, inputs);
                 for effect in &fx {
+                if let Effect::Emit(Event::Compacted(history)) = effect {
+                    prop_assert!(history::check(history).is_ok(), "{history:?}");
+                }
+            }
+            for effect in &fx {
                     let Effect::Emit(Event::Committed(messages)) = effect else { continue };
                     for (i, m) in messages.iter().enumerate() {
                         let calls: Vec<_> = m.tool_calls().filter(|c| c.executor == Executor::Client).collect();

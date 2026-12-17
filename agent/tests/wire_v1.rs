@@ -167,6 +167,9 @@ fn every_agent_event_sample_reads_and_is_canonical() {
         .collect();
     assert_eq!(outcomes, [Outcome::Stopped, Outcome::Terminated]);
     assert!(
+        matches!(&all["turn_start.json"][1], Event::TurnStart { turn: 2, model, .. } if model.provider() == "deepseek")
+    );
+    assert!(
         matches!(&all["warning.json"][0], Event::Warning(w) if w.setting.as_deref() == Some("reasoning"))
     );
 }

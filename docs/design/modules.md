@@ -32,6 +32,8 @@ agent                      crate root: the names most users need (see "Root and 
 │   ├── approval           Approval — pure
 │   ├── hooks              Hooks                                                 step 1.4
 │   ├── turn               Turn, Decision: what finish_turn sees and answers — pure   step 3.1
+│   ├── prepare            Upcoming, Prepared: what prepare sees and changes — pure    step 3.3
+│   ├── history            turns(); the rule a replaced history keeps — pure          step 3.3
 │   ├── step               Config, RunState, Input, Effect, step — pure          (internal)
 │   └── drive              the async shell that interprets effects              (internal)
 ├── testing                Faux models, cassettes, event assertions              feature `testing`, steps 1.6, 2.3
@@ -142,6 +144,7 @@ review.
 | `Agent::as_tool` | `core` | method | stable | runtime § Sub-agents |
 | `Schema` (trait and derive), `#[tool]`, `#[tools]` | `ai` (root) and `agent-macros` (re-exported at the root) | trait, macros | stable | api § Macro expansion |
 | `Hooks<M = Message>` | `core` (root) | trait | stable | extension-points § Hooks |
+| `Upcoming<M = Message>`, `Prepared<M = Message>`, `turns` | `core` | data, fn | stable | extension-points § Hooks; runtime § Transition table |
 | `Turn`, `Decision<M = Message>` | `core` | data | stable | extension-points § Hooks; runtime § Transition table |
 | `Approval` | `core` (root) | data | stable | runtime § Transition table |
 | `Snapshot<M = Message>`, `Agent::{snapshot, restore}` | `core` (root: `Snapshot`) | data, methods | stable | runtime § Snapshots; protocol-v1 § wire v1 |

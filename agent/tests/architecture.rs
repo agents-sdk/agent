@@ -54,6 +54,8 @@ const PURE: &[&str] = &[
     "core/event.rs",
     "core/message.rs",
     "core/step.rs",
+    "core/history.rs",
+    "core/prepare.rs",
     "core/turn.rs",
 ];
 

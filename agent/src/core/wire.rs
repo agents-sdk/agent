@@ -15,7 +15,7 @@ use crate::provider::wire::{
     unknown_event_from_json, unknown_event_to_json, usage_from_json, usage_to_json, warning_fields,
     warning_from_json,
 };
-use crate::provider::{Content, Json, Message, ToolCallId};
+use crate::provider::{Content, Json, Message, ModelId, ToolCallId};
 
 // ---------- events ----------
 
@@ -44,6 +44,10 @@ fn event_to_json<M: Serialize>(event: &Event<M>) -> Result<Json, serde_json::Err
         Event::Compacted(messages) => {
             ("compacted", vec![("messages", messages_to_json(messages)?)])
         }
+        Event::TurnStart { turn, model } => (
+            "turn_start",
+            vec![("turn", (*turn).into()), ("model", model.as_str().into())],
+        ),
         Event::TurnDone { usage } => ("turn_done", vec![("usage", usage_to_json(usage))]),
         Event::Done(summary) => ("done", vec![("summary", summary_to_json(summary)?)]),
         Event::Warning(warning) => ("warning", warning_fields(warning)),
@@ -131,6 +135,16 @@ fn known_event<M: DeserializeOwned>(v: &Json) -> Result<Option<Event<M>>, String
         Some("warning") => warning_from_json(obj).map(Event::Warning),
         Some("committed") => messages_from_json(obj.get("messages"))?.map(Event::Committed),
         Some("compacted") => messages_from_json(obj.get("messages"))?.map(Event::Compacted),
+        Some("turn_start") => obj
+            .get("turn")
+            .and_then(Json::as_u64)
+            .and_then(|turn| u32::try_from(turn).ok())
+            .zip(
+                obj.get("model")
+                    .and_then(Json::as_str)
+                    .and_then(|id| ModelId::parse(id).ok()),
+            )
+            .map(|(turn, model)| Event::TurnStart { turn, model }),
         Some("turn_done") => obj
             .get("usage")
             .and_then(usage_from_json)
