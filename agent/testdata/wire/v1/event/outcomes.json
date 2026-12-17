@@ -1,0 +1,14 @@
+[
+  { "v": 1, "type": "done", "summary": {
+    "message": { "v": 1, "role": "assistant", "content": [{ "type": "text", "text": "Stopped by the application." }] },
+    "usage": { "input": 10, "cache_read": 0, "cache_write": 0, "output": 4, "reasoning": 0 },
+    "turns": 1,
+    "outcome": "stopped"
+  } },
+  { "v": 1, "type": "done", "summary": {
+    "message": { "v": 1, "role": "assistant", "content": [] },
+    "usage": { "input": 10, "cache_read": 0, "cache_write": 0, "output": 4, "reasoning": 0 },
+    "turns": 1,
+    "outcome": "terminated"
+  } }
+]

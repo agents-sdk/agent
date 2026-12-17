@@ -22,7 +22,8 @@ them like any other.
 | [0008](0008-sub-agents.md) | sub-agents: typed input and nested events | draft (G1 questions 4, 7) |
 | [0009](0009-history-turns.md) | history turns for compaction | draft (friction 3.2) |
 
-RFCs 0005–0009 answer G1 questions from the reference apps' friction log. They are drafts for the
+RFCs 0005–0009 answer G1 questions from the reference apps' friction log. Plan milestone M3 absorbs 0005 (3.4), 0007 (3.5) and 0009 (3.3); RFC 0010 (request
+controls) comes with step 3.2. They are drafts for the
 reviewers: each is accepted, changed or withdrawn at G1. Questions 5, 6 and 8–12 have no draft: the
 proposal there is to keep the current design, and the review decides.
 

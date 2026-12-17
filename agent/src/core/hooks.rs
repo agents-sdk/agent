@@ -1,7 +1,8 @@
 //! The `Hooks` extension point: where an application intervenes in a run.
 //!
 //! Hides from users: how a hook's `impl Future` is stored and called, and how closures set with
-//! `Agent::approve` / `Agent::compact` combine with a `Hooks` value set with `Agent::hooks`.
+//! `Agent::approve` / `Agent::compact` / `Agent::finish_turn` combine with a `Hooks` value set with
+//! `Agent::hooks`.
 
 use std::future::Future;
 use std::sync::Arc;
@@ -9,6 +10,7 @@ use std::sync::Arc;
 use super::approval::Approval;
 use super::message::AppMessage;
 use super::tools::BoxFuture;
+use super::turn::{Decision, Turn};
 use crate::provider::{Message, ToolCall};
 
 /// The points where an application intervenes in a run. Every method has a default that changes
@@ -52,12 +54,38 @@ pub trait Hooks<M: AppMessage = Message>: Send + Sync + 'static {
         let _ = history;
         async { None }
     }
+
+    /// Whether the run goes on after a turn.
+    ///
+    /// Called once per turn, after the turn is committed and `Event::TurnDone` is emitted, and
+    /// before queued messages are taken; the run waits for it. `None` keeps the loop's rule (go on
+    /// while tools ran or messages are queued); [`Decision::Stop`] ends the run with
+    /// `Outcome::Stopped`; [`Decision::Continue`] makes another model call after committing its
+    /// messages. `max_turns` applies either way.
+    ///
+    /// ```
+    /// use agent::core::{Decision, Hooks, Turn};
+    ///
+    /// /// Ends the run once the model calls `answer`.
+    /// struct UntilAnswer;
+    ///
+    /// impl Hooks for UntilAnswer {
+    ///     async fn finish_turn(&self, turn: Turn) -> Option<Decision> {
+    ///         turn.called("answer").then_some(Decision::Stop)
+    ///     }
+    /// }
+    /// ```
+    fn finish_turn(&self, turn: Turn) -> impl Future<Output = Option<Decision<M>>> + Send {
+        let _ = turn;
+        async { None }
+    }
 }
 
 /// `Hooks` behind a pointer, as the run calls them.
 pub(crate) trait ErasedHooks<M>: Send + Sync + 'static {
     fn approve(self: Arc<Self>, call: ToolCall) -> BoxFuture<Approval>;
     fn compact(self: Arc<Self>, history: Vec<M>) -> BoxFuture<Option<Vec<M>>>;
+    fn finish_turn(self: Arc<Self>, turn: Turn) -> BoxFuture<Option<Decision<M>>>;
 }
 
 /// A `Hooks` value as the run stores it.
@@ -71,17 +99,23 @@ impl<M: AppMessage, H: Hooks<M>> ErasedHooks<M> for Erased<H> {
     fn compact(self: Arc<Self>, history: Vec<M>) -> BoxFuture<Option<Vec<M>>> {
         Box::pin(async move { self.0.compact(history).await })
     }
+
+    fn finish_turn(self: Arc<Self>, turn: Turn) -> BoxFuture<Option<Decision<M>>> {
+        Box::pin(async move { self.0.finish_turn(turn).await })
+    }
 }
 
 pub(crate) type ApproveFn = dyn Fn(ToolCall) -> BoxFuture<Approval> + Send + Sync;
 pub(crate) type CompactFn<M> = dyn Fn(Vec<M>) -> BoxFuture<Option<Vec<M>>> + Send + Sync;
+pub(crate) type FinishTurnFn<M> = dyn Fn(Turn) -> BoxFuture<Option<Decision<M>>> + Send + Sync;
 
-/// The hooks of an agent: a `Hooks` value, with any method a closure replaced. Which of the two
-/// hooks are set decides whether the run has an approval phase and a compaction phase.
+/// The hooks of an agent: a `Hooks` value, with any method a closure replaced. Which hooks are set
+/// decides whether the run has an approval, a compaction and a decision phase.
 pub(crate) struct HookSet<M> {
     base: Option<Arc<dyn ErasedHooks<M>>>,
     approve: Option<Arc<ApproveFn>>,
     compact: Option<Arc<CompactFn<M>>>,
+    finish_turn: Option<Arc<FinishTurnFn<M>>>,
 }
 
 impl<M> Clone for HookSet<M> {
@@ -90,6 +124,7 @@ impl<M> Clone for HookSet<M> {
             base: self.base.clone(),
             approve: self.approve.clone(),
             compact: self.compact.clone(),
+            finish_turn: self.finish_turn.clone(),
         }
     }
 }
@@ -100,6 +135,7 @@ impl<M> Default for HookSet<M> {
             base: None,
             approve: None,
             compact: None,
+            finish_turn: None,
         }
     }
 }
@@ -111,6 +147,7 @@ impl<M: AppMessage> HookSet<M> {
             base: Some(Arc::new(Erased(hooks))),
             approve: None,
             compact: None,
+            finish_turn: None,
         }
     }
 
@@ -126,6 +163,14 @@ impl<M: AppMessage> HookSet<M> {
     /// its default allows, so the only cost is one ready future per call.
     pub(crate) fn approves(&self) -> bool {
         self.approve.is_some() || self.base.is_some()
+    }
+
+    pub(crate) fn set_finish_turn(&mut self, finish_turn: Arc<FinishTurnFn<M>>) {
+        self.finish_turn = Some(finish_turn);
+    }
+
+    pub(crate) fn finishes_turns(&self) -> bool {
+        self.finish_turn.is_some() || self.base.is_some()
     }
 
     pub(crate) fn compacts(&self) -> bool {
@@ -144,6 +189,14 @@ impl<M: AppMessage> HookSet<M> {
         match (&self.compact, &self.base) {
             (Some(compact), _) => compact(history),
             (None, Some(base)) => Arc::clone(base).compact(history),
+            (None, None) => Box::pin(async { None }),
+        }
+    }
+
+    pub(crate) fn finish_turn(&self, turn: Turn) -> BoxFuture<Option<Decision<M>>> {
+        match (&self.finish_turn, &self.base) {
+            (Some(finish_turn), _) => finish_turn(turn),
+            (None, Some(base)) => Arc::clone(base).finish_turn(turn),
             (None, None) => Box::pin(async { None }),
         }
     }

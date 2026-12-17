@@ -13,13 +13,14 @@ use super::approval::Approval;
 use super::control::Control;
 use super::drive::{Env, drive};
 use super::event::Event;
-use super::hooks::{ApproveFn, CompactFn, HookSet, Hooks};
+use super::hooks::{ApproveFn, CompactFn, FinishTurnFn, HookSet, Hooks};
 use super::message::AppMessage;
 use super::run::Run;
 use super::run_stream::RunStream;
 use super::snapshot::Snapshot;
 use super::step::{Config, Input, RunState};
 use super::tools::{BoxFuture, Tool, ToolSet, Tools};
+use super::turn::{Decision, Turn};
 use crate::ai::Model;
 use crate::provider::pipe::{self, Receiver, Sender};
 use crate::provider::{Error, ErrorKind, Message, ToolCall};
@@ -132,8 +133,9 @@ impl<M: AppMessage> Agent<M> {
         self
     }
 
-    /// Sets every hook. Closures set before with [`approve`](Self::approve) or
-    /// [`compact`](Self::compact) are replaced; closures set after replace one method each.
+    /// Sets every hook. Closures set before with [`approve`](Self::approve),
+    /// [`compact`](Self::compact) or [`finish_turn`](Self::finish_turn) are replaced; closures set
+    /// after replace one method each.
     #[must_use]
     pub fn hooks(mut self, hooks: impl Hooks<M>) -> Self {
         Arc::make_mut(&mut self.settings).hooks = HookSet::with_hooks(hooks);
@@ -163,6 +165,44 @@ impl<M: AppMessage> Agent<M> {
         let compact: Arc<CompactFn<M>> =
             Arc::new(move |history| -> BoxFuture<Option<Vec<M>>> { Box::pin(compact(history)) });
         Arc::make_mut(&mut self.settings).hooks.set_compact(compact);
+        self
+    }
+
+    /// Sets the [`Hooks::finish_turn`] hook: whether the run goes on after each turn.
+    ///
+    /// ```
+    /// use agent::core::{Decision, Outcome};
+    /// use agent::testing::Faux;
+    /// use agent::{Agent, tool};
+    /// use serde_json::json;
+    ///
+    /// /// Give the final answer
+    /// #[tool]
+    /// fn answer(text: String) -> String {
+    ///     text
+    /// }
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let faux = Faux::new().call("answer", json!({ "text": "42" }));
+    /// let agent = Agent::new(faux.model())
+    ///     .tool(AnswerTool)
+    ///     .finish_turn(|turn| async move { turn.called("answer").then_some(Decision::Stop) });
+    /// let summary = agent.prompt("What is 6 × 7?").await?;
+    /// assert_eq!(summary.outcome, Outcome::Stopped);
+    /// assert_eq!(faux.requests().len(), 1); // no second model call
+    /// # Ok(()) }
+    /// ```
+    #[must_use]
+    pub fn finish_turn<F, Fut>(mut self, finish_turn: F) -> Self
+    where
+        F: Fn(Turn) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Option<Decision<M>>> + Send + 'static,
+    {
+        let finish_turn: Arc<FinishTurnFn<M>> =
+            Arc::new(move |turn| -> BoxFuture<Option<Decision<M>>> { Box::pin(finish_turn(turn)) });
+        Arc::make_mut(&mut self.settings)
+            .hooks
+            .set_finish_turn(finish_turn);
         self
     }
 
@@ -308,6 +348,7 @@ impl<M: AppMessage> Agent<M> {
             max_turns: settings.max_turns,
             approval: settings.hooks.approves(),
             compaction: settings.hooks.compacts(),
+            deciding: settings.hooks.finishes_turns(),
         });
         let env = Env {
             model: settings.model.clone(),

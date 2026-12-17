@@ -295,10 +295,13 @@ let agent = Agent::new(model)
     .approve(|call| async move {                    // tool approval
         if call.name == "write" { ask_user(&call).await } else { Approval::Allow }
     })
-    .compact(|history| summarize_old_turns(history)); // context compaction: Some(new history) or None
+    .compact(|history| summarize_old_turns(history)) // context compaction: Some(new history) or None
+    .finish_turn(|turn| async move {                 // stop or go on after each turn
+        turn.called("final_answer").then_some(Decision::Stop)
+    });
 ```
 
-`approve` and `compact` are shortcuts for two methods of the `Hooks` trait; platform users who need
+`approve`, `compact` and `finish_turn` are shortcuts for methods of the `Hooks` trait; platform users who need
 every intervention point implement `Hooks` and pass it with `.hooks(..)`. The timing, order and concurrency of every hook are part of
 the contract (documented and covered by state-machine tests); changing when a hook fires is a breaking
 change, so a new timing means a new hook.
@@ -430,7 +433,8 @@ never invents a number for them.
 
 | Behavior | Default (each one is "off" or a fact, never a tuned number) |
 | --- | --- |
-| loop end | stops when the model makes no more tool calls; no turn limit unless the application sets `.max_turns(n)` (then `stop = MaxTurns`) |
+| loop end | stops when the model makes no more tool calls; no turn limit unless the application sets `.max_turns(n)` (then `Outcome::MaxTurns`); `.finish_turn(..)` and `Output::terminate()` let the application stop earlier or go on |
+| tool calls in a response cut off by the output limit | none runs; each gets an error result (a mechanism message) |
 | several tool calls in one turn | all run concurrently, no limit; a tool that needs a bound enforces it itself |
 | invalid tool arguments / tool returns an error | the error goes back to the model as the tool result; the run continues |
 | approval | allow everything |

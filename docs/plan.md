@@ -38,7 +38,8 @@ says *in which order* it gets built.
 | Anthropic Messages protocol (pure core) | done (#6) |
 | Extension points: `Hooks`, `ToolSet` / `Tools` / `tool::from_fn`, stateless `Agent::run` with history as events, built-in middleware (`retry`, `fallback`, `cache`, `budget`, `timeout`), `Embedder`, RFC 0004 draft | done (1.4) |
 | Providers as directories, provider suite | done (#27) |
-| Conformance, cassettes, macros | not started |
+| Conformance, cassettes, macros, testing kit, reference apps, G1 package | done (M1, M2) |
+| Core capabilities found missing against pi and the AI SDK | planned (M3) |
 
 ## Target architecture at a glance
 
@@ -248,7 +249,191 @@ the framework and every friction point.
 The API inventory, the same-task comparison, the friction log from 2.4 and the open questions,
 prepared for the external reviewers.
 
-**Gate G1 — API review** (see the roadmap in `design/README.md`).
+## Milestone M3 — core capabilities
+
+G1 reviews "the full public API on one protocol" (roadmap). Comparing the loop and the extension
+mechanisms with pi and the AI SDK ([prior-art.md](review/prior-art.md)) shows that the API is not
+full yet: an application cannot change the model, tools or reasoning per turn, decide when a run
+stops, rewrite or post-process a tool call, keep data from a tool result out of the model's context,
+pass per-request context to tools, or compose hooks from two libraries. M3 adds these before G1, so
+the reviewers judge the core the framework will keep. The G1 package (2.5) is refreshed at the end.
+
+Rules for M3, on top of "How to work through this plan":
+
+- **Mechanisms only.** Each step adds a point where the application decides; none adds a default
+  number or framework-written text (not AI SDK's default `isStepCount(20)`, not pi's tool-change
+  system message). Where a decision needs a value, the hook returns it.
+- **The pure core stays pure.** Every new hook is a new `Effect` the shell runs and an `Input` its
+  answer comes back as; new transitions go into runtime.md's table with table-driven tests first.
+- **A new timing is a new hook** (AGENTS.md); each states when it is called, how often and how
+  concurrently, in extension-points.md.
+- Provider-spec additions go through one RFC per step; public API changes through the RFC drafts
+  named per step (0005–0009 are folded in where they belong).
+
+### 3.1 Loop control
+
+Borrowed from: pi `finishTurn` and result `terminate`, AI SDK `stopWhen` / `hasToolCall` /
+`stoppedBy`, pi's rule for truncated responses.
+
+- A `finish_turn` hook after every turn (assistant message and results committed) decides
+  `Continue(messages)` or `Stop`; the common predicate is a method, `turn.called(name)`, never a
+  default. `max_turns` stays as the safety net.
+- A tool may ask to end the run (`Output::terminate`); the run ends after the turn when every
+  result of the turn asks for it (pi's rule: one tool cannot cut off its siblings).
+- **Fix:** a response that stopped at `MaxTokens` with tool calls runs none of them; each gets an
+  error result with a documented mechanism message (today they run with possibly truncated
+  arguments).
+- `Summary` says why the run ended: the model finished, a `finish_turn` stop, a tool's terminate,
+  `max_turns`, abort, failure.
+
+Acceptance: transitions and the batch-terminate rule in the table; proptest that no run commits a
+call without a result under any hook answers.
+
+### 3.2 Request controls (RFC 0010, provider spec)
+
+Borrowed from: pi-ai `thinkingLevel`, AI SDK v4 `reasoning`, `toolChoice`, `headers`, `stream-start`
+warnings, `ModelCapabilities`.
+
+- `Request` gains `reasoning` (an effort scale: none · minimal · low · medium · high · xhigh · max;
+  unset means the provider's default), `tool_choice` (auto · none · required · one tool), common
+  sampling fields both frameworks name (`top_p`, `seed`), and per-request `headers`.
+- Each protocol maps them (openai-chat: `reasoning_effort`, `tool_choice`; anthropic-messages:
+  thinking budget/effort, `tool_choice`) and **reports what it could not send** as a warning event
+  instead of dropping it silently. It still validates nothing (protocol rule).
+- Catalog: accepted reasoning efforts per model, with "unknown" distinct from "unsupported".
+- Prompt-cache hints (`cache` breakpoints / retention) are evaluated here and, if they cannot be made
+  portable across the two protocols, stay in `provider_options` with a note.
+
+Acceptance: RFC accepted; request snapshots for both protocols; conformance invariants for
+reasoning and tool choice at L2/L3; wire fixtures for the new fields (`"v": 1`, additive).
+
+### 3.3 Turn preparation
+
+Borrowed from: AI SDK `prepareStep`, pi `prepareRequest` / `prepareNextTurn`.
+
+- One `prepare` hook before every model call returns changes for that call and the rest of the run:
+  history (as `compact` does now), model, system prompt, the active subset of the registered tools,
+  reasoning, tool choice, provider options. `compact` stays as the closure shortcut for the history
+  part. The run's configuration becomes per-turn state in the machine.
+- A replaced history that separates a tool call from its result is refused (RFC 0009), and the run
+  goes on with the history it had.
+- `Event::TurnStart { turn, model }` so subscribers see which model a turn used.
+- Changing tools is visible to the model only through the request's tool list; the framework writes
+  no message about it.
+
+Acceptance: model routing, lazy tools (activate a tool after a search tool ran) and "force a final
+answer on the last turn" each as a test against `Faux`; compaction tests unchanged.
+
+### 3.4 Tool call lifecycle
+
+Borrowed from: pi `beforeToolCall` / `afterToolCall` / `prepareArguments`, AI SDK `needsApproval`,
+`toolApproval`, `refineToolInput`, `repairToolCall`.
+
+- `before_tool` per call: allow, deny with a reason, or rewrite the arguments. `approve` becomes its
+  closure shortcut; per-tool approval marks (RFC 0005) select which calls reach it.
+- `after_tool` per result: replace or trim the result (redaction, size limits) before the model sees
+  it; the application decides any limit.
+- `repair` for a call that names an unknown tool or whose arguments do not parse: return a fixed call
+  (which may come from another model call) or nothing, in which case the error result goes to the
+  model as today.
+- Order and concurrency: calls of a turn are checked concurrently; for one call, repair → before →
+  run → after.
+
+Acceptance: transitions in the table; an approval bound to rewritten arguments is documented (the
+rewrite happens before approval decides, not after).
+
+### 3.5 Tool results and execution
+
+Borrowed from: pi `details` / `structuredContent` / `isError` / `executionMode` / `replay`, AI SDK
+`toModelOutput`, `toolCallConcurrency`, `onInputDelta`, `replay`.
+
+- `Output` carries what the model reads (`content`) and, separately, `details: Json` for the
+  application (UI, diffs, structured data), never sent to the model; it reaches subscribers on
+  `Event::ToolResult` and is persisted with the history (wire format addition).
+- A tool can report a failure without `Err` (`Output::error`) and keep its details;
+  `ErrorKind::Tool` for a tool's own `Err` (RFC 0007).
+- Per-tool `exclusive`: the call runs alone (no other call of the turn runs with it). An optional
+  per-agent concurrency limit, off unless set.
+- `replay: Never | Safe` tool metadata, unread by the core, for durable executors in other crates.
+- `Event::ToolInput { id, delta }` while a call's arguments stream, so UIs can show them early.
+
+Acceptance: the exclusivity rule as a table test; `details` round-trips through wire v1; an input
+delta sequence for both protocols in the cassette suite.
+
+### 3.6 Run context
+
+Borrowed from: AI SDK `runtimeContext` and per-tool context.
+
+- Typed per-run values (`prompt(..).context(value)`, `run(..).context(value)`) that tools read through
+  `ToolCx` and hooks through their arguments, keyed by type, so `Agent` keeps one type parameter.
+  The agent is shared; the context is per request (the signed-in user, a transaction).
+
+Acceptance: two concurrent stateless runs of one agent see their own context; a missing context is a
+typed `None`, never a panic.
+
+### 3.7 Composing hooks
+
+Borrowed from: pi durable extensions (installed in order, first block wins), coding-agent extensions.
+
+- `.hooks(h)` adds a layer instead of replacing; closures set with `.approve`, `.compact`, … are
+  layers too. Composition rules per hook: `before_tool` — the first deny ends the chain, rewrites
+  chain; `after_tool` and `prepare` — chain in order; `finish_turn` — any `Stop` stops.
+- A bundle of tools, hooks and middleware is a function `fn(Agent) -> Agent` (documented pattern, no
+  new trait) — revisit at G1 if reviewers want a named trait.
+
+Acceptance: composition rules as table tests; two independent "libraries" each adding a hook in an
+example.
+
+### 3.8 Steering outcomes
+
+Borrowed from: AI SDK `Steering` (`interrupt`, delivered / not-delivered outcome).
+
+- `steer` returns a handle that resolves to delivered (at turn n) or not delivered with a reason
+  (run finished, aborted, failed, removed by `prepare`).
+- An `interrupt` option cancels the current model call if it has produced no output yet and makes it
+  again with the message; running tools are never interrupted.
+
+Acceptance: outcomes for every phase in the table; an interrupted call contributes no usage.
+
+### 3.9 Observable runs
+
+Borrowed from: pi `durationMs` / `timestamp` / `responseModel`, AI SDK model-call and
+tool-execution start/end callbacks, `response-metadata`.
+
+- Events for model-call start/end and tool-execution start/end, stamped by the shell (the core stays
+  clock-free) with durations; response metadata: the model that actually answered, request and
+  response IDs, HTTP status and rate-limit headers when the transport has them.
+- Enough for an OpenTelemetry subscriber (post-G1) without new hooks; a sketch of that subscriber is
+  part of the acceptance.
+
+### 3.10 Credentials per request
+
+Borrowed from: pi `getApiKey`.
+
+- A profile's key can come from a function called per request (expiring OAuth tokens, rotation);
+  the env variable stays the default source. Secrets stay in the redacting key type.
+
+### 3.11 Opt-in middleware
+
+Borrowed from: AI SDK `extractReasoningMiddleware`, `defaultSettingsMiddleware`.
+
+- `middleware::think_tags(tag)`: splits `<think>…</think>` text into reasoning blocks, for open models
+  served behind OpenAI-compatible endpoints (DeepSeek, Qwen on vLLM / SGLang). If a provider always
+  needs it, its profile can turn it on as a quirk.
+- `middleware::defaults(request)`: fills unset request fields.
+
+### 3.12 Refresh G1
+
+Re-run the reference apps (2.4) on the M3 API, update the friction log, the API inventory and the
+questions in `review/g1.md`; settle the RFC drafts 0005–0009 that M3 absorbed.
+
+**Not borrowed**, and why: default step limits (policy); framework text about tool changes (policy);
+durable execution, sessions, task graphs (out of scope: other crates, built on `replay`,
+`Committed`, `snapshot`); UI message streams, code mode, tool search, MCP (integrations or ecosystem
+crates, built on 3.3 and 3.5); HMAC-signed approvals (application); OpenTelemetry built in
+(a subscriber, post-G1).
+
+**Gate G1 — API review** (see the roadmap in `design/README.md`), after M3.
 
 ## After G1 — listed, not planned here
 
@@ -286,4 +471,16 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 - [x] 2.3 Testing kit
 - [x] 2.4 Reference apps (minimal)
 - [x] 2.5 G1 review package
+- [x] 3.1 Loop control
+- [ ] 3.2 Request controls (RFC 0010)
+- [ ] 3.3 Turn preparation
+- [ ] 3.4 Tool call lifecycle
+- [ ] 3.5 Tool results and execution
+- [ ] 3.6 Run context
+- [ ] 3.7 Composing hooks
+- [ ] 3.8 Steering outcomes
+- [ ] 3.9 Observable runs
+- [ ] 3.10 Credentials per request
+- [ ] 3.11 Opt-in middleware
+- [ ] 3.12 Refresh G1
 - [ ] Gate G1

@@ -20,6 +20,7 @@ mod step;
 mod sub_agent;
 mod tool_cx;
 mod tools;
+mod turn;
 mod wire;
 
 pub use agent::Agent;
@@ -32,3 +33,4 @@ pub use run_stream::RunStream;
 pub use snapshot::Snapshot;
 pub use tool_cx::ToolCx;
 pub use tools::{Output, Tool, ToolSet, Tools, tool};
+pub use turn::{Decision, Turn};

@@ -31,6 +31,7 @@ agent                      crate root: the names most users need (see "Root and 
 │   ├── tool               Tool, Output
 │   ├── approval           Approval — pure
 │   ├── hooks              Hooks                                                 step 1.4
+│   ├── turn               Turn, Decision: what finish_turn sees and answers — pure   step 3.1
 │   ├── step               Config, RunState, Input, Effect, step — pure          (internal)
 │   └── drive              the async shell that interprets effects              (internal)
 ├── testing                Faux models, cassettes, event assertions              feature `testing`, steps 1.6, 2.3
@@ -140,6 +141,7 @@ review.
 | `Agent::as_tool` | `core` | method | stable | runtime § Sub-agents |
 | `Schema` (trait and derive), `#[tool]`, `#[tools]` | `ai` (root) and `agent-macros` (re-exported at the root) | trait, macros | stable | api § Macro expansion |
 | `Hooks<M = Message>` | `core` (root) | trait | stable | extension-points § Hooks |
+| `Turn`, `Decision<M = Message>` | `core` | data | stable | extension-points § Hooks; runtime § Transition table |
 | `Approval` | `core` (root) | data | stable | runtime § Transition table |
 | `Snapshot<M = Message>`, `Agent::{snapshot, restore}` | `core` (root: `Snapshot`) | data, methods | stable | runtime § Snapshots; protocol-v1 § wire v1 |
 | `Serialize` / `Deserialize` for `StreamEvent`, `Usage`, `Event<M>`, `Summary`, `Snapshot<M>` | `provider`, `core` | trait impls | stable | protocol-v1 § wire v1 |

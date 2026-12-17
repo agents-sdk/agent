@@ -74,6 +74,8 @@ fn summary_to_json(summary: &Summary) -> Result<Json, serde_json::Error> {
 fn outcome_name(outcome: Outcome) -> &'static str {
     match outcome {
         Outcome::Completed => "completed",
+        Outcome::Stopped => "stopped",
+        Outcome::Terminated => "terminated",
         Outcome::MaxTurns => "max_turns",
         Outcome::Aborted => "aborted",
         Outcome::Failed => "failed",
@@ -83,6 +85,8 @@ fn outcome_name(outcome: Outcome) -> &'static str {
 fn outcome_from_name(name: &str) -> Option<Outcome> {
     Some(match name {
         "completed" => Outcome::Completed,
+        "stopped" => Outcome::Stopped,
+        "terminated" => Outcome::Terminated,
         "max_turns" => Outcome::MaxTurns,
         "aborted" => Outcome::Aborted,
         "failed" => Outcome::Failed,

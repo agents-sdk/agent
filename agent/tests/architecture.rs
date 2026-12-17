@@ -53,6 +53,7 @@ const PURE: &[&str] = &[
     "core/event.rs",
     "core/message.rs",
     "core/step.rs",
+    "core/turn.rs",
 ];
 
 /// Shell files (carry out decisions; may use async and IO).
