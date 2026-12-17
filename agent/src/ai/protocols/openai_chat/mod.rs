@@ -93,6 +93,10 @@ impl Endpoint for ChatEndpoint {
         "/chat/completions"
     }
 
+    fn request_id_header(&self) -> Option<&'static str> {
+        Some("x-request-id")
+    }
+
     fn status_error(&self, status: u16, body: &str, retry_after: Option<Duration>) -> Error {
         status_error(status, body, retry_after, &self.0)
     }

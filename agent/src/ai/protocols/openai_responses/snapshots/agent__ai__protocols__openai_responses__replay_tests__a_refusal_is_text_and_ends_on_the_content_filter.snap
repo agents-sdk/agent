@@ -14,6 +14,7 @@ expression: replay(REFUSAL.as_bytes()).0
             response_id: Some(
                 "resp_06f8ba2ad92f88fe006ab396d320f087d0be2c8be2fd9fe4d3",
             ),
+            request_id: None,
             state: None,
         },
     },

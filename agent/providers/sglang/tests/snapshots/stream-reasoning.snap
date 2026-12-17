@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("sglang"), model: Some("deepseek-ai/DeepSeek-R1-Distill-Qwen-7B"), response_id: Some("2f7a4c1e9b3d5f6a8c0e2b4d6f8a1c3e"), state: None } }
+Start { meta: Meta { provider: Some("sglang"), model: Some("deepseek-ai/DeepSeek-R1-Distill-Qwen-7B"), response_id: Some("2f7a4c1e9b3d5f6a8c0e2b4d6f8a1c3e"), request_id: None, state: None } }
 Reasoning[0] ×3: "The user asks for the weather of Paris: that is the city to look up."
 BlockDone { index: 0, content: Reasoning(Reasoning { text: "The user asks for the weather of Paris: that is the city to look up.", signature: None, encrypted: None }) }
 Text[1] ×1: "The weather in Paris is 18 °C with clear skies."

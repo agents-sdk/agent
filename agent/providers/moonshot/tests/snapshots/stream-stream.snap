@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("moonshot"), model: Some("kimi-k3"), response_id: Some("chatcmpl-stream"), state: None } }
+Start { meta: Meta { provider: Some("moonshot"), model: Some("kimi-k3"), response_id: Some("chatcmpl-stream"), request_id: None, state: None } }
 Reasoning[0] ×2: "Thinking aloud. "
 BlockDone { index: 0, content: Reasoning(Reasoning { text: "Thinking aloud. ", signature: None, encrypted: None }) }
 Text[1] ×2: "Hello!"

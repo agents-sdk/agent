@@ -71,6 +71,10 @@ pub enum StreamEvent {
     /// not express it, or had to leave it out. Comes after `Start` and before `Stop`; it belongs to
     /// no block and changes nothing that is accumulated.
     Warning(Warning),
+    /// What the transport knows about the response: its HTTP status and headers. Sent right
+    /// after `Start` (with the warnings) by transports that have it; never by a protocol's
+    /// decoder.
+    Transport(TransportInfo),
     /// The response ended.
     Stop {
         /// Why it ended.
@@ -250,5 +254,67 @@ impl Warning {
             setting: None,
             message: message.into(),
         }
+    }
+}
+
+/// What the transport knows about a response: its status and headers, for observability (rate
+/// limits, request IDs, caching). Header names are lowercase; `set-cookie` is never kept.
+///
+/// ```
+/// use agent::provider::TransportInfo;
+///
+/// let info = TransportInfo::new(200).with_header("X-RateLimit-Remaining", "42");
+/// assert_eq!(info.header("x-ratelimit-remaining"), Some("42"));
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct TransportInfo {
+    /// The HTTP status.
+    pub status: u16,
+    /// The response headers, names lowercase, in the order received.
+    pub headers: Vec<(String, String)>,
+}
+
+impl TransportInfo {
+    /// A response with `status` and no headers.
+    ///
+    /// ```
+    /// assert!(agent::provider::TransportInfo::new(200).headers.is_empty());
+    /// ```
+    #[must_use]
+    pub fn new(status: u16) -> Self {
+        Self {
+            status,
+            headers: Vec::new(),
+        }
+    }
+
+    /// Adds a header; the name is lowercased, and `set-cookie` is dropped.
+    ///
+    /// ```
+    /// let info = agent::provider::TransportInfo::new(200).with_header("Set-Cookie", "session=1");
+    /// assert!(info.headers.is_empty());
+    /// ```
+    #[must_use]
+    pub fn with_header(mut self, name: &str, value: impl Into<String>) -> Self {
+        let name = name.to_ascii_lowercase();
+        if name != "set-cookie" {
+            self.headers.push((name, value.into()));
+        }
+        self
+    }
+
+    /// The first header named `name` (any case).
+    ///
+    /// ```
+    /// let info = agent::provider::TransportInfo::new(200).with_header("request-id", "req_1");
+    /// assert_eq!(info.header("Request-Id"), Some("req_1"));
+    /// ```
+    #[must_use]
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers
+            .iter()
+            .find(|(n, _)| n.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.as_str())
     }
 }

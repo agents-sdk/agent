@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("groq"), model: Some("openai/gpt-oss-20b"), response_id: Some("chatcmpl-2cea59e6-a2b2-4699-8cd1-2f1574862510"), state: None } }
+Start { meta: Meta { provider: Some("groq"), model: Some("openai/gpt-oss-20b"), response_id: Some("chatcmpl-2cea59e6-a2b2-4699-8cd1-2f1574862510"), request_id: None, state: None } }
 Reasoning[0] ×12: "The verification failed transiently. Per instruction, retry once."
 BlockDone { index: 0, content: Reasoning(Reasoning { text: "The verification failed transiently. Per instruction, retry once.", signature: None, encrypted: None }) }
 ToolCallStart { index: 1, id: ToolCallId("fc_aaaf8163-1125-4c20-9336-cfed0a6c3662"), name: "verify_code", executor: Client }

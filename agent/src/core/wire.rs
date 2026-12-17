@@ -8,10 +8,13 @@ use serde::de::{DeserializeOwned, Error as _};
 use serde::ser::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use super::event::{Event, Outcome, Summary};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use super::event::{Event, ModelCall, Outcome, Summary};
 use super::snapshot::Snapshot;
 use crate::provider::wire::{
-    Obj, VERSION, check_version, content_from_json, content_to_json, event_head,
+    Obj, VERSION, check_version, content_from_json, content_to_json, event_head, meta_from_json,
+    meta_to_json, stop_reason_from_name, stop_reason_name, transport_fields, transport_from_json,
     unknown_event_from_json, unknown_event_to_json, usage_from_json, usage_to_json, warning_fields,
     warning_from_json,
 };
@@ -53,6 +56,15 @@ fn event_to_json<M: Serialize>(event: &Event<M>) -> Result<Json, serde_json::Err
             vec![("turn", (*turn).into()), ("model", model.as_str().into())],
         ),
         Event::TurnDone { usage } => ("turn_done", vec![("usage", usage_to_json(usage))]),
+        Event::ModelCall(call) => ("model_call", model_call_fields(call)),
+        Event::ToolStart { id, at } => (
+            "tool_start",
+            vec![("id", id.as_str().into()), ("at_ms", unix_ms(*at).into())],
+        ),
+        Event::ToolDone { id, duration } => (
+            "tool_done",
+            vec![("id", id.as_str().into()), ("duration_ms", ms(*duration))],
+        ),
         Event::Done(summary) => ("done", vec![("summary", summary_to_json(summary)?)]),
         Event::Warning(warning) => ("warning", warning_fields(warning)),
         Event::Raw(unknown) => return Ok(unknown_event_to_json(unknown)),
@@ -62,6 +74,82 @@ fn event_to_json<M: Serialize>(event: &Event<M>) -> Result<Json, serde_json::Err
         obj.insert(key.into(), value);
     }
     Ok(Json::Object(obj))
+}
+
+/// Times on the wire: instants as integer milliseconds since the Unix epoch (`*_ms`), durations as
+/// milliseconds with a fraction.
+fn unix_ms(at: SystemTime) -> u64 {
+    at.duration_since(UNIX_EPOCH)
+        .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+}
+
+fn from_unix_ms(ms: u64) -> SystemTime {
+    UNIX_EPOCH + Duration::from_millis(ms)
+}
+
+fn ms(duration: Duration) -> Json {
+    (duration.as_secs_f64() * 1000.0).into()
+}
+
+fn duration_from(v: Option<&Json>) -> Option<Duration> {
+    let ms = v?.as_f64()?;
+    Duration::try_from_secs_f64(ms / 1000.0).ok()
+}
+
+fn model_call_fields(call: &ModelCall) -> Vec<(&'static str, Json)> {
+    let mut fields = vec![
+        ("turn", call.turn.into()),
+        ("model", call.model.as_str().into()),
+        ("meta", Json::Object(meta_to_json(&call.meta))),
+        ("usage", usage_to_json(&call.usage)),
+        ("started_ms", unix_ms(call.started).into()),
+        ("duration_ms", ms(call.duration)),
+    ];
+    if let Some(transport) = &call.transport {
+        fields.push((
+            "transport",
+            Json::Object(
+                transport_fields(transport)
+                    .into_iter()
+                    .map(|(k, v)| (k.to_owned(), v))
+                    .collect(),
+            ),
+        ));
+    }
+    if let Some(stop) = &call.stop {
+        fields.push(("stop", stop_reason_name(stop).into()));
+    }
+    if let Some(first) = call.first_output {
+        fields.push(("first_output_ms", ms(first)));
+    }
+    fields
+}
+
+fn model_call_from_json(obj: &Obj) -> Option<ModelCall> {
+    Some(ModelCall {
+        turn: u32::try_from(obj.get("turn")?.as_u64()?).ok()?,
+        model: ModelId::parse(obj.get("model")?.as_str()?).ok()?,
+        meta: obj
+            .get("meta")
+            .and_then(Json::as_object)
+            .map(meta_from_json)
+            .unwrap_or_default(),
+        transport: obj
+            .get("transport")
+            .and_then(Json::as_object)
+            .and_then(transport_from_json),
+        usage: obj
+            .get("usage")
+            .and_then(usage_from_json)
+            .unwrap_or_default(),
+        stop: obj
+            .get("stop")
+            .and_then(Json::as_str)
+            .map(stop_reason_from_name),
+        started: from_unix_ms(obj.get("started_ms")?.as_u64()?),
+        duration: duration_from(obj.get("duration_ms"))?,
+        first_output: duration_from(obj.get("first_output_ms")),
+    })
 }
 
 fn messages_to_json<M: Serialize>(messages: &[M]) -> Result<Json, serde_json::Error> {
@@ -155,6 +243,23 @@ fn known_event<M: DeserializeOwned>(v: &Json) -> Result<Option<Event<M>>, String
                     .and_then(|id| ModelId::parse(id).ok()),
             )
             .map(|(turn, model)| Event::TurnStart { turn, model }),
+        Some("model_call") => model_call_from_json(obj).map(Event::ModelCall),
+        Some("tool_start") => {
+            text("id")
+                .zip(obj.get("at_ms").and_then(Json::as_u64))
+                .map(|(id, at)| Event::ToolStart {
+                    id: ToolCallId::new(id),
+                    at: from_unix_ms(at),
+                })
+        }
+        Some("tool_done") => {
+            text("id")
+                .zip(duration_from(obj.get("duration_ms")))
+                .map(|(id, duration)| Event::ToolDone {
+                    id: ToolCallId::new(id),
+                    duration,
+                })
+        }
         Some("turn_done") => obj
             .get("usage")
             .and_then(usage_from_json)

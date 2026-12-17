@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("xai"), model: Some("grok-3-mini"), response_id: Some("7327b9f5-1c2f-0a15-3fef-c14a71c460d3"), state: None } }
+Start { meta: Meta { provider: Some("xai"), model: Some("grok-3-mini"), response_id: Some("7327b9f5-1c2f-0a15-3fef-c14a71c460d3"), request_id: None, state: None } }
 Reasoning[0] ×5: "First, the user said"
 BlockDone { index: 0, content: Reasoning(Reasoning { text: "First, the user said", signature: None, encrypted: None }) }
 Text[1] ×1: "Hello"

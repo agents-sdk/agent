@@ -88,6 +88,7 @@ const SHELL: &[&str] = &[
     "core/run_stream.rs",
     "core/control.rs",
     "core/steering.rs",
+    "core/observe.rs",
     "core/sub_agent.rs",
     "core/tools.rs",
     "core/hooks.rs",
@@ -111,7 +112,9 @@ const EFFECTS: &[&str] = &[
     "std::net",
     "std::thread",
     "std::time::Instant",
-    "SystemTime",
+    "Instant::now",
+    // A `SystemTime` is a value; reading the clock is the effect.
+    "SystemTime::now",
     "Mutex",
     "RwLock",
     "RefCell",

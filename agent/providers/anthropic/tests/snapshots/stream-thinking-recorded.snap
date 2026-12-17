@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("anthropic"), model: Some("claude-sonnet-4-6"), response_id: Some("msg_011CfJqoK5Fq18pRo7CBRERV"), state: None } }
+Start { meta: Meta { provider: Some("anthropic"), model: Some("claude-sonnet-4-6"), response_id: Some("msg_011CfJqoK5Fq18pRo7CBRERV"), request_id: None, state: None } }
 Usage(Usage { input: 68, cache_read: 0, cache_write: 0, output: 1, reasoning: 0, cost: None })
 Reasoning[0] ×1: "144"
 BlockDone { index: 0, content: Reasoning(Reasoning { text: "144", signature: Some("EvgBCpIBCBIYAipAKnhWKgywsbqL0MYDI+1O3EbQArywSbA2RBMYp2bC5iEBOECZAZED/MotYTqfAhV1bAXeNOJkfATZBc9LzD0LqzIRY2xhdWRlLXNvbm5ldC00LTY4AEIIdGhpbmtpbmdaJDcyOGRjYWE5LThhZjYtNDNhMi05Mzk3LTI1ZGEzN2I5YzM5ZKgB1+rK1QYSDLQye0zlfY1zHIj2rhoMXsXWz4lKsMp1KptTIjDYWvLD3YfvGTvI+A3P7t/o4HG2ajW8tjIUc+KHM68Gf+ITg0mEHs17o0JrVewaifUqE0l40tnm9uIMyloMbMr3BQykVdEYAQ=="), encrypted: None }) }

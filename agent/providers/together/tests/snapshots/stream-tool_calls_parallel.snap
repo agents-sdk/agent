@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("together"), model: Some("moonshotai/Kimi-K3"), response_id: Some("chatcmpl-together-written-0001"), state: None } }
+Start { meta: Meta { provider: Some("together"), model: Some("moonshotai/Kimi-K3"), response_id: Some("chatcmpl-together-written-0001"), request_id: None, state: None } }
 ToolCallStart { index: 0, id: ToolCallId("call_1"), name: "weather", executor: Client }
 ToolCallArgs[0] ×1: "{\"city\":\"Paris\"}"
 ToolCallEnd { index: 0 }

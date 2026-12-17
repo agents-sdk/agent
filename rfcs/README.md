@@ -22,6 +22,7 @@ them like any other.
 | [0008](0008-sub-agents.md) | sub-agents: typed input and nested events | draft (G1 questions 4, 7) |
 | [0009](0009-history-turns.md) | history turns for compaction | accepted, amended (plan 3.3) |
 | [0010](0010-request-controls.md) | request controls: reasoning effort, tool choice, `top_p`, `seed`, headers, warnings | accepted (plan 3.2) |
+| [0011](0011-observable-runs.md) | observable runs: timed model-call and tool events, request IDs, transport info | accepted (plan 3.9) |
 
 RFCs 0005–0009 answer G1 questions from the reference apps' friction log. Plan milestone M3 absorbs 0005 (3.4), 0007 (3.5) and 0009 (3.3); RFC 0010 (request
 controls) comes with step 3.2. They are drafts for the

@@ -14,8 +14,8 @@ use serde_json::{Map, json};
 
 use super::{
     Annotation, Content, Executor, Json, Media, MediaSource, Message, Meta, ProviderState,
-    Reasoning, Role, StopReason, StreamEvent, Text, ToolCall, ToolCallId, ToolResult, Unknown,
-    Usage, Warning,
+    Reasoning, Role, StopReason, StreamEvent, Text, ToolCall, ToolCallId, ToolResult,
+    TransportInfo, Unknown, Usage, Warning,
 };
 
 /// The wire version this crate writes and reads.
@@ -73,6 +73,7 @@ pub(crate) fn meta_to_json(meta: &Meta) -> Obj {
     put_opt(&mut obj, "provider", meta.provider.as_deref());
     put_opt(&mut obj, "model", meta.model.as_deref());
     put_opt(&mut obj, "response_id", meta.response_id.as_deref());
+    put_opt(&mut obj, "request_id", meta.request_id.as_deref());
     if let Some(state) = &meta.state {
         obj.insert(
             "state".into(),
@@ -229,8 +230,43 @@ pub(crate) fn meta_from_json(obj: &Obj) -> Meta {
         provider: str_field(obj, "provider"),
         model: str_field(obj, "model"),
         response_id: str_field(obj, "response_id"),
+        request_id: str_field(obj, "request_id"),
         state,
     }
+}
+
+/// The fields of a `transport` object: `status`, and `headers` as `[name, value]` pairs.
+pub(crate) fn transport_fields(transport: &TransportInfo) -> Vec<(&'static str, Json)> {
+    let headers = transport
+        .headers
+        .iter()
+        .map(|(name, value)| json!([name, value]))
+        .collect();
+    vec![
+        ("status", transport.status.into()),
+        ("headers", Json::Array(headers)),
+    ]
+}
+
+pub(crate) fn transport_from_json(obj: &Obj) -> Option<TransportInfo> {
+    let status = u16::try_from(obj.get("status")?.as_u64()?).ok()?;
+    let headers = obj
+        .get("headers")
+        .and_then(Json::as_array)
+        .map_or(&[][..], Vec::as_slice);
+    Some(
+        headers
+            .iter()
+            .fold(TransportInfo::new(status), |info, pair| {
+                match (
+                    pair.get(0).and_then(Json::as_str),
+                    pair.get(1).and_then(Json::as_str),
+                ) {
+                    (Some(name), Some(value)) => info.with_header(name, value),
+                    _ => info,
+                }
+            }),
+    )
 }
 
 pub(crate) fn str_field(obj: &Obj, key: &str) -> Option<String> {
@@ -375,6 +411,7 @@ fn stream_event_to_json(event: &StreamEvent) -> Json {
         ),
         StreamEvent::Usage(usage) => ("usage", vec![("usage", usage_to_json(usage))]),
         StreamEvent::Warning(warning) => ("warning", warning_fields(warning)),
+        StreamEvent::Transport(transport) => ("transport", transport_fields(transport)),
         StreamEvent::Stop { reason, state } => {
             let mut fields = vec![("reason", stop_reason_name(reason).into())];
             if let Some(state) = state {
@@ -431,7 +468,7 @@ fn executor_name(executor: Executor) -> &'static str {
     }
 }
 
-fn stop_reason_name(reason: &StopReason) -> &str {
+pub(crate) fn stop_reason_name(reason: &StopReason) -> &str {
     match reason {
         StopReason::EndTurn => "end_turn",
         StopReason::ToolUse => "tool_use",
@@ -443,7 +480,7 @@ fn stop_reason_name(reason: &StopReason) -> &str {
     }
 }
 
-fn stop_reason_from_name(name: &str) -> StopReason {
+pub(crate) fn stop_reason_from_name(name: &str) -> StopReason {
     match name {
         "end_turn" => StopReason::EndTurn,
         "tool_use" => StopReason::ToolUse,
@@ -547,6 +584,7 @@ fn known_stream_event(v: &Json) -> Option<StreamEvent> {
         },
         "usage" => StreamEvent::Usage(usage_from_json(obj.get("usage")?)?),
         "warning" => StreamEvent::Warning(warning_from_json(obj)?),
+        "transport" => StreamEvent::Transport(transport_from_json(obj)?),
         "stop" => StreamEvent::Stop {
             reason: stop_reason_from_name(obj.get("reason")?.as_str()?),
             state: obj.get("state").and_then(|s| {

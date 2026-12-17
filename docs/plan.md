@@ -430,6 +430,13 @@ tool-execution start/end callbacks, `response-metadata`.
 - Enough for an OpenTelemetry subscriber (post-G1) without new hooks; a sketch of that subscriber is
   part of the acceptance.
 
+Done (RFC 0011): `Event::ModelCall(ModelCall)`, `Event::ToolStart`, `Event::ToolDone`, stamped by
+`core::observe` (shell); `Meta::request_id` from the header the protocol names;
+`StreamEvent::Transport(TransportInfo)` from the HTTP shell, kept in `Response::transport` and
+`ModelCall`, never in history. No start event for model calls: `TurnStart` is one, and a span needs
+only the call's start time, which `ModelCall` carries. Subscriber sketch: `examples/apps/spans.rs`
+(GenAI semantic conventions), tested in `examples/tests/apps.rs`.
+
 ### 3.10 Credentials per request
 
 Borrowed from: pi `getApiKey`.
@@ -503,7 +510,7 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 - [x] 3.6 Run context
 - [x] 3.7 Composing hooks
 - [x] 3.8 Steering outcomes
-- [ ] 3.9 Observable runs
+- [x] 3.9 Observable runs
 - [ ] 3.10 Credentials per request
 - [ ] 3.11 Opt-in middleware
 - [ ] 3.12 Refresh G1

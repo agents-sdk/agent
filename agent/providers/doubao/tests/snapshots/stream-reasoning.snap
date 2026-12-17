@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("doubao"), model: None, response_id: None, state: None } }
+Start { meta: Meta { provider: Some("doubao"), model: None, response_id: None, request_id: None, state: None } }
 Reasoning[0] ×2: "正在整理常见植物。先列出常见的，再按科归类。"
 BlockDone { index: 0, content: Reasoning(Reasoning { text: "正在整理常见植物。先列出常见的，再按科归类。", signature: None, encrypted: None }) }
 Text[1] ×1: "常见的十字花科植物包括白菜、甘蓝和油菜。"

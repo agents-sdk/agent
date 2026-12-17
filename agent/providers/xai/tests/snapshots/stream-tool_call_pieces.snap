@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("xai"), model: Some("grok-3-mini"), response_id: Some("5b0f2b1e-0000-4000-8000-000000000001"), state: None } }
+Start { meta: Meta { provider: Some("xai"), model: Some("grok-3-mini"), response_id: Some("5b0f2b1e-0000-4000-8000-000000000001"), request_id: None, state: None } }
 Reasoning[0] ×2: "Two cities."
 BlockDone { index: 0, content: Reasoning(Reasoning { text: "Two cities.", signature: None, encrypted: None }) }
 ToolCallStart { index: 1, id: ToolCallId("call_8c1d47a2"), name: "weather", executor: Client }

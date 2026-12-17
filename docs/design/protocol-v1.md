@@ -81,6 +81,7 @@ pub enum StreamEvent {
     BlockDone { index: u32, content: Content },          // the complete value of one content block
     Usage(Usage),
     Warning(Warning),                                    // a request setting that did not take effect (RFC 0010)
+    Transport(TransportInfo),                            // HTTP status and headers, from the transport (RFC 0011)
     Stop { reason: StopReason, state: Option<ProviderState> },
     Unknown(Unknown),
 }
@@ -98,6 +99,10 @@ Ordering rules, each asserted by the conformance suite:
   complete object.
 - `Usage` may appear several times; values never decrease; the last one is final.
 - `Warning` comes after `Start` and before `Stop` (the first two rules already say so); it belongs to
+- `Transport` is sent only by a transport (the HTTP shell), right after `Start` and before the
+  warnings; protocols never produce it. It is not history: `Response::transport` keeps it, a
+  `Message` never does. `Meta::request_id` is read from the response header the protocol names
+  (`Endpoint::request_id_header`) and is history, like `response_id`.
   no block and changes nothing that is accumulated.
 - After abort there is still a `Stop { reason: Aborted }`, and the content is a complete prefix of what
   was streamed.

@@ -14,6 +14,7 @@ expression: replay(CUSTOM_TOOL_CALL.as_bytes()).0
             response_id: Some(
                 "resp_custom_tool_test_001",
             ),
+            request_id: None,
             state: None,
         },
     },

@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("hunyuan"), model: Some("hy4"), response_id: Some("chatcmpl-0123456789abcdef0123456789abcdef"), state: None } }
+Start { meta: Meta { provider: Some("hunyuan"), model: Some("hy4"), response_id: Some("chatcmpl-0123456789abcdef0123456789abcdef"), request_id: None, state: None } }
 ToolCallStart { index: 0, id: ToolCallId("call_0123456789abcdef"), name: "get_weather", executor: Client }
 ToolCallArgs[0] ×1: "{\"city\":\"Paris\"}"
 ToolCallEnd { index: 0 }

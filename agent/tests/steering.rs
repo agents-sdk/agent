@@ -88,13 +88,20 @@ async fn an_interrupt_makes_a_call_that_produced_nothing_again() {
     let mut run = first_call_started(&agent).await;
     let steering = agent.interrupt("this instead");
     let mut turn_starts = 0;
+    let mut calls = Vec::new();
     while let Some(event) = run.next().await {
-        if let Event::TurnStart { turn, .. } = event.unwrap() {
-            assert_eq!(turn, 1, "the call is made again as turn 1");
-            turn_starts += 1;
+        match event.unwrap() {
+            Event::TurnStart { turn, .. } => {
+                assert_eq!(turn, 1, "the call is made again as turn 1");
+                turn_starts += 1;
+            }
+            Event::ModelCall(call) => calls.push((call.turn, call.stop.is_some())),
+            _ => {}
         }
     }
     assert_eq!(turn_starts, 1);
+    // The dropped call is reported too: same turn, no stop reason.
+    assert_eq!(calls, [(1, false), (1, true)]);
     assert_eq!(steering.await, Delivery::Delivered { turn: 1 });
     let requests = gate.requests();
     assert_eq!(requests.len(), 2);

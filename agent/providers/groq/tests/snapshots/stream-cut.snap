@@ -1,6 +1,6 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("groq"), model: Some("qwen/qwen3-32b"), response_id: Some("chatcmpl-3556c041-562b-471f-9a90-763dbcea5a3f"), state: None } }
+Start { meta: Meta { provider: Some("groq"), model: Some("qwen/qwen3-32b"), response_id: Some("chatcmpl-3556c041-562b-471f-9a90-763dbcea5a3f"), request_id: None, state: None } }
 Reasoning[0] ×39: "Okay, let me try to figure out how many times the letter 'r' appears in the word \"strawberry.\" First, I should probably write down the word and look at each letter"
 failed: Network: the stream ended before the response finished (provider: groq) (retry after: None)

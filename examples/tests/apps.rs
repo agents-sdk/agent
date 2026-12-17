@@ -10,6 +10,8 @@ mod extract;
 mod policies;
 #[path = "../apps/research.rs"]
 mod research;
+#[path = "../apps/spans.rs"]
+mod spans;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -198,4 +200,46 @@ async fn two_policy_libraries_layer_over_the_apps_own_hooks() {
     assert_eq!(*asked.lock().unwrap(), ["write_file"]);
     assert!(results[1].is_error && results[1].content_text().contains("protected"));
     assert!(!dir.join(".env").exists());
+}
+
+#[tokio::test]
+async fn run_events_are_enough_for_telemetry_spans() {
+    let dir = std::env::temp_dir().join(format!("agent-spans-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("notes.txt"), "hello").unwrap();
+    let faux = Faux::new()
+        .calls([
+            ("read_file", json!({ "path": "notes.txt" })),
+            ("read_file", json!({ "path": "missing.txt" })),
+        ])
+        .say("Read it.");
+    let agent = coding::coding_agent(faux.model(), coding::Workspace { root: dir }, |_| async {
+        Approval::Allow
+    });
+    let run = Transcript::of(agent.prompt("Read the notes")).await;
+    let mut spans = spans::Spans::default();
+    for event in run.events() {
+        spans.on(event);
+    }
+    let names: Vec<&str> = spans.done.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names.iter().filter(|n| **n == "chat scripted").count(), 2);
+    assert_eq!(
+        names
+            .iter()
+            .filter(|n| **n == "execute_tool read_file")
+            .count(),
+        2
+    );
+    assert!(spans.done.iter().all(|s| s.start <= s.end));
+    let chat = &spans.done[0];
+    assert_eq!(chat.attributes["gen_ai.provider.name"], "faux");
+    assert_eq!(chat.attributes["gen_ai.usage.input_tokens"], "0");
+    // The tool call that failed is an error span; the other is not.
+    let tool_errors: Vec<bool> = spans
+        .done
+        .iter()
+        .filter(|s| s.name.starts_with("execute_tool"))
+        .map(|s| s.error)
+        .collect();
+    assert_eq!(tool_errors.iter().filter(|e| **e).count(), 1);
 }

@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("lm-studio"), model: Some("lmstudio-community/qwen2.5-7b-instruct"), response_id: Some("chatcmpl-2e5r8t1u4i7o0p3a6s9df2gh"), state: None } }
+Start { meta: Meta { provider: Some("lm-studio"), model: Some("lmstudio-community/qwen2.5-7b-instruct"), response_id: Some("chatcmpl-2e5r8t1u4i7o0p3a6s9df2gh"), request_id: None, state: None } }
 Text[0] ×2: "The capital of France is Paris. The capital of Germany is Berlin. The capital of Italy is Rome. The capital of"
 Usage(Usage { input: 24, cache_read: 0, cache_write: 0, output: 32, reasoning: 0, cost: None })
 BlockDone { index: 0, content: Text(Text { text: "The capital of France is Paris. The capital of Germany is Berlin. The capital of Italy is Rome. The capital of", annotations: [] }) }

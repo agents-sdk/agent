@@ -73,6 +73,8 @@ pub(crate) struct HttpResponse {
     pub(crate) status: u16,
     /// The `Retry-After` header, when given in seconds.
     pub(crate) retry_after: Option<Duration>,
+    /// Every header that is text, names lowercase; what the stream reports as `Transport`.
+    pub(crate) headers: Vec<(String, String)>,
     pub(crate) body: Box<dyn Body>,
 }
 
@@ -172,9 +174,17 @@ pub(crate) mod reqwest_transport {
                     .and_then(|v| v.to_str().ok())
                     .and_then(|v| v.trim().parse::<u64>().ok())
                     .map(std::time::Duration::from_secs);
+                let headers = response
+                    .headers()
+                    .iter()
+                    .filter_map(|(name, value)| {
+                        Some((name.as_str().to_owned(), value.to_str().ok()?.to_owned()))
+                    })
+                    .collect();
                 Ok(HttpResponse {
                     status: response.status().as_u16(),
                     retry_after,
+                    headers,
                     body: Box::new(ReqwestBody(response)),
                 })
             })

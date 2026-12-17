@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("groq"), model: Some("qwen/qwen3.8-27b"), response_id: Some("chatcmpl-b2103779-071e-4e63-a9a6-7fa38d7c8237"), state: None } }
+Start { meta: Meta { provider: Some("groq"), model: Some("qwen/qwen3.8-27b"), response_id: Some("chatcmpl-b2103779-071e-4e63-a9a6-7fa38d7c8237"), request_id: None, state: None } }
 ToolCallStart { index: 0, id: ToolCallId("fcvrhvnzk"), name: "join_labels", executor: Client }
 ToolCallArgs[0] ×1: "{\"labels\":[\"north\",\"beta gamma\",\"quote:\\\"delta\\\"\",\"slash\\\\path\"],\"separator\":\"|\"}"
 Usage(Usage { input: 1087, cache_read: 0, cache_write: 0, output: 55, reasoning: 0, cost: None })

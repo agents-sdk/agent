@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("groq"), model: Some("openai/gpt-oss-20b"), response_id: Some("chatcmpl-cc907762-da00-4a8e-9ba6-57b0d30c9908"), state: None } }
+Start { meta: Meta { provider: Some("groq"), model: Some("openai/gpt-oss-20b"), response_id: Some("chatcmpl-cc907762-da00-4a8e-9ba6-57b0d30c9908"), request_id: None, state: None } }
 Reasoning[0] ×3: "The user says \"Reply with the single word: pong\". So"
 Usage(Usage { input: 78, cache_read: 0, cache_write: 0, output: 16, reasoning: 14, cost: None })
 Usage(Usage { input: 78, cache_read: 0, cache_write: 0, output: 16, reasoning: 14, cost: None })

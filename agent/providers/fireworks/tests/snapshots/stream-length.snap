@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("fireworks"), model: Some("accounts/fireworks/models/kimi-k3"), response_id: Some("chatcmpl-7d3a9c15e2b84f60b9c8d7e6f5a4b3c"), state: None } }
+Start { meta: Meta { provider: Some("fireworks"), model: Some("accounts/fireworks/models/kimi-k3"), response_id: Some("chatcmpl-7d3a9c15e2b84f60b9c8d7e6f5a4b3c"), request_id: None, state: None } }
 Text[0] ×2: "The weather in Paris is 18 °C with"
 Usage(Usage { input: 214, cache_read: 0, cache_write: 0, output: 8, reasoning: 0, cost: None })
 BlockDone { index: 0, content: Text(Text { text: "The weather in Paris is 18 °C with", annotations: [] }) }

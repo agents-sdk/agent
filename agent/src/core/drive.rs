@@ -16,9 +16,10 @@ use std::collections::BTreeMap;
 
 use super::control::{Control, Kind};
 use super::delivery::{Delivery, Ticket, Undelivered};
-use super::event::Event;
+use super::event::{Event, Summary};
 use super::hooks::HookSet;
 use super::message::AppMessage;
+use super::observe::Observer;
 use super::steering::Notify;
 use super::step::{Effect, Input, RunState, ToolDone, step};
 use super::tool_cx::{Progress, ToolCx};
@@ -61,14 +62,25 @@ pub(crate) async fn drive<M: AppMessage>(
         tickets: 0,
     };
     let mut queued = VecDeque::from([first]);
+    let mut observer = Observer::default();
     loop {
         let input = match queued.pop_front() {
             Some(input) => input,
             None => poll_fn(|cx| sources.poll_input(cx, &mut mailbox)).await,
         };
+        if let Some(event) = observer.input(&input) {
+            if events.send(Ok(event)).is_err() {
+                return;
+            }
+        }
         let (next, effects) = step(state, input);
         state = next;
         for effect in effects {
+            for event in observer.effect(&effect) {
+                if events.send(Ok(event)).is_err() {
+                    return;
+                }
+            }
             match effect {
                 Effect::CallModel(request, model) => {
                     let model = model.as_ref().unwrap_or(&env.model);
@@ -120,18 +132,7 @@ pub(crate) async fn drive<M: AppMessage>(
                 }
                 Effect::Report(tickets, delivery) => sources.report(tickets, delivery),
                 Effect::Finish(summary) => {
-                    let (late, notify): (Vec<M>, Vec<Notify>) = mailbox
-                        .close()
-                        .into_iter()
-                        .map(|c| (c.message, c.notify))
-                        .unzip();
-                    if !late.is_empty() {
-                        let _ = events.send(Ok(Event::Committed(late)));
-                    }
-                    for notify in notify {
-                        let _ = notify.send(Delivery::Appended);
-                    }
-                    let _ = events.send(Ok(Event::Done(summary)));
+                    finish(&mut mailbox, &events, summary);
                     return;
                 }
                 Effect::Fail(err) => {
@@ -142,6 +143,27 @@ pub(crate) async fn drive<M: AppMessage>(
             }
         }
     }
+}
+
+/// Ends a finished run: what was still in its mailbox is committed after the last turn (and its
+/// senders told), then `Done`.
+fn finish<M: AppMessage>(
+    mailbox: &mut Receiver<Control<M>>,
+    events: &Sender<Result<Event<M>, Error>>,
+    summary: Summary,
+) {
+    let (late, notify): (Vec<M>, Vec<Notify>) = mailbox
+        .close()
+        .into_iter()
+        .map(|c| (c.message, c.notify))
+        .unzip();
+    if !late.is_empty() {
+        let _ = events.send(Ok(Event::Committed(late)));
+    }
+    for notify in notify {
+        let _ = notify.send(Delivery::Appended);
+    }
+    let _ = events.send(Ok(Event::Done(summary)));
 }
 
 fn run_tool<M: AppMessage>(

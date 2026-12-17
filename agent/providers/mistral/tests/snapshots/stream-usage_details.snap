@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("mistral"), model: Some("mistral-small-latest"), response_id: Some("usage-details-stream"), state: None } }
+Start { meta: Meta { provider: Some("mistral"), model: Some("mistral-small-latest"), response_id: Some("usage-details-stream"), request_id: None, state: None } }
 Text[0] ×1: "OK"
 Usage(Usage { input: 1, cache_read: 0, cache_write: 0, output: 1, reasoning: 0, cost: None })
 Usage(Usage { input: 20, cache_read: 0, cache_write: 0, output: 2, reasoning: 1, cost: None })

@@ -279,6 +279,9 @@ pub enum Event<M = Message> {
     TurnStart { turn, model },          // a model call is about to be made, to this model
     Warning(Warning),                   // a request setting that did not take effect; a refused history
     TurnDone(TurnSummary),              // one model call finished, with that turn's usage
+    ModelCall(ModelCall),               // a model call ended: timing, who answered, IDs, transport (RFC 0011)
+    ToolStart { id, at },               // a tool call started running
+    ToolDone { id, duration },          // a tool call finished running; its ToolResult follows
     Done(Summary),                      // the run finished: stop = Completed | MaxTurns | Aborted | Failed
     Raw(RawEvent),                      // { provider, json }; no stability promise
 }

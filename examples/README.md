@@ -11,7 +11,7 @@ cargo run -p examples --example hello -- <provider/model> "<question>"
 | --- | --- |
 | [`hello`](hello.rs) | a model, an agent, one prompt |
 | [`extract`](extract.rs) | reference app 1: structured extraction, `parse::<T>()`, many calls at once |
-| [`coding`](coding.rs) | reference app 3: a coding agent, `#[tools]` workspace, approval, compaction; two policy libraries ([`policies`](apps/policies.rs)) layered over its hooks |
+| [`coding`](coding.rs) | reference app 3: a coding agent, `#[tools]` workspace, approval, compaction; two policy libraries ([`policies`](apps/policies.rs)) layered over its hooks; [`spans`](apps/spans.rs) sketches an OpenTelemetry subscriber from its events |
 | [`research`](research.rs) | reference app 5: a lead agent and researcher sub-agents (`as_tool`), nested events |
 
 Each app's logic is in [`apps/`](apps), shared by its binary and by [`tests/apps.rs`](tests/apps.rs),
