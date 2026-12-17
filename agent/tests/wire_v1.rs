@@ -130,6 +130,11 @@ fn every_stream_event_sample_reads_and_is_canonical() {
     assert!(
         matches!(&unknown[2], StreamEvent::Stop { reason: StopReason::Unknown(r), .. } if r == "pause_turn")
     );
+    let warnings = &all["warnings.json"];
+    assert!(
+        matches!(&warnings[1], StreamEvent::Warning(w) if w.setting.as_deref() == Some("seed"))
+    );
+    assert!(matches!(&warnings[2], StreamEvent::Warning(w) if w.setting.is_none()));
 }
 
 #[cfg(feature = "core")]
@@ -161,6 +166,9 @@ fn every_agent_event_sample_reads_and_is_canonical() {
         })
         .collect();
     assert_eq!(outcomes, [Outcome::Stopped, Outcome::Terminated]);
+    assert!(
+        matches!(&all["warning.json"][0], Event::Warning(w) if w.setting.as_deref() == Some("reasoning"))
+    );
 }
 
 #[cfg(feature = "core")]

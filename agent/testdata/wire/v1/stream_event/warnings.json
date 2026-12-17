@@ -1,0 +1,6 @@
+[
+  { "v": 1, "type": "start", "meta": { "provider": "anthropic", "model": "claude-opus-5-5" } },
+  { "v": 1, "type": "warning", "setting": "seed", "message": "not sent: the Messages API has no seed" },
+  { "v": 1, "type": "warning", "message": "a warning about nothing in particular" },
+  { "v": 1, "type": "stop", "reason": "end_turn" }
+]

@@ -12,7 +12,8 @@ use super::event::{Event, Outcome, Summary};
 use super::snapshot::Snapshot;
 use crate::provider::wire::{
     Obj, VERSION, check_version, content_from_json, content_to_json, event_head,
-    unknown_event_from_json, unknown_event_to_json, usage_from_json, usage_to_json,
+    unknown_event_from_json, unknown_event_to_json, usage_from_json, usage_to_json, warning_fields,
+    warning_from_json,
 };
 use crate::provider::{Content, Json, Message, ToolCallId};
 
@@ -45,6 +46,7 @@ fn event_to_json<M: Serialize>(event: &Event<M>) -> Result<Json, serde_json::Err
         }
         Event::TurnDone { usage } => ("turn_done", vec![("usage", usage_to_json(usage))]),
         Event::Done(summary) => ("done", vec![("summary", summary_to_json(summary)?)]),
+        Event::Warning(warning) => ("warning", warning_fields(warning)),
         Event::Raw(unknown) => return Ok(unknown_event_to_json(unknown)),
     };
     let mut obj = event_head(kind);
@@ -126,6 +128,7 @@ fn known_event<M: DeserializeOwned>(v: &Json) -> Result<Option<Event<M>>, String
             Some(Content::ToolResult(result)) => Some(Event::ToolResult(result)),
             _ => None,
         },
+        Some("warning") => warning_from_json(obj).map(Event::Warning),
         Some("committed") => messages_from_json(obj.get("messages"))?.map(Event::Committed),
         Some("compacted") => messages_from_json(obj.get("messages"))?.map(Event::Compacted),
         Some("turn_done") => obj

@@ -20,6 +20,7 @@ const PURE: &[&str] = &[
     "provider/message.rs",
     "provider/model.rs",
     "provider/request.rs",
+    "provider/settings.rs",
     "provider/wire.rs",
     "ai/accumulate.rs",
     "ai/normalize.rs",

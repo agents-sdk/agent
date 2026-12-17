@@ -472,7 +472,7 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 - [x] 2.4 Reference apps (minimal)
 - [x] 2.5 G1 review package
 - [x] 3.1 Loop control
-- [ ] 3.2 Request controls (RFC 0010)
+- [x] 3.2 Request controls (RFC 0010)
 - [ ] 3.3 Turn preparation
 - [ ] 3.4 Tool call lifecycle
 - [ ] 3.5 Tool results and execution

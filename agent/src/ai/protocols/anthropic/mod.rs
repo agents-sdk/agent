@@ -30,7 +30,7 @@ use std::time::Duration;
 use super::pipeline::{Mapper, Pipeline};
 use super::{Decoder, Endpoint, quirk};
 use crate::ai::sse::{SseDecoder, SseEvent};
-use crate::provider::{Error, Json, ModelInfo, Request, StreamEvent};
+use crate::provider::{Error, Json, ModelInfo, Request, StreamEvent, Warning};
 use response::ResponseMapper;
 
 /// The API version Anthropic's own endpoint is sent (`anthropic-version`): the version whose wire
@@ -119,6 +119,10 @@ impl Endpoint for MessagesEndpoint {
 
     fn request_body(&self, req: &Request, model: Option<&ModelInfo>) -> Result<Json, Error> {
         request_body_for(req, &self.0, model)
+    }
+
+    fn warnings(&self, req: &Request, body: &Json) -> Vec<Warning> {
+        request::warnings(req, body)
     }
 
     fn headers(&self) -> Vec<(&'static str, String)> {

@@ -70,6 +70,7 @@ pub enum StreamEvent {
     ToolCallEnd { index: u32 },
     BlockDone { index: u32, content: Content },          // the complete value of one content block
     Usage(Usage),
+    Warning(Warning),                                    // a request setting that did not take effect (RFC 0010)
     Stop { reason: StopReason, state: Option<ProviderState> },
     Unknown(Unknown),
 }
@@ -86,6 +87,8 @@ Ordering rules, each asserted by the conformance suite:
 - At any moment the partial tool-argument JSON parses to a prefix structure; at the end it parses to a
   complete object.
 - `Usage` may appear several times; values never decrease; the last one is final.
+- `Warning` comes after `Start` and before `Stop` (the first two rules already say so); it belongs to
+  no block and changes nothing that is accumulated.
 - After abort there is still a `Stop { reason: Aborted }`, and the content is a complete prefix of what
   was streamed.
 - Dropping an in-flight stream leaks no task or connection.
@@ -131,6 +134,24 @@ adapter behind that feature, never a signature.
 are not set are not sent (the vendor default applies). Vendor-specific parameters go in
 `provider_options`, namespaced JSON passed through as-is (`{"anthropic": {..}}`). Strongly typed
 options such as `anthropic::Options` live in the protocol modules and serialize into it.
+
+### Request controls (RFC 0010)
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `temperature`, `top_p` | `Option<f32>` | sampling |
+| `seed` | `Option<u64>` | repeatable sampling, where the vendor offers it |
+| `stop` | `Vec<String>` | stop sequences |
+| `reasoning` | `Option<Effort>` | none · minimal · low · medium · high · xhigh · max |
+| `tool_choice` | `Option<ToolChoice>` | auto · none · required · `Tool(name)` |
+| `headers` | `Vec<(String, String)>` | extra HTTP headers; after the protocol's and the key's, replacing a same-named one |
+
+A protocol sends each set field under its vendor's name with the value unchanged, and never checks
+whether the model accepts the value. When its wire format has no name for a setting or value, or a
+rule of the wire format leaves it out, the protocol reports it as a `Warning` (`setting`, `message`)
+right after `Start` instead of dropping it silently or failing the request. `provider_options` are
+merged last and win over the portable field. `ModelInfo::efforts` lists the efforts the catalog says a
+model accepts (`None`: not known); protocols do not read it.
 
 ## Errors
 
@@ -296,7 +317,8 @@ One object per `StreamEvent`, `type` in snake case; a stream is an array (or JSO
 { "v": 1, "type": "stop", "reason": "tool_use", "state": { "provider": "openai", "data": "resp_1" } }
 ```
 
-`reasoning_delta` has the shape of `text_delta`. `usage` writes every counter (zero included); `cost`
+`{ "v": 1, "type": "warning", "setting": "seed", "message": ".." }`: `setting` only when the warning
+names one. `reasoning_delta` has the shape of `text_delta`. `usage` writes every counter (zero included); `cost`
 only when set. A stop reason this version does not know is kept as its string (`StopReason::Unknown`).
 
 ### Agent events
@@ -311,7 +333,8 @@ One object per `Event`; what a UI, a log or a persistence layer receives over a 
 | `tool_result` | `result`: the tool-result content block |
 | `committed`, `compacted` | `messages`: `M` as written by its `Serialize` |
 | `turn_done` | `usage` |
-| `done` | `summary`: `{ message, usage, turns, outcome }`, `outcome` one of `completed`, `max_turns`, `aborted`, `failed` |
+| `warning` | `setting` (optional), `message` |
+| `done` | `summary`: `{ message, usage, turns, outcome }`, `outcome` one of `completed`, `stopped`, `terminated`, `max_turns`, `aborted`, `failed` |
 
 Errors are not events: a failed run ends with `done` and outcome `failed`, and the error is returned
 where the run is awaited.

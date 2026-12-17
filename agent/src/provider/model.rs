@@ -1,4 +1,4 @@
-use super::{EventStream, ModelId, Request};
+use super::{Effort, EventStream, ModelId, Request};
 
 /// A source of model responses: a vendor, a gateway, a local engine, or a test double.
 ///
@@ -50,6 +50,10 @@ pub struct ModelInfo {
     /// The capability level this provider reaches with this model, as the conformance suite rates
     /// it. `None`: not rated.
     pub level: Option<Level>,
+    /// The reasoning efforts the model accepts, as the catalog lists them. `None`: not known;
+    /// `Some(vec![])`: the model takes no effort setting. Information for applications: protocols
+    /// send what the request asks either way.
+    pub efforts: Option<Vec<Effort>>,
 }
 
 /// How much of the spec a provider reaches with a model, rated by the conformance suite and written
@@ -120,6 +124,7 @@ impl ModelInfo {
             context_window: None,
             max_output_tokens: None,
             level: None,
+            efforts: None,
         }
     }
 
@@ -141,6 +146,22 @@ impl ModelInfo {
     #[must_use]
     pub fn with_level(mut self, level: Level) -> Self {
         self.level = Some(level);
+        self
+    }
+
+    /// Sets the reasoning efforts the model accepts.
+    ///
+    /// ```
+    /// use agent::provider::{Effort, ModelId, ModelInfo};
+    ///
+    /// let info = ModelInfo::new(ModelId::parse("anthropic/claude-haiku-5-5")?)
+    ///     .with_efforts(vec![Effort::Low, Effort::Medium, Effort::High]);
+    /// assert!(info.efforts.is_some_and(|e| e.contains(&Effort::Low)));
+    /// # Ok::<(), agent::Error>(())
+    /// ```
+    #[must_use]
+    pub fn with_efforts(mut self, efforts: Vec<Effort>) -> Self {
+        self.efforts = Some(efforts);
         self
     }
 }

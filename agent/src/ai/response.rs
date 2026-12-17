@@ -5,7 +5,9 @@ use std::task::{Context, Poll};
 
 use super::accumulate::Accumulator;
 use super::normalize::Normalizer;
-use crate::provider::{Error, ErrorKind, EventStream, Message, StopReason, StreamEvent, Usage};
+use crate::provider::{
+    Error, ErrorKind, EventStream, Message, StopReason, StreamEvent, Usage, Warning,
+};
 
 /// A complete model response.
 #[derive(Clone, Debug, PartialEq)]
@@ -17,6 +19,27 @@ pub struct Response {
     pub usage: Usage,
     /// Why the response ended.
     pub stop: StopReason,
+    /// Settings of the request that did not take effect as asked (RFC 0010).
+    ///
+    /// ```
+    /// use agent::provider::{Meta, StopReason, StreamEvent, Warning};
+    /// use agent::testing::Faux;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let model = Faux::new()
+    ///     .events([
+    ///         StreamEvent::Start { meta: Meta::default() },
+    ///         StreamEvent::Warning(Warning::unsupported("seed", "not sent")),
+    ///         StreamEvent::TextDelta { index: 0, text: "hi".into() },
+    ///         StreamEvent::Stop { reason: StopReason::EndTurn, state: None },
+    ///     ])
+    ///     .model();
+    /// let reply = model.prompt("hi").seed(1).await?;
+    /// assert_eq!(reply.warnings[0].setting.as_deref(), Some("seed"));
+    /// assert_eq!(reply.text(), "hi");
+    /// # Ok(()) }
+    /// ```
+    pub warnings: Vec<Warning>,
 }
 
 impl Response {
@@ -85,6 +108,7 @@ impl ResponseStream {
             message: self.acc.message(),
             usage: self.acc.usage().clone(),
             stop,
+            warnings: self.acc.warnings().to_vec(),
         }
     }
 
@@ -101,6 +125,7 @@ impl ResponseStream {
                 .stop_reason()
                 .cloned()
                 .unwrap_or(StopReason::EndTurn),
+            warnings: self.acc.warnings().to_vec(),
         })
     }
 

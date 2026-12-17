@@ -1,0 +1,3 @@
+[
+  { "v": 1, "type": "warning", "setting": "reasoning", "message": "`minimal` not sent: the Messages API's effort scale starts at `low`; thinking is configured in provider options" }
+]

@@ -62,6 +62,16 @@ let reply = model.prompt(msg).await?;
 #[derive(Deserialize, Schema)]
 struct Recipe { name: String, steps: Vec<String> }
 let recipe = model.prompt("How do I make tomato and egg stir-fry?").parse::<Recipe>().await?;
+
+// request controls (RFC 0010): unset means not sent
+let reply = model
+    .prompt("Classify this ticket")
+    .reasoning(Effort::Low)                 // none · minimal · low · medium · high · xhigh · max
+    .tool_choice(ToolChoice::None)          // auto · none · required · ToolChoice::tool(name)
+    .seed(42)
+    .header("x-trace-id", trace_id)
+    .await?;
+for warning in &reply.warnings { log::warn!("{warning:?}") } // e.g. a seed the protocol cannot send
 ```
 
 `parse::<T>()` takes `T: Deserialize + Schema`, the same trait tool arguments use. Each protocol maps
@@ -439,7 +449,9 @@ never invents a number for them.
 | invalid tool arguments / tool returns an error | the error goes back to the model as the tool result; the run continues |
 | approval | allow everything |
 | retry, fallback, cache, cost cap | off; only when called explicitly |
-| sampling parameters (temperature, …) | not sent; vendor defaults apply |
+| sampling parameters (temperature, top_p, seed) | not sent; vendor defaults apply |
+| reasoning effort, tool choice | not sent; the model's defaults apply |
+| a setting a protocol cannot send | reported as a `Warning` event; the request goes on without it |
 | max output tokens | not sent; when the protocol requires it (Anthropic), the catalog's model limit |
 | timeouts | none; `Model::timeout(Timeout::new()..)` when the application sets them |
 | context compaction | off; exceeding the window returns `ErrorKind::ContextOverflow` |

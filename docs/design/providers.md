@@ -158,6 +158,7 @@ directory, so an entry names only the model.
 | `context_window`, `max_output_tokens` | integer ≤ `u32::MAX` | no | in tokens |
 | `reasoning`, `image` | boolean | no | capability flags; absent is "not known", never "no" |
 | `level` | integer 1–5 | no | the conformance rating; a number this version does not know is left out with a warning |
+| `efforts` | array of strings | no | the reasoning efforts the model accepts (`none` … `max`, RFC 0010); absent is "not known", `[]` is "takes none"; a name this version does not know is left out with a warning |
 | `retired` | boolean | no | the model is gone; its entry and names stay |
 | `checked` | `YYYY-MM-DD` | yes | the date the facts were last checked |
 

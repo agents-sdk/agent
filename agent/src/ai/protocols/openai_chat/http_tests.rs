@@ -200,3 +200,56 @@ async fn connection_refused_is_a_network_error() {
     let err = model(&url).prompt("hi").await.unwrap_err();
     assert_eq!(err.kind(), ErrorKind::Network);
 }
+
+#[tokio::test]
+async fn request_headers_go_last_and_warnings_follow_start() {
+    use crate::provider::{Message, Request, StreamEvent};
+
+    let (url, request) = serve(Reply::Body {
+        status: "200 OK",
+        headers: "",
+        body: TEXT.to_owned(),
+        piece: 64,
+    })
+    .await;
+    let resolved = Resolved {
+        base_url: url,
+        key: Some("sk-test".to_owned()),
+        key_header: KeyHeader::Bearer,
+        endpoint: configure("openai", None, &mut Vec::new()).unwrap(),
+        info: None,
+    };
+    let provider = shell::connect(resolved, Arc::new(ReqwestTransport::shared().unwrap()));
+    // The provider options take the seed out again, so the protocol reports it.
+    let req = Request::new(ModelId::parse("openai/gpt-5").unwrap())
+        .with_message(Message::user("hi"))
+        .with_seed(7)
+        .with_header("x-trace-id", "t1")
+        .with_header("Authorization", "Bearer sk-tenant")
+        .with_provider_options("openai", serde_json::json!({ "seed": null }));
+    let mut stream = provider.stream(req);
+    let mut events = Vec::new();
+    while let Some(event) = stream.next().await {
+        events.push(event.unwrap());
+    }
+    assert!(matches!(events[0], StreamEvent::Start { .. }));
+    assert!(
+        matches!(&events[1], StreamEvent::Warning(w) if w.setting.as_deref() == Some("seed")),
+        "{events:?}"
+    );
+    assert_eq!(
+        events
+            .iter()
+            .filter(|e| matches!(e, StreamEvent::Warning(_)))
+            .count(),
+        1
+    );
+
+    let request = request.await.unwrap();
+    assert!(request.head.contains("x-trace-id: t1"), "{}", request.head);
+    assert!(request.head.contains("authorization: bearer sk-tenant"));
+    assert!(
+        !request.head.contains("sk-test"),
+        "the request's header replaced the key's"
+    );
+}
