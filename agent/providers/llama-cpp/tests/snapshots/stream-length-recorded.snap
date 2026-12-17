@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("llama-cpp"), model: Some("/REDACTED_PATH/Qwen3-8B-Q4_K_M.gguf"), response_id: Some("chatcmpl-MwP38YZD42vYV8XzTwqGVnPtig0ansNs"), request_id: None, state: None } }
+Text[0] ×20: "Maple trees are known for their vibrant fall foliage, displaying shades of red, orange, and yellow"
+Usage(Usage { input: 1, cache_read: 34, cache_write: 0, output: 24, reasoning: 0, cost: None })
+BlockDone { index: 0, content: Text(Text { text: "Maple trees are known for their vibrant fall foliage, displaying shades of red, orange, and yellow", annotations: [] }) }
+Stop { reason: MaxTokens, state: None }
+ended

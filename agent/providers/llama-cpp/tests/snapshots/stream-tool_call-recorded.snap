@@ -1,0 +1,11 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("llama-cpp"), model: Some("Qwen3-1.7B-Q4_K_M.gguf"), response_id: Some("chatcmpl-hLKTTWVjOcENnxYsRVJsbypYy6vVa2JV"), request_id: None, state: None } }
+ToolCallStart { index: 0, id: ToolCallId("QwndgKRyDKyKfShNnUVUDWmagoYsyflu"), name: "lookup_harbor_label", executor: Client }
+ToolCallArgs[0] ×2: "{}"
+Usage(Usage { input: 208, cache_read: 0, cache_write: 0, output: 23, reasoning: 0, cost: None })
+ToolCallEnd { index: 0 }
+BlockDone { index: 0, content: ToolCall(ToolCall { id: ToolCallId("QwndgKRyDKyKfShNnUVUDWmagoYsyflu"), name: "lookup_harbor_label", args: Object {}, executor: Client }) }
+Stop { reason: ToolUse, state: None }
+ended

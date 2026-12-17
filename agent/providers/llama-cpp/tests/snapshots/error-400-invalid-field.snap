@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+InvalidRequest: field 'temperature': [json.exception.type_error.302] type must be number, but is string (provider: llama-cpp) (retry after: None)

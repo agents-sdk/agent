@@ -1,0 +1,13 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("llama-cpp"), model: Some("models/Qwen3-1.7B-Q4_K_M.gguf"), response_id: Some("chatcmpl-4LOJAjQP8ZNin8PMKl7pfCrpUqIMxOe3"), request_id: None, state: None } }
+Reasoning[0] ×68: "Okay, the user wants to calculate 2 minus 5. Let me check the available tools. There's a subtract function that takes x and y. Here, x should be 2 and y should be 5. So the function call would be subtract with x=2 and y=5. That should give the correct result.\n"
+BlockDone { index: 0, content: Reasoning(Reasoning { text: "Okay, the user wants to calculate 2 minus 5. Let me check the available tools. There's a subtract function that takes x and y. Here, x should be 2 and y should be 5. So the function call would be subtract with x=2 and y=5. That should give the correct result.\n", signature: None, encrypted: None }) }
+ToolCallStart { index: 1, id: ToolCallId("Xak4BdT2BzzP0Ym0Xgvd8mCm6Pl7jcsc"), name: "subtract", executor: Client }
+ToolCallArgs[1] ×11: "{\"x\": 2, \"y\": 5}"
+Usage(Usage { input: 306, cache_read: 0, cache_write: 0, output: 97, reasoning: 0, cost: None })
+ToolCallEnd { index: 1 }
+BlockDone { index: 1, content: ToolCall(ToolCall { id: ToolCallId("Xak4BdT2BzzP0Ym0Xgvd8mCm6Pl7jcsc"), name: "subtract", args: Object {"x": Number(2), "y": Number(5)}, executor: Client }) }
+Stop { reason: ToolUse, state: None }
+ended

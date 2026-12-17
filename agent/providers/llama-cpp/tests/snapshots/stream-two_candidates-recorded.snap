@@ -1,0 +1,10 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("llama-cpp"), model: Some("/REDACTED_PATH/Qwen3-1.7B-Q4_K_M.gguf"), response_id: Some("chatcmpl-ZBeORa8QIyZKNMcNn0bFo0IxqvvFaJRv"), request_id: None, state: None } }
+Text[0] ×6: "TTideidevehaven"
+Usage(Usage { input: 1, cache_read: 27, cache_write: 0, output: 8, reasoning: 0, cost: None })
+Usage(Usage { input: 1, cache_read: 27, cache_write: 0, output: 8, reasoning: 0, cost: None })
+BlockDone { index: 0, content: Text(Text { text: "TTideidevehaven", annotations: [] }) }
+Stop { reason: EndTurn, state: None }
+ended

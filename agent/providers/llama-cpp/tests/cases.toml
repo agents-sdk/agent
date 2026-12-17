@@ -1,0 +1,15 @@
+# Inputs of the standard requests the provider suite sends through this profile
+# (`src/ai/providers/suite_tests.rs`): the model each one names and the `provider_options` it carries.
+# A server serves the model it was started with, under its path unless `--alias` renames it; this is
+# the `model` of every request rig recorded against it.
+
+[full]
+model   = "Qwen3-1.7B-Q4_K_M"
+# Two parameters of the server's own: whether the prompt cache is reused, and how many tokens each
+# step may pick from.
+options = { cache_prompt = false, top_k = 40 }
+
+[plain]
+model   = "Qwen3-1.7B-Q4_K_M"
+# "If `none`, reasoning/thinking is disabled" (the server's README).
+options = { reasoning_effort = "none" }
