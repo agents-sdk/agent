@@ -23,7 +23,7 @@ mod tape;
 mod transcript;
 
 #[cfg(feature = "core")]
-pub use call::call;
+pub use call::{call, call_with};
 #[cfg(profiles)]
 pub use cassette::Cassette;
 pub use faux::Faux;

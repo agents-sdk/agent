@@ -126,6 +126,7 @@ fn run_channel_auto_traits() {
     data::<agent::core::Turn>();
     data::<agent::core::Decision>();
     data::<agent::core::Upcoming>();
+    data::<agent::core::RunContext>();
     data::<agent::core::Prepared>();
     stream::<agent::RunStream>();
     handle::<agent::core::ToolCx>();

@@ -1,5 +1,6 @@
 //! What the `finish_turn` hook sees and answers. Pure data.
 
+use super::context::RunContext;
 use crate::provider::{Message, ToolResult, Usage};
 
 /// A finished turn: one model call and the tool calls it asked for, already committed to the
@@ -32,6 +33,8 @@ pub struct Turn {
     /// [`Output::terminate`]: super::Output::terminate
     /// [`Outcome::Terminated`]: super::Outcome::Terminated
     pub terminate: bool,
+    /// The run's context.
+    pub context: RunContext,
 }
 
 impl Turn {
@@ -70,6 +73,7 @@ impl Turn {
             results: Vec::new(),
             usage: Usage::default(),
             terminate: false,
+            context: RunContext::new(),
         }
     }
 }

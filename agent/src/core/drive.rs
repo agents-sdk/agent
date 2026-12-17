@@ -11,6 +11,7 @@ use std::future::poll_fn;
 use std::pin::Pin;
 use std::task::{Context, Poll};
 
+use super::context::RunContext;
 use super::control::Control;
 use super::event::Event;
 use super::hooks::HookSet;
@@ -41,6 +42,7 @@ pub(crate) async fn drive<M: AppMessage>(
     mut state: RunState<M>,
     first: Input<M>,
     env: Env<M>,
+    context: RunContext,
     events: Sender<Result<Event<M>, Error>>,
     mut mailbox: Receiver<Control<M>>,
 ) {
@@ -75,7 +77,7 @@ pub(crate) async fn drive<M: AppMessage>(
                 Effect::Repair(calls) => {
                     for (call, problem) in calls {
                         let id = call.id.clone();
-                        let repaired = env.hooks.repair(call, problem);
+                        let repaired = env.hooks.repair(call, problem, context.clone());
                         sources
                             .tasks
                             .push(Box::pin(async move { Input::Repaired(id, repaired.await) }));
@@ -84,7 +86,7 @@ pub(crate) async fn drive<M: AppMessage>(
                 Effect::AskApproval(calls) => {
                     for call in calls {
                         let id = call.id.clone();
-                        let decision = env.hooks.approve(call);
+                        let decision = env.hooks.approve(call, context.clone());
                         sources
                             .tasks
                             .push(Box::pin(async move { Input::Approval(id, decision.await) }));
@@ -100,7 +102,7 @@ pub(crate) async fn drive<M: AppMessage>(
                     for call in calls {
                         sources
                             .tasks
-                            .push(run_tool(&env.tools, &env.hooks, &progress, call));
+                            .push(run_tool(&env.tools, &env.hooks, &progress, &context, call));
                     }
                 }
                 Effect::Emit(event) => {
@@ -133,11 +135,13 @@ fn run_tool<M: AppMessage>(
     tools: &Tools,
     hooks: &HookSet<M>,
     progress: &Sender<Progress>,
+    context: &RunContext,
     call: ToolCall,
 ) -> BoxFuture<Input<M>> {
     let tool = tools.get(&call.name);
     let after_tool = hooks.after_tool();
-    let cx = ToolCx::new(call.id.clone(), progress.clone());
+    let cx = ToolCx::new(call.id.clone(), progress.clone(), context.clone());
+    let context = context.clone();
     Box::pin(async move {
         // Errors are defined away: an unknown tool or a failed call is a result the model sees.
         let mut done: ToolDone = match tool {
@@ -159,7 +163,7 @@ fn run_tool<M: AppMessage>(
         };
         if let Some(after_tool) = after_tool {
             let id = call.id.clone();
-            if let Some(mut result) = after_tool(call.clone(), done.result.clone()).await {
+            if let Some(mut result) = after_tool(call.clone(), done.result.clone(), context).await {
                 result.call_id = id;
                 done.result = result;
             }

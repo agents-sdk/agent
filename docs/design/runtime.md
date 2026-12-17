@@ -238,6 +238,25 @@ The stateless run is the primitive; `Agent` is a thin layer over it
   dropped. A `Run` dropped before it was polled never claims anything.
 - `.await` on a `Run` gives the `Summary`; `.stream()` gives the `RunStream`.
 
+## Run context
+
+A `RunContext` holds values keyed by type: what a run works *for* (the signed-in user, a tenant, a
+transaction, a database pool), which the shared `Agent` cannot hold because one agent serves many
+requests at once. `Agent::context(v)` adds a value to every run; `Run::context(v)` adds one to this
+run and replaces a value of the same type. The run takes its context when it is first polled.
+
+- Tools read it through `ToolCx::context()`; `approve`, `repair` and `after_tool` receive it as an
+  argument; `Turn` and `Upcoming` carry it, so `finish_turn` and `prepare` see it too. `compact` does
+  not: it works on history alone.
+- `get::<T>()` is `Option<&T>`; `require::<T>()` is an error of kind `Tool`, so a tool that `?`s a
+  missing value returns an error result the model sees, never a panic.
+- A sub-agent's run inherits the calling run's context, over the sub-agent's own.
+- The context is mechanism data for the application. It is never sent to the model, never in an
+  event, never in the wire format or a snapshot; a restored run gets its context again from the
+  application. Its `Debug` shows type names only.
+- Keyed by type, not a type parameter: `Agent` keeps one type parameter (`M`), and tools written
+  for one application's context compose with tools written for another's.
+
 ## Hook points
 
 Every hook is a method of `Hooks` with a default; each also has a closure shortcut on `Agent`. Timing is contract ([extension-points.md](extension-points.md#hooks)).
@@ -257,7 +276,8 @@ Every hook is a method of `Hooks` with a default; each also has a closure shortc
 `agent.as_tool(name, description)` wraps a run of another agent as a tool. The tool's one argument is
 `task`, a string (the description, as for every tool, is the caller's to write). Each call is a
 stateless `run(vec![task])` of the sub-agent, so calls are independent and may overlap; the sub-run is
-a future owned by the parent run's tool call, so dropping the parent cancels it. Every event of the
+a future owned by the parent run's tool call, so dropping the parent cancels it, and its run context
+is the parent run's. Every event of the
 sub-run is forwarded as progress (channel C5), so it reaches the parent's subscribers as
 `Event::ToolProgress { id, data }` with `data` the event in agent event wire v1; the sub-run's final text
 is the tool's result, and a failed sub-run is an error result the parent's model sees.

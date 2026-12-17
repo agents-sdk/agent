@@ -163,11 +163,11 @@ so implementing `Hooks` means overriding only what is needed. A new hook is a ne
 
 ```rust
 pub trait Hooks<M: AppMessage = Message>: Send + Sync + 'static {
-    fn approve(&self, call: ToolCall) -> impl Future<Output = Approval> + Send { async { Approval::Allow } }
+    fn approve(&self, call: ToolCall, context: RunContext) -> impl Future<Output = Approval> + Send { async { Approval::Allow } }
     fn compact(&self, history: Vec<M>) -> impl Future<Output = Option<Vec<M>>> + Send { async { None } }
     fn prepare(&self, upcoming: Upcoming<M>) -> impl Future<Output = Option<Prepared<M>>> + Send { async { None } }
-    fn repair(&self, call: ToolCall, problem: String) -> impl Future<Output = Option<ToolCall>> + Send { async { None } }
-    fn after_tool(&self, call: ToolCall, result: ToolResult) -> impl Future<Output = Option<ToolResult>> + Send { async { None } }
+    fn repair(&self, call: ToolCall, problem: String, context: RunContext) -> impl Future<Output = Option<ToolCall>> + Send { async { None } }
+    fn after_tool(&self, call: ToolCall, result: ToolResult, context: RunContext) -> impl Future<Output = Option<ToolResult>> + Send { async { None } }
     fn finish_turn(&self, turn: Turn) -> impl Future<Output = Option<Decision<M>>> + Send { async { None } }
 }
 ```
@@ -180,6 +180,10 @@ pub trait Hooks<M: AppMessage = Message>: Send + Sync + 'static {
 | `after_tool` | right after a call ran or failed (not denied or truncated calls), before its `ToolResult` event | once per call | concurrent | `None` keeps the result; `Some(r)` replaces it, keeping the call's ID, for the model and the subscribers |
 | `prepare` | before every model call, after `compact`, on the upcoming call (turn number, history, model, tool names) | once per model call | sequential: the model call waits for it | `None` changes nothing; `Prepared` may replace the history (from then on, as `compact`) and set the model, system prompt, tool subset, reasoning, tool choice and provider options of **this call only** |
 | `finish_turn` | after a turn is committed and `Event::TurnDone` is emitted, before queued messages are taken | once per turn | sequential: the run waits for it | `None` keeps the loop's rule; `Stop` ends the run (`Outcome::Stopped`); `Continue(ms)` makes another model call after committing `ms`; `max_turns` applies |
+
+`approve`, `repair` and `after_tool` receive the run's `RunContext` (the values the application set
+with `Agent::context` and `Run::context`); `Turn` and `Upcoming` carry it as a field. A hook that
+needs it reads it; one that does not ignores the argument.
 
 - `Turn` (number, assistant message, tool results in request order, usage, whether every call asked
   to end the run) is plain data; `turn.called(name)` covers the common "stop when this tool is

@@ -87,7 +87,10 @@ impl<M: AppMessage + Serialize> Tool for SubAgent<M> {
             });
         let agent = self.agent.clone();
         async move {
-            let run = agent.run(vec![M::from(Message::user(task?))]);
+            // The sub-agent works for the same request: the parent run's context over its own.
+            let run = agent
+                .run(vec![M::from(Message::user(task?))])
+                .inherit(cx.context());
             let mut stream = run.stream();
             while let Some(event) = stream.next().await {
                 let event = event?;

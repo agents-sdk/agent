@@ -348,7 +348,7 @@ async fn a_tools_method_marked_needs_approval_is_the_only_one_asked_about() {
     let log = std::sync::Arc::clone(&asked);
     let agent = agent::Agent::new(faux.model())
         .tools(Repo)
-        .approve(move |call| {
+        .approve(move |call, _| {
             log.lock().unwrap().push(call.name.clone());
             async { Approval::Allow }
         });

@@ -8,6 +8,7 @@
 
 mod agent;
 mod approval;
+mod context;
 mod control;
 mod drive;
 mod event;
@@ -27,6 +28,7 @@ mod wire;
 
 pub use agent::Agent;
 pub use approval::Approval;
+pub use context::RunContext;
 pub use event::{Event, Outcome, Summary};
 pub use history::turns;
 pub use hooks::Hooks;

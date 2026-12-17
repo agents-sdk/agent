@@ -129,7 +129,7 @@ async fn drive<M>(mut state: RunState<M>, env: &Env, mut inputs: Inputs<M>) -> S
             match effect {
                 Effect::CallModel(req)  => inputs.attach(env.model.stream(req)),
                 Effect::RunTools(calls) => inputs.attach(env.tools.run_all(calls)),
-                Effect::AskApproval(c)  => inputs.attach(env.hooks.approve(c)),
+                Effect::AskApproval(c)  => inputs.attach(env.hooks.approve(c, context)),
                 Effect::Emit(ev)        => env.events.send(ev),
                 Effect::Finish(summary) => return summary,
             }

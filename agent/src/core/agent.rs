@@ -10,6 +10,7 @@ use std::future::{Future, poll_fn};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use super::approval::Approval;
+use super::context::RunContext;
 use super::control::Control;
 use super::drive::{Env, drive};
 use super::event::Event;
@@ -18,7 +19,7 @@ use super::hooks::{
 };
 use super::message::AppMessage;
 use super::prepare::{Prepared, Upcoming};
-use super::run::Run;
+use super::run::{ContextSlot, Run};
 use super::run_stream::RunStream;
 use super::snapshot::Snapshot;
 use super::step::{Approvals, Config, Input, RunState};
@@ -56,6 +57,7 @@ struct Settings<M> {
     max_turns: Option<u32>,
     tool_concurrency: Option<usize>,
     hooks: HookSet<M>,
+    context: RunContext,
 }
 
 struct Shared<M> {
@@ -95,6 +97,7 @@ impl<M: AppMessage> Agent<M> {
                 max_turns: None,
                 tool_concurrency: None,
                 hooks: HookSet::default(),
+                context: RunContext::new(),
             }),
             shared: Arc::new(Mutex::new(Shared {
                 history: Vec::new(),
@@ -156,6 +159,25 @@ impl<M: AppMessage> Agent<M> {
         self
     }
 
+    /// Adds `value` to the [`RunContext`] of every run of this agent: what its tools and hooks
+    /// share across runs (a database pool, a client). A value of the same type set on a run
+    /// ([`Run::context`]) replaces it for that run.
+    ///
+    /// ```
+    /// use agent::Agent;
+    ///
+    /// struct Pool; // a database pool, say
+    ///
+    /// let agent = Agent::new(agent::testing::Faux::new().model()).context(Pool);
+    /// # let _ = agent;
+    /// ```
+    #[must_use]
+    pub fn context<T: Send + Sync + 'static>(mut self, value: T) -> Self {
+        let settings = Arc::make_mut(&mut self.settings);
+        settings.context = std::mem::take(&mut settings.context).with(value);
+        self
+    }
+
     /// Sets every hook. Closures set before with [`approve`](Self::approve),
     /// [`compact`](Self::compact) or [`finish_turn`](Self::finish_turn) are replaced; closures set
     /// after replace one method each.
@@ -169,11 +191,12 @@ impl<M: AppMessage> Agent<M> {
     #[must_use]
     pub fn approve<F, Fut>(mut self, approve: F) -> Self
     where
-        F: Fn(ToolCall) -> Fut + Send + Sync + 'static,
+        F: Fn(ToolCall, RunContext) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = Approval> + Send + 'static,
     {
-        let approve: Arc<ApproveFn> =
-            Arc::new(move |call| -> BoxFuture<Approval> { Box::pin(approve(call)) });
+        let approve: Arc<ApproveFn> = Arc::new(move |call, context| -> BoxFuture<Approval> {
+            Box::pin(approve(call, context))
+        });
         Arc::make_mut(&mut self.settings).hooks.set_approve(approve);
         self
     }
@@ -209,7 +232,7 @@ impl<M: AppMessage> Agent<M> {
     /// let faux = Faux::new().call("readFile", json!({ "path": "a.txt" })).say("done");
     /// let agent = Agent::new(faux.model())
     ///     .tool(ReadFileTool)
-    ///     .repair(|mut call, _problem| async move {
+    ///     .repair(|mut call, _problem, _context| async move {
     ///         (call.name == "readFile").then(|| {
     ///             call.name = "read_file".into();
     ///             call
@@ -222,12 +245,14 @@ impl<M: AppMessage> Agent<M> {
     #[must_use]
     pub fn repair<F, Fut>(mut self, repair: F) -> Self
     where
-        F: Fn(ToolCall, String) -> Fut + Send + Sync + 'static,
+        F: Fn(ToolCall, String, RunContext) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = Option<ToolCall>> + Send + 'static,
     {
-        let repair: Arc<RepairFn> = Arc::new(move |call, problem| -> BoxFuture<Option<ToolCall>> {
-            Box::pin(repair(call, problem))
-        });
+        let repair: Arc<RepairFn> = Arc::new(
+            move |call, problem, context| -> BoxFuture<Option<ToolCall>> {
+                Box::pin(repair(call, problem, context))
+            },
+        );
         Arc::make_mut(&mut self.settings).hooks.set_repair(repair);
         self
     }
@@ -250,7 +275,7 @@ impl<M: AppMessage> Agent<M> {
     /// let faux = Faux::new().call("customer", json!({ "id": "c1" })).say("done");
     /// let agent = Agent::new(faux.model())
     ///     .tool(CustomerTool)
-    ///     .after_tool(|call, _result| async move {
+    ///     .after_tool(|call, _result, _context| async move {
     ///         // The application's redaction rule.
     ///         Some(ToolResult::text(call.id, "c1: Ada Lovelace, card ****"))
     ///     });
@@ -263,13 +288,14 @@ impl<M: AppMessage> Agent<M> {
     #[must_use]
     pub fn after_tool<F, Fut>(mut self, after_tool: F) -> Self
     where
-        F: Fn(ToolCall, ToolResult) -> Fut + Send + Sync + 'static,
+        F: Fn(ToolCall, ToolResult, RunContext) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = Option<ToolResult>> + Send + 'static,
     {
-        let after_tool: Arc<AfterToolFn> =
-            Arc::new(move |call, result| -> BoxFuture<Option<ToolResult>> {
-                Box::pin(after_tool(call, result))
-            });
+        let after_tool: Arc<AfterToolFn> = Arc::new(
+            move |call, result, context| -> BoxFuture<Option<ToolResult>> {
+                Box::pin(after_tool(call, result, context))
+            },
+        );
         Arc::make_mut(&mut self.settings)
             .hooks
             .set_after_tool(after_tool);
@@ -385,7 +411,8 @@ impl<M: AppMessage> Agent<M> {
     pub fn run(&self, history: Vec<M>) -> Run<M> {
         // A mailbox nobody can send to: a stateless run is steered by nobody.
         let (_, mailbox) = pipe::pipe();
-        Run::new(RunStream::new(self.start(history, Vec::new(), mailbox)))
+        let (events, context) = self.start(history, Vec::new(), mailbox);
+        Run::new(RunStream::new(events)).with_slot(context)
     }
 
     /// Starts a run on the stored conversation with `message` added. Nothing happens until the run
@@ -415,7 +442,7 @@ impl<M: AppMessage> Agent<M> {
             shared.active = Some((id, tx));
             (id, shared.history.clone(), rx)
         };
-        let mut inner = self.start(history, vec![message], mailbox);
+        let (mut inner, context) = self.start(history, vec![message], mailbox);
         let shared = Arc::clone(&self.shared);
         let events = pipe::produced(move |tx| async move {
             let _active = ActiveRun {
@@ -431,7 +458,7 @@ impl<M: AppMessage> Agent<M> {
                 }
             }
         });
-        Run::new(RunStream::new(events))
+        Run::new(RunStream::new(events)).with_slot(context)
     }
 
     /// Steers the active prompt: `message` is added before its next model call, after the current
@@ -493,7 +520,7 @@ impl<M: AppMessage> Agent<M> {
         history: Vec<M>,
         first: Vec<M>,
         mailbox: Receiver<Control<M>>,
-    ) -> Receiver<Result<Event<M>, Error>> {
+    ) -> (Receiver<Result<Event<M>, Error>>, ContextSlot) {
         let settings = &self.settings;
         let config = Arc::new(Config {
             model: settings.model.id().clone(),
@@ -523,7 +550,15 @@ impl<M: AppMessage> Agent<M> {
             hooks: settings.hooks.clone(),
         };
         let state = RunState::new(config, history);
-        pipe::produced(move |tx| drive(state, Input::Start(first), env, tx, mailbox))
+        // `Run::context` adds to the slot until the run is first polled; the run reads it then.
+        let slot: ContextSlot = Arc::new(Mutex::new(settings.context.clone()));
+        let read = Arc::clone(&slot);
+        let events = pipe::produced(move |tx| async move {
+            let context = read.lock().unwrap_or_else(PoisonError::into_inner).clone();
+            let state = state.with_context(context.clone());
+            drive(state, Input::Start(first), env, context, tx, mailbox).await;
+        });
+        (events, slot)
     }
 
     fn send(&self, control: Control<M>) {

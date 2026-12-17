@@ -374,6 +374,11 @@ Borrowed from: AI SDK `runtimeContext` and per-tool context.
 Acceptance: two concurrent stateless runs of one agent see their own context; a missing context is a
 typed `None`, never a panic.
 
+Done: `RunContext` (`core::context`, pure), `Agent::context`, `Run::context`, `ToolCx::context`,
+the context argument of `approve` / `repair` / `after_tool`, the `context` field of `Turn` and
+`Upcoming`, sub-agent inheritance, `testing::call_with`. Never in wire, events or snapshots
+([runtime.md](design/runtime.md#run-context)).
+
 ### 3.7 Composing hooks
 
 Borrowed from: pi durable extensions (installed in order, first block wins), coding-agent extensions.
@@ -479,7 +484,7 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 - [x] 3.3 Turn preparation
 - [x] 3.4 Tool call lifecycle
 - [x] 3.5 Tool results and execution
-- [ ] 3.6 Run context
+- [x] 3.6 Run context
 - [ ] 3.7 Composing hooks
 - [ ] 3.8 Steering outcomes
 - [ ] 3.9 Observable runs

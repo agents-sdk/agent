@@ -8,6 +8,7 @@ use std::future::Future;
 use std::sync::Arc;
 
 use super::approval::Approval;
+use super::context::RunContext;
 use super::message::AppMessage;
 use super::prepare::{Prepared, Upcoming};
 use super::tools::BoxFuture;
@@ -19,14 +20,14 @@ use crate::provider::{Message, ToolCall, ToolResult};
 /// part of the contract (`docs/design/extension-points.md`); a new timing is a new method.
 ///
 /// ```
-/// use agent::core::{Approval, Hooks};
+/// use agent::core::{Approval, Hooks, RunContext};
 /// use agent::provider::ToolCall;
 /// use agent::Message;
 ///
 /// struct ReadOnly;
 ///
 /// impl Hooks for ReadOnly {
-///     async fn approve(&self, call: ToolCall) -> Approval {
+///     async fn approve(&self, call: ToolCall, _context: RunContext) -> Approval {
 ///         if call.name.starts_with("read") {
 ///             Approval::Allow
 ///         } else {
@@ -40,9 +41,14 @@ pub trait Hooks<M: AppMessage = Message>: Send + Sync + 'static {
     ///
     /// Called once per client tool call, after the response holding it is complete and before any
     /// tool of that turn runs; the calls of one turn are decided concurrently. A denial becomes the
-    /// call's error result, with the reason verbatim.
-    fn approve(&self, call: ToolCall) -> impl Future<Output = Approval> + Send {
-        let _ = call;
+    /// call's error result, with the reason verbatim. `context` is the run's [`RunContext`] (the
+    /// signed-in user, say).
+    fn approve(
+        &self,
+        call: ToolCall,
+        context: RunContext,
+    ) -> impl Future<Output = Approval> + Send {
+        let _ = (call, context);
         async { Approval::Allow }
     }
 
@@ -65,14 +71,19 @@ pub trait Hooks<M: AppMessage = Message>: Send + Sync + 'static {
     /// and the model sees the error, as without the hook.
     ///
     /// ```
-    /// use agent::core::Hooks;
+    /// use agent::core::{Hooks, RunContext};
     /// use agent::provider::ToolCall;
     ///
     /// /// Models sometimes call `read_file` `readFile`.
     /// struct SnakeCase;
     ///
     /// impl Hooks for SnakeCase {
-    ///     async fn repair(&self, mut call: ToolCall, _problem: String) -> Option<ToolCall> {
+    ///     async fn repair(
+    ///         &self,
+    ///         mut call: ToolCall,
+    ///         _problem: String,
+    ///         _context: RunContext,
+    ///     ) -> Option<ToolCall> {
     ///         (call.name == "readFile").then(|| {
     ///             call.name = "read_file".into();
     ///             call
@@ -84,8 +95,9 @@ pub trait Hooks<M: AppMessage = Message>: Send + Sync + 'static {
         &self,
         call: ToolCall,
         problem: String,
+        context: RunContext,
     ) -> impl Future<Output = Option<ToolCall>> + Send {
-        let _ = (call, problem);
+        let _ = (call, problem, context);
         async { None }
     }
 
@@ -97,14 +109,19 @@ pub trait Hooks<M: AppMessage = Message>: Send + Sync + 'static {
     /// result keeps the call's ID.
     ///
     /// ```
-    /// use agent::core::Hooks;
+    /// use agent::core::{Hooks, RunContext};
     /// use agent::provider::{ToolCall, ToolResult};
     ///
     /// /// Keeps tool output under 2 000 characters; the limit is this application's choice.
     /// struct Trim;
     ///
     /// impl Hooks for Trim {
-    ///     async fn after_tool(&self, call: ToolCall, result: ToolResult) -> Option<ToolResult> {
+    ///     async fn after_tool(
+    ///         &self,
+    ///         call: ToolCall,
+    ///         result: ToolResult,
+    ///         _context: RunContext,
+    ///     ) -> Option<ToolResult> {
     ///         let text = format!("{:?}", result.content);
     ///         (text.len() > 2_000).then(|| ToolResult::text(call.id, &text[..2_000]))
     ///     }
@@ -114,8 +131,9 @@ pub trait Hooks<M: AppMessage = Message>: Send + Sync + 'static {
         &self,
         call: ToolCall,
         result: ToolResult,
+        context: RunContext,
     ) -> impl Future<Output = Option<ToolResult>> + Send {
-        let _ = (call, result);
+        let _ = (call, result, context);
         async { None }
     }
 
@@ -171,14 +189,20 @@ pub trait Hooks<M: AppMessage = Message>: Send + Sync + 'static {
 
 /// `Hooks` behind a pointer, as the run calls them.
 pub(crate) trait ErasedHooks<M>: Send + Sync + 'static {
-    fn approve(self: Arc<Self>, call: ToolCall) -> BoxFuture<Approval>;
+    fn approve(self: Arc<Self>, call: ToolCall, context: RunContext) -> BoxFuture<Approval>;
     fn compact(self: Arc<Self>, history: Vec<M>) -> BoxFuture<Option<Vec<M>>>;
     fn prepare(self: Arc<Self>, upcoming: Upcoming<M>) -> BoxFuture<Option<Prepared<M>>>;
-    fn repair(self: Arc<Self>, call: ToolCall, problem: String) -> BoxFuture<Option<ToolCall>>;
+    fn repair(
+        self: Arc<Self>,
+        call: ToolCall,
+        problem: String,
+        context: RunContext,
+    ) -> BoxFuture<Option<ToolCall>>;
     fn after_tool(
         self: Arc<Self>,
         call: ToolCall,
         result: ToolResult,
+        context: RunContext,
     ) -> BoxFuture<Option<ToolResult>>;
     fn finish_turn(self: Arc<Self>, turn: Turn) -> BoxFuture<Option<Decision<M>>>;
 }
@@ -187,8 +211,8 @@ pub(crate) trait ErasedHooks<M>: Send + Sync + 'static {
 struct Erased<H>(H);
 
 impl<M: AppMessage, H: Hooks<M>> ErasedHooks<M> for Erased<H> {
-    fn approve(self: Arc<Self>, call: ToolCall) -> BoxFuture<Approval> {
-        Box::pin(async move { self.0.approve(call).await })
+    fn approve(self: Arc<Self>, call: ToolCall, context: RunContext) -> BoxFuture<Approval> {
+        Box::pin(async move { self.0.approve(call, context).await })
     }
 
     fn compact(self: Arc<Self>, history: Vec<M>) -> BoxFuture<Option<Vec<M>>> {
@@ -199,16 +223,22 @@ impl<M: AppMessage, H: Hooks<M>> ErasedHooks<M> for Erased<H> {
         Box::pin(async move { self.0.prepare(upcoming).await })
     }
 
-    fn repair(self: Arc<Self>, call: ToolCall, problem: String) -> BoxFuture<Option<ToolCall>> {
-        Box::pin(async move { self.0.repair(call, problem).await })
+    fn repair(
+        self: Arc<Self>,
+        call: ToolCall,
+        problem: String,
+        context: RunContext,
+    ) -> BoxFuture<Option<ToolCall>> {
+        Box::pin(async move { self.0.repair(call, problem, context).await })
     }
 
     fn after_tool(
         self: Arc<Self>,
         call: ToolCall,
         result: ToolResult,
+        context: RunContext,
     ) -> BoxFuture<Option<ToolResult>> {
-        Box::pin(async move { self.0.after_tool(call, result).await })
+        Box::pin(async move { self.0.after_tool(call, result, context).await })
     }
 
     fn finish_turn(self: Arc<Self>, turn: Turn) -> BoxFuture<Option<Decision<M>>> {
@@ -216,12 +246,13 @@ impl<M: AppMessage, H: Hooks<M>> ErasedHooks<M> for Erased<H> {
     }
 }
 
-pub(crate) type ApproveFn = dyn Fn(ToolCall) -> BoxFuture<Approval> + Send + Sync;
+pub(crate) type ApproveFn = dyn Fn(ToolCall, RunContext) -> BoxFuture<Approval> + Send + Sync;
 pub(crate) type CompactFn<M> = dyn Fn(Vec<M>) -> BoxFuture<Option<Vec<M>>> + Send + Sync;
 pub(crate) type PrepareFn<M> = dyn Fn(Upcoming<M>) -> BoxFuture<Option<Prepared<M>>> + Send + Sync;
-pub(crate) type RepairFn = dyn Fn(ToolCall, String) -> BoxFuture<Option<ToolCall>> + Send + Sync;
+pub(crate) type RepairFn =
+    dyn Fn(ToolCall, String, RunContext) -> BoxFuture<Option<ToolCall>> + Send + Sync;
 pub(crate) type AfterToolFn =
-    dyn Fn(ToolCall, ToolResult) -> BoxFuture<Option<ToolResult>> + Send + Sync;
+    dyn Fn(ToolCall, ToolResult, RunContext) -> BoxFuture<Option<ToolResult>> + Send + Sync;
 pub(crate) type FinishTurnFn<M> = dyn Fn(Turn) -> BoxFuture<Option<Decision<M>>> + Send + Sync;
 
 /// The hooks of an agent: a `Hooks` value, with any method a closure replaced. Which hooks are set
@@ -312,10 +343,15 @@ impl<M: AppMessage> HookSet<M> {
         self.repair.is_some() || self.base.is_some()
     }
 
-    pub(crate) fn repair(&self, call: ToolCall, problem: String) -> BoxFuture<Option<ToolCall>> {
+    pub(crate) fn repair(
+        &self,
+        call: ToolCall,
+        problem: String,
+        context: RunContext,
+    ) -> BoxFuture<Option<ToolCall>> {
         match (&self.repair, &self.base) {
-            (Some(repair), _) => repair(call, problem),
-            (None, Some(base)) => Arc::clone(base).repair(call, problem),
+            (Some(repair), _) => repair(call, problem, context),
+            (None, Some(base)) => Arc::clone(base).repair(call, problem, context),
             (None, None) => Box::pin(async { None }),
         }
     }
@@ -326,8 +362,9 @@ impl<M: AppMessage> HookSet<M> {
             (Some(after_tool), _) => Some(Arc::clone(after_tool)),
             (None, Some(base)) => {
                 let base = Arc::clone(base);
-                let f: Arc<AfterToolFn> =
-                    Arc::new(move |call, result| Arc::clone(&base).after_tool(call, result));
+                let f: Arc<AfterToolFn> = Arc::new(move |call, result, context| {
+                    Arc::clone(&base).after_tool(call, result, context)
+                });
                 Some(f)
             }
             (None, None) => None,
@@ -343,10 +380,10 @@ impl<M: AppMessage> HookSet<M> {
         self.compact.is_some() || self.prepare.is_some() || self.base.is_some()
     }
 
-    pub(crate) fn approve(&self, call: ToolCall) -> BoxFuture<Approval> {
+    pub(crate) fn approve(&self, call: ToolCall, context: RunContext) -> BoxFuture<Approval> {
         match (&self.approve, &self.base) {
-            (Some(approve), _) => approve(call),
-            (None, Some(base)) => Arc::clone(base).approve(call),
+            (Some(approve), _) => approve(call, context),
+            (None, Some(base)) => Arc::clone(base).approve(call, context),
             (None, None) => Box::pin(async { Approval::Allow }),
         }
     }
