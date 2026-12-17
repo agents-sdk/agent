@@ -101,6 +101,7 @@ fn cassette_auto_traits() {
 #[test]
 fn profile_auto_traits() {
     data::<agent::Profile>();
+    data::<agent::ApiKey>();
 }
 
 #[cfg(feature = "ai")]

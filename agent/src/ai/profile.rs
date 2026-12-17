@@ -5,13 +5,15 @@
 //! and the HTTP shell a model of the profile runs on.
 
 use std::fmt;
+use std::future::Future;
 use std::sync::Arc;
 
 use super::Model;
 use super::http::reqwest_transport::ReqwestTransport;
+use super::key::{ApiKey, Credential};
 use super::protocols::shell;
 use super::providers::{self, Overrides};
-use crate::provider::{Error, ModelId};
+use crate::provider::{Error, ErrorKind, ModelId};
 
 /// A provider described by the application: an in-house gateway, a self-hosted server, a vendor
 /// this version has no directory for. Written in the format of the built-in profiles (`schema = 1`,
@@ -19,8 +21,9 @@ use crate::provider::{Error, ModelId};
 /// configuration — the library reads no files.
 ///
 /// Models of a profile are named `<profile id>/<model>`. The key and base URL come from code if
-/// set with [`key`](Self::key) and [`base_url`](Self::base_url), otherwise from the variables the
-/// profile names, otherwise from the profile itself.
+/// set with [`key`](Self::key) / [`key_from`](Self::key_from) and [`base_url`](Self::base_url),
+/// otherwise from the variables the profile names, otherwise from the profile itself. The built-in
+/// providers are profiles too: [`built_in`](Self::built_in).
 ///
 /// ```
 /// use agent::Profile;
@@ -48,6 +51,8 @@ pub struct Profile {
     described: providers::Profile,
     warnings: Arc<[String]>,
     overrides: Overrides,
+    /// A built-in provider: its models are looked up in its catalog.
+    built_in: bool,
 }
 
 impl Profile {
@@ -68,6 +73,33 @@ impl Profile {
             described: parsed.profile,
             warnings: parsed.warnings.into(),
             overrides: Overrides::default(),
+            built_in: false,
+        })
+    }
+
+    /// A built-in provider's profile, by its directory name (`"anthropic"`, `"openai"`, …): what
+    /// [`agent::model`](crate::model) uses, here to set the key or base URL in code.
+    ///
+    /// ```
+    /// let model = agent::Profile::built_in("openai")?.key("sk-from-a-vault").model("gpt-5")?;
+    /// assert_eq!(model.id().as_str(), "openai/gpt-5");
+    /// # Ok::<(), agent::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::InvalidRequest`](crate::ErrorKind::InvalidRequest) when this version has no
+    /// built-in provider of that name, or was built without its protocol.
+    pub fn built_in(id: &str) -> Result<Self, Error> {
+        let found = providers::find(id).ok_or_else(|| {
+            Error::new(
+                ErrorKind::InvalidRequest,
+                format!("no built-in provider `{id}`"),
+            )
+        })?;
+        Ok(Self {
+            built_in: true,
+            ..Self::from_toml(found.profile)?
         })
     }
 
@@ -86,7 +118,38 @@ impl Profile {
     /// Sends `key` instead of reading the variable the profile names.
     #[must_use]
     pub fn key(mut self, key: impl Into<String>) -> Self {
-        self.overrides.key = Some(key.into());
+        self.overrides.key = Some(Credential::Fixed(ApiKey::new(key)));
+        self
+    }
+
+    /// Fetches the key with `fetch` for every request, retries included, instead of reading the
+    /// variable the profile names: for tokens that expire (OAuth), rotate, or come from a vault.
+    /// The framework keeps no copy between requests; caching and refreshing are the function's.
+    /// An error it returns fails the request with that error (an
+    /// [`ErrorKind::Auth`](crate::ErrorKind::Auth) one, typically), before anything is sent.
+    ///
+    /// ```
+    /// use agent::{ApiKey, Profile};
+    ///
+    /// /// A token cache the application owns (refreshed elsewhere).
+    /// static TOKEN: std::sync::RwLock<String> = std::sync::RwLock::new(String::new());
+    ///
+    /// let model = Profile::built_in("anthropic")?
+    ///     .key_from(|| async {
+    ///         let token = TOKEN.read().map_err(|_| agent::Error::new(agent::ErrorKind::Auth, "no token"))?;
+    ///         Ok(ApiKey::new(token.clone()))
+    ///     })
+    ///     .model("claude-opus-5-5")?;
+    /// # let _ = model;
+    /// # Ok::<(), agent::Error>(())
+    /// ```
+    #[must_use]
+    pub fn key_from<F, Fut>(mut self, fetch: F) -> Self
+    where
+        F: Fn() -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<ApiKey, Error>> + Send + 'static,
+    {
+        self.overrides.key = Some(Credential::fetched(fetch));
         self
     }
 
@@ -108,15 +171,16 @@ impl Profile {
     /// - [`ErrorKind::Network`](crate::ErrorKind::Network): the HTTP client could not be created.
     pub fn model(&self, name: &str) -> Result<Model, Error> {
         let id = ModelId::parse(&format!("{}/{name}", self.id))?;
-        let resolved = providers::reach(
-            &self.described,
-            &self.id,
-            &|name| std::env::var(name).ok(),
-            self.overrides.clone(),
-        )?;
+        let env = |name: &str| std::env::var(name).ok();
+        let resolved = if self.built_in {
+            providers::resolve_with(&id, &env, self.overrides.clone())?
+        } else {
+            providers::reach(&self.described, &self.id, &env, self.overrides.clone())?
+        };
+        let info = resolved.info.clone();
         let transport = ReqwestTransport::shared()?;
         let provider = shell::connect(resolved, Arc::new(transport));
-        Ok(Model::from_arc(provider, id))
+        Ok(Model::catalogued(provider, id, info))
     }
 }
 
@@ -126,15 +190,15 @@ impl fmt::Debug for Profile {
         f.debug_struct("Profile")
             .field("id", &self.id)
             .field("base_url", &self.overrides.base_url)
-            .field("key", &self.overrides.key.as_ref().map(|_| "<redacted>"))
+            .field("key", &self.overrides.key)
             .field("warnings", &self.warnings.len())
             .finish_non_exhaustive()
     }
 }
 
 #[cfg(test)]
-// The example is an `openai-chat` profile.
-#[cfg(feature = "openai")]
+// The examples are an `openai-chat` profile and the built-in anthropic one.
+#[cfg(all(feature = "openai", feature = "anthropic"))]
 mod tests {
 
     use super::*;
@@ -157,6 +221,35 @@ mod tests {
             .unwrap();
         assert_eq!(model.id().as_str(), "gateway/m");
         assert_eq!(model.info(), None);
+    }
+
+    #[test]
+    fn a_key_function_stands_in_for_the_variable_and_is_never_printed() {
+        let profile = Profile::from_toml(GATEWAY)
+            .unwrap()
+            .key_from(|| async { Ok(ApiKey::new("sk-secret")) });
+        assert!(profile.model("m").is_ok(), "no variable needed");
+        let shown = format!(
+            "{profile:?} {:?}",
+            Profile::from_toml(GATEWAY).unwrap().key("sk-secret")
+        );
+        assert!(!shown.contains("sk-secret"), "{shown}");
+        assert!(shown.contains("Fetched(<fn>)") && shown.contains("ApiKey(<redacted>)"));
+    }
+
+    #[test]
+    fn a_built_in_profile_keeps_its_catalog() {
+        let model = Profile::built_in("anthropic")
+            .unwrap()
+            .key("k")
+            .model("claude-opus-5-5")
+            .unwrap();
+        assert_eq!(model.id().as_str(), "anthropic/claude-opus-5-5");
+        assert!(model.info().is_some(), "looked up in the anthropic catalog");
+        assert_eq!(
+            Profile::built_in("nope").unwrap_err().kind(),
+            ErrorKind::InvalidRequest
+        );
     }
 
     #[test]

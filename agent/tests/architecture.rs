@@ -71,6 +71,7 @@ const SHELL: &[&str] = &[
     "ai/prompt.rs",
     "ai/response.rs",
     "ai/http.rs",
+    "ai/key.rs",
     "ai/protocols/shell.rs",
     "ai/profile.rs",
     "provider/pipe.rs",

@@ -86,7 +86,8 @@ standards); details listed under "Deferred details" wait for their milestone.
 Details and examples in [api.md](docs/design/api.md).
 
 - **Models are created explicitly and validated immediately**: `agent::model("provider/model")?` (key
-  from the environment) or `Anthropic::new(key).model(..)`. `Agent::new` takes a `Model`, never a string.
+  from the environment) or `Profile::built_in("anthropic")?.key(key).model(..)?` (`.key_from(f)` for a key
+  fetched per request). `Agent::new` takes a `Model`, never a string.
 - **Two call shapes, each explicit**: `.await` returns the result, `.stream()` returns events,
   `.text_stream()` returns text. No value is both awaitable and iterable.
 - `prompt` accepts `impl Into<Message>` for `&str`, `String` and `Message` only. Multimodal input is an

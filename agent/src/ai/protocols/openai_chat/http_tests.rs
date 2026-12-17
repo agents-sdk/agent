@@ -109,7 +109,7 @@ async fn read_request(socket: &mut TcpStream) -> Captured {
 fn model(base_url: &str) -> Model {
     let resolved = Resolved {
         base_url: base_url.to_owned(),
-        key: Some("sk-test".to_owned()),
+        key: Some("sk-test".into()),
         key_header: KeyHeader::Bearer,
         endpoint: configure("openai", None, &mut Vec::new()).unwrap(),
         info: None,
@@ -215,7 +215,7 @@ async fn request_headers_go_last_and_warnings_follow_start() {
     .await;
     let resolved = Resolved {
         base_url: url,
-        key: Some("sk-test".to_owned()),
+        key: Some("sk-test".into()),
         key_header: KeyHeader::Bearer,
         endpoint: configure("openai", None, &mut Vec::new()).unwrap(),
         info: None,
@@ -277,5 +277,79 @@ async fn the_response_reports_its_request_id_and_headers() {
         transport.header("set-cookie"),
         None,
         "cookies are never kept"
+    );
+}
+
+fn model_with_key(base_url: &str, key: crate::ai::Credential) -> Model {
+    let resolved = Resolved {
+        base_url: base_url.to_owned(),
+        key: Some(key),
+        key_header: KeyHeader::Bearer,
+        endpoint: configure("openai", None, &mut Vec::new()).unwrap(),
+        info: None,
+    };
+    let provider = shell::connect(resolved, Arc::new(ReqwestTransport::shared().unwrap()));
+    Model::from_arc(provider, ModelId::parse("openai/gpt-5").unwrap())
+}
+
+#[tokio::test]
+async fn a_fetched_key_is_fetched_for_every_request() {
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    use crate::ai::key::{ApiKey, Credential};
+
+    let fetched = Arc::new(AtomicU32::new(0));
+    let count = Arc::clone(&fetched);
+    let credential = Credential::fetched(move || {
+        let n = count.fetch_add(1, Ordering::SeqCst) + 1;
+        async move { Ok(ApiKey::new(format!("token-{n}"))) }
+    });
+    for expected in ["token-1", "token-2"] {
+        let (url, request) = serve(Reply::Body {
+            status: "200 OK",
+            headers: "",
+            body: TEXT.to_owned(),
+            piece: 64,
+        })
+        .await;
+        model_with_key(&url, credential.clone())
+            .prompt("hi")
+            .await
+            .unwrap();
+        let head = request.await.unwrap().head;
+        assert!(
+            head.contains(&format!("authorization: bearer {expected}")),
+            "{head}"
+        );
+    }
+    assert_eq!(fetched.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test]
+async fn a_key_that_cannot_be_fetched_fails_the_request_before_it_is_sent() {
+    use crate::ai::key::Credential;
+    use crate::provider::Error;
+
+    let (url, request) = serve(Reply::Body {
+        status: "200 OK",
+        headers: "",
+        body: TEXT.to_owned(),
+        piece: 64,
+    })
+    .await;
+    let credential =
+        Credential::fetched(|| async { Err(Error::new(ErrorKind::Auth, "token expired")) });
+    let err = model_with_key(&url, credential)
+        .prompt("hi")
+        .await
+        .unwrap_err();
+    assert_eq!(err.kind(), ErrorKind::Auth);
+    assert_eq!(err.provider(), Some("openai"));
+    assert!(err.to_string().contains("token expired"));
+    // Nothing reached the server.
+    assert!(
+        tokio::time::timeout(Duration::from_millis(50), request)
+            .await
+            .is_err()
     );
 }

@@ -23,6 +23,4 @@ mod registry;
 mod suite_tests;
 
 pub(crate) use profile::{KeyHeader, Profile, parse as parse_profile};
-#[cfg(feature = "testing")]
-pub(crate) use registry::resolve_with;
-pub(crate) use registry::{Overrides, Resolved, reach, resolve};
+pub(crate) use registry::{Overrides, Resolved, find, reach, resolve, resolve_with};

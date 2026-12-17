@@ -8,6 +8,8 @@ pub(crate) mod accumulate;
 // The HTTP shell runs on a real client (`reqwest`) or on a cassette (`testing`).
 #[cfg(all(profiles, any(feature = "reqwest", feature = "testing")))]
 pub(crate) mod http;
+#[cfg(profiles)]
+mod key;
 pub mod middleware;
 mod model;
 mod normalize;
@@ -25,6 +27,10 @@ mod sse;
 #[cfg(feature = "tokio")]
 mod time;
 
+#[cfg(all(profiles, feature = "reqwest"))]
+pub use key::ApiKey;
+#[cfg(all(profiles, any(feature = "reqwest", feature = "testing")))]
+pub(crate) use key::Credential;
 pub use model::Model;
 #[cfg(all(profiles, feature = "reqwest"))]
 pub use profile::Profile;

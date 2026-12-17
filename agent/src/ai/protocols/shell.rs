@@ -5,6 +5,7 @@
 use std::sync::Arc;
 
 use super::Endpoint;
+use crate::ai::Credential;
 use crate::ai::http::{ApiKey, Header, HttpRequest, Transport, read_to_string};
 use crate::ai::providers::{KeyHeader, Resolved};
 use crate::provider::{
@@ -24,12 +25,9 @@ pub(crate) fn connect(resolved: Resolved, transport: Arc<dyn Transport>) -> Arc<
         resolved.base_url.trim_end_matches('/'),
         endpoint.path()
     );
-    let key = resolved.key.map(|key| match resolved.key_header {
-        KeyHeader::Bearer => (
-            "authorization".to_owned(),
-            ApiKey::new(format!("Bearer {key}")),
-        ),
-        KeyHeader::Named(name) => (name, ApiKey::new(key)),
+    let key = resolved.key.map(|credential| Auth {
+        credential,
+        header: resolved.key_header,
     });
     Arc::new(HttpProvider {
         transport,
@@ -43,8 +41,7 @@ pub(crate) fn connect(resolved: Resolved, transport: Arc<dyn Transport>) -> Arc<
 struct HttpProvider {
     transport: Arc<dyn Transport>,
     url: String,
-    /// The key's header: its name and its value, secret.
-    key: Option<(String, ApiKey)>,
+    key: Option<Auth>,
     endpoint: Arc<dyn Endpoint>,
     info: Option<ModelInfo>,
 }
@@ -71,10 +68,34 @@ impl Provider for HttpProvider {
     }
 }
 
+/// Where a profile's key comes from, and the header it travels in.
+#[derive(Clone)]
+struct Auth {
+    credential: Credential,
+    header: KeyHeader,
+}
+
+impl Auth {
+    /// The key's header for one request: its name and its value, secret. A fetched key is
+    /// fetched here, for every request.
+    ///
+    /// Cancellation safe: dropping the future drops the fetch.
+    async fn header(&self) -> Result<(String, ApiKey), Error> {
+        let key = self.credential.key().await?;
+        Ok(match &self.header {
+            KeyHeader::Bearer => (
+                "authorization".to_owned(),
+                ApiKey::new(format!("Bearer {}", key.expose())),
+            ),
+            KeyHeader::Named(name) => (name.clone(), key),
+        })
+    }
+}
+
 /// Where and how one request goes.
 struct Sent<'a> {
     url: String,
-    key: Option<(String, ApiKey)>,
+    key: Option<Auth>,
     info: Option<&'a ModelInfo>,
 }
 
@@ -99,7 +120,11 @@ async fn run(
             .into_iter()
             .map(|(name, value)| (name.to_owned(), Header::Plain(value))),
     );
-    if let Some((name, key)) = sent.key {
+    if let Some(auth) = &sent.key {
+        let (name, key) = auth
+            .header()
+            .await
+            .map_err(|e| e.with_provider(endpoint.provider()))?;
         headers.push((name, Header::Secret(key)));
     }
     // The request's own headers come last and replace any earlier header of the same name.

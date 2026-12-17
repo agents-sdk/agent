@@ -135,7 +135,8 @@ review.
 | `Response`, `ResponseStream`, `TextStream` | `ai` (root) | data, channel C2 | stable | api § Models and input; communication (1.2) |
 | `model` | `ai` (root) | fn | stable | api § Models and input; providers § Model catalog |
 | `Model::{info, level}` | `ai` | accessors | stable | protocol-v1 § Capability levels; providers § Model catalog |
-| `Profile` (`from_toml`, `id`, `warnings`, `key`, `base_url`, `model`) | `ai` (root) | builder | stable | providers § The profile model, § Profile schema v1 |
+| `Profile` (`from_toml`, `built_in`, `id`, `warnings`, `key`, `key_from`, `base_url`, `model`) | `ai` (root) | builder | stable | providers § The profile model, § Profile schema v1 |
+| `ApiKey` (`new`; redacted `Debug`) | `ai` (root) | data | stable | providers § The profile model |
 | `Model::with`; `Middleware`, `Next`, `from_fn` | `ai`, `ai::middleware` | channel C6 | stable | communication § C6 |
 | `Model::{retry, fallback, cache, budget, timeout}`; `Retry`, `Budget`, `Cache`, `MemoryCache`, `Timeout` (`tokio`) | `ai`, `ai::middleware` | middleware | stable | extension-points § Built-in middleware |
 | `Embedder`, `EmbedRequest`, `Embeddings`, `EmbedFuture` | `provider` | trait, data | stable (no implementation yet) | extension-points § Embedder |
