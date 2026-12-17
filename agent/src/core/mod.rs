@@ -8,16 +8,20 @@
 
 mod agent;
 mod approval;
+mod context;
 mod control;
+mod delivery;
 mod drive;
 mod event;
 mod history;
 mod hooks;
+mod layers;
 mod message;
 mod prepare;
 mod run;
 mod run_stream;
 mod snapshot;
+mod steering;
 mod step;
 mod sub_agent;
 mod tool_cx;
@@ -27,6 +31,8 @@ mod wire;
 
 pub use agent::Agent;
 pub use approval::Approval;
+pub use context::RunContext;
+pub use delivery::{Delivery, Undelivered};
 pub use event::{Event, Outcome, Summary};
 pub use history::turns;
 pub use hooks::Hooks;
@@ -35,6 +41,7 @@ pub use prepare::{Prepared, Upcoming};
 pub use run::{Run, RunFuture};
 pub use run_stream::RunStream;
 pub use snapshot::Snapshot;
+pub use steering::Steering;
 pub use tool_cx::ToolCx;
 pub use tools::{Output, Replay, Tool, ToolSet, Tools, tool};
 pub use turn::{Decision, Turn};

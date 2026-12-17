@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+use super::context::RunContext;
 use crate::provider::pipe::Sender;
 use crate::provider::{Json, ToolCallId};
 
@@ -20,11 +21,51 @@ pub(crate) type Progress = (ToolCallId, Json);
 pub struct ToolCx {
     call_id: ToolCallId,
     progress: Sender<Progress>,
+    context: RunContext,
 }
 
 impl ToolCx {
-    pub(crate) fn new(call_id: ToolCallId, progress: Sender<Progress>) -> Self {
-        Self { call_id, progress }
+    pub(crate) fn new(
+        call_id: ToolCallId,
+        progress: Sender<Progress>,
+        context: RunContext,
+    ) -> Self {
+        Self {
+            call_id,
+            progress,
+            context,
+        }
+    }
+
+    /// The run's [`RunContext`]: the application's values for this run, by type.
+    ///
+    /// ```
+    /// use agent::testing::{Faux, Transcript};
+    /// use agent::{Agent, ToolCx, tool};
+    /// use serde_json::json;
+    ///
+    /// struct User {
+    ///     name: String,
+    /// }
+    ///
+    /// /// Greet the signed-in user
+    /// #[tool]
+    /// fn greet(cx: ToolCx) -> agent::Result<String> {
+    ///     let user = cx.context().require::<User>()?;
+    ///     Ok(format!("Hello, {}", user.name))
+    /// }
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() {
+    /// let faux = Faux::new().call("greet", json!({})).say("done");
+    /// let agent = Agent::new(faux.model()).tool(GreetTool);
+    /// let run = agent.prompt("Say hello").context(User { name: "Ada".into() });
+    /// let run = Transcript::of(run).await;
+    /// assert_eq!(run.tool_results()[0].content_text(), "Hello, Ada");
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn context(&self) -> &RunContext {
+        &self.context
     }
 
     /// The ID of this tool call.
@@ -71,7 +112,7 @@ mod tests {
     #[test]
     fn progress_reaches_the_run_and_cancellation_reaches_the_tool() {
         let (tx, mut rx) = pipe::pipe();
-        let cx = ToolCx::new("call_1".into(), tx.clone());
+        let cx = ToolCx::new("call_1".into(), tx.clone(), RunContext::new());
         cx.progress("halfway");
         let mut task_cx = Context::from_waker(Waker::noop());
         match rx.poll_recv(&mut task_cx) {

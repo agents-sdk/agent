@@ -10,7 +10,9 @@ use std::future::{Future, poll_fn};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use super::approval::Approval;
-use super::control::Control;
+use super::context::RunContext;
+use super::control::{Control, Kind};
+use super::delivery::Delivery;
 use super::drive::{Env, drive};
 use super::event::Event;
 use super::hooks::{
@@ -18,9 +20,10 @@ use super::hooks::{
 };
 use super::message::AppMessage;
 use super::prepare::{Prepared, Upcoming};
-use super::run::Run;
+use super::run::{ContextSlot, Run};
 use super::run_stream::RunStream;
 use super::snapshot::Snapshot;
+use super::steering::Steering;
 use super::step::{Approvals, Config, Input, RunState};
 use super::tools::{BoxFuture, Tool, ToolSet, Tools};
 use super::turn::{Decision, Turn};
@@ -56,6 +59,7 @@ struct Settings<M> {
     max_turns: Option<u32>,
     tool_concurrency: Option<usize>,
     hooks: HookSet<M>,
+    context: RunContext,
 }
 
 struct Shared<M> {
@@ -95,6 +99,7 @@ impl<M: AppMessage> Agent<M> {
                 max_turns: None,
                 tool_concurrency: None,
                 hooks: HookSet::default(),
+                context: RunContext::new(),
             }),
             shared: Arc::new(Mutex::new(Shared {
                 history: Vec::new(),
@@ -156,29 +161,88 @@ impl<M: AppMessage> Agent<M> {
         self
     }
 
-    /// Sets every hook. Closures set before with [`approve`](Self::approve),
-    /// [`compact`](Self::compact) or [`finish_turn`](Self::finish_turn) are replaced; closures set
-    /// after replace one method each.
+    /// Adds `value` to the [`RunContext`] of every run of this agent: what its tools and hooks
+    /// share across runs (a database pool, a client). A value of the same type set on a run
+    /// ([`Run::context`]) replaces it for that run.
+    ///
+    /// ```
+    /// use agent::Agent;
+    ///
+    /// struct Pool; // a database pool, say
+    ///
+    /// let agent = Agent::new(agent::testing::Faux::new().model()).context(Pool);
+    /// # let _ = agent;
+    /// ```
     #[must_use]
-    pub fn hooks(mut self, hooks: impl Hooks<M>) -> Self {
-        Arc::make_mut(&mut self.settings).hooks = HookSet::with_hooks(hooks);
+    pub fn context<T: Send + Sync + 'static>(mut self, value: T) -> Self {
+        let settings = Arc::make_mut(&mut self.settings);
+        settings.context = std::mem::take(&mut settings.context).with(value);
         self
     }
 
-    /// Sets the [`Hooks::approve`] hook: whether each client tool call may run.
+    /// Adds `hooks` as a layer. An agent's hooks are layers run in the order they were added, each
+    /// closure set with [`approve`](Self::approve), [`prepare`](Self::prepare), … being a layer of
+    /// one method. How the layers' answers combine is fixed per hook:
+    ///
+    /// | Hook | Rule |
+    /// | --- | --- |
+    /// | `approve` | each layer sees the call as rewritten so far; the first `Deny` ends the chain |
+    /// | `repair` | the first layer that repairs the call ends the chain |
+    /// | `after_tool` | each layer sees the result the ones before it left |
+    /// | `compact`, then `prepare` | each layer sees what the ones before it left; per setting, the last wins |
+    /// | `finish_turn` | any `Stop` stops; the messages of every `Continue` are committed, in order |
+    ///
+    /// A bundle of tools and hooks is a function `fn(Agent) -> Agent`; two libraries that each add a
+    /// hook do not overwrite each other:
+    ///
+    /// ```
+    /// use agent::{Agent, Approval};
+    ///
+    /// mod guard {
+    ///     use agent::{Agent, Approval};
+    ///     /// Never lets the model delete.
+    ///     pub fn install(agent: Agent) -> Agent {
+    ///         agent.approve(|call, _| async move {
+    ///             if call.name == "delete" { Approval::deny("deleting is off") } else { Approval::Allow }
+    ///         })
+    ///     }
+    /// }
+    ///
+    /// mod audit {
+    ///     use agent::{Agent, Approval};
+    ///     /// Logs every call it is asked about.
+    ///     pub fn install(agent: Agent) -> Agent {
+    ///         agent.approve(|call, _| async move {
+    ///             eprintln!("tool call: {}", call.name);
+    ///             Approval::Allow
+    ///         })
+    ///     }
+    /// }
+    ///
+    /// let agent = audit::install(guard::install(Agent::new(agent::testing::Faux::new().model())));
+    /// # let _ = agent;
+    /// ```
+    #[must_use]
+    pub fn hooks(mut self, hooks: impl Hooks<M>) -> Self {
+        Arc::make_mut(&mut self.settings).hooks.add_hooks(hooks);
+        self
+    }
+
+    /// Adds a [`Hooks::approve`] layer (see [`hooks`](Self::hooks) for how layers combine): whether each client tool call may run.
     #[must_use]
     pub fn approve<F, Fut>(mut self, approve: F) -> Self
     where
-        F: Fn(ToolCall) -> Fut + Send + Sync + 'static,
+        F: Fn(ToolCall, RunContext) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = Approval> + Send + 'static,
     {
-        let approve: Arc<ApproveFn> =
-            Arc::new(move |call| -> BoxFuture<Approval> { Box::pin(approve(call)) });
-        Arc::make_mut(&mut self.settings).hooks.set_approve(approve);
+        let approve: Arc<ApproveFn> = Arc::new(move |call, context| -> BoxFuture<Approval> {
+            Box::pin(approve(call, context))
+        });
+        Arc::make_mut(&mut self.settings).hooks.add_approve(approve);
         self
     }
 
-    /// Sets the [`Hooks::compact`] hook: the history to continue with, before every model call.
+    /// Adds a [`Hooks::compact`] layer (see [`hooks`](Self::hooks) for how layers combine): the history to continue with, before every model call.
     #[must_use]
     pub fn compact<F, Fut>(mut self, compact: F) -> Self
     where
@@ -187,11 +251,11 @@ impl<M: AppMessage> Agent<M> {
     {
         let compact: Arc<CompactFn<M>> =
             Arc::new(move |history| -> BoxFuture<Option<Vec<M>>> { Box::pin(compact(history)) });
-        Arc::make_mut(&mut self.settings).hooks.set_compact(compact);
+        Arc::make_mut(&mut self.settings).hooks.add_compact(compact);
         self
     }
 
-    /// Sets the [`Hooks::repair`] hook: a fix for a tool call that names no tool of the agent or
+    /// Adds a [`Hooks::repair`] layer (see [`hooks`](Self::hooks) for how layers combine): a fix for a tool call that names no tool of the agent or
     /// whose arguments did not parse.
     ///
     /// ```
@@ -209,7 +273,7 @@ impl<M: AppMessage> Agent<M> {
     /// let faux = Faux::new().call("readFile", json!({ "path": "a.txt" })).say("done");
     /// let agent = Agent::new(faux.model())
     ///     .tool(ReadFileTool)
-    ///     .repair(|mut call, _problem| async move {
+    ///     .repair(|mut call, _problem, _context| async move {
     ///         (call.name == "readFile").then(|| {
     ///             call.name = "read_file".into();
     ///             call
@@ -222,17 +286,19 @@ impl<M: AppMessage> Agent<M> {
     #[must_use]
     pub fn repair<F, Fut>(mut self, repair: F) -> Self
     where
-        F: Fn(ToolCall, String) -> Fut + Send + Sync + 'static,
+        F: Fn(ToolCall, String, RunContext) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = Option<ToolCall>> + Send + 'static,
     {
-        let repair: Arc<RepairFn> = Arc::new(move |call, problem| -> BoxFuture<Option<ToolCall>> {
-            Box::pin(repair(call, problem))
-        });
-        Arc::make_mut(&mut self.settings).hooks.set_repair(repair);
+        let repair: Arc<RepairFn> = Arc::new(
+            move |call, problem, context| -> BoxFuture<Option<ToolCall>> {
+                Box::pin(repair(call, problem, context))
+            },
+        );
+        Arc::make_mut(&mut self.settings).hooks.add_repair(repair);
         self
     }
 
-    /// Sets the [`Hooks::after_tool`] hook: a replacement for a tool call's result.
+    /// Adds a [`Hooks::after_tool`] layer (see [`hooks`](Self::hooks) for how layers combine): a replacement for a tool call's result.
     ///
     /// ```
     /// use agent::provider::ToolResult;
@@ -250,7 +316,7 @@ impl<M: AppMessage> Agent<M> {
     /// let faux = Faux::new().call("customer", json!({ "id": "c1" })).say("done");
     /// let agent = Agent::new(faux.model())
     ///     .tool(CustomerTool)
-    ///     .after_tool(|call, _result| async move {
+    ///     .after_tool(|call, _result, _context| async move {
     ///         // The application's redaction rule.
     ///         Some(ToolResult::text(call.id, "c1: Ada Lovelace, card ****"))
     ///     });
@@ -263,20 +329,21 @@ impl<M: AppMessage> Agent<M> {
     #[must_use]
     pub fn after_tool<F, Fut>(mut self, after_tool: F) -> Self
     where
-        F: Fn(ToolCall, ToolResult) -> Fut + Send + Sync + 'static,
+        F: Fn(ToolCall, ToolResult, RunContext) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = Option<ToolResult>> + Send + 'static,
     {
-        let after_tool: Arc<AfterToolFn> =
-            Arc::new(move |call, result| -> BoxFuture<Option<ToolResult>> {
-                Box::pin(after_tool(call, result))
-            });
+        let after_tool: Arc<AfterToolFn> = Arc::new(
+            move |call, result, context| -> BoxFuture<Option<ToolResult>> {
+                Box::pin(after_tool(call, result, context))
+            },
+        );
         Arc::make_mut(&mut self.settings)
             .hooks
-            .set_after_tool(after_tool);
+            .add_after_tool(after_tool);
         self
     }
 
-    /// Sets the [`Hooks::prepare`] hook: changes to each model call before it is made.
+    /// Adds a [`Hooks::prepare`] layer (see [`hooks`](Self::hooks) for how layers combine): changes to each model call before it is made.
     ///
     /// ```
     /// use agent::core::Prepared;
@@ -318,11 +385,11 @@ impl<M: AppMessage> Agent<M> {
             Arc::new(move |upcoming| -> BoxFuture<Option<Prepared<M>>> {
                 Box::pin(prepare(upcoming))
             });
-        Arc::make_mut(&mut self.settings).hooks.set_prepare(prepare);
+        Arc::make_mut(&mut self.settings).hooks.add_prepare(prepare);
         self
     }
 
-    /// Sets the [`Hooks::finish_turn`] hook: whether the run goes on after each turn.
+    /// Adds a [`Hooks::finish_turn`] layer (see [`hooks`](Self::hooks) for how layers combine): whether the run goes on after each turn.
     ///
     /// ```
     /// use agent::core::{Decision, Outcome};
@@ -356,7 +423,7 @@ impl<M: AppMessage> Agent<M> {
             Arc::new(move |turn| -> BoxFuture<Option<Decision<M>>> { Box::pin(finish_turn(turn)) });
         Arc::make_mut(&mut self.settings)
             .hooks
-            .set_finish_turn(finish_turn);
+            .add_finish_turn(finish_turn);
         self
     }
 
@@ -385,7 +452,8 @@ impl<M: AppMessage> Agent<M> {
     pub fn run(&self, history: Vec<M>) -> Run<M> {
         // A mailbox nobody can send to: a stateless run is steered by nobody.
         let (_, mailbox) = pipe::pipe();
-        Run::new(RunStream::new(self.start(history, Vec::new(), mailbox)))
+        let (events, context) = self.start(history, Vec::new(), mailbox);
+        Run::new(RunStream::new(events)).with_slot(context)
     }
 
     /// Starts a run on the stored conversation with `message` added. Nothing happens until the run
@@ -415,7 +483,7 @@ impl<M: AppMessage> Agent<M> {
             shared.active = Some((id, tx));
             (id, shared.history.clone(), rx)
         };
-        let mut inner = self.start(history, vec![message], mailbox);
+        let (mut inner, context) = self.start(history, vec![message], mailbox);
         let shared = Arc::clone(&self.shared);
         let events = pipe::produced(move |tx| async move {
             let _active = ActiveRun {
@@ -431,19 +499,50 @@ impl<M: AppMessage> Agent<M> {
                 }
             }
         });
-        Run::new(RunStream::new(events))
+        Run::new(RunStream::new(events)).with_slot(context)
     }
 
     /// Steers the active prompt: `message` is added before its next model call, after the current
-    /// turn's tools finish. With no active prompt, it is appended to the conversation.
-    pub fn steer(&self, message: impl Into<M>) {
-        self.send(Control::Steer(message.into()));
+    /// turn's tools finish. With no active prompt, it is appended to the conversation. `.await` the
+    /// returned [`Steering`] to learn which happened ([`Delivery`]); dropping it changes nothing.
+    ///
+    /// ```
+    /// use agent::core::Delivery;
+    /// use agent::testing::Faux;
+    /// use agent::{Agent, Event};
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() {
+    /// let agent = Agent::new(Faux::new().say("first").say("second").model());
+    /// let mut run = agent.prompt("go").stream();
+    /// let mut steering = None;
+    /// while let Some(event) = run.next().await {
+    ///     if let Ok(Event::TurnStart { turn: 1, .. }) = event {
+    ///         steering = Some(agent.steer("and in French, please"));
+    ///     }
+    /// }
+    /// // A model call saw it (`Delivered { turn: 2 }`), or the prompt had already completed and
+    /// // the message waits in the conversation for the next one.
+    /// let delivery = steering.unwrap().await;
+    /// assert!(matches!(delivery, Delivery::Delivered { turn: 2 } | Delivery::Appended));
+    /// # }
+    /// ```
+    pub fn steer(&self, message: impl Into<M>) -> Steering {
+        self.send(Kind::Steer, message.into())
+    }
+
+    /// [`steer`](Self::steer), and if the active prompt's model call has produced no output yet,
+    /// that call is dropped and made again with `message`. Once output has started, or while tools
+    /// or hooks run, it is an ordinary steer: running tools are never interrupted. Usage the
+    /// dropped call already reported still counts.
+    pub fn interrupt(&self, message: impl Into<M>) -> Steering {
+        self.send(Kind::Interrupt, message.into())
     }
 
     /// Queues `message` for when the active prompt would complete; the run then continues with it.
-    /// With no active prompt, it is appended to the conversation.
-    pub fn follow_up(&self, message: impl Into<M>) {
-        self.send(Control::FollowUp(message.into()));
+    /// With no active prompt, or when the prompt ends another way (stopped, terminated, at its
+    /// turn limit), it is appended to the conversation. See [`Steering`].
+    pub fn follow_up(&self, message: impl Into<M>) -> Steering {
+        self.send(Kind::FollowUp, message.into())
     }
 
     /// The conversation so far: whole turns only.
@@ -472,7 +571,7 @@ impl<M: AppMessage> Agent<M> {
         let queued = shared.active.as_ref().map_or_else(Vec::new, |(_, tx)| {
             tx.pending()
                 .into_iter()
-                .map(Control::into_message)
+                .map(|control| control.message)
                 .collect()
         });
         Snapshot::new(shared.history.clone()).with_queued(queued)
@@ -493,7 +592,7 @@ impl<M: AppMessage> Agent<M> {
         history: Vec<M>,
         first: Vec<M>,
         mailbox: Receiver<Control<M>>,
-    ) -> Receiver<Result<Event<M>, Error>> {
+    ) -> (Receiver<Result<Event<M>, Error>>, ContextSlot) {
         let settings = &self.settings;
         let config = Arc::new(Config {
             model: settings.model.id().clone(),
@@ -523,18 +622,34 @@ impl<M: AppMessage> Agent<M> {
             hooks: settings.hooks.clone(),
         };
         let state = RunState::new(config, history);
-        pipe::produced(move |tx| drive(state, Input::Start(first), env, tx, mailbox))
+        // `Run::context` adds to the slot until the run is first polled; the run reads it then.
+        let slot: ContextSlot = Arc::new(Mutex::new(settings.context.clone()));
+        let read = Arc::clone(&slot);
+        let events = pipe::produced(move |tx| async move {
+            let context = read.lock().unwrap_or_else(PoisonError::into_inner).clone();
+            let state = state.with_context(context.clone());
+            drive(state, Input::Start(first), env, context, tx, mailbox).await;
+        });
+        (events, slot)
     }
 
-    fn send(&self, control: Control<M>) {
+    fn send(&self, kind: Kind, message: M) -> Steering {
+        let (notify, steering) = Steering::pending();
         let mut shared = lock(&self.shared);
         if let Some((_, tx)) = &shared.active {
+            let control = Control {
+                kind,
+                message: message.clone(),
+                notify: notify.clone(),
+            };
             // A refused send means the run closed its mailbox: it is finishing, or never started.
-            if tx.send(control.clone()).is_ok() {
-                return;
+            if tx.send(control).is_ok() {
+                return steering;
             }
         }
-        shared.history.push(control.into_message());
+        shared.history.push(message);
+        let _ = notify.send(Delivery::Appended);
+        steering
     }
 }
 

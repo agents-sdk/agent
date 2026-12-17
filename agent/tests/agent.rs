@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use agent::core::tool;
-use agent::core::{Decision, Outcome, Prepared, Turn, Upcoming};
+use agent::core::{Decision, Outcome, Prepared, RunContext, Turn, Upcoming};
 use agent::provider::{
     Content, Error, ErrorKind, EventStream, Executor, JsonSchema, Message, ModelId, Provider,
     Request, Role, StopReason, StreamEvent, ToolSpec, Usage,
@@ -238,7 +238,7 @@ async fn approval_denies_single_calls() {
     ]);
     let agent = Agent::new(script.model())
         .tool(Sleep)
-        .approve(|call| async move {
+        .approve(|call, _| async move {
             if call.id.as_str() == "a" {
                 Approval::deny("not this one")
             } else {
@@ -366,7 +366,7 @@ impl Recorder {
 }
 
 impl Hooks for Recorder {
-    async fn approve(&self, call: ToolCall) -> Approval {
+    async fn approve(&self, call: ToolCall, _context: RunContext) -> Approval {
         self.note(&format!("approve {}", call.id.as_str()));
         Approval::Allow
     }
@@ -406,7 +406,7 @@ async fn each_hook_runs_when_its_contract_says() {
 }
 
 #[tokio::test]
-async fn a_closure_replaces_one_method_of_the_hooks() {
+async fn hooks_and_closures_are_layers_in_the_order_they_were_added() {
     let script = Script::new(vec![call(&[("a", "sleep", 0)]), say("ok")]);
     let hooks = Recorder {
         script: script.clone(),
@@ -415,10 +415,61 @@ async fn a_closure_replaces_one_method_of_the_hooks() {
     let agent = Agent::new(script.model())
         .tool(Sleep)
         .hooks(hooks.clone())
-        .approve(|_| async { Approval::deny("by the closure") });
+        .approve(|_, _| async { Approval::deny("by the closure") });
     agent.prompt("go").await.unwrap();
-    assert!(hooks.log().iter().all(|line| line.starts_with("compact")));
+    // The `Hooks` layer still approves first; the closure added after it denies.
+    assert!(
+        hooks
+            .log()
+            .contains(&"approve a after 1 requests".to_owned())
+    );
     assert!(results(&agent.history()[2])[0].2.contains("by the closure"));
+}
+
+#[tokio::test]
+async fn the_first_deny_ends_the_approval_chain() {
+    let script = Script::new(vec![call(&[("a", "sleep", 0)]), say("ok")]);
+    let hooks = Recorder {
+        script: script.clone(),
+        ..Recorder::default()
+    };
+    let agent = Agent::new(script.model())
+        .tool(Sleep)
+        .approve(|_, _| async { Approval::deny("first") })
+        .hooks(hooks.clone());
+    agent.prompt("go").await.unwrap();
+    assert!(
+        hooks.log().iter().all(|line| line.starts_with("compact")),
+        "not asked"
+    );
+    assert!(results(&agent.history()[2])[0].2.contains("first"));
+}
+
+#[tokio::test]
+async fn rewrites_chain_through_the_approval_layers() {
+    let script = Script::new(vec![call(&[("a", "sleep", 0)]), say("ok")]);
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let log = seen.clone();
+    let agent = Agent::new(script.model())
+        .tool(Sleep)
+        .approve(|_, _| async { Approval::rewrite(json!({ "ms": 1 })) })
+        .approve(move |call, _| {
+            log.lock().unwrap().push(call.args.clone());
+            async { Approval::Allow }
+        });
+    agent.prompt("go").await.unwrap();
+    assert_eq!(*seen.lock().unwrap(), [json!({ "ms": 1 })]);
+}
+
+#[tokio::test]
+async fn finish_turn_layers_stop_when_any_says_stop() {
+    let script = Script::new(vec![say("one"), say("two")]);
+    let agent = Agent::new(script.model())
+        .finish_turn(|_| async { Some(Decision::Continue(vec![Message::user("more")])) })
+        .finish_turn(|turn: Turn| async move { (turn.number > 1).then_some(Decision::Stop) });
+    let done = agent.prompt("go").await.unwrap();
+    assert_eq!(done.text(), "two");
+    assert_eq!(script.requests().len(), 2);
 }
 
 #[tokio::test]
@@ -747,7 +798,7 @@ async fn after_tool_replaces_what_the_model_and_the_subscribers_see() {
     ]);
     let agent = Agent::new(script.model())
         .tool(Sleep)
-        .after_tool(|call, result| async move {
+        .after_tool(|call, result, _| async move {
             Some(ToolResult::text(
                 "ignored-id",
                 format!("{} via hook, error {}", call.name, result.is_error),
@@ -779,7 +830,12 @@ async fn after_tool_replaces_what_the_model_and_the_subscribers_see() {
 struct Snooze;
 
 impl Hooks for Snooze {
-    async fn repair(&self, mut call: ToolCall, problem: String) -> Option<ToolCall> {
+    async fn repair(
+        &self,
+        mut call: ToolCall,
+        problem: String,
+        _context: RunContext,
+    ) -> Option<ToolCall> {
         assert_eq!(problem, "unknown tool `snooze`");
         call.name = "sleep".into();
         Some(call)
@@ -817,7 +873,7 @@ async fn needs_approval_if_asks_only_when_its_rule_holds() {
     let log = Arc::clone(&asked);
     let agent = Agent::new(script.model())
         .tool(Sleep.needs_approval_if(|args| args["ms"].as_u64() > Some(100)))
-        .approve(move |call| {
+        .approve(move |call, _| {
             log.lock().unwrap().push(call.id.as_str().to_owned());
             async { Approval::deny("too long") }
         });

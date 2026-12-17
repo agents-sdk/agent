@@ -55,7 +55,7 @@ Five rules hold for every channel:
 | C1 | provider → ai | one response | `Result<StreamEvent, Error>` | `EventStream` | the provider's `EventStream::new` future | `Stop` | — (providers do not accumulate) |
 | C2 | ai → caller | one response, normalized | `Result<StreamEvent, Error>` | `ResponseStream`, `TextStream` | C1 + normalizer | `Stop` | events → `Response` |
 | C3 | core → caller | one run | `Result<Event, Error>` | `RunStream` | the run's drive future | `Event::Done` | events → `Summary` |
-| C4 | caller → core | control of a run | `Steer`, `FollowUp` (internal) | the run (mailbox) | `Agent` handles (`steer`, `follow_up`) | — | — |
+| C4 | caller → core | control of a run | `Steer`, `Interrupt`, `FollowUp` (internal); `Delivery` back | the run (mailbox) | `Agent` handles (`steer`, `interrupt`, `follow_up`) | — | — |
 | C5 | core ↔ tool | one tool call | arguments in; progress out | the run's progress pipe | `ToolCx` (`progress`) | the tool's `Output` | — |
 | C6 | model ↔ middleware | one response | `Request` down, `EventStream` up | `Next` | `Middleware::call` | as C1 | — |
 | C7 | ai ↔ network | one HTTP exchange | request bytes; body chunks | `Transport` (internal) | the HTTP client | end of body | — |
@@ -94,8 +94,9 @@ exactly one `Done`, last. `RunStream` folds events into a `Summary`; `abort()` r
 
 ### C4 — caller → core: control
 
-`Agent` is a cloneable handle; `steer` and `follow_up` from any task send into the run's mailbox (a
-pipe whose receiver is the run). The run reads the mailbox at defined points only (the lifecycle in
+`Agent` is a cloneable handle; `steer`, `interrupt` and `follow_up` from any task send into the run's
+mailbox (a pipe whose receiver is the run). Each message carries a one-item channel back to its sender,
+the `Steering` handle the call returned, on which the run reports its `Delivery` once. The run reads the mailbox at defined points only (the lifecycle in
 `runtime.md` says which), so control never races the state machine: control messages become `Input`s
 of `step` like everything else. When the run finishes it closes the mailbox: what was still queued is
 committed, and a send after that fails, so the `Agent` appends the message to its history instead;

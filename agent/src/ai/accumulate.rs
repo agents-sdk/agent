@@ -110,6 +110,11 @@ impl Accumulator {
         self
     }
 
+    /// Whether any content has started: text, reasoning or a tool call.
+    pub(crate) fn has_output(&self) -> bool {
+        !self.blocks.is_empty()
+    }
+
     /// The message received so far. Valid at any point: after an abort it is a prefix of what was
     /// streamed.
     pub(crate) fn message(&self) -> Message {

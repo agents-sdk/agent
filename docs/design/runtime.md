@@ -158,6 +158,20 @@ read it this way.
   finished, never in the middle of a response. A steer that arrives during the last turn makes the run
   continue.
 - **Follow-ups** are applied only when the run would otherwise complete.
+- **Interrupt** is a steer that may also restart the call in flight. In *Calling* with no content
+  started yet (no text, reasoning or tool-call block), the call is dropped, the message committed, and
+  the call prepared and made again as the same turn (`TurnStart` with the same number again). During
+  *Preparing*, the hooks' answer is discarded and the call prepared again with the message. In every
+  other phase (output started, tools, approval, repair, `finish_turn`) it is an ordinary steer:
+  running tools and hooks are never interrupted. Usage the dropped call already reported (often its
+  input tokens) still counts, so the run's usage is never under-reported.
+- **Every queued message gets an outcome** (`Delivery`), reported where it happens:
+  `Delivered { turn }` when it is committed before model call `turn`; `Appended` when no prompt was
+  running or the run ended (completed, stopped, terminated, at its turn limit) with it still queued,
+  in which case it is committed after the last turn, as for an idle agent; `NotDelivered { Aborted }`
+  when the run is dropped first, `NotDelivered { Failed }` when it fails first. The core knows each
+  message by a ticket the shell gives it (`Effect::Report(tickets, delivery)`); the channel back to the
+  sender stays in the shell.
 - **History is committed per turn**, assistant message and tool results together. Aborting loses at
   most the turn in progress, whose partial content is still in the `Summary` returned by `abort()`.
 - **Concurrency**: one turn's tool calls (and approvals) run concurrently, as futures owned by the run.
@@ -183,11 +197,12 @@ read it this way.
 - **Errors defined away**: an unknown tool name or a tool returning `Err` becomes an error
   `ToolResult` the model sees; a denied call likewise. Only a failed model call fails the run.
 - **One prompt per agent at a time.** `prompt` while another prompt is active fails with
-  `InvalidRequest`; use `steer` or `follow_up` to talk to the active one. With no active prompt,
-  `steer` and `follow_up` append to the history, so the next run sees them. Stateless runs
+  `InvalidRequest`; use `steer`, `interrupt` or `follow_up` to talk to the active one. With no
+  active prompt they append to the history (`Delivery::Appended`), so the next run sees them. Stateless runs
   (`Agent::run`) take no part in this rule.
 - **Abort** is dropping the `RunStream` (channel C3, rule 2). The `Abort` input exists so that the pure
-  machine can express it in tests. Messages still in the mailbox of an aborted run are dropped with it.
+  machine can express it in tests. Messages still queued in an aborted run are dropped with it, and
+their senders learn it (`NotDelivered { Aborted }`).
 
 ## Run events
 
@@ -238,6 +253,25 @@ The stateless run is the primitive; `Agent` is a thin layer over it
   dropped. A `Run` dropped before it was polled never claims anything.
 - `.await` on a `Run` gives the `Summary`; `.stream()` gives the `RunStream`.
 
+## Run context
+
+A `RunContext` holds values keyed by type: what a run works *for* (the signed-in user, a tenant, a
+transaction, a database pool), which the shared `Agent` cannot hold because one agent serves many
+requests at once. `Agent::context(v)` adds a value to every run; `Run::context(v)` adds one to this
+run and replaces a value of the same type. The run takes its context when it is first polled.
+
+- Tools read it through `ToolCx::context()`; `approve`, `repair` and `after_tool` receive it as an
+  argument; `Turn` and `Upcoming` carry it, so `finish_turn` and `prepare` see it too. `compact` does
+  not: it works on history alone.
+- `get::<T>()` is `Option<&T>`; `require::<T>()` is an error of kind `Tool`, so a tool that `?`s a
+  missing value returns an error result the model sees, never a panic.
+- A sub-agent's run inherits the calling run's context, over the sub-agent's own.
+- The context is mechanism data for the application. It is never sent to the model, never in an
+  event, never in the wire format or a snapshot; a restored run gets its context again from the
+  application. Its `Debug` shows type names only.
+- Keyed by type, not a type parameter: `Agent` keeps one type parameter (`M`), and tools written
+  for one application's context compose with tools written for another's.
+
 ## Hook points
 
 Every hook is a method of `Hooks` with a default; each also has a closure shortcut on `Agent`. Timing is contract ([extension-points.md](extension-points.md#hooks)).
@@ -252,12 +286,32 @@ Every hook is a method of `Hooks` with a default; each also has a closure shortc
 | `finish_turn` | `FinishTurn`: after every turn's `TurnDone`, before queued messages are taken | once per turn, sequential |
 | context transform (`AppMessage::to_llm`) | while building each request | — |
 
+### Layers
+
+An agent's hooks are layers, run in the order they were added: `.hooks(h)` adds a layer with every
+method, each closure (`.approve(f)`, `.prepare(f)`, …) a layer with one. Adding never replaces. Within
+one call of a hook the layers run sequentially; the concurrency in the table above is across calls.
+The combination rules are pure steps (`core::layers`) covered by table tests:
+
+| Hook | How layers combine |
+| --- | --- |
+| `approve` | in order; each layer sees the call as rewritten so far; the first `Deny` ends the chain; otherwise `Rewrite` with the last arguments if any layer rewrote, else `Allow` |
+| `repair` | in order; the first layer that repairs the call ends the chain |
+| `after_tool` | in order; each layer sees the result the ones before it left (the call's ID is kept) |
+| `compact` | every layer in order, each on the history the ones before it left |
+| `prepare` | after every `compact`; in order, each seeing the call with the earlier changes applied; per setting, the last layer that set it wins |
+| `finish_turn` | in order; any `Stop` stops and ends the chain; the messages of every `Continue` are committed, in layer order |
+
+A bundle of tools and hooks is a function `fn(Agent) -> Agent`; no trait. Installation order is the
+application's: a cheap policy installed before a person's approval spares the person the question.
+
 ## Sub-agents
 
 `agent.as_tool(name, description)` wraps a run of another agent as a tool. The tool's one argument is
 `task`, a string (the description, as for every tool, is the caller's to write). Each call is a
 stateless `run(vec![task])` of the sub-agent, so calls are independent and may overlap; the sub-run is
-a future owned by the parent run's tool call, so dropping the parent cancels it. Every event of the
+a future owned by the parent run's tool call, so dropping the parent cancels it, and its run context
+is the parent run's. Every event of the
 sub-run is forwarded as progress (channel C5), so it reaches the parent's subscribers as
 `Event::ToolProgress { id, data }` with `data` the event in agent event wire v1; the sub-run's final text
 is the tool's result, and a failed sub-run is an error result the parent's model sees.

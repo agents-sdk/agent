@@ -1,5 +1,6 @@
 //! What the `prepare` hook sees before a model call and what it may change. Pure data.
 
+use super::context::RunContext;
 use crate::ai::Model;
 use crate::provider::{Effort, Json, Message, ModelId, ToolChoice};
 
@@ -26,6 +27,8 @@ pub struct Upcoming<M = Message> {
     pub model: ModelId,
     /// The names of the agent's tools, in registration order.
     pub tools: Vec<String>,
+    /// The run's context.
+    pub context: RunContext,
 }
 
 impl<M> Upcoming<M> {
@@ -49,6 +52,7 @@ impl<M> Upcoming<M> {
             history,
             model,
             tools: Vec::new(),
+            context: RunContext::new(),
         }
     }
 }
@@ -99,6 +103,21 @@ impl<M> Default for Prepared<M> {
             reasoning: None,
             tool_choice: None,
             provider_options: None,
+        }
+    }
+}
+
+impl<M: Clone> Upcoming<M> {
+    /// The call as it will be once `changes` apply: what the next `prepare` layer sees.
+    pub(crate) fn apply(&mut self, changes: &Prepared<M>) {
+        if let Some(history) = &changes.history {
+            self.history.clone_from(history);
+        }
+        if let Some(model) = &changes.model {
+            self.model = model.id().clone();
+        }
+        if let Some(tools) = &changes.tools {
+            self.tools.clone_from(tools);
         }
     }
 }

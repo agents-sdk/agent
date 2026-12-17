@@ -374,6 +374,11 @@ Borrowed from: AI SDK `runtimeContext` and per-tool context.
 Acceptance: two concurrent stateless runs of one agent see their own context; a missing context is a
 typed `None`, never a panic.
 
+Done: `RunContext` (`core::context`, pure), `Agent::context`, `Run::context`, `ToolCx::context`,
+the context argument of `approve` / `repair` / `after_tool`, the `context` field of `Turn` and
+`Upcoming`, sub-agent inheritance, `testing::call_with`. Never in wire, events or snapshots
+([runtime.md](design/runtime.md#run-context)).
+
 ### 3.7 Composing hooks
 
 Borrowed from: pi durable extensions (installed in order, first block wins), coding-agent extensions.
@@ -387,6 +392,12 @@ Borrowed from: pi durable extensions (installed in order, first block wins), cod
 Acceptance: composition rules as table tests; two independent "libraries" each adding a hook in an
 example.
 
+Done: hooks are layers (`.hooks(h)` and each closure add one; nothing replaces). Rules per hook are
+pure steps in `core::layers` with table tests; `before_tool` is `approve` since 3.4 (first `Deny`
+ends, `Rewrite`s chain); `repair`: first repair wins; `compact` then `prepare`: chain, last setting
+wins. Example: `examples/apps/policies.rs` (`protect` + `redact` over the coding app). The bundle stays
+a documented `fn(Agent) -> Agent`; G1 may ask for a named trait.
+
 ### 3.8 Steering outcomes
 
 Borrowed from: AI SDK `Steering` (`interrupt`, delivered / not-delivered outcome).
@@ -397,6 +408,16 @@ Borrowed from: AI SDK `Steering` (`interrupt`, delivered / not-delivered outcome
   again with the message; running tools are never interrupted.
 
 Acceptance: outcomes for every phase in the table; an interrupted call contributes no usage.
+
+Done: `steer`, `interrupt` and `follow_up` return a `Steering` future resolving to a `Delivery`
+(`Delivered { turn }`, `Appended`, `NotDelivered { Aborted | Failed }`); the core knows queued
+messages by tickets and reports with `Effect::Report`. Changed from the plan:
+- "removed by `prepare`" is not an outcome: the history is the application's (`M` has no equality,
+  and a compacted message was still seen by the calls before);
+- messages still queued when a run ends another way (stopped, terminated, turn limit) are committed
+  after its last turn (`Appended`) instead of being dropped, as for an idle agent;
+- an interrupted call's usage: whatever the provider reported before the drop counts (usually
+  nothing, sometimes input tokens). Counting nothing would under-report cost (principle 4).
 
 ### 3.9 Observable runs
 
@@ -479,9 +500,9 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 - [x] 3.3 Turn preparation
 - [x] 3.4 Tool call lifecycle
 - [x] 3.5 Tool results and execution
-- [ ] 3.6 Run context
-- [ ] 3.7 Composing hooks
-- [ ] 3.8 Steering outcomes
+- [x] 3.6 Run context
+- [x] 3.7 Composing hooks
+- [x] 3.8 Steering outcomes
 - [ ] 3.9 Observable runs
 - [ ] 3.10 Credentials per request
 - [ ] 3.11 Opt-in middleware

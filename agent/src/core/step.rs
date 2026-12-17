@@ -7,6 +7,8 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 
 use super::approval::{APPROVAL_REQUIRED, Approval};
+use super::context::RunContext;
+use super::delivery::{Delivery, Ticket, Undelivered};
 use super::event::{Event, Outcome, Summary};
 use super::history;
 use super::message::AppMessage;
@@ -115,8 +117,12 @@ pub(crate) enum Input<M> {
     Approval(ToolCallId, Approval),
     /// A running tool reported progress.
     Progress(ToolCallId, Json),
-    Steer(M),
-    FollowUp(M),
+    /// A message for before the next model call.
+    Steer(Ticket, M),
+    /// A steer that also makes the model call in flight again, if it has produced nothing yet.
+    Interrupt(Ticket, M),
+    /// A message for when the run would complete.
+    FollowUp(Ticket, M),
     /// The shell aborts by dropping the drive future; this input is for callers that drive `step`
     /// themselves, and for tests.
     #[cfg_attr(
@@ -144,6 +150,8 @@ pub(crate) enum Effect<M> {
     /// Run the `finish_turn` hook on this turn, then answer with `Input::Decided`.
     FinishTurn(Turn),
     Emit(Event<M>),
+    /// Tell the senders of these queued messages what became of them.
+    Report(Vec<Ticket>, Delivery),
     Finish(Summary),
     Fail(Error),
 }
@@ -166,6 +174,8 @@ pub(crate) enum Phase {
 #[derive(Clone, Debug)]
 pub(crate) struct RunState<M> {
     config: Arc<Config>,
+    /// The application's values for this run; handed to the hooks that receive a turn or a call.
+    context: RunContext,
     history: Vec<M>,
     phase: Phase,
     response: Accumulator,
@@ -185,8 +195,10 @@ pub(crate) struct RunState<M> {
     /// The calls of the current turn whose tool asked to end the run.
     terminating: BTreeSet<ToolCallId>,
     decided: BTreeMap<ToolCallId, Approval>,
-    steer: Vec<M>,
-    follow_up: Vec<M>,
+    steer: Vec<(Ticket, M)>,
+    follow_up: Vec<(Ticket, M)>,
+    /// An interrupt arrived while the hooks prepared the next call: prepare it again.
+    interrupting: bool,
     turns: u32,
     usage: Usage,
     /// The last complete assistant message.
@@ -194,9 +206,16 @@ pub(crate) struct RunState<M> {
 }
 
 impl<M: AppMessage> RunState<M> {
+    /// The state with the run's context, known when the run is first polled.
+    pub(crate) fn with_context(mut self, context: RunContext) -> Self {
+        self.context = context;
+        self
+    }
+
     pub(crate) fn new(config: Arc<Config>, history: Vec<M>) -> Self {
         Self {
             config,
+            context: RunContext::new(),
             history,
             phase: Phase::Idle,
             response: Accumulator::new(),
@@ -211,6 +230,7 @@ impl<M: AppMessage> RunState<M> {
             decided: BTreeMap::new(),
             steer: Vec::new(),
             follow_up: Vec::new(),
+            interrupting: false,
             turns: 0,
             usage: Usage::default(),
             last: Message::new(Role::Assistant, Vec::new()),
@@ -220,6 +240,13 @@ impl<M: AppMessage> RunState<M> {
     #[cfg(test)]
     pub(crate) fn phase(&self) -> Phase {
         self.phase
+    }
+}
+
+/// Reports what became of queued messages, if there are any.
+fn report<M>(tickets: Vec<Ticket>, delivery: Delivery, fx: &mut Vec<Effect<M>>) {
+    if !tickets.is_empty() {
+        fx.push(Effect::Report(tickets, delivery));
     }
 }
 
@@ -235,6 +262,8 @@ pub(crate) fn step<M: AppMessage>(
             // Only a response being received is unfinished; everything else was already counted.
             let summary = state.summary(Outcome::Aborted, phase == Phase::Calling);
             state.phase = Phase::Done;
+            let lost = state.take_queued().into_iter().map(|(t, _)| t).collect();
+            report(lost, Delivery::not_delivered(Undelivered::Aborted), &mut fx);
             fx.push(Effect::Finish(summary));
         }
         (Phase::Idle, Input::Start(messages)) => {
@@ -243,7 +272,16 @@ pub(crate) fn step<M: AppMessage>(
             }
             state.call_model(&mut fx);
         }
+        (Phase::Preparing, Input::Prepared(_)) if state.interrupting => state.restart(&mut fx),
         (Phase::Preparing, Input::Prepared(changes)) => state.request_model(changes, &mut fx),
+        (Phase::Calling, Input::Interrupt(ticket, m)) if !state.response.has_output() => {
+            state.steer.push((ticket, m));
+            state.restart(&mut fx);
+        }
+        (Phase::Preparing, Input::Interrupt(ticket, m)) => {
+            state.steer.push((ticket, m));
+            state.interrupting = true;
+        }
         (Phase::Calling, Input::Model(event)) => state.on_model(event, &mut fx),
         (Phase::Calling, Input::ModelFailed(err)) => {
             state.phase = Phase::Done;
@@ -269,9 +307,10 @@ pub(crate) fn step<M: AppMessage>(
             | Phase::Repairing
             | Phase::RunningTools
             | Phase::Deciding,
-            Input::Steer(m),
+            Input::Steer(ticket, m) | Input::Interrupt(ticket, m),
         ) => {
-            state.steer.push(m);
+            // Tools and hooks are never interrupted: the message waits for the turn's end.
+            state.steer.push((ticket, m));
         }
         (
             Phase::Preparing
@@ -280,9 +319,9 @@ pub(crate) fn step<M: AppMessage>(
             | Phase::Repairing
             | Phase::RunningTools
             | Phase::Deciding,
-            Input::FollowUp(m),
+            Input::FollowUp(ticket, m),
         ) => {
-            state.follow_up.push(m);
+            state.follow_up.push((ticket, m));
         }
         _ => {}
     }
@@ -570,6 +609,7 @@ impl<M: AppMessage> RunState<M> {
                 results,
                 usage: turn_usage,
                 terminate: self.batch_terminates(),
+                context: self.context.clone(),
             }));
         } else {
             self.decide(None, fx);
@@ -608,15 +648,44 @@ impl<M: AppMessage> RunState<M> {
             self.finish(Outcome::MaxTurns, fx);
             return;
         }
-        let mut queued = prepared;
-        queued.append(&mut self.steer);
-        if !tools_ran && queued.is_empty() {
+        let mut queued = std::mem::take(&mut self.steer);
+        if !tools_ran && prepared.is_empty() && queued.is_empty() {
             queued = std::mem::take(&mut self.follow_up);
         }
-        if !queued.is_empty() {
-            self.commit(queued, fx);
-        }
+        self.deliver(prepared, queued, fx);
         self.call_model(fx);
+    }
+
+    /// Commits `messages`, then the queued ones, in one commit, and reports the queued ones as
+    /// delivered to the next model call.
+    fn deliver(&mut self, mut messages: Vec<M>, queued: Vec<(Ticket, M)>, fx: &mut Vec<Effect<M>>) {
+        let tickets: Vec<Ticket> = queued.iter().map(|(t, _)| *t).collect();
+        messages.extend(queued.into_iter().map(|(_, m)| m));
+        if !messages.is_empty() {
+            self.commit(messages, fx);
+        }
+        let turn = self.turns + 1;
+        report(tickets, Delivery::Delivered { turn }, fx);
+    }
+
+    /// An interrupt: the call in flight (or being prepared) is dropped and the next one is
+    /// prepared with the queued steering. Usage the dropped call already reported still counts.
+    fn restart(&mut self, fx: &mut Vec<Effect<M>>) {
+        if self.phase == Phase::Calling {
+            self.usage = std::mem::take(&mut self.usage) + self.response.usage().clone();
+            self.response = Accumulator::new();
+        }
+        self.interrupting = false;
+        let queued = std::mem::take(&mut self.steer);
+        self.deliver(Vec::new(), queued, fx);
+        self.call_model(fx);
+    }
+
+    /// Every queued message, steering first, in arrival order within each queue.
+    fn take_queued(&mut self) -> Vec<(Ticket, M)> {
+        let mut queued = std::mem::take(&mut self.steer);
+        queued.append(&mut self.follow_up);
+        queued
     }
 
     /// Before every model call the `compact` and `prepare` hooks, when there are any, see it.
@@ -628,6 +697,7 @@ impl<M: AppMessage> RunState<M> {
                 history: self.history.clone(),
                 model: self.config.model.clone(),
                 tools: self.config.tools.iter().map(|t| t.name.clone()).collect(),
+                context: self.context.clone(),
             }));
         } else {
             self.request_model(None, fx);
@@ -704,9 +774,17 @@ impl<M: AppMessage> RunState<M> {
         fx.push(Effect::Emit(Event::Committed(messages)));
     }
 
+    /// Ends the run. Messages still queued join the history after the last turn, as messages sent
+    /// to an idle agent do: the next prompt sees them.
     fn finish(&mut self, outcome: Outcome, fx: &mut Vec<Effect<M>>) {
         let summary = self.summary(outcome, false);
         self.phase = Phase::Done;
+        let left = self.take_queued();
+        if !left.is_empty() {
+            let (tickets, messages): (Vec<Ticket>, Vec<M>) = left.into_iter().unzip();
+            self.commit(messages, fx);
+            report(tickets, Delivery::Appended, fx);
+        }
         fx.push(Effect::Finish(summary));
     }
 
@@ -828,6 +906,7 @@ mod tests {
                 !matches!(
                     e,
                     Effect::Emit(Event::TurnStart { .. } | Event::ToolInput { .. })
+                        | Effect::Report(..)
                 )
             })
             .map(|e| match e {
@@ -846,6 +925,7 @@ mod tests {
                 Effect::Emit(_) => "emit",
                 Effect::Finish(_) => "finish",
                 Effect::Fail(_) => "fail",
+                Effect::Report(..) => "report",
             })
             .collect()
     }
@@ -946,11 +1026,172 @@ mod tests {
         assert_eq!(kinds(&fx).last(), Some(&"call"));
     }
 
+    fn reports(fx: &[Effect<Message>]) -> Vec<(Vec<u64>, Delivery)> {
+        fx.iter()
+            .filter_map(|e| match e {
+                Effect::Report(tickets, delivery) => {
+                    Some((tickets.iter().map(|t| t.0).collect(), *delivery))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn started() -> Vec<Input<Message>> {
+        model(vec![StreamEvent::Start {
+            meta: Meta::default(),
+        }])
+    }
+
+    fn user_texts(s: &RunState<Message>) -> Vec<String> {
+        s.history
+            .iter()
+            .filter(|m| m.role == Role::User)
+            .map(Message::text)
+            .collect()
+    }
+
+    #[test]
+    fn each_queued_message_is_reported_where_it_is_committed() {
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.push(Input::Steer(Ticket(0), Message::user("steer")));
+        inputs.push(Input::FollowUp(Ticket(1), Message::user("later")));
+        inputs.extend(text_reply("first"));
+        inputs.extend(text_reply("second"));
+        inputs.extend(text_reply("third"));
+        let (_, fx) = run(config(false, Some(10)), inputs);
+        assert_eq!(
+            reports(&fx),
+            [
+                (vec![0], Delivery::Delivered { turn: 2 }),
+                (vec![1], Delivery::Delivered { turn: 3 }),
+            ]
+        );
+    }
+
+    #[test]
+    fn messages_left_when_a_run_ends_are_appended() {
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.extend(tool_reply(&["a"]));
+        inputs.push(Input::Steer(Ticket(0), Message::user("too late")));
+        inputs.push(Input::FollowUp(Ticket(1), Message::user("also late")));
+        inputs.push(Input::ToolFinished(
+            "a".into(),
+            ToolResult::text("a", "ok").into(),
+        ));
+        // max_turns 1: the run ends after the tool turn, with both messages still queued.
+        let (s, fx) = run(config(false, Some(1)), inputs);
+        assert_eq!(finish(&fx).outcome, Outcome::MaxTurns);
+        assert_eq!(reports(&fx), [(vec![0, 1], Delivery::Appended)]);
+        assert_eq!(user_texts(&s), ["go", "too late", "also late"]);
+    }
+
+    #[test]
+    fn abort_reports_queued_messages_as_not_delivered() {
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.push(Input::Steer(Ticket(0), Message::user("steer")));
+        inputs.push(Input::Abort);
+        let (s, fx) = run(config(false, None), inputs);
+        assert_eq!(
+            reports(&fx),
+            [(vec![0], Delivery::not_delivered(Undelivered::Aborted))]
+        );
+        assert_eq!(user_texts(&s), ["go"]);
+    }
+
+    #[test]
+    fn an_interrupt_before_any_output_makes_the_call_again_with_the_message() {
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.extend(started());
+        inputs.push(Input::Model(StreamEvent::Usage(Usage::new(7, 0))));
+        inputs.push(Input::Interrupt(Ticket(0), Message::user("actually, this")));
+        inputs.extend(text_reply("answer"));
+        let (s, fx) = run(config(false, None), inputs);
+        assert_eq!(
+            kinds(&fx),
+            [
+                "commit", "call", "commit", "call", "text", "commit", "turn", "finish"
+            ]
+        );
+        assert_eq!(reports(&fx), [(vec![0], Delivery::Delivered { turn: 1 })]);
+        let second = &requests(&fx)[1];
+        assert_eq!(second.messages.last().unwrap().text(), "actually, this");
+        assert_eq!(user_texts(&s), ["go", "actually, this"]);
+        let summary = finish(&fx);
+        assert_eq!(summary.turns, 1, "the dropped call is not a turn");
+        // What the dropped call already reported counts; it produced no output.
+        assert_eq!(summary.usage.input, 17);
+    }
+
+    #[test]
+    fn an_interrupt_after_output_started_is_a_steer() {
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.extend(started());
+        inputs.push(Input::Model(StreamEvent::TextDelta {
+            index: 0,
+            text: "Hel".into(),
+        }));
+        inputs.push(Input::Interrupt(Ticket(0), Message::user("stop")));
+        inputs.extend(model(vec![
+            StreamEvent::BlockDone {
+                index: 0,
+                content: Content::text("Hello"),
+            },
+            StreamEvent::Stop {
+                reason: StopReason::EndTurn,
+                state: None,
+            },
+        ]));
+        inputs.extend(text_reply("ok"));
+        let (s, fx) = run(config(false, None), inputs);
+        assert_eq!(reports(&fx), [(vec![0], Delivery::Delivered { turn: 2 })]);
+        assert_eq!(requests(&fx).len(), 2);
+        assert_eq!(user_texts(&s), ["go", "stop"]);
+    }
+
+    #[test]
+    fn an_interrupt_never_stops_running_tools() {
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.extend(tool_reply(&["a"]));
+        inputs.push(Input::Interrupt(Ticket(0), Message::user("hurry")));
+        inputs.push(Input::ToolFinished(
+            "a".into(),
+            ToolResult::text("a", "ok").into(),
+        ));
+        inputs.extend(text_reply("done"));
+        let (_, fx) = run(config(false, None), inputs);
+        assert_eq!(reports(&fx), [(vec![0], Delivery::Delivered { turn: 2 })]);
+        assert!(
+            fx.iter().any(
+                |e| matches!(e, Effect::Emit(Event::ToolResult(r)) if r.content_text() == "ok")
+            )
+        );
+    }
+
+    #[test]
+    fn an_interrupt_while_preparing_prepares_the_call_again() {
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.push(Input::Interrupt(Ticket(0), Message::user("this instead")));
+        inputs.push(Input::Prepared(Some(Prepared::new().with_system("stale"))));
+        inputs.push(Input::Prepared(None));
+        inputs.extend(text_reply("ok"));
+        let (_, fx) = run(preparing(), inputs);
+        assert_eq!(kinds(&fx)[..4], ["commit", "prepare", "commit", "prepare"]);
+        let request = requests(&fx)[0];
+        assert_eq!(
+            request.system.as_deref(),
+            Some("sys"),
+            "the stale preparation is dropped"
+        );
+        assert_eq!(request.messages.last().unwrap().text(), "this instead");
+        assert_eq!(reports(&fx), [(vec![0], Delivery::Delivered { turn: 1 })]);
+    }
+
     #[test]
     fn steering_lands_before_the_next_call_and_follow_ups_after_completion() {
         let mut inputs = vec![Input::Start(vec![Message::user("go")])];
-        inputs.push(Input::Steer(Message::user("steer")));
-        inputs.push(Input::FollowUp(Message::user("later")));
+        inputs.push(Input::Steer(Ticket(0), Message::user("steer")));
+        inputs.push(Input::FollowUp(Ticket(1), Message::user("later")));
         inputs.extend(text_reply("first"));
         // The steer makes the run continue; the follow-up waits.
         inputs.extend(text_reply("second"));
@@ -1172,7 +1413,7 @@ mod tests {
     fn continue_commits_its_messages_and_the_queued_steering_then_calls() {
         let mut inputs = vec![Input::Start(vec![Message::user("hi")])];
         inputs.extend(text_reply("hello"));
-        inputs.push(Input::Steer(Message::user("steer")));
+        inputs.push(Input::Steer(Ticket(0), Message::user("steer")));
         inputs.push(Input::Decided(Some(Decision::Continue(vec![
             Message::user("keep going"),
         ]))));
@@ -1709,8 +1950,9 @@ mod tests {
                 .prop_map(|id| Input::ToolFinished(id.into(), ToolResult::text(id, "r").into())),
             id.clone()
                 .prop_map(|id| Input::Approval(id.into(), Approval::Allow)),
-            Just(Input::Steer(Message::user("s"))),
-            Just(Input::FollowUp(Message::user("f"))),
+            Just(Input::Steer(Ticket(0), Message::user("s"))),
+            Just(Input::Interrupt(Ticket(2), Message::user("i"))),
+            Just(Input::FollowUp(Ticket(1), Message::user("f"))),
             Just(Input::Abort),
             Just(Input::Decided(None)),
             id.clone().prop_map(|id| Input::Repaired(
@@ -1763,7 +2005,10 @@ mod tests {
                 let (aborted, fx) = step(state.clone(), Input::Abort);
                 prop_assert_eq!(aborted.phase(), Phase::Done);
                 if state.phase() != Phase::Done {
-                    prop_assert!(matches!(fx.as_slice(), [Effect::Finish(s)] if s.outcome == Outcome::Aborted));
+                    // Queued messages are reported lost, then the run finishes.
+                    let (last, before) = fx.split_last().unwrap();
+                    prop_assert!(matches!(last, Effect::Finish(s) if s.outcome == Outcome::Aborted));
+                    prop_assert!(before.iter().all(|e| matches!(e, Effect::Report(_, d) if !d.is_delivered())));
                 }
             }
 
