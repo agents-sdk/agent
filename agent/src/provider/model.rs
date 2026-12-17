@@ -38,6 +38,17 @@ pub trait Provider: Send + Sync + 'static {
 }
 
 /// What is known about a model.
+///
+/// ```
+/// use agent::provider::{Level, ModelId, ModelInfo};
+///
+/// let info = ModelInfo::new(ModelId::parse("openai/gpt-5")?)
+///     .with_context_window(400_000)
+///     .with_max_output_tokens(128_000)
+///     .with_level(Level::AgentReady);
+/// assert_eq!(info.max_output_tokens, Some(128_000));
+/// # Ok::<(), agent::Error>(())
+/// ```
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct ModelInfo {
@@ -84,6 +95,10 @@ pub enum Level {
 
 impl Level {
     /// The level's number, 1 to 5: the `N` of "L`N`".
+    ///
+    /// ```
+    /// assert_eq!(agent::provider::Level::Text.number(), 1);
+    /// ```
     #[must_use]
     pub fn number(self) -> u8 {
         match self {
@@ -96,6 +111,13 @@ impl Level {
     }
 
     /// The level numbered `number`, if this version knows it.
+    ///
+    /// ```
+    /// use agent::provider::Level;
+    ///
+    /// assert_eq!(Level::from_number(2), Some(Level::Tools));
+    /// assert_eq!(Level::from_number(9), None);
+    /// ```
     #[must_use]
     pub fn from_number(number: u8) -> Option<Self> {
         Some(match number {
@@ -117,6 +139,15 @@ impl std::fmt::Display for Level {
 
 impl ModelInfo {
     /// Information about `id` with nothing else known.
+    ///
+    /// ```
+    /// use agent::provider::{ModelId, ModelInfo};
+    ///
+    /// // Nothing known: the model runs on protocol defaults.
+    /// let info = ModelInfo::new(ModelId::parse("ollama/llama4")?);
+    /// assert_eq!((info.context_window, info.level), (None, None));
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     #[must_use]
     pub fn new(id: ModelId) -> Self {
         Self {
@@ -129,6 +160,14 @@ impl ModelInfo {
     }
 
     /// Sets the context window.
+    ///
+    /// ```
+    /// use agent::provider::{ModelId, ModelInfo};
+    ///
+    /// let info = ModelInfo::new(ModelId::parse("openai/gpt-5")?).with_context_window(400_000);
+    /// assert_eq!(info.context_window, Some(400_000));
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     #[must_use]
     pub fn with_context_window(mut self, tokens: u32) -> Self {
         self.context_window = Some(tokens);
@@ -136,6 +175,14 @@ impl ModelInfo {
     }
 
     /// Sets the maximum output tokens.
+    ///
+    /// ```
+    /// use agent::provider::{ModelId, ModelInfo};
+    ///
+    /// let info = ModelInfo::new(ModelId::parse("openai/gpt-5")?).with_max_output_tokens(128_000);
+    /// assert_eq!(info.max_output_tokens, Some(128_000));
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     #[must_use]
     pub fn with_max_output_tokens(mut self, tokens: u32) -> Self {
         self.max_output_tokens = Some(tokens);
@@ -143,6 +190,14 @@ impl ModelInfo {
     }
 
     /// Sets the capability level.
+    ///
+    /// ```
+    /// use agent::provider::{Level, ModelId, ModelInfo};
+    ///
+    /// let info = ModelInfo::new(ModelId::parse("openai/gpt-5")?).with_level(Level::Tools);
+    /// assert!(info.level >= Some(Level::Tools));
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     #[must_use]
     pub fn with_level(mut self, level: Level) -> Self {
         self.level = Some(level);

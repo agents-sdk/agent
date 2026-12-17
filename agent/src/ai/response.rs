@@ -10,6 +10,17 @@ use crate::provider::{
 };
 
 /// A complete model response.
+///
+/// ```
+/// use agent::provider::StopReason;
+/// use agent::testing::Faux;
+///
+/// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+/// let reply = Faux::new().say("Paris").model().prompt("Capital of France?").await?;
+/// assert_eq!(reply.stop, StopReason::EndTurn);
+/// assert_eq!(reply.message.text(), "Paris");
+/// # Ok(()) }
+/// ```
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct Response {
@@ -46,6 +57,13 @@ pub struct Response {
 
 impl Response {
     /// The message's text.
+    ///
+    /// ```
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let reply = agent::testing::Faux::new().say("Paris").model().prompt("Capital?").await?;
+    /// assert_eq!(reply.text(), "Paris");
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn text(&self) -> String {
         self.message.text()
@@ -59,6 +77,21 @@ impl Response {
 /// so far in [`Error::partial`].
 ///
 /// Dropping the stream cancels the call.
+///
+/// ```
+/// use agent::provider::StreamEvent;
+/// use agent::testing::Faux;
+///
+/// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+/// let mut stream = Faux::new().say("Hello").model().prompt("hi").stream();
+/// while let Some(event) = stream.next().await {
+///     if let StreamEvent::TextDelta { text, .. } = event? {
+///         print!("{text}");
+///     }
+/// }
+/// assert_eq!(stream.message().text(), "Hello");
+/// # Ok(()) }
+/// ```
 #[must_use = "a stream does nothing unless read"]
 pub struct ResponseStream {
     events: EventStream,
@@ -82,23 +115,66 @@ impl ResponseStream {
     /// The next event, or `None` after `Stop` or an error.
     ///
     /// Cancellation safe.
+    ///
+    /// ```
+    /// use agent::provider::StreamEvent;
+    /// use agent::testing::Faux;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let mut stream = Faux::new().say("Hi").model().prompt("hi").stream();
+    /// assert!(matches!(stream.next().await, Some(Ok(StreamEvent::Start { .. }))));
+    /// # Ok(()) }
+    /// ```
     pub async fn next(&mut self) -> Option<Result<StreamEvent, Error>> {
         std::future::poll_fn(|cx| self.poll_event(cx)).await
     }
 
     /// The message received so far.
+    ///
+    /// ```
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let mut stream = agent::testing::Faux::new().say("Hi").model().prompt("hi").stream();
+    /// assert_eq!(stream.message().text(), ""); // nothing received yet
+    /// while let Some(event) = stream.next().await {
+    ///     event?;
+    /// }
+    /// assert_eq!(stream.message().text(), "Hi");
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn message(&self) -> Message {
         self.acc.message()
     }
 
     /// The latest usage reported.
+    ///
+    /// ```
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let mut stream = agent::testing::Faux::new().say("Hi").model().prompt("hi").stream();
+    /// while let Some(event) = stream.next().await {
+    ///     event?;
+    /// }
+    /// assert_eq!(stream.usage().output, 0); // Faux reports no usage
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn usage(&self) -> &Usage {
         self.acc.usage()
     }
 
     /// Cancels the call and returns what was received, with [`StopReason::Aborted`].
+    ///
+    /// ```
+    /// use agent::provider::StopReason;
+    /// use agent::testing::Faux;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let mut stream = Faux::new().say("A long answer").model().prompt("hi").stream();
+    /// stream.next().await; // `Start`
+    /// let response = stream.abort(); // the user pressed stop
+    /// assert_eq!(response.stop, StopReason::Aborted);
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn abort(self) -> Response {
         let stop = self
@@ -198,6 +274,19 @@ impl fmt::Debug for ResponseStream {
 }
 
 /// Only the text of a model response, as it arrives. Dropping it cancels the call.
+///
+/// ```
+/// use agent::testing::Faux;
+///
+/// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+/// let mut text = Faux::new().say("Hello").model().prompt("hi").text_stream();
+/// let mut all = String::new();
+/// while let Some(piece) = text.next().await {
+///     all.push_str(&piece?);
+/// }
+/// assert_eq!(all, "Hello");
+/// # Ok(()) }
+/// ```
 #[must_use = "a stream does nothing unless read"]
 pub struct TextStream {
     inner: ResponseStream,
@@ -211,6 +300,14 @@ impl TextStream {
     /// The next piece of text, or `None` at the end.
     ///
     /// Cancellation safe.
+    ///
+    /// ```
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let mut text = agent::testing::Faux::new().say("Hi").model().prompt("hi").text_stream();
+    /// assert_eq!(text.next().await.transpose()?.as_deref(), Some("Hi"));
+    /// assert!(text.next().await.is_none());
+    /// # Ok(()) }
+    /// ```
     pub async fn next(&mut self) -> Option<Result<String, Error>> {
         loop {
             match self.inner.next().await? {
@@ -222,6 +319,16 @@ impl TextStream {
     }
 
     /// Cancels the call and returns what was received.
+    ///
+    /// ```
+    /// use agent::provider::StopReason;
+    /// use agent::testing::Faux;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let text = Faux::new().say("A long answer").model().prompt("hi").text_stream();
+    /// assert_eq!(text.abort().stop, StopReason::Aborted);
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn abort(self) -> Response {
         self.inner.abort()

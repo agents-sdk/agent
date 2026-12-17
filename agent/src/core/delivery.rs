@@ -2,6 +2,22 @@
 
 /// What became of a message sent with [`Agent::steer`](super::Agent::steer),
 /// [`Agent::interrupt`](super::Agent::interrupt) or [`Agent::follow_up`](super::Agent::follow_up).
+///
+/// ```
+/// use agent::core::Delivery;
+/// use agent::testing::Faux;
+/// use agent::Agent;
+///
+/// # #[tokio::main(flavor = "current_thread")] async fn main() {
+/// let agent = Agent::new(Faux::new().model());
+/// match agent.steer("use metric units").await {
+///     Delivery::Delivered { turn } => println!("model call {turn} saw it"),
+///     Delivery::Appended => println!("waiting for the next prompt"),
+///     Delivery::NotDelivered { reason } => println!("lost: {reason:?}"),
+///     _ => {}
+/// }
+/// # }
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Delivery {
@@ -22,6 +38,16 @@ pub enum Delivery {
 }
 
 /// Why a message sent to a running prompt never reached the history.
+///
+/// ```
+/// use agent::core::{Delivery, Undelivered};
+///
+/// fn should_resend(delivery: Delivery) -> bool {
+///     // A failed run lost the message; send it again to the next one.
+///     matches!(delivery, Delivery::NotDelivered { reason: Undelivered::Failed })
+/// }
+/// assert!(!should_resend(Delivery::Appended));
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Undelivered {
@@ -37,6 +63,13 @@ impl Delivery {
     }
 
     /// Whether a model call of the running prompt saw the message.
+    ///
+    /// ```
+    /// use agent::core::Delivery;
+    ///
+    /// assert!(Delivery::Delivered { turn: 2 }.is_delivered());
+    /// assert!(!Delivery::Appended.is_delivered());
+    /// ```
     #[must_use]
     pub const fn is_delivered(&self) -> bool {
         matches!(self, Self::Delivered { .. })

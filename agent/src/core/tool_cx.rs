@@ -17,6 +17,23 @@ pub(crate) type Progress = (ToolCallId, Json);
 /// - [`is_cancelled`](Self::is_cancelled) / [`cancelled`](Self::cancelled) tell whether the run was
 ///   dropped. A tool's future is dropped on cancellation anyway; these exist for work the tool hands
 ///   to threads or processes of its own.
+///
+/// ```
+/// use agent::{ToolCx, tool};
+///
+/// /// Index every file in a directory
+/// #[tool]
+/// async fn index(dir: String, cx: ToolCx) -> String {
+///     let files = ["a.rs", "b.rs"];
+///     for (i, file) in files.iter().enumerate() {
+///         if cx.is_cancelled() {
+///             break;
+///         }
+///         cx.progress(serde_json::json!({ "done": i, "of": files.len(), "file": file }));
+///     }
+///     format!("indexed {dir}")
+/// }
+/// ```
 #[derive(Clone)]
 pub struct ToolCx {
     call_id: ToolCallId,
@@ -69,6 +86,22 @@ impl ToolCx {
     }
 
     /// The ID of this tool call.
+    ///
+    /// ```
+    /// use agent::{ToolCx, tool};
+    ///
+    /// /// Start a long job and return its handle
+    /// #[tool]
+    /// fn start_job(cx: ToolCx) -> String {
+    ///     // The call ID ties the job to the tool call in logs and events.
+    ///     format!("job for {}", cx.call_id().as_str())
+    /// }
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let out = agent::testing::call(&StartJobTool, serde_json::json!({})).await?;
+    /// assert_eq!(out, agent::Output::text("job for test_call"));
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn call_id(&self) -> &ToolCallId {
         &self.call_id
@@ -76,11 +109,50 @@ impl ToolCx {
 
     /// Reports progress as data of the tool's choosing (`"halfway"`, `0.5`, `json!({..})`). Ignored if
     /// the run is gone.
+    ///
+    /// ```
+    /// use agent::testing::{Faux, Transcript};
+    /// use agent::{Agent, Event, ToolCx, tool};
+    /// use serde_json::json;
+    ///
+    /// /// Download a file
+    /// #[tool]
+    /// fn download(url: String, cx: ToolCx) -> String {
+    ///     cx.progress(0.5);
+    ///     cx.progress("almost there");
+    ///     format!("downloaded {url}")
+    /// }
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() {
+    /// let faux = Faux::new()
+    ///     .call("download", json!({ "url": "https://example.com" }))
+    ///     .say("Done.");
+    /// let agent = Agent::new(faux.model()).tool(DownloadTool);
+    /// let run = Transcript::of(agent.prompt("Get it")).await;
+    /// let progress = run.events().iter();
+    /// let progress = progress.filter(|e| matches!(e, Event::ToolProgress { .. })).count();
+    /// assert_eq!(progress, 2);
+    /// # }
+    /// ```
     pub fn progress(&self, data: impl Into<Json>) {
         let _ = self.progress.send((self.call_id.clone(), data.into()));
     }
 
     /// Whether the run was cancelled.
+    ///
+    /// ```
+    /// use agent::{ToolCx, tool};
+    ///
+    /// /// Count to a large number
+    /// #[tool]
+    /// fn count(to: u64, cx: ToolCx) -> u64 {
+    ///     let mut n = 0;
+    ///     while n < to && !cx.is_cancelled() {
+    ///         n += 1;
+    ///     }
+    ///     n
+    /// }
+    /// ```
     #[must_use]
     pub fn is_cancelled(&self) -> bool {
         self.progress.is_closed()
@@ -89,6 +161,21 @@ impl ToolCx {
     /// Completes when the run is cancelled.
     ///
     /// Cancellation safe.
+    ///
+    /// ```
+    /// use agent::{ToolCx, tool};
+    ///
+    /// /// Wait for a webhook
+    /// #[tool]
+    /// async fn wait_for_webhook(id: String, cx: ToolCx) -> String {
+    ///     let webhook = std::future::pending::<String>(); // e.g. a channel fed by an HTTP server
+    ///     // Hand the cancellation on to work the tool does not own.
+    ///     tokio::select! {
+    ///         body = webhook => body,
+    ///         () = cx.cancelled() => format!("stopped waiting for {id}"),
+    ///     }
+    /// }
+    /// ```
     pub async fn cancelled(&self) {
         self.progress.closed().await;
     }

@@ -9,6 +9,26 @@ use crate::provider::{Error, Executor, Message, ToolResult};
 /// [`assert_valid`](Self::assert_valid) checks the run event rules every run keeps.
 ///
 /// See [`Faux`](super::Faux) for an example.
+///
+/// ```
+/// /// Look up the weather for a city
+/// #[tool]
+/// fn weather(city: String) -> String {
+///     format!("Sunny in {city}")
+/// }
+///
+/// use agent::testing::{Faux, Transcript};
+/// use agent::{Agent, tool};
+/// use serde_json::json;
+///
+/// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+/// let faux = Faux::new().call("weather", json!({ "city": "Rome" })).say("Sunny in Rome.");
+/// let agent = Agent::new(faux.model()).tool(WeatherTool);
+/// let run = Transcript::of(agent.prompt("Weather in Rome?")).await;
+/// run.assert_valid();
+/// assert_eq!(run.text(), "Sunny in Rome.");
+/// # Ok(()) }
+/// ```
 #[derive(Clone, Debug)]
 pub struct Transcript<M = Message> {
     events: Vec<Event<M>>,
@@ -19,6 +39,16 @@ impl<M: AppMessage> Transcript<M> {
     /// Drives `run` to its end and keeps what it emitted.
     ///
     /// Cancellation safe: dropping the future drops the run.
+    ///
+    /// ```
+    /// use agent::Agent;
+    /// use agent::testing::{Faux, Transcript};
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let run = Transcript::of(Agent::new(Faux::new().say("hi").model()).prompt("hello")).await;
+    /// assert!(run.error().is_none());
+    /// # Ok(()) }
+    /// ```
     pub async fn of(run: Run<M>) -> Self {
         let mut stream = run.stream();
         let mut events = Vec::new();
@@ -36,18 +66,68 @@ impl<M: AppMessage> Transcript<M> {
     }
 
     /// Every event, in order.
+    ///
+    /// ```
+    /// /// Look up the weather for a city
+    /// #[tool]
+    /// fn weather(city: String) -> String {
+    ///     format!("Sunny in {city}")
+    /// }
+    ///
+    /// use agent::testing::{Faux, Transcript};
+    /// use agent::{Agent, tool};
+    /// use serde_json::json;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let faux = Faux::new().call("weather", json!({ "city": "Rome" })).say("Sunny in Rome.");
+    /// let agent = Agent::new(faux.model()).tool(WeatherTool);
+    /// let run = Transcript::of(agent.prompt("Weather in Rome?")).await;
+    /// assert!(matches!(run.events().last(), Some(agent::Event::Done(_))));
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn events(&self) -> &[Event<M>] {
         &self.events
     }
 
     /// The error that ended the run, if one did.
+    ///
+    /// ```
+    /// use agent::testing::{Faux, Transcript};
+    /// use agent::{Agent, Error, ErrorKind};
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let faux = Faux::new().fail(Error::new(ErrorKind::Auth, "bad key"));
+    /// let run = Transcript::of(Agent::new(faux.model()).prompt("hi")).await;
+    /// assert_eq!(run.error().map(Error::kind), Some(ErrorKind::Auth));
+    /// assert!(run.summary().is_none());
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn error(&self) -> Option<&Error> {
         self.error.as_ref()
     }
 
     /// The run's summary: its `Done` event. `None` when it failed.
+    ///
+    /// ```
+    /// /// Look up the weather for a city
+    /// #[tool]
+    /// fn weather(city: String) -> String {
+    ///     format!("Sunny in {city}")
+    /// }
+    ///
+    /// use agent::testing::{Faux, Transcript};
+    /// use agent::{Agent, tool};
+    /// use serde_json::json;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let faux = Faux::new().call("weather", json!({ "city": "Rome" })).say("Sunny in Rome.");
+    /// let agent = Agent::new(faux.model()).tool(WeatherTool);
+    /// let run = Transcript::of(agent.prompt("Weather in Rome?")).await;
+    /// assert_eq!(run.summary().map(|s| s.turns), Some(2));
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn summary(&self) -> Option<&Summary> {
         self.events.iter().rev().find_map(|event| match event {
@@ -57,6 +137,25 @@ impl<M: AppMessage> Transcript<M> {
     }
 
     /// The text the model streamed, every turn's joined.
+    ///
+    /// ```
+    /// /// Look up the weather for a city
+    /// #[tool]
+    /// fn weather(city: String) -> String {
+    ///     format!("Sunny in {city}")
+    /// }
+    ///
+    /// use agent::testing::{Faux, Transcript};
+    /// use agent::{Agent, tool};
+    /// use serde_json::json;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let faux = Faux::new().call("weather", json!({ "city": "Rome" })).say("Sunny in Rome.");
+    /// let agent = Agent::new(faux.model()).tool(WeatherTool);
+    /// let run = Transcript::of(agent.prompt("Weather in Rome?")).await;
+    /// assert_eq!(run.text(), "Sunny in Rome.");
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn text(&self) -> String {
         self.events
@@ -69,6 +168,25 @@ impl<M: AppMessage> Transcript<M> {
     }
 
     /// The names of the tools the model called (run by the client), in order.
+    ///
+    /// ```
+    /// /// Look up the weather for a city
+    /// #[tool]
+    /// fn weather(city: String) -> String {
+    ///     format!("Sunny in {city}")
+    /// }
+    ///
+    /// use agent::testing::{Faux, Transcript};
+    /// use agent::{Agent, tool};
+    /// use serde_json::json;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let faux = Faux::new().call("weather", json!({ "city": "Rome" })).say("Sunny in Rome.");
+    /// let agent = Agent::new(faux.model()).tool(WeatherTool);
+    /// let run = Transcript::of(agent.prompt("Weather in Rome?")).await;
+    /// assert_eq!(run.tool_calls(), ["weather"]);
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn tool_calls(&self) -> Vec<&str> {
         self.events
@@ -83,6 +201,25 @@ impl<M: AppMessage> Transcript<M> {
     }
 
     /// The tool results, in the order the run emitted them (completion order).
+    ///
+    /// ```
+    /// /// Look up the weather for a city
+    /// #[tool]
+    /// fn weather(city: String) -> String {
+    ///     format!("Sunny in {city}")
+    /// }
+    ///
+    /// use agent::testing::{Faux, Transcript};
+    /// use agent::{Agent, tool};
+    /// use serde_json::json;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let faux = Faux::new().call("weather", json!({ "city": "Rome" })).say("Sunny in Rome.");
+    /// let agent = Agent::new(faux.model()).tool(WeatherTool);
+    /// let run = Transcript::of(agent.prompt("Weather in Rome?")).await;
+    /// assert!(!run.tool_results()[0].is_error);
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn tool_results(&self) -> Vec<&ToolResult> {
         self.events
@@ -96,6 +233,27 @@ impl<M: AppMessage> Transcript<M> {
 
     /// The history after the run, given the one it started from: every `Committed` appended, every
     /// `Compacted` replacing it. For a `prompt`, start from the agent's history before the prompt.
+    ///
+    /// ```
+    /// /// Look up the weather for a city
+    /// #[tool]
+    /// fn weather(city: String) -> String {
+    ///     format!("Sunny in {city}")
+    /// }
+    ///
+    /// use agent::testing::{Faux, Transcript};
+    /// use agent::{Agent, tool};
+    /// use serde_json::json;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let faux = Faux::new().call("weather", json!({ "city": "Rome" })).say("Sunny in Rome.");
+    /// let agent = Agent::new(faux.model()).tool(WeatherTool);
+    /// let run = Transcript::of(agent.prompt("Weather in Rome?")).await;
+    /// let history = run.history(Vec::new());
+    /// // the prompt; the call; its result; the answer
+    /// assert_eq!(history.len(), 4);
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn history(&self, start: Vec<M>) -> Vec<M>
     where
@@ -121,6 +279,25 @@ impl<M: AppMessage> Transcript<M> {
     /// # Panics
     ///
     /// When a rule is broken.
+    ///
+    /// ```
+    /// /// Look up the weather for a city
+    /// #[tool]
+    /// fn weather(city: String) -> String {
+    ///     format!("Sunny in {city}")
+    /// }
+    ///
+    /// use agent::testing::{Faux, Transcript};
+    /// use agent::{Agent, tool};
+    /// use serde_json::json;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let faux = Faux::new().call("weather", json!({ "city": "Rome" })).say("Sunny in Rome.");
+    /// let agent = Agent::new(faux.model()).tool(WeatherTool);
+    /// let run = Transcript::of(agent.prompt("Weather in Rome?")).await;
+    /// run.assert_valid(); // one `Done`, last; every call answered once; one `TurnDone` per turn
+    /// # Ok(()) }
+    /// ```
     #[track_caller]
     pub fn assert_valid(&self) {
         let broken = rules::violations(&self.events, self.error.is_some());

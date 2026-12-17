@@ -40,6 +40,14 @@ pub enum Approval {
 
 impl Approval {
     /// A denial with a reason for the model.
+    ///
+    /// ```
+    /// use agent::core::Approval;
+    ///
+    /// // The model sees exactly this text as the tool's result.
+    /// let denial = Approval::deny("not on Fridays");
+    /// assert!(matches!(denial, Approval::Deny { reason, .. } if reason == "not on Fridays"));
+    /// ```
     #[must_use]
     pub fn deny(reason: impl Into<String>) -> Self {
         Self::Deny {

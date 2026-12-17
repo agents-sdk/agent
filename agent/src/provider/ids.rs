@@ -32,6 +32,16 @@ impl ModelId {
     ///
     /// Returns an error when the provider segment is empty or contains characters other than
     /// lowercase ASCII letters, digits and `-`, or when the model segment is empty.
+    ///
+    /// ```
+    /// use agent::provider::ModelId;
+    ///
+    /// let id = ModelId::parse("openrouter/meta-llama/llama-4")?;
+    /// assert_eq!(id.provider(), "openrouter");
+    /// assert_eq!(id.model(), "meta-llama/llama-4"); // everything after the first `/`
+    /// assert!(ModelId::parse("no-provider").is_err());
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     pub fn parse(s: &str) -> Result<Self, Error> {
         let invalid = |why: &str| {
             Error::new(
@@ -72,18 +82,33 @@ impl ModelId {
     }
 
     /// The provider or profile part, before the first `/`.
+    ///
+    /// ```
+    /// assert_eq!(agent::provider::ModelId::parse("openai/gpt-5")?.provider(), "openai");
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     #[must_use]
     pub fn provider(&self) -> &str {
         &self.full[..self.split]
     }
 
     /// The model name, everything after the first `/`.
+    ///
+    /// ```
+    /// assert_eq!(agent::provider::ModelId::parse("openai/gpt-5")?.model(), "gpt-5");
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     #[must_use]
     pub fn model(&self) -> &str {
         &self.full[self.split + 1..]
     }
 
     /// The full ID as written.
+    ///
+    /// ```
+    /// assert_eq!(agent::provider::ModelId::parse("openai/gpt-5")?.as_str(), "openai/gpt-5");
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.full
@@ -123,12 +148,21 @@ pub struct ToolCallId(Arc<str>);
 
 impl ToolCallId {
     /// Wraps a provider-assigned ID.
+    ///
+    /// ```
+    /// let id = agent::provider::ToolCallId::new("call_1");
+    /// assert_eq!(id.as_str(), "call_1");
+    /// ```
     #[must_use]
     pub fn new(id: impl Into<Arc<str>>) -> Self {
         Self(id.into())
     }
 
     /// The ID as a string.
+    ///
+    /// ```
+    /// assert_eq!(agent::provider::ToolCallId::from("call_1").as_str(), "call_1");
+    /// ```
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0

@@ -30,6 +30,13 @@ pub struct Snapshot<M = Message> {
 
 impl<M> Snapshot<M> {
     /// A snapshot of `history` with nothing queued.
+    ///
+    /// ```
+    /// use agent::{Message, Snapshot};
+    ///
+    /// let snapshot = Snapshot::new(vec![Message::user("hi")]);
+    /// assert!(snapshot.queued.is_empty());
+    /// ```
     #[must_use]
     pub fn new(history: Vec<M>) -> Self {
         Self {
@@ -39,6 +46,14 @@ impl<M> Snapshot<M> {
     }
 
     /// Sets the queued messages.
+    ///
+    /// ```
+    /// use agent::{Message, Snapshot};
+    ///
+    /// let snapshot =
+    ///     Snapshot::new(vec![Message::user("hi")]).with_queued(vec![Message::user("and then?")]);
+    /// assert_eq!(snapshot.queued.len(), 1);
+    /// ```
     #[must_use]
     pub fn with_queued(mut self, queued: Vec<M>) -> Self {
         self.queued = queued;

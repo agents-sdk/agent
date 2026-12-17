@@ -46,11 +46,31 @@ pub struct EventStream {
 /// The producing end of an [`EventStream`], used by provider implementations.
 ///
 /// Dropping it ends the stream.
+///
+/// ```
+/// # #[tokio::main(flavor = "current_thread")] async fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// use agent::provider::{EventStream, Meta, StreamEvent};
+///
+/// let (tx, mut stream) = EventStream::channel();
+/// tx.send(StreamEvent::Start { meta: Meta::default() })?;
+/// drop(tx); // the stream ends when every sender is gone
+/// assert!(stream.next().await.is_some());
+/// assert!(stream.next().await.is_none());
+/// # Ok(()) }
+/// ```
 pub struct EventSender {
     tx: Sender<Result<StreamEvent, Error>>,
 }
 
 /// Returned by [`EventSender`] when the consumer dropped the stream (the response was cancelled).
+///
+/// ```
+/// use agent::provider::{EventStream, Meta, StreamEvent};
+///
+/// let (tx, stream) = EventStream::channel();
+/// drop(stream); // the consumer cancelled
+/// assert!(tx.send(StreamEvent::Start { meta: Meta::default() }).is_err());
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct StreamClosed;
@@ -92,6 +112,17 @@ impl EventStream {
     }
 
     /// Creates a connected sender and stream.
+    ///
+    /// ```
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// use agent::provider::{EventStream, StopReason, StreamEvent};
+    ///
+    /// let (tx, mut stream) = EventStream::channel();
+    /// tx.send(StreamEvent::Stop { reason: StopReason::EndTurn, state: None })?;
+    /// drop(tx);
+    /// assert!(matches!(stream.next().await, Some(Ok(StreamEvent::Stop { .. }))));
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn channel() -> (EventSender, EventStream) {
         let (tx, rx) = pipe::pipe();
@@ -100,6 +131,23 @@ impl EventStream {
 
     /// A stream that yields the given items and then ends. Useful for tests and for providers that
     /// receive the whole response at once.
+    ///
+    /// ```
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// use agent::provider::{EventStream, Meta, StopReason, StreamEvent};
+    ///
+    /// let mut stream = EventStream::from_events([
+    ///     Ok(StreamEvent::Start { meta: Meta::default() }),
+    ///     Ok(StreamEvent::Stop { reason: StopReason::EndTurn, state: None }),
+    /// ]);
+    /// let mut n = 0;
+    /// while let Some(event) = stream.next().await {
+    ///     event?;
+    ///     n += 1;
+    /// }
+    /// assert_eq!(n, 2);
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn from_events(events: impl IntoIterator<Item = Result<StreamEvent, Error>>) -> Self {
         Self {
@@ -110,6 +158,16 @@ impl EventStream {
     /// The next event, or `None` when the stream has ended.
     ///
     /// Cancellation safe: dropping the returned future loses no event.
+    ///
+    /// ```
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// use agent::provider::{EventStream, StreamEvent};
+    ///
+    /// let mut stream = EventStream::from_events([Ok(StreamEvent::Usage(Default::default()))]);
+    /// assert!(matches!(stream.next().await, Some(Ok(StreamEvent::Usage(_)))));
+    /// assert!(stream.next().await.is_none());
+    /// # Ok(()) }
+    /// ```
     pub async fn next(&mut self) -> Option<Result<StreamEvent, Error>> {
         poll_fn(|cx| self.rx.poll_recv(cx)).await
     }
@@ -138,6 +196,14 @@ impl EventSender {
     /// # Errors
     ///
     /// Returns [`StreamClosed`] if the consumer dropped the stream; the producer should stop.
+    ///
+    /// ```
+    /// use agent::provider::{EventStream, Meta, StreamEvent};
+    ///
+    /// let (tx, _stream) = EventStream::channel();
+    /// tx.send(StreamEvent::Start { meta: Meta::default() })?;
+    /// # Ok::<(), agent::provider::StreamClosed>(())
+    /// ```
     pub fn send(&self, event: StreamEvent) -> Result<(), StreamClosed> {
         self.tx.send(Ok(event)).map_err(|_| StreamClosed)
     }
@@ -147,11 +213,33 @@ impl EventSender {
     /// # Errors
     ///
     /// Returns [`StreamClosed`] if the consumer dropped the stream.
+    ///
+    /// ```
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// use agent::provider::EventStream;
+    /// use agent::{Error, ErrorKind};
+    ///
+    /// let (tx, mut stream) = EventStream::channel();
+    /// tx.fail(Error::new(ErrorKind::Network, "connection reset"))?;
+    /// drop(tx);
+    /// let error = stream.next().await.and_then(Result::err).map(|e| e.kind());
+    /// assert_eq!(error, Some(ErrorKind::Network));
+    /// # Ok(()) }
+    /// ```
     pub fn fail(&self, error: Error) -> Result<(), StreamClosed> {
         self.tx.send(Err(error)).map_err(|_| StreamClosed)
     }
 
     /// Whether the consumer dropped the stream.
+    ///
+    /// ```
+    /// use agent::provider::EventStream;
+    ///
+    /// let (tx, stream) = EventStream::channel();
+    /// assert!(!tx.is_closed());
+    /// drop(stream);
+    /// assert!(tx.is_closed()); // stop reading from the vendor
+    /// ```
     #[must_use]
     pub fn is_closed(&self) -> bool {
         self.tx.is_closed()
@@ -161,6 +249,16 @@ impl EventSender {
     /// the network.
     ///
     /// Cancellation safe.
+    ///
+    /// ```
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// use agent::provider::EventStream;
+    ///
+    /// let (tx, stream) = EventStream::channel();
+    /// drop(stream);
+    /// tx.closed().await; // returns at once: nobody is listening
+    /// # Ok(()) }
+    /// ```
     pub async fn closed(&self) {
         self.tx.closed().await;
     }

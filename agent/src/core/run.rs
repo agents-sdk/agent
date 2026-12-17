@@ -16,6 +16,25 @@ use crate::provider::{Error, Message};
 /// [`stream`](Self::stream) for its events.
 ///
 /// Nothing happens until it is awaited or streamed. Dropping it before it finishes cancels the run.
+///
+/// ```
+/// use agent::testing::Faux;
+/// use agent::{Agent, Event};
+///
+/// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+/// let agent = Agent::new(Faux::new().say("Hi").say("Hello").model());
+///
+/// let summary = agent.prompt("hello").await?; // all at once
+/// assert_eq!(summary.text(), "Hi");
+///
+/// let mut run = agent.prompt("again").stream(); // event by event
+/// while let Some(event) = run.next().await {
+///     if let Event::Text(text) = event? {
+///         print!("{text}");
+///     }
+/// }
+/// # Ok(()) }
+/// ```
 #[must_use = "a run does nothing unless awaited or streamed"]
 pub struct Run<M = Message> {
     stream: RunStream<M>,
@@ -75,6 +94,21 @@ impl<M> Run<M> {
     }
 
     /// The run's events as they happen.
+    ///
+    /// ```
+    /// use agent::testing::Faux;
+    /// use agent::{Agent, Event};
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let agent = Agent::new(Faux::new().say("Hi").model());
+    /// let mut run = agent.prompt("hello").stream();
+    /// let mut last = None;
+    /// while let Some(event) = run.next().await {
+    ///     last = Some(event?);
+    /// }
+    /// assert!(matches!(last, Some(Event::Done(_)))); // always the last event
+    /// # Ok(()) }
+    /// ```
     pub fn stream(self) -> RunStream<M> {
         self.stream
     }
@@ -96,6 +130,19 @@ impl<M: Send + 'static> IntoFuture for Run<M> {
 }
 
 /// The future of an awaited [`Run`]. Dropping it cancels the run.
+///
+/// ```
+/// use std::future::IntoFuture;
+/// use agent::Agent;
+/// use agent::testing::Faux;
+///
+/// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+/// // `.await` on a run goes through `RunFuture`; it can be stored and awaited later.
+/// let agent = Agent::new(Faux::new().say("later").model());
+/// let pending = agent.prompt("hi").into_future();
+/// assert_eq!(pending.await?.text(), "later");
+/// # Ok(()) }
+/// ```
 #[must_use = "futures do nothing unless awaited"]
 pub struct RunFuture(Pin<Box<dyn Future<Output = Result<Summary, Error>> + Send>>);
 

@@ -12,6 +12,23 @@ use crate::provider::{Error, ErrorKind, Message};
 /// Owns the run: dropping the stream cancels it, including model calls and tool calls in flight.
 /// [`abort`](Self::abort) cancels it and returns what was produced. An error ends the stream and
 /// carries the last assistant message produced so far in [`Error::partial`].
+///
+/// ```
+/// use agent::testing::Faux;
+/// use agent::{Agent, Event};
+///
+/// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+/// let agent = Agent::new(Faux::new().say("Hello").model());
+/// let mut run = agent.prompt("hi").stream();
+/// while let Some(event) = run.next().await {
+///     match event? {
+///         Event::Text(text) => print!("{text}"),
+///         Event::Done(summary) => assert_eq!(summary.text(), "Hello"),
+///         _ => {}
+///     }
+/// }
+/// # Ok(()) }
+/// ```
 #[must_use = "a run does nothing unless its stream is read"]
 pub struct RunStream<M = Message> {
     rx: Receiver<Result<Event<M>, Error>>,
@@ -31,6 +48,21 @@ impl<M> RunStream<M> {
     /// The next event, or `None` after [`Event::Done`] or an error.
     ///
     /// Cancellation safe.
+    ///
+    /// ```
+    /// use agent::testing::Faux;
+    /// use agent::{Agent, Event};
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let agent = Agent::new(Faux::new().say("Hi").model());
+    /// let mut run = agent.prompt("hi").stream();
+    /// let mut events = Vec::new();
+    /// while let Some(event) = run.next().await {
+    ///     events.push(event?);
+    /// }
+    /// assert!(matches!(events.first(), Some(Event::Committed(_)))); // the prompt
+    /// # Ok(()) }
+    /// ```
     pub async fn next(&mut self) -> Option<Result<Event<M>, Error>> {
         if self.ended {
             return None;
@@ -57,6 +89,21 @@ impl<M> RunStream<M> {
     }
 
     /// What the run has produced so far.
+    ///
+    /// ```
+    /// use agent::Agent;
+    /// use agent::testing::Faux;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let agent = Agent::new(Faux::new().say("Hi").model());
+    /// let mut run = agent.prompt("hi").stream();
+    /// assert_eq!(run.summary().turns, 0);
+    /// while let Some(event) = run.next().await {
+    ///     event?;
+    /// }
+    /// assert_eq!(run.summary().turns, 1);
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn summary(&self) -> &Summary {
         self.fold.summary()
@@ -64,6 +111,20 @@ impl<M> RunStream<M> {
 
     /// Cancels the run and returns what it produced, with [`Outcome::Aborted`] (or the final summary,
     /// if the run had already finished).
+    ///
+    /// ```
+    /// use agent::core::Outcome;
+    /// use agent::testing::Faux;
+    /// use agent::Agent;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let agent = Agent::new(Faux::new().say("A very long essay").model());
+    /// let mut run = agent.prompt("Write an essay").stream();
+    /// run.next().await; // the prompt is committed
+    /// let summary = run.abort(); // the user pressed stop
+    /// assert_eq!(summary.outcome, Outcome::Aborted);
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn abort(self) -> Summary {
         self.fold.interrupted(Outcome::Aborted)

@@ -34,6 +34,13 @@ enum Limit {
 
 impl Budget {
     /// At most `tokens` input and output tokens, cache reads and writes included.
+    ///
+    /// ```
+    /// use agent::ai::middleware::Budget;
+    ///
+    /// let model = agent::testing::Faux::new().model().budget(Budget::tokens(2_000_000));
+    /// # let _ = model;
+    /// ```
     #[must_use]
     pub fn tokens(tokens: u64) -> Self {
         Self::new(Limit::Tokens(tokens))
@@ -41,6 +48,14 @@ impl Budget {
 
     /// At most `usd` dollars of reported cost. A call whose cost nobody reported counts nothing:
     /// add a pricing middleware below this one if the provider does not report costs.
+    ///
+    /// ```
+    /// // Counts only costs a provider or a pricing middleware reported.
+    /// use agent::ai::middleware::Budget;
+    ///
+    /// let model = agent::testing::Faux::new().model().budget(Budget::usd(5.0));
+    /// # let _ = model;
+    /// ```
     #[must_use]
     pub fn usd(usd: f64) -> Self {
         Self::new(Limit::Usd(usd))
@@ -54,6 +69,19 @@ impl Budget {
     }
 
     /// Tokens counted so far.
+    ///
+    /// ```
+    /// use agent::ai::middleware::Budget;
+    /// use agent::testing::Faux;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let budget = Budget::tokens(1_000);
+    /// // Clones share the count.
+    /// let model = Faux::new().say("free").model().budget(budget.clone());
+    /// model.prompt("hi").await?;
+    /// assert_eq!(budget.spent_tokens(), 0); // Faux reports no usage
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn spent_tokens(&self) -> u64 {
         let spent = self.spent();

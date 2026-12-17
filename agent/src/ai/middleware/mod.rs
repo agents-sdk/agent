@@ -68,6 +68,33 @@ use crate::provider::{
 ///
 /// Each [`Model::with`](super::Model::with) wraps the model built so far, so the middleware added last
 /// sees the request first.
+///
+/// ```
+/// use std::sync::Arc;
+/// use std::sync::atomic::{AtomicUsize, Ordering};
+/// use agent::ai::middleware::{Middleware, Next};
+/// use agent::provider::{EventStream, Request};
+/// use agent::testing::Faux;
+///
+/// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+/// /// Counts the calls made through a model.
+/// #[derive(Clone, Default)]
+/// struct Counter(Arc<AtomicUsize>);
+///
+/// impl Middleware for Counter {
+///     fn call(&self, request: Request, next: Next) -> EventStream {
+///         self.0.fetch_add(1, Ordering::Relaxed);
+///         next.run(request)
+///     }
+/// }
+///
+/// let counter = Counter::default();
+/// let model = Faux::new().say("a").say("b").model().with(counter.clone());
+/// model.prompt("1").await?;
+/// model.prompt("2").await?;
+/// assert_eq!(counter.0.load(Ordering::Relaxed), 2);
+/// # Ok(()) }
+/// ```
 pub trait Middleware: Send + Sync + 'static {
     /// Handles one call. `next.run(request)` continues down the chain; it may be called zero, one
     /// or several times (a cache hit calls it zero times, a retry several).
@@ -75,6 +102,20 @@ pub trait Middleware: Send + Sync + 'static {
 }
 
 /// The rest of the chain below a middleware.
+///
+/// ```
+/// use agent::ai::middleware::{self, Next};
+/// use agent::provider::Request;
+/// use agent::testing::Faux;
+///
+/// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+/// // A cache hit would not call `next` at all; this middleware always does, once.
+/// let model = Faux::new().say("ok").model().with(middleware::from_fn(|req: Request, next: Next| {
+///     next.run(req.with_system("House style"))
+/// }));
+/// assert_eq!(model.prompt("hi").await?.text(), "ok");
+/// # Ok(()) }
+/// ```
 #[derive(Clone)]
 pub struct Next {
     provider: Arc<dyn Provider>,
@@ -82,6 +123,21 @@ pub struct Next {
 
 impl Next {
     /// Sends the request down the chain and returns its events, normalized to spec ordering.
+    ///
+    /// ```
+    /// use agent::ai::middleware;
+    /// use agent::provider::Request;
+    /// use agent::testing::Faux;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let faux = Faux::new().say("ok");
+    /// let model = faux
+    ///     .model()
+    ///     .with(middleware::from_fn(|req: Request, next| next.run(req.with_stop("END"))));
+    /// model.prompt("hi").await?;
+    /// assert_eq!(faux.requests()[0].stop, ["END"]);
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn run(&self, request: Request) -> EventStream {
         normalized(self.provider.stream(request))
@@ -95,6 +151,21 @@ impl fmt::Debug for Next {
 }
 
 /// A middleware from a closure.
+///
+/// ```
+/// use agent::ai::middleware;
+/// use agent::provider::Request;
+/// use agent::testing::Faux;
+///
+/// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+/// let faux = Faux::new().say("ok");
+/// let model = faux
+///     .model()
+///     .with(middleware::from_fn(|req: Request, next| next.run(req.with_max_output_tokens(512))));
+/// model.prompt("hi").await?;
+/// assert_eq!(faux.requests()[0].max_output_tokens, Some(512));
+/// # Ok(()) }
+/// ```
 pub fn from_fn<F>(f: F) -> impl Middleware
 where
     F: Fn(Request, Next) -> EventStream + Send + Sync + 'static,

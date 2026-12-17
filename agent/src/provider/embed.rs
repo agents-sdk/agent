@@ -33,6 +33,17 @@ pub trait Embedder: Send + Sync + 'static {
 }
 
 /// What to embed.
+///
+/// ```
+/// use agent::provider::{EmbedRequest, ModelId};
+///
+/// let req = EmbedRequest::new(
+///     ModelId::parse("openai/text-embedding-3-small")?,
+///     vec!["hello".into()],
+/// );
+/// assert_eq!(req.inputs.len(), 1);
+/// # Ok::<(), agent::Error>(())
+/// ```
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct EmbedRequest {
@@ -46,6 +57,17 @@ pub struct EmbedRequest {
 
 impl EmbedRequest {
     /// A request to embed `inputs` with `model`.
+    ///
+    /// ```
+    /// use agent::provider::{EmbedRequest, ModelId};
+    ///
+    /// let req = EmbedRequest::new(
+    ///     ModelId::parse("openai/text-embedding-3-small")?,
+    ///     vec!["a".into(), "b".into()],
+    /// );
+    /// assert_eq!(req.model.model(), "text-embedding-3-small");
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     #[must_use]
     pub fn new(model: ModelId, inputs: Vec<String>) -> Self {
         Self {
@@ -57,6 +79,13 @@ impl EmbedRequest {
 }
 
 /// The vectors of an [`EmbedRequest`], in input order.
+///
+/// ```
+/// use agent::provider::{Embeddings, Usage};
+///
+/// let result = Embeddings::new(vec![vec![0.1, 0.2], vec![0.3, 0.4]], Usage::new(4, 0));
+/// assert_eq!(result.vectors.len(), 2);
+/// ```
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct Embeddings {
@@ -68,6 +97,11 @@ pub struct Embeddings {
 
 impl Embeddings {
     /// Vectors and usage.
+    ///
+    /// ```
+    /// let result = agent::provider::Embeddings::new(vec![vec![1.0]], Default::default());
+    /// assert_eq!(result.vectors[0], [1.0]);
+    /// ```
     #[must_use]
     pub fn new(vectors: Vec<Vec<f32>>, usage: Usage) -> Self {
         Self { vectors, usage }
@@ -76,11 +110,30 @@ impl Embeddings {
 
 /// The future an [`Embedder`] returns. Like [`EventStream`](super::EventStream), it keeps the trait
 /// object-safe without `Pin<Box<..>>` in its signature.
+///
+/// ```
+/// # #[tokio::main(flavor = "current_thread")] async fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// use agent::provider::{EmbedFuture, Embeddings, Usage};
+///
+/// let future = EmbedFuture::new(async { Ok(Embeddings::new(vec![vec![0.5]], Usage::default())) });
+/// assert_eq!(future.await?.vectors, [[0.5]]);
+/// # Ok(()) }
+/// ```
 #[must_use = "futures do nothing unless awaited"]
 pub struct EmbedFuture(Pin<Box<dyn Future<Output = Result<Embeddings, Error>> + Send>>);
 
 impl EmbedFuture {
     /// Wraps the work of one call.
+    ///
+    /// ```
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// use agent::provider::{EmbedFuture, Embeddings};
+    ///
+    /// let future =
+    ///     EmbedFuture::new(async { Ok(Embeddings::new(Vec::new(), Default::default())) });
+    /// assert!(future.await?.vectors.is_empty());
+    /// # Ok(()) }
+    /// ```
     pub fn new(work: impl Future<Output = Result<Embeddings, Error>> + Send + 'static) -> Self {
         Self(Box::pin(work))
     }
