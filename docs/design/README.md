@@ -12,6 +12,7 @@ the provider spec, or a stability surface requires an RFC (see [process](enginee
 | [runtime.md](runtime.md) | the agent run lifecycle: phases, the transition table, turns, tools and approval, steering, abort, hook points |
 | [modules.md](modules.md) | module tree, dependency rules, pure/shell files, root and prelude, public API inventory |
 | [protocol-v1.md](protocol-v1.md) | the provider spec: messages, stream events, usage, `Provider`, errors, model IDs, wire format |
+| [../review/prior-art.md](../review/prior-art.md) | pi and the AI SDK compared with `agent`: the loop, tools, extension mechanisms, the model layer |
 | [../review/g1.md](../review/g1.md) | the G1 review package: the API on one page, a comparison, the friction log, the questions for reviewers |
 | [conformance.md](conformance.md) | the conformance suite: invariant registry, scenarios, levels and sealing, versioning, runners, proving a level |
 | [api.md](api.md) | the user-facing API: models, tools, running agents, hooks, middleware, testing, defaults |
