@@ -35,7 +35,7 @@ while let Some(t) = text.next().await { print!("{}", t?) }
 | --- | --- |
 | **A function is a tool.** `#[tool]` keeps the function unchanged and adds a zero-sized type `WeatherTool` (function name in UpperCamelCase + `Tool`), registered with `.tool(WeatherTool)`. Doc comments are the description; parameters are the schema. The original function stays callable and testable. | Rig's trait + three associated types + hand-written schema; aisdk's `get_weather()`; ADK's `Value` + separate schema |
 | **An `impl` block is a toolbox.** `#[tools] impl Fs { … }`: every method is a tool sharing `&self` state; registered with `.tools(fs)`. | stateful tools fall back to hand-written traits everywhere else |
-| **Models are created explicitly and validated immediately.** `agent::model("provider/model")?`; the prefix chooses the provider; the key comes from the environment; failures happen on this line. Without environment variables: `Anthropic::new(key).model(..)`. | Rig's client object + provider constants; ADK's `Arc::new(model)` |
+| **Models are created explicitly and validated immediately.** `agent::model("provider/model")?`; the prefix chooses the provider; the key comes from the environment; failures happen on this line. Without environment variables: `Profile::built_in("anthropic")?.key(key).model(..)?`, or `.key_from(f)` for a key fetched per request (RFC 0012). | Rig's client object + provider constants; ADK's `Arc::new(model)` |
 | **Two call shapes, each explicit.** `.await` for the result; `.stream()` for events; `.text_stream()` for text only. One value has one use. | Rig's prompt / stream_prompt / chat / stream_chat |
 | **The loop runs to completion by default.** It stops when the model makes no more tool calls; `.max_turns(n)` is only a safety net. | Rig defaults to 0 turns; aisdk requires `stop_when` |
 | **No `build`, `Arc::new`, `Box`.** `Agent` is a cheap `Clone` handle; chained configuration is ready to use. | `.build()` / `.build()?` / `Arc::new` everywhere |
@@ -46,7 +46,10 @@ while let Some(t) = text.next().await { print!("{}", t?) }
 
 ```rust
 let model = agent::model("openai/gpt-5")?;                    // reads env, validates now
-let model = Anthropic::new(key).model("claude-sonnet-4-5");    // fully explicit
+let model = agent::Profile::built_in("anthropic")?.key(key).model("claude-opus-5-5")?;  // fully explicit
+let model = agent::Profile::built_in("anthropic")?
+    .key_from(|| async { Ok(ApiKey::new(vault.token().await?)) })  // fetched for every request
+    .model("claude-opus-5-5")?;
 let model = agent::Profile::from_toml(&text)?.key(key).model("qwen3")?;  // the application's own provider
 model.level();                                                 // Some(Level::AgentReady) once rated
 

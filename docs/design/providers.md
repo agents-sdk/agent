@@ -79,6 +79,7 @@ A profile is one TOML text in one format, wherever it comes from:
 | --- | --- | --- | --- |
 | built-in | `agent/providers/<id>/provider.toml`, compiled in | `agent::model("<id>/<model>")` | that directory's `models.toml` |
 | application | `Profile::from_toml(text)` | `profile.model("<model>")` → `<id>/<model>` | none; a provider may report `model_info` |
+| built-in, configured in code | `Profile::built_in("<id>")` | `profile.model("<model>")` → `<id>/<model>` | that directory's `models.toml` |
 
 ```rust
 let gateway = agent::Profile::from_toml(&text)?     // schema checked here
@@ -91,6 +92,12 @@ let model = gateway.model("qwen3-coder")?;           // gateway/qwen3-coder
 There is no global registry to register into: `agent::model` resolves the built-in providers only, and
 an application's profiles are values it holds. A key and base URL come from code, else from the
 variables the profile names, else from the profile. Warnings are data; the library prints nothing.
+
+A key from code is fixed (`.key(k)`) or fetched (`.key_from(f)`, RFC 0012): `f` is called for every
+request, retries included, before anything is sent, so expiring OAuth tokens, rotation and vaults need
+no restart. The library keeps no copy between requests and sets no refresh policy: caching and
+refreshing are `f`'s. An error from `f` fails that request with it. Keys travel as `ApiKey`, which
+never prints (`Debug` is redacted, no `Display`); recordings strip the header it is sent in.
 
 ### Profile schema v1
 

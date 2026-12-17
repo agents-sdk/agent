@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use super::catalog;
 use super::profile::{self, Auth, KeyHeader, Profile};
+use crate::ai::key::{ApiKey, Credential};
 use crate::ai::protocols::Endpoint;
 use crate::provider::{Error, ErrorKind, ModelId, ModelInfo};
 
@@ -34,7 +35,7 @@ pub(crate) fn find(id: &str) -> Option<&'static BuiltIn> {
 #[derive(Debug)]
 pub(crate) struct Resolved {
     pub(crate) base_url: String,
-    pub(crate) key: Option<String>,
+    pub(crate) key: Option<Credential>,
     /// The header the key travels in.
     pub(crate) key_header: KeyHeader,
     pub(crate) endpoint: Arc<dyn Endpoint>,
@@ -46,7 +47,7 @@ pub(crate) struct Resolved {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Overrides {
     pub(crate) base_url: Option<String>,
-    pub(crate) key: Option<String>,
+    pub(crate) key: Option<Credential>,
 }
 
 /// Resolves a model ID against the built-in profiles, their catalogs and the environment.
@@ -103,7 +104,9 @@ pub(crate) fn reach(
             required,
             sent_as,
         } => {
-            let key = overrides.key.or_else(|| set(env));
+            let key = overrides
+                .key
+                .or_else(|| set(env).map(|key| Credential::Fixed(ApiKey::new(key))));
             if key.is_none() && *required {
                 return Err(
                     Error::new(ErrorKind::Auth, format!("missing api key: set {env}"))
@@ -181,7 +184,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(r.base_url, "https://api.deepseek.com/v1");
-        assert_eq!(r.key.as_deref(), Some("sk"));
+        assert_eq!(r.key.as_ref().and_then(Credential::fixed), Some("sk"));
     }
 
     #[test]
@@ -222,7 +225,7 @@ mod tests {
             &env(&[("OPENAI_CHAT_BASE_URL", "http://localhost:11434/v1")]),
         )
         .unwrap();
-        assert_eq!(r.key, None);
+        assert!(r.key.is_none());
     }
 
     #[test]
@@ -234,14 +237,17 @@ mod tests {
         ]);
         let r = reach(&profile, "openai", &vars, Overrides::default()).unwrap();
         assert_eq!(r.base_url, "https://env.example/v1");
-        assert_eq!(r.key.as_deref(), Some("from-env"));
+        assert_eq!(r.key.as_ref().and_then(Credential::fixed), Some("from-env"));
         let set = Overrides {
             base_url: Some("https://code.example/v1".into()),
-            key: Some("from-code".into()),
+            key: Some(Credential::Fixed(ApiKey::new("from-code"))),
         };
         let r = reach(&profile, "openai", &vars, set).unwrap();
         assert_eq!(r.base_url, "https://code.example/v1");
-        assert_eq!(r.key.as_deref(), Some("from-code"));
+        assert_eq!(
+            r.key.as_ref().and_then(Credential::fixed),
+            Some("from-code")
+        );
         let r = reach(
             &profile,
             "openai",

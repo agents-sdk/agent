@@ -444,6 +444,11 @@ Borrowed from: pi `getApiKey`.
 - A profile's key can come from a function called per request (expiring OAuth tokens, rotation);
   the env variable stays the default source. Secrets stay in the redacting key type.
 
+Done (RFC 0012): `Profile::key_from(f)` (called per request, retries included, before sending; an
+error fails the request), public `ApiKey` (redacted), and `Profile::built_in(id)` so built-in
+providers take a key from code. That last one replaces the never-built `Anthropic::new(key)` of
+api.md: one entry point for every provider, no type per vendor.
+
 ### 3.11 Opt-in middleware
 
 Borrowed from: AI SDK `extractReasoningMiddleware`, `defaultSettingsMiddleware`.
@@ -511,7 +516,7 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 - [x] 3.7 Composing hooks
 - [x] 3.8 Steering outcomes
 - [x] 3.9 Observable runs
-- [ ] 3.10 Credentials per request
+- [x] 3.10 Credentials per request
 - [ ] 3.11 Opt-in middleware
 - [ ] 3.12 Refresh G1
 - [ ] Gate G1

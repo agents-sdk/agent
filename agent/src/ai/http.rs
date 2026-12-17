@@ -5,6 +5,8 @@
 //! types.
 
 use std::fmt;
+
+pub(crate) use super::key::ApiKey;
 use std::future::Future;
 use std::pin::Pin;
 use std::time::Duration;
@@ -103,26 +105,6 @@ pub(crate) async fn read_to_string(body: &mut dyn Body, limit: usize) -> String 
     }
     bytes.truncate(limit);
     String::from_utf8_lossy(&bytes).into_owned()
-}
-
-/// An API key. Never printed.
-#[derive(Clone)]
-pub(crate) struct ApiKey(String);
-
-impl ApiKey {
-    pub(crate) fn new(key: impl Into<String>) -> Self {
-        Self(key.into())
-    }
-
-    pub(crate) fn expose(&self) -> &str {
-        &self.0
-    }
-}
-
-impl fmt::Debug for ApiKey {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("ApiKey(<redacted>)")
-    }
 }
 
 #[cfg(feature = "reqwest")]
