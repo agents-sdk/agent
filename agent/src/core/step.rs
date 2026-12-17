@@ -3,7 +3,7 @@
 //! Every behavior of a run is a row of the transition table in `docs/design/runtime.md`; this file is
 //! that table. The shell (`drive`) only feeds inputs and carries out effects.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 
 use super::approval::{APPROVAL_REQUIRED, Approval};
@@ -36,6 +36,10 @@ pub(crate) struct Config {
     pub(crate) deciding: bool,
     /// Whether the `repair` hook sees tool calls that cannot run as written.
     pub(crate) repairing: bool,
+    /// The tools whose calls run alone.
+    pub(crate) exclusive: BTreeSet<String>,
+    /// The most tool calls running at once; `None`: no limit.
+    pub(crate) tool_concurrency: Option<usize>,
 }
 
 /// The error text of a tool call in a response cut off by the output limit: its arguments may be
@@ -168,6 +172,14 @@ pub(crate) struct RunState<M> {
     /// The current turn's client tool calls, in the order the model asked for them.
     calls: Vec<ToolCall>,
     results: BTreeMap<ToolCallId, ToolResult>,
+    /// Allowed calls of the current turn not started yet, in the model's order.
+    queue: VecDeque<ToolCall>,
+    /// Calls of the current turn running now.
+    running: BTreeSet<ToolCallId>,
+    /// Whether the call running now runs alone.
+    running_exclusive: bool,
+    /// The IDs of the tool calls streaming in the current response, by block index.
+    streaming: BTreeMap<u32, ToolCallId>,
     /// The calls of the current turn waiting for the `repair` hook.
     repairing: BTreeSet<ToolCallId>,
     /// The calls of the current turn whose tool asked to end the run.
@@ -190,6 +202,10 @@ impl<M: AppMessage> RunState<M> {
             response: Accumulator::new(),
             calls: Vec::new(),
             results: BTreeMap::new(),
+            queue: VecDeque::new(),
+            running: BTreeSet::new(),
+            running_exclusive: false,
+            streaming: BTreeMap::new(),
             repairing: BTreeSet::new(),
             terminating: BTreeSet::new(),
             decided: BTreeMap::new(),
@@ -285,6 +301,17 @@ impl<M: AppMessage> RunState<M> {
                 content: Content::ToolCall(call),
                 ..
             } => fx.push(Effect::Emit(Event::ToolCall(call))),
+            StreamEvent::ToolCallStart { index, id, .. } => {
+                self.streaming.insert(index, id);
+            }
+            StreamEvent::ToolCallDelta { index, json } => {
+                if let Some(id) = self.streaming.get(&index) {
+                    fx.push(Effect::Emit(Event::ToolInput {
+                        id: id.clone(),
+                        delta: json,
+                    }));
+                }
+            }
             StreamEvent::Unknown(unknown) => fx.push(Effect::Emit(Event::Raw(unknown))),
             StreamEvent::Warning(warning) => fx.push(Effect::Emit(Event::Warning(warning))),
             StreamEvent::Stop { .. } => self.on_model_stop(fx),
@@ -305,6 +332,9 @@ impl<M: AppMessage> RunState<M> {
         self.terminating.clear();
         self.decided.clear();
         self.repairing.clear();
+        self.queue.clear();
+        self.running.clear();
+        self.running_exclusive = false;
         if self.calls.is_empty() {
             self.end_of_turn(fx);
         } else if self.response.stop_reason() == Some(&StopReason::MaxTokens) {
@@ -459,7 +489,38 @@ impl<M: AppMessage> RunState<M> {
             self.end_of_turn(fx);
         } else {
             self.phase = Phase::RunningTools;
-            fx.push(Effect::RunTools(allowed));
+            self.queue = allowed.into();
+            self.schedule(fx);
+        }
+    }
+
+    /// Starts the queued calls that may run now, in order: none while an exclusive call runs; an
+    /// exclusive call only when nothing runs; never more than the concurrency limit, when there is
+    /// one. A call that cannot start yet holds back the ones after it.
+    fn schedule(&mut self, fx: &mut Vec<Effect<M>>) {
+        let mut start = Vec::new();
+        while let Some(next) = self.queue.front() {
+            let exclusive = self.config.exclusive.contains(&next.name);
+            let busy = !self.running.is_empty();
+            let full = self
+                .config
+                .tool_concurrency
+                .is_some_and(|limit| self.running.len() >= limit);
+            if self.running_exclusive || (exclusive && busy) || full {
+                break;
+            }
+            let Some(call) = self.queue.pop_front() else {
+                break;
+            };
+            self.running.insert(call.id.clone());
+            self.running_exclusive = exclusive;
+            start.push(call);
+            if exclusive {
+                break;
+            }
+        }
+        if !start.is_empty() {
+            fx.push(Effect::RunTools(start));
         }
     }
 
@@ -471,9 +532,14 @@ impl<M: AppMessage> RunState<M> {
         if done.terminate {
             self.terminating.insert(id.clone());
         }
+        if self.running.remove(&id) && self.running.is_empty() {
+            self.running_exclusive = false;
+        }
         self.results.insert(id, done.result);
         if self.results.len() == self.calls.len() {
             self.end_of_turn(fx);
+        } else {
+            self.schedule(fx);
         }
     }
 
@@ -585,6 +651,7 @@ impl<M: AppMessage> RunState<M> {
         }
         self.phase = Phase::Calling;
         self.response = Accumulator::new();
+        self.streaming.clear();
         self.calls.clear();
         let model_id = changes
             .model
@@ -684,6 +751,8 @@ mod tests {
             preparing: false,
             deciding: false,
             repairing: false,
+            exclusive: BTreeSet::new(),
+            tool_concurrency: None,
         })
     }
 
@@ -752,10 +821,15 @@ mod tests {
         model(events)
     }
 
-    /// The effects in short, without `TurnStart` (every model call has one; tests of it look for it).
+    /// The effects in short, without `TurnStart` and `ToolInput` (tests of them look for them).
     fn kinds(fx: &[Effect<Message>]) -> Vec<&'static str> {
         fx.iter()
-            .filter(|e| !matches!(e, Effect::Emit(Event::TurnStart { .. })))
+            .filter(|e| {
+                !matches!(
+                    e,
+                    Effect::Emit(Event::TurnStart { .. } | Event::ToolInput { .. })
+                )
+            })
             .map(|e| match e {
                 Effect::CallModel(_, _) => "call",
                 Effect::AskApproval(_) => "ask",
@@ -1460,6 +1534,74 @@ mod tests {
         )));
     }
 
+    /// The calls started by each `RunTools`, by ID.
+    fn batches(fx: &[Effect<Message>]) -> Vec<Vec<String>> {
+        fx.iter()
+            .filter_map(|e| match e {
+                Effect::RunTools(calls) => {
+                    Some(calls.iter().map(|c| c.id.as_str().to_owned()).collect())
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn finished(id: &str) -> Input<Message> {
+        Input::ToolFinished(id.into(), ToolResult::text(id, "r").into())
+    }
+
+    #[test]
+    fn an_exclusive_call_runs_alone_and_calls_start_in_order() {
+        let cfg = with(&config(false, Some(5)), |c| {
+            c.tools
+                .push(ToolSpec::new("x", "exclusive", JsonSchema::new(json!({}))));
+            c.exclusive = BTreeSet::from(["x".to_owned()]);
+        });
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        // c0, c1: t; c2: x (alone); c3: t
+        inputs.extend(calls_to(&["t", "t", "x", "t"], &json!({})));
+        let (_, fx) = run(Arc::clone(&cfg), inputs.clone());
+        assert_eq!(batches(&fx), [vec!["c0", "c1"]]);
+        inputs.push(finished("c1"));
+        let (_, fx) = run(Arc::clone(&cfg), inputs.clone());
+        assert_eq!(batches(&fx).len(), 1, "x waits for c0 too");
+        inputs.push(finished("c0"));
+        let (_, fx) = run(Arc::clone(&cfg), inputs.clone());
+        assert_eq!(batches(&fx)[1], ["c2"]);
+        inputs.push(finished("c2"));
+        let (_, fx) = run(Arc::clone(&cfg), inputs.clone());
+        assert_eq!(batches(&fx)[2], ["c3"]);
+        inputs.push(finished("c3"));
+        let (s, _) = run(cfg, inputs);
+        assert_eq!(s.phase(), Phase::Calling);
+    }
+
+    #[test]
+    fn a_concurrency_limit_starts_the_next_call_as_one_finishes() {
+        let cfg = with(&config(false, Some(5)), |c| c.tool_concurrency = Some(2));
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.extend(calls_to(&["t", "t", "t"], &json!({})));
+        inputs.push(finished("c1"));
+        let (_, fx) = run(cfg, inputs);
+        assert_eq!(batches(&fx), [vec!["c0", "c1"], vec!["c2"]]);
+    }
+
+    #[test]
+    fn argument_pieces_reach_the_run_as_they_stream() {
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.extend(tool_reply(&["a"]));
+        let (_, fx) = run(config(false, Some(5)), inputs);
+        let pieces: Vec<(&str, &str)> = fx
+            .iter()
+            .filter_map(|e| match e {
+                Effect::Emit(Event::ToolInput { id, delta }) => Some((id.as_str(), delta.as_str())),
+                _ => None,
+            })
+            .collect();
+        assert!(!pieces.is_empty());
+        assert!(pieces.iter().all(|(id, _)| *id == "a"));
+    }
+
     #[test]
     fn compaction_comes_before_every_model_call() {
         let cfg = Arc::new(Config {
@@ -1636,6 +1778,10 @@ mod tests {
                 marks in any::<bool>(),
             ) {
                 let mut cfg = Config { deciding, repairing, ..(*config(approval, Some(4))).clone() };
+                if repairing {
+                    cfg.exclusive = BTreeSet::from(["t".to_owned()]);
+                    cfg.tool_concurrency = Some(1);
+                }
                 if marks {
                     let rule: ApprovalRule = Arc::new(|args: &Json| args.get("r").is_some());
                     cfg.approval = Approvals::Marked { rules: BTreeMap::from([("t".to_owned(), rule)]), hook: approval };

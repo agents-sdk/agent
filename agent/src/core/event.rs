@@ -24,6 +24,16 @@ pub enum Event<M = Message> {
     Thinking(String),
     /// The model asked for a tool call (before approval).
     ToolCall(ToolCall),
+    /// A piece of a tool call's arguments as the model writes them (raw JSON text, possibly
+    /// incomplete), so a UI can show the call before it is complete. `Event::ToolCall` follows with
+    /// the whole call.
+    #[non_exhaustive]
+    ToolInput {
+        /// The call.
+        id: ToolCallId,
+        /// The next piece of its argument JSON.
+        delta: String,
+    },
     /// A running tool reported progress.
     #[non_exhaustive]
     ToolProgress {
@@ -166,6 +176,7 @@ impl RunFold {
             | Event::Raw(_)
             | Event::Warning(_)
             | Event::TurnStart { .. }
+            | Event::ToolInput { .. }
             | Event::Committed(_)
             | Event::Compacted(_) => {}
         }

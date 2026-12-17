@@ -134,6 +134,9 @@ pub(crate) fn content_to_json(c: &Content) -> Json {
                 Json::Array(r.content.iter().map(content_to_json).collect()),
             );
             obj.insert("is_error".into(), r.is_error.into());
+            if let Some(details) = &r.details {
+                obj.insert("details".into(), details.clone());
+            }
             Json::Object(obj)
         }
         Content::Unknown(u) => unknown_to_json(u),
@@ -277,6 +280,7 @@ fn known_content(v: &Json) -> Option<Content> {
                 _ => Vec::new(),
             },
             is_error: obj.get("is_error").and_then(Json::as_bool).unwrap_or(false),
+            details: obj.get("details").cloned(),
         }),
         "unknown" => Content::Unknown(wrapped_unknown(obj)?),
         _ => return None,

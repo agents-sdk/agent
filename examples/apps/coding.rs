@@ -3,7 +3,6 @@
 //! the history is too long, what a compacted history keeps.
 
 use std::path::{Component, Path, PathBuf};
-use std::sync::Arc;
 
 use agent::provider::{Message, ToolCall};
 use agent::{Agent, Approval, Model, tools};
@@ -43,6 +42,7 @@ impl Workspace {
     }
 
     /// Create or replace a text file of the workspace
+    #[tool(needs_approval)]
     async fn write_file(
         &self,
         /// Path relative to the workspace root
@@ -83,36 +83,24 @@ impl Workspace {
     }
 }
 
-/// The tools that change something, which a person approves.
-pub const NEEDS_APPROVAL: &[&str] = &["write_file"];
-
 /// How many messages a history keeps before it is compacted, and how many recent ones survive it.
 pub const COMPACT_AFTER: usize = 40;
 pub const KEEP_RECENT: usize = 10;
 
-/// The coding agent over `workspace`. `approve` decides each call that changes something.
+/// The coding agent over `workspace`. `approve` decides each call that changes something (the tools
+/// marked `needs_approval`); reads run without asking.
 pub fn coding_agent<F, Fut>(model: Model, workspace: Workspace, approve: F) -> Agent
 where
     F: Fn(ToolCall) -> Fut + Send + Sync + 'static,
     Fut: std::future::Future<Output = Approval> + Send + 'static,
 {
-    let approve = Arc::new(approve);
     Agent::new(model)
         .system(
             "You are a careful coding assistant working in a workspace. Read before you write; \
              keep changes small; say what you changed.",
         )
         .tools(workspace)
-        .approve(move |call: ToolCall| {
-            let approve = Arc::clone(&approve);
-            async move {
-                if NEEDS_APPROVAL.contains(&call.name.as_str()) {
-                    approve(call).await
-                } else {
-                    Approval::Allow
-                }
-            }
-        })
+        .approve(approve)
         .compact(|history: Vec<Message>| async move { compact(history) })
         .max_turns(50)
 }

@@ -478,7 +478,7 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 - [x] 3.2 Request controls (RFC 0010)
 - [x] 3.3 Turn preparation
 - [x] 3.4 Tool call lifecycle
-- [ ] 3.5 Tool results and execution
+- [x] 3.5 Tool results and execution
 - [ ] 3.6 Run context
 - [ ] 3.7 Composing hooks
 - [ ] 3.8 Steering outcomes

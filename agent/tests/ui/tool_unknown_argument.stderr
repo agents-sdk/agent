@@ -1,4 +1,4 @@
-error: unknown argument: expected `name` or `description`
+error: unknown argument: expected `name = ".."`, `description = ".."`, `needs_approval`, `exclusive` or `replay = "safe"`
  --> tests/ui/tool_unknown_argument.rs:4:8
   |
 4 | #[tool(title = "Echo")]

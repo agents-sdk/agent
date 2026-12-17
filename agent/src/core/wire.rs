@@ -31,6 +31,10 @@ fn event_to_json<M: Serialize>(event: &Event<M>) -> Result<Json, serde_json::Err
             "tool_progress",
             vec![("id", id.as_str().into()), ("data", data.clone())],
         ),
+        Event::ToolInput { id, delta } => (
+            "tool_input",
+            vec![("id", id.as_str().into()), ("delta", delta.clone().into())],
+        ),
         Event::ToolResult(result) => (
             "tool_result",
             vec![(
@@ -124,6 +128,12 @@ fn known_event<M: DeserializeOwned>(v: &Json) -> Result<Option<Event<M>>, String
             Some(Content::ToolCall(call)) => Some(Event::ToolCall(call)),
             _ => None,
         },
+        Some("tool_input") => text("id")
+            .zip(text("delta"))
+            .map(|(id, delta)| Event::ToolInput {
+                id: ToolCallId::new(id),
+                delta,
+            }),
         Some("tool_progress") => text("id").map(|id| Event::ToolProgress {
             id: ToolCallId::new(id),
             data: obj.get("data").cloned().unwrap_or(Json::Null),

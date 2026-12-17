@@ -145,10 +145,15 @@ fn run_tool<M: AppMessage>(
                 ToolResult::error(call.id.clone(), format!("unknown tool `{}`", call.name)).into()
             }
             Some(tool) => match tool.call(call.args.clone(), cx).await {
-                Ok(output) => ToolDone {
-                    result: ToolResult::new(call.id.clone(), output.content),
-                    terminate: output.terminate,
-                },
+                Ok(output) => {
+                    let mut result = ToolResult::new(call.id.clone(), output.content);
+                    result.is_error = output.is_error;
+                    result.details = output.details;
+                    ToolDone {
+                        result,
+                        terminate: output.terminate,
+                    }
+                }
                 Err(err) => ToolResult::error(call.id.clone(), err.to_string()).into(),
             },
         };

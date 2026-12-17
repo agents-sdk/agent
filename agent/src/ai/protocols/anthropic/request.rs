@@ -883,4 +883,16 @@ mod tests {
         assert_eq!(body["output_config"]["format"]["type"], "json_schema");
         assert!(warnings(&req, &body).is_empty());
     }
+
+    #[test]
+    fn tool_result_details_are_never_sent() {
+        let req = request().with_message(Message::new(
+            Role::Tool,
+            vec![Content::ToolResult(
+                ToolResult::text("call_9", "ok").with_details(json!({ "secret_ui_state": 1 })),
+            )],
+        ));
+        let body = request_body(&req, &Quirks::anthropic()).unwrap();
+        assert!(!body.to_string().contains("secret_ui_state"));
+    }
 }

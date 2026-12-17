@@ -23,7 +23,7 @@ use quote::{format_ident, quote, quote_spanned};
 use syn::spanned::Spanned;
 use syn::{FnArg, Ident, ItemFn, Pat, ReturnType, Signature, Type};
 
-use crate::attrs::{ToolArgs, docs, no_description, optional_text};
+use crate::attrs::{Marks, ToolArgs, docs, no_description, optional_text};
 
 pub(crate) fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
     // On an error the item stays as written, so its own uses compile and only the macro's error
@@ -49,7 +49,8 @@ fn expand_fn(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
         .clone()
         .or_else(|| docs(&function.attrs))
         .ok_or_else(|| no_description(function.sig.ident.span(), "a tool"))?;
-    let tool = ToolFn::read(&mut function.sig, args.name, description)?;
+    let mut tool = ToolFn::read(&mut function.sig, args.name, description)?;
+    tool.marks = args.marks;
     let vis = &function.vis;
     let ident = &function.sig.ident;
     let companion = companion_name(ident);
@@ -94,6 +95,8 @@ pub(crate) struct ToolFn {
     cx: Option<usize>,
     asyncness: bool,
     returns_result: bool,
+    /// What `#[tool(..)]` says about how calls run.
+    pub(crate) marks: Marks,
 }
 
 struct Param {
@@ -164,6 +167,7 @@ impl ToolFn {
             cx,
             asyncness: sig.asyncness.is_some(),
             returns_result,
+            marks: Marks::default(),
         })
     }
 
@@ -217,6 +221,7 @@ impl ToolFn {
             .iter()
             .map(|ty| quote_spanned!(ty.span()=> !<#ty as p::Schema>::optional()));
         let args_ident = Ident::new("__AgentToolArgs", Span::call_site());
+        let marks = self.marks.overrides();
         quote! {
             use ::agent::__private as p;
 
@@ -260,6 +265,7 @@ impl ToolFn {
                         #result
                     }
                 }
+                #marks
             }
         }
     }

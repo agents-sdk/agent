@@ -51,7 +51,17 @@ pub struct ToolCall {
     pub args: Json,
     pub executor: Executor,             // Client: run by the agent; Provider: already run server-side (web search, code execution)
 }
+
+#[non_exhaustive]
+pub struct ToolResult {
+    pub call_id: ToolCallId,
+    pub content: Vec<Content>,          // what the model reads
+    pub is_error: bool,
+    pub details: Option<Json>,          // for the application only: kept in history and wire v1, never sent to a model
+}
 ```
+
+No protocol sends `ToolResult::details`; `content_text()` joins a result's text parts (RFC 0007).
 
 An assistant message's `meta.state: Option<ProviderState>` is an opaque continuation token (for
 example OpenAI Responses' `previous_response_id`). Only the provider that produced it can read it;
@@ -167,7 +177,7 @@ impl Error {
 }
 
 #[non_exhaustive]
-pub enum ErrorKind { RateLimited, Overloaded, Auth, InvalidRequest, ContextOverflow, ContentFilter, Network, Timeout, Decode, Provider }
+pub enum ErrorKind { RateLimited, Overloaded, Auth, InvalidRequest, ContextOverflow, ContentFilter, Network, Timeout, Decode, Provider, BudgetExceeded, Tool }
 ```
 
 ## Model IDs
@@ -329,6 +339,7 @@ One object per `Event`; what a UI, a log or a persistence layer receives over a 
 | --- | --- |
 | `text`, `thinking` | `text` |
 | `tool_call` | `call`: the tool-call content block |
+| `tool_input` | `id`, `delta` (a piece of the call's argument JSON as it streams) |
 | `tool_progress` | `id`, `data` (the tool's own JSON) |
 | `tool_result` | `result`: the tool-result content block |
 | `committed`, `compacted` | `messages`: `M` as written by its `Serialize` |

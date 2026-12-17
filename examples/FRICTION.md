@@ -32,10 +32,10 @@ the `compact` closure wrapper (1).
 | 3.4 | Every method of a `#[tools]` block is a tool, so a private helper needs a second `impl` block. | `Workspace::resolve` | Accept (explicit), or `#[tool(skip)]`. |
 | 3.5 | Tool errors as `Result<_, String>` read naturally: the `String` is what the model sees. | — | (worked well) |
 
-Status (M3): 3.2 is answered by plan 3.3 (`core::turns` and the history check). 3.1 is answered for
-single tools by plan 3.4 (`tool.needs_approval()`); a tool inside a `#[tools]` set cannot be marked
-yet, which is why `coding_agent` still filters by name — a `#[tool(needs_approval)]` attribute is
-the open part.
+Status (M3): 3.2 is answered by plan 3.3 (`core::turns` and the history check). 3.1 is answered by plan
+3.4 (`tool.needs_approval()`) and 3.5 (`#[tool(needs_approval)]` inside a `#[tools]` set):
+`coding_agent` now passes its `approve` closure straight through, without a name filter or an `Arc`. X.1 and X.3 are
+answered by 3.5 (`ToolResult::content_text()`, `ErrorKind::Tool`).
 
 ## App 5: multi-agent research (`apps/research.rs`, 65 lines)
 

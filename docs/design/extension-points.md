@@ -143,6 +143,14 @@ where A: DeserializeOwned, F: Fn(A, ToolCx) -> Fut + Send + Sync + 'static,
   `approve` hook sees only marked calls whose rule holds; an agent with no marked tool asks about
   every call, as before. A marked call on an agent without an `approve` hook is denied with a
   documented mechanism message. The mark is the application's, not the model's: it is not sent.
+- **How calls run.** `tool.exclusive()` / `#[tool(exclusive)]`: a call runs alone (`is_exclusive()`).
+  `tool.replayable()` / `#[tool(replay = "safe")]`: metadata for durable executors in other crates
+  (`replay()`, `Replay::Never` unless set); the run never reads it. In a `#[tools]` set the same
+  attributes go on the method: `#[tool(needs_approval)]`, `#[tool(exclusive)]`.
+- **Two audiences for a result.** `Output::with_details(json)` keeps data for the application (UI,
+  diffs, structured results): it reaches `Event::ToolResult` and the history as
+  `ToolResult::details`, and no protocol sends it. `Output::error(msg)` is a failure that keeps its
+  details, which `Err` cannot. A tool's own `Err` has `ErrorKind::Tool` (RFC 0007).
 - **Ending the run.** `Output::terminate()` asks to end the run after the turn; it takes effect only
   when every call of the turn asks and no `finish_turn` decision says otherwise.
 - **Evolution.** New optional behavior (for example, whether a tool may run concurrently with

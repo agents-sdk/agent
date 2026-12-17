@@ -1,0 +1,5 @@
+error: `replay` is `"safe"` or `"never"`
+ --> tests/ui/tool_bad_replay.rs:4:17
+  |
+4 | #[tool(replay = "sometimes")]
+  |                 ^^^^^^^^^^^
