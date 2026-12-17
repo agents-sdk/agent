@@ -50,4 +50,4 @@ One line per unit, top to bottom is the priority. Edit only the line of the unit
 
 ## Stage 3 — long tail
 
-- [ ] long-tail-inventory — list every remaining language-model provider in `references/` here, one line each; mark providers without a language-model API `[-]` with the reason
+- [~] long-tail-inventory — list every remaining language-model provider in `references/` here, one line each; mark providers without a language-model API `[-]` with the reason — hourly-provider, 2026-12-17T21:11Z
