@@ -309,9 +309,9 @@ event variant and nothing the subscriber cannot serialize.
 let agent = Agent::new(model)
     .tools(Fs::new("."))
     .tool(WriteTool.needs_approval())               // only marked tools reach `approve`
-    .approve(|call| async move { ask_user(&call).await }) // Allow, Deny(reason) or Rewrite(args)
-    .repair(|call, problem| fix_call(call, problem))  // unknown tool or unparsable arguments
-    .after_tool(|call, result| async move { trim(result) }) // replace a result before the model sees it
+    .approve(|call, cx| async move { ask_user(&call, cx.get::<User>()).await }) // Allow, Deny(reason) or Rewrite(args)
+    .repair(|call, problem, _| fix_call(call, problem))  // unknown tool or unparsable arguments
+    .after_tool(|_, result, _| async move { trim(result) }) // replace a result before the model sees it
     .compact(|history| summarize_old_turns(history)) // context compaction: Some(new history) or None
     .prepare(|upcoming| async move {                 // per call: model, system, tools, reasoning, tool choice
         (upcoming.turn > 1).then(|| Prepared::new().with_model(strong.clone()).with_tools(["write"]))
@@ -319,6 +319,15 @@ let agent = Agent::new(model)
     .finish_turn(|turn| async move {                 // stop or go on after each turn
         turn.called("final_answer").then_some(Decision::Stop)
     });
+```
+
+What a run works for (the signed-in user, a transaction) is not the agent's: one agent serves many
+requests. It goes in the run's context, keyed by type, and tools and hooks read it:
+
+```rust
+let agent = Agent::new(model).tool(OrdersTool).context(pool);  // every run
+agent.prompt("my last order?").context(User { id }).await?;     // this run
+// in a tool: let user = cx.context().require::<User>()?;
 ```
 
 `approve`, `repair`, `after_tool`, `compact`, `prepare` and `finish_turn` are shortcuts for methods of the `Hooks` trait; platform users who need
@@ -427,6 +436,7 @@ let output = testing::call(&WeatherTool, json!({ "city": "Rome" })).await?;  // 
 | `Cassette` | recorded HTTP exchanges replayed through a real provider (cassette format v1) | redaction, chunking, request checks |
 | `Transcript` | everything a run emitted, its history fold, and the run event rules | driving the stream, the rule checks |
 | `testing::call` | one tool call outside a run | the `ToolCx` a run would give |
+| `testing::call_with` | the same, in a run with the given `RunContext` | a tool that reads the context |
 
 `Faux` replies report zero usage and set no timing: nothing is invented that a test would then depend
 on. Running past the end of a script is an error that says how many replies there were.

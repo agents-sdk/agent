@@ -100,7 +100,7 @@ where
              keep changes small; say what you changed.",
         )
         .tools(workspace)
-        .approve(approve)
+        .approve(move |call, _| approve(call))
         .compact(|history: Vec<Message>| async move { compact(history) })
         .max_turns(50)
 }

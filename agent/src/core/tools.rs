@@ -100,7 +100,7 @@ pub trait Tool: Send + Sync + 'static {
     /// let agent = Agent::new(faux.model())
     ///     .tool(ReadTool)
     ///     .tool(WriteTool.needs_approval())
-    ///     .approve(|call| async move {
+    ///     .approve(|call, _context| async move {
     ///         assert_eq!(call.name, "write"); // `read` is not marked: never asked about
     ///         Approval::deny("not now")
     ///     });

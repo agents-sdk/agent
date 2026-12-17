@@ -24,6 +24,7 @@ agent                      crate root: the names most users need (see "Root and 
 │   ├── event              Event, Summary, Outcome, the C3 fold — pure
 │   ├── run_stream         RunStream (channel C3)
 │   ├── tool_cx            ToolCx (channel C5)
+│   ├── context            RunContext: values a run carries for tools and hooks — pure   step 3.6
 │   ├── control            control messages (channel C4) — pure                  (internal)
 │   ├── agent              Agent, Run, RunFuture
 │   ├── sub_agent          Agent::as_tool: an agent as another's tool

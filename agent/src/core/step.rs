@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 
 use super::approval::{APPROVAL_REQUIRED, Approval};
+use super::context::RunContext;
 use super::event::{Event, Outcome, Summary};
 use super::history;
 use super::message::AppMessage;
@@ -166,6 +167,8 @@ pub(crate) enum Phase {
 #[derive(Clone, Debug)]
 pub(crate) struct RunState<M> {
     config: Arc<Config>,
+    /// The application's values for this run; handed to the hooks that receive a turn or a call.
+    context: RunContext,
     history: Vec<M>,
     phase: Phase,
     response: Accumulator,
@@ -194,9 +197,16 @@ pub(crate) struct RunState<M> {
 }
 
 impl<M: AppMessage> RunState<M> {
+    /// The state with the run's context, known when the run is first polled.
+    pub(crate) fn with_context(mut self, context: RunContext) -> Self {
+        self.context = context;
+        self
+    }
+
     pub(crate) fn new(config: Arc<Config>, history: Vec<M>) -> Self {
         Self {
             config,
+            context: RunContext::new(),
             history,
             phase: Phase::Idle,
             response: Accumulator::new(),
@@ -570,6 +580,7 @@ impl<M: AppMessage> RunState<M> {
                 results,
                 usage: turn_usage,
                 terminate: self.batch_terminates(),
+                context: self.context.clone(),
             }));
         } else {
             self.decide(None, fx);
@@ -628,6 +639,7 @@ impl<M: AppMessage> RunState<M> {
                 history: self.history.clone(),
                 model: self.config.model.clone(),
                 tools: self.config.tools.iter().map(|t| t.name.clone()).collect(),
+                context: self.context.clone(),
             }));
         } else {
             self.request_model(None, fx);

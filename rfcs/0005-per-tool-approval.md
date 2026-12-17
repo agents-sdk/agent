@@ -25,7 +25,7 @@ let agent = Agent::new(model)
     .tool(ReadFileTool)
     .tool(WriteFileTool.needs_approval())            // marked
     .tool(RunTool.needs_approval_if(|call| !call.args["command"].as_str().is_some_and(is_safe)))
-    .approve(|call| async move { ask_the_user(call).await });
+    .approve(|call, _| async move { ask_the_user(call).await });
 ```
 
 - `Tool::needs_approval(self) -> impl Tool` and `Tool::needs_approval_if(self, f) -> impl Tool`, where
