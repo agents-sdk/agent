@@ -1,0 +1,12 @@
+data: {"id":"chatcmpl-2e5r8t1u4i7o0p3a6s9df2gh","object":"chat.completion.chunk","created":1797485400,"model":"lmstudio-community/qwen2.5-7b-instruct","system_fingerprint":"lmstudio-community/qwen2.5-7b-instruct","choices":[{"index":0,"delta":{"role":"assistant","content":""},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-2e5r8t1u4i7o0p3a6s9df2gh","object":"chat.completion.chunk","created":1797485400,"model":"lmstudio-community/qwen2.5-7b-instruct","system_fingerprint":"lmstudio-community/qwen2.5-7b-instruct","choices":[{"index":0,"delta":{"content":"The capital of France is Paris. The capital of Germany is"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-2e5r8t1u4i7o0p3a6s9df2gh","object":"chat.completion.chunk","created":1797485400,"model":"lmstudio-community/qwen2.5-7b-instruct","system_fingerprint":"lmstudio-community/qwen2.5-7b-instruct","choices":[{"index":0,"delta":{"content":" Berlin. The capital of Italy is Rome. The capital of"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-2e5r8t1u4i7o0p3a6s9df2gh","object":"chat.completion.chunk","created":1797485400,"model":"lmstudio-community/qwen2.5-7b-instruct","system_fingerprint":"lmstudio-community/qwen2.5-7b-instruct","choices":[{"index":0,"delta":{},"logprobs":null,"finish_reason":"length"}]}
+
+data: {"id":"chatcmpl-2e5r8t1u4i7o0p3a6s9df2gh","object":"chat.completion.chunk","created":1797485400,"model":"lmstudio-community/qwen2.5-7b-instruct","system_fingerprint":"lmstudio-community/qwen2.5-7b-instruct","choices":[],"usage":{"prompt_tokens":24,"completion_tokens":32,"total_tokens":56}}
+
+data: [DONE]
+

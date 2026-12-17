@@ -1,0 +1,15 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("lm-studio"), model: Some("lmstudio-community/qwen2.5-7b-instruct"), response_id: Some("chatcmpl-9b4j7c2f5g8h1d6m3p0kslaq"), state: None } }
+ToolCallStart { index: 0, id: ToolCallId("209317654"), name: "get_current_weather", executor: Client }
+ToolCallArgs[0] ×2: "{\"location\":\"San Francisco\"}"
+ToolCallEnd { index: 0 }
+BlockDone { index: 0, content: ToolCall(ToolCall { id: ToolCallId("209317654"), name: "get_current_weather", args: Object {"location": String("San Francisco")}, executor: Client }) }
+ToolCallStart { index: 1, id: ToolCallId("753829106"), name: "get_current_time", executor: Client }
+ToolCallArgs[1] ×1: "{}"
+Usage(Usage { input: 231, cache_read: 0, cache_write: 0, output: 29, reasoning: 0, cost: None })
+ToolCallEnd { index: 1 }
+BlockDone { index: 1, content: ToolCall(ToolCall { id: ToolCallId("753829106"), name: "get_current_time", args: Object {}, executor: Client }) }
+Stop { reason: ToolUse, state: None }
+ended

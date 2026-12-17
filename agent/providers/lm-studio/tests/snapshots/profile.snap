@@ -1,0 +1,24 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+base_url: Some("http://localhost:1234/v1")
+base_url_env: Some("LMSTUDIO_BASE_URL")
+auth: Bearer { env: "LMSTUDIO_API_KEY", required: false }
+path: /chat/completions
+endpoint: ChatEndpoint(
+    Quirks {
+        provider: "lm-studio",
+        max_tokens_field: MaxTokens,
+        developer_role: false,
+        reasoning_field: Some(
+            "reasoning_content",
+        ),
+        send_reasoning: Never,
+        usage_in_stream: End,
+        structured_output: JsonSchema,
+        finish_reasons: {
+            "end": EndTurn,
+        },
+        error_codes: {},
+    },
+)
