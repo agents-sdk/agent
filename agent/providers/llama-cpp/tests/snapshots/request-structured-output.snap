@@ -1,0 +1,27 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+{
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user"
+    }
+  ],
+  "model": "Qwen3-1.7B-Q4_K_M",
+  "reasoning_effort": "none",
+  "response_format": {
+    "json_schema": {
+      "name": "output",
+      "schema": {
+        "type": "object"
+      },
+      "strict": true
+    },
+    "type": "json_schema"
+  },
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  }
+}

@@ -1,0 +1,11 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("llama-cpp"), model: Some("/REDACTED_PATH/Qwen3-8B-Q4_K_M.gguf"), response_id: Some("chatcmpl-16YXiKe3zNgt7YOsOvGsZIRTiYqd1fAZ"), request_id: None, state: None } }
+ToolCallStart { index: 0, id: ToolCallId("V4qB8yCqUhYSSntX6H2qqe5Ak1rfrQgE"), name: "record", executor: Client }
+ToolCallArgs[0] ×6: "{\"note\": \"The"
+Usage(Usage { input: 1, cache_read: 164, cache_write: 0, output: 20, reasoning: 0, cost: None })
+ToolCallEnd { index: 0 }
+BlockDone { index: 0, content: ToolCall(ToolCall { id: ToolCallId("V4qB8yCqUhYSSntX6H2qqe5Ak1rfrQgE"), name: "record", args: String("{\"note\": \"The"), executor: Client }) }
+Stop { reason: MaxTokens, state: None }
+ended

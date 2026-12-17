@@ -1,0 +1,31 @@
+# llama.cpp's `llama-server`: OpenAI's Chat Completions at `/v1`, on port 8080 unless another is
+# given. OpenAI's wire with the differences the quirks name: the server reads `max_tokens` (and
+# `max_completion_tokens` beside it), returns the reasoning of a thinking model in
+# `reasoning_content`, and takes no credential unless it was started with `--api-key`.
+schema       = 1
+id           = "llama-cpp"
+protocol     = "openai-chat"
+base_url     = "http://localhost:8080/v1"
+base_url_env = "LLAMACPP_BASE_URL"
+auth         = { env = "LLAMACPP_API_KEY", scheme = "bearer", required = false }
+
+[quirks]
+# The output limit. `n_predict` is the server's own field, and both of OpenAI's are its aliases;
+# every recording of the server was made with `max_tokens`.
+max_tokens_field  = "max_tokens"
+# The system prompt as `system`: every template takes it. The server accepts `developer` and maps
+# it to `system` for every model but gpt-oss.
+developer_role    = false
+# The server parses the reasoning of a thinking model into `reasoning_content`, "similar to
+# Deepseek API", on every recording.
+reasoning_field   = "reasoning_content"
+# The server reads `reasoning_content` on an assistant message and gives it to the chat template,
+# which uses it for some models and ignores it for the rest. The current turn's goes back, where a
+# thinking model that calls tools needs it to go on where it left off.
+send_reasoning    = "current_turn"
+# Unasked, a stream carries no usage; asked with `stream_options.include_usage`, it ends with a
+# chunk of usage and `timings`, and no choice.
+usage_in_stream   = "end"
+# A JSON schema in `response_format.json_schema`, the OpenAI wrapper the server accepts beside its
+# own `response_format.schema`.
+structured_output = "json_schema"

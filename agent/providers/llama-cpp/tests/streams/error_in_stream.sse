@@ -1,0 +1,6 @@
+data: {"choices":[{"delta":{"content":null,"role":"assistant"},"finish_reason":null,"index":0}],"created":0,"id":"chatcmpl-r0sbavnZtCkKc94qeYUlKuJMgiI5uRFD","model":"models/Qwen3-1.7B-Q4_K_M.gguf","object":"chat.completion.chunk","system_fingerprint":"b10964-b29c606e2"}
+
+data: {"choices":[{"delta":{"content":"cache"},"finish_reason":null,"index":0}],"created":0,"id":"chatcmpl-r0sbavnZtCkKc94qeYUlKuJMgiI5uRFD","model":"models/Qwen3-1.7B-Q4_K_M.gguf","object":"chat.completion.chunk","system_fingerprint":"b10964-b29c606e2"}
+
+data: {"error":{"code":500,"message":"failed to process mtmd chunk","type":"server_error"}}
+

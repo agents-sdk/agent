@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Overloaded: cannot use both json_schema and grammar (provider: llama-cpp) (retry after: None)

@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("llama-cpp"), model: Some("models/Qwen3-1.7B-Q4_K_M.gguf"), response_id: Some("chatcmpl-r0sbavnZtCkKc94qeYUlKuJMgiI5uRFD"), request_id: None, state: None } }
+Text[0] ×3: "cache probe ready"
+Usage(Usage { input: 2825, cache_read: 0, cache_write: 0, output: 8, reasoning: 0, cost: None })
+BlockDone { index: 0, content: Text(Text { text: "cache probe ready", annotations: [] }) }
+Stop { reason: EndTurn, state: None }
+ended

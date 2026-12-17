@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("llama-cpp"), model: Some("models/Qwen3-1.7B-Q4_K_M.gguf"), response_id: Some("chatcmpl-Re9gUrqq8OES0XQyd2cskl5mO7CnJjOw"), request_id: None, state: None } }
+Reasoning[0] ×14: "Okay, the user wants me to reply with \"probe still ready\""
+Usage(Usage { input: 29, cache_read: 2825, cache_write: 0, output: 16, reasoning: 0, cost: None })
+BlockDone { index: 0, content: Reasoning(Reasoning { text: "Okay, the user wants me to reply with \"probe still ready\"", signature: None, encrypted: None }) }
+Stop { reason: MaxTokens, state: None }
+ended
