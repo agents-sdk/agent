@@ -138,6 +138,11 @@ where A: DeserializeOwned, F: Fn(A, ToolCx) -> Fut + Send + Sync + 'static,
   arguments, because a tool without them never reaches a model. A schema derived from the argument
   type comes with the macros (plan 2.2): `WeatherArgs::schema()` produces the `JsonSchema` passed
   here, so the signature does not change.
+- **Marked for approval (RFC 0005).** `tool.needs_approval()` and `tool.needs_approval_if(|args| ..)`
+  are defaulted methods returning the same tool, marked. Once any tool of an agent is marked, the
+  `approve` hook sees only marked calls whose rule holds; an agent with no marked tool asks about
+  every call, as before. A marked call on an agent without an `approve` hook is denied with a
+  documented mechanism message. The mark is the application's, not the model's: it is not sent.
 - **Ending the run.** `Output::terminate()` asks to end the run after the turn; it takes effect only
   when every call of the turn asks and no `finish_turn` decision says otherwise.
 - **Evolution.** New optional behavior (for example, whether a tool may run concurrently with
@@ -153,6 +158,8 @@ pub trait Hooks<M: AppMessage = Message>: Send + Sync + 'static {
     fn approve(&self, call: ToolCall) -> impl Future<Output = Approval> + Send { async { Approval::Allow } }
     fn compact(&self, history: Vec<M>) -> impl Future<Output = Option<Vec<M>>> + Send { async { None } }
     fn prepare(&self, upcoming: Upcoming<M>) -> impl Future<Output = Option<Prepared<M>>> + Send { async { None } }
+    fn repair(&self, call: ToolCall, problem: String) -> impl Future<Output = Option<ToolCall>> + Send { async { None } }
+    fn after_tool(&self, call: ToolCall, result: ToolResult) -> impl Future<Output = Option<ToolResult>> + Send { async { None } }
     fn finish_turn(&self, turn: Turn) -> impl Future<Output = Option<Decision<M>>> + Send { async { None } }
 }
 ```
@@ -161,6 +168,8 @@ pub trait Hooks<M: AppMessage = Message>: Send + Sync + 'static {
 | --- | --- | --- | --- | --- |
 | `approve` | after a response with client tool calls is complete, before any tool of that turn runs | once per client tool call | the calls of a turn concurrently | `Deny { reason }` becomes the call's error result, `reason` verbatim |
 | `compact` | before every model call, on the history that request will be built from | once per model call | sequential: the model call waits for it | `None` keeps the history; `Some(h)` replaces it from then on and is emitted as `Event::Compacted(h)` |
+| `repair` | after a response ends, for each client call that names no tool of the agent or whose arguments are not a JSON object | once per such call | concurrent; the turn waits for all | `None` leaves the call (it fails, the model sees why); `Some(c)` replaces it, keeping its ID, in the turn and the history |
+| `after_tool` | right after a call ran or failed (not denied or truncated calls), before its `ToolResult` event | once per call | concurrent | `None` keeps the result; `Some(r)` replaces it, keeping the call's ID, for the model and the subscribers |
 | `prepare` | before every model call, after `compact`, on the upcoming call (turn number, history, model, tool names) | once per model call | sequential: the model call waits for it | `None` changes nothing; `Prepared` may replace the history (from then on, as `compact`) and set the model, system prompt, tool subset, reasoning, tool choice and provider options of **this call only** |
 | `finish_turn` | after a turn is committed and `Event::TurnDone` is emitted, before queued messages are taken | once per turn | sequential: the run waits for it | `None` keeps the loop's rule; `Stop` ends the run (`Outcome::Stopped`); `Continue(ms)` makes another model call after committing `ms`; `max_turns` applies |
 

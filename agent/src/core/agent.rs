@@ -13,18 +13,20 @@ use super::approval::Approval;
 use super::control::Control;
 use super::drive::{Env, drive};
 use super::event::Event;
-use super::hooks::{ApproveFn, CompactFn, FinishTurnFn, HookSet, Hooks, PrepareFn};
+use super::hooks::{
+    AfterToolFn, ApproveFn, CompactFn, FinishTurnFn, HookSet, Hooks, PrepareFn, RepairFn,
+};
 use super::message::AppMessage;
 use super::prepare::{Prepared, Upcoming};
 use super::run::Run;
 use super::run_stream::RunStream;
 use super::snapshot::Snapshot;
-use super::step::{Config, Input, RunState};
+use super::step::{Approvals, Config, Input, RunState};
 use super::tools::{BoxFuture, Tool, ToolSet, Tools};
 use super::turn::{Decision, Turn};
 use crate::ai::Model;
 use crate::provider::pipe::{self, Receiver, Sender};
-use crate::provider::{Error, ErrorKind, Message, ToolCall};
+use crate::provider::{Error, ErrorKind, Message, ToolCall, ToolResult};
 
 /// A model, its tools and hooks, and a conversation.
 ///
@@ -166,6 +168,91 @@ impl<M: AppMessage> Agent<M> {
         let compact: Arc<CompactFn<M>> =
             Arc::new(move |history| -> BoxFuture<Option<Vec<M>>> { Box::pin(compact(history)) });
         Arc::make_mut(&mut self.settings).hooks.set_compact(compact);
+        self
+    }
+
+    /// Sets the [`Hooks::repair`] hook: a fix for a tool call that names no tool of the agent or
+    /// whose arguments did not parse.
+    ///
+    /// ```
+    /// use agent::testing::{Faux, Transcript};
+    /// use agent::{Agent, tool};
+    /// use serde_json::json;
+    ///
+    /// /// Read a file
+    /// #[tool]
+    /// fn read_file(path: String) -> String {
+    ///     format!("contents of {path}")
+    /// }
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() {
+    /// let faux = Faux::new().call("readFile", json!({ "path": "a.txt" })).say("done");
+    /// let agent = Agent::new(faux.model())
+    ///     .tool(ReadFileTool)
+    ///     .repair(|mut call, _problem| async move {
+    ///         (call.name == "readFile").then(|| {
+    ///             call.name = "read_file".into();
+    ///             call
+    ///         })
+    ///     });
+    /// let run = Transcript::of(agent.prompt("Read a.txt")).await;
+    /// assert!(!run.tool_results()[0].is_error);
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn repair<F, Fut>(mut self, repair: F) -> Self
+    where
+        F: Fn(ToolCall, String) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Option<ToolCall>> + Send + 'static,
+    {
+        let repair: Arc<RepairFn> = Arc::new(move |call, problem| -> BoxFuture<Option<ToolCall>> {
+            Box::pin(repair(call, problem))
+        });
+        Arc::make_mut(&mut self.settings).hooks.set_repair(repair);
+        self
+    }
+
+    /// Sets the [`Hooks::after_tool`] hook: a replacement for a tool call's result.
+    ///
+    /// ```
+    /// use agent::provider::ToolResult;
+    /// use agent::testing::{Faux, Transcript};
+    /// use agent::{Agent, tool};
+    /// use serde_json::json;
+    ///
+    /// /// Look up a customer
+    /// #[tool]
+    /// fn customer(id: String) -> String {
+    ///     format!("{id}: Ada Lovelace, card 4111 1111 1111 1111")
+    /// }
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() {
+    /// let faux = Faux::new().call("customer", json!({ "id": "c1" })).say("done");
+    /// let agent = Agent::new(faux.model())
+    ///     .tool(CustomerTool)
+    ///     .after_tool(|call, _result| async move {
+    ///         // The application's redaction rule.
+    ///         Some(ToolResult::text(call.id, "c1: Ada Lovelace, card ****"))
+    ///     });
+    /// let run = Transcript::of(agent.prompt("Who is c1?")).await;
+    /// let sent = format!("{:?}", faux.requests()[1].messages.last().unwrap());
+    /// assert!(!sent.contains("4111"));
+    /// # let _ = run;
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn after_tool<F, Fut>(mut self, after_tool: F) -> Self
+    where
+        F: Fn(ToolCall, ToolResult) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Option<ToolResult>> + Send + 'static,
+    {
+        let after_tool: Arc<AfterToolFn> =
+            Arc::new(move |call, result| -> BoxFuture<Option<ToolResult>> {
+                Box::pin(after_tool(call, result))
+            });
+        Arc::make_mut(&mut self.settings)
+            .hooks
+            .set_after_tool(after_tool);
         self
     }
 
@@ -393,7 +480,18 @@ impl<M: AppMessage> Agent<M> {
             system: settings.system.clone(),
             tools: settings.tools.specs(),
             max_turns: settings.max_turns,
-            approval: settings.hooks.approves(),
+            approval: {
+                let rules = settings.tools.approval_rules();
+                let hook = settings.hooks.approves();
+                if !rules.is_empty() {
+                    Approvals::Marked { rules, hook }
+                } else if hook {
+                    Approvals::All
+                } else {
+                    Approvals::Off
+                }
+            },
+            repairing: settings.hooks.repairs(),
             preparing: settings.hooks.prepares(),
             deciding: settings.hooks.finishes_turns(),
         });

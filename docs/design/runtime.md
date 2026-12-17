@@ -23,7 +23,8 @@ The machine is a value. Its configuration is fixed when the run starts:
 | `system` | the system prompt |
 | `tools` | the tool declarations (`ToolSpec`) offered to the model |
 | `max_turns` | safety limit (default from the defaults table in `api.md`) |
-| `approval` | whether tool calls go through the `approve` hook |
+| `approval` | which tool calls go through the `approve` hook: none, all, or the calls of tools marked `needs_approval` whose rule holds (then, without a hook, they are denied) |
+| `repairing` | whether the `repair` hook sees calls that cannot run as written |
 | `preparing` | whether the `compact` and `prepare` hooks run before every model call |
 | `deciding` | whether the `finish_turn` hook decides after every turn |
 
@@ -58,6 +59,7 @@ enum Input<M> {
     ModelFailed(Error),                // the model call failed
     ToolFinished(ToolCallId, ToolDone),  // the result, and whether the tool asked to end the run
     Decided(Option<Decision<M>>),        // the finish_turn hook's answer
+    Repaired(ToolCallId, Option<ToolCall>), // the repair hook's answer for one call
     Approval(ToolCallId, Approval),
     Progress(ToolCallId, Json),        // from a running tool's ToolCx (C5)
     Steer(M),                          // from the mailbox (C4)
@@ -68,6 +70,7 @@ enum Input<M> {
 enum Effect<M> {
     CallModel(Request, Option<Model>), // to this model instead of the agent's, when prepare chose one
     Prepare(Upcoming<M>),              // run compact, then prepare, on the upcoming call
+    Repair(Vec<(ToolCall, String)>),   // run the repair hook for each, with what is wrong with it
     AskApproval(Vec<ToolCall>),        // run the approve hook for each, concurrently
     RunTools(Vec<ToolCall>),           // run each tool, concurrently, no limit
     FinishTurn(Turn),                  // run the finish_turn hook on the finished turn
@@ -98,7 +101,9 @@ prompt and tools, and `p`'s system prompt, tool subset, reasoning, tool choice a
 | Calling | `Model(Unknown)` | Calling | `Emit(Raw)` |
 | Calling | `Model(Start, Usage, other)` | Calling | — (accumulated) |
 | Calling | `Model(Stop { MaxTokens })`, client tool calls | *end of turn* | `Emit(ToolResult)` for each call: an error result with the truncation message, none runs |
-| Calling | `Model(Stop)`, client tool calls, approval on | Approving | `AskApproval(calls)` |
+| Calling | `Model(Stop)`, client tool calls, a `repair` hook, and some call names no tool or has arguments that are not an object | Repairing | `Repair(those calls, problem)` |
+| Repairing | `Repaired(id, c)` | Repairing until all answered, then *dispatch* | `c` (ID kept) replaces the call in the turn and its message |
+| Calling | `Model(Stop)`, client tool calls, approval on | Approving | `AskApproval(calls)` (see *dispatch*) |
 | Calling | `Model(Stop)`, client tool calls, approval off | RunningTools | `RunTools(calls)` |
 | Calling | `Model(Stop)`, no client tool calls | *end of turn* | |
 | Calling | `ModelFailed(e)` | Done | `Fail(e)` |
@@ -109,8 +114,8 @@ prompt and tools, and `p`'s system prompt, tool subset, reasoning, tool choice a
 | RunningTools | `Progress(id, data)` of a call still running | RunningTools | `Emit(ToolProgress)` |
 | RunningTools | last result arrives | *end of turn* | |
 | Deciding | `Decided(d)` | see *end of turn*, step 4 | |
-| Preparing, Calling, Approving, RunningTools, Deciding | `Steer(m)` | unchanged | queued |
-| Preparing, Calling, Approving, RunningTools, Deciding | `FollowUp(m)` | unchanged | queued |
+| Preparing, Calling, Repairing, Approving, RunningTools, Deciding | `Steer(m)` | unchanged | queued |
+| Preparing, Calling, Repairing, Approving, RunningTools, Deciding | `FollowUp(m)` | unchanged | queued |
 | any but Done | `Abort` | Done | `Finish` (`Aborted`) |
 | Done | anything | Done | — |
 | any | an input that does not fit the phase (a stale tool result, a decision for an unknown call) | unchanged | — |
@@ -154,6 +159,14 @@ read it this way.
   most the turn in progress, whose partial content is still in the `Summary` returned by `abort()`.
 - **Concurrency**: one turn's tool calls (and approvals) run concurrently, as futures owned by the run.
   Results are emitted in completion order and committed in request order.
+- ***dispatch***: with marked tools, a call whose tool is not marked, or whose rule does not hold,
+  is allowed without asking; one that needs approval on an agent without an `approve` hook gets an
+  error result with the mechanism message `APPROVAL_REQUIRED`. The rest go to `AskApproval`; once
+  every call is decided, the allowed ones run. A `Rewrite(args)` decision runs the call with `args`
+  and replaces them in the turn's message, so the history records what ran.
+- **Per call, in order**: repair → approve → run → `after_tool`. A repaired or rewritten call keeps
+  its ID; `Event::ToolCall` was already sent with the model's version, and `Committed` carries the
+  one that ran.
 - **A response cut off by the output limit runs none of its tool calls.** Their arguments may be
   truncated JSON that still parses; each gets an error result with the documented mechanism message
   (`TRUNCATED_CALL`), so the model sees why, and the run continues.
@@ -224,7 +237,9 @@ Every hook is a method of `Hooks` with a default; each also has a closure shortc
 
 | Hook | When | Concurrency |
 | --- | --- | --- |
-| `approve` | `AskApproval`: once per client tool call of a turn, before any tool of it runs | concurrent across calls |
+| `repair` | `Repair`: once per call that names no tool or whose arguments are not an object, after the response ends, before approval | concurrent across calls |
+| `approve` | `AskApproval`: once per client tool call of a turn that needs approval (every call, or with marked tools only theirs), before any tool of it runs; `Allow`, `Deny`, or `Rewrite(args)` | concurrent across calls |
+| `after_tool` | inside the tool task: once per call that ran or failed, right after it, before its `ToolResult` event | concurrent across calls |
 | `compact` | `Prepare`: before every model call, on the history that call would be built from | once, sequential |
 | `prepare` | `Prepare`: after `compact`, on the upcoming call with the history `compact` returned | once, sequential |
 | `finish_turn` | `FinishTurn`: after every turn's `TurnDone`, before queued messages are taken | once per turn, sequential |

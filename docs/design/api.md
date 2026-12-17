@@ -304,9 +304,10 @@ event variant and nothing the subscriber cannot serialize.
 ```rust
 let agent = Agent::new(model)
     .tools(Fs::new("."))
-    .approve(|call| async move {                    // tool approval
-        if call.name == "write" { ask_user(&call).await } else { Approval::Allow }
-    })
+    .tool(WriteTool.needs_approval())               // only marked tools reach `approve`
+    .approve(|call| async move { ask_user(&call).await }) // Allow, Deny(reason) or Rewrite(args)
+    .repair(|call, problem| fix_call(call, problem))  // unknown tool or unparsable arguments
+    .after_tool(|call, result| async move { trim(result) }) // replace a result before the model sees it
     .compact(|history| summarize_old_turns(history)) // context compaction: Some(new history) or None
     .prepare(|upcoming| async move {                 // per call: model, system, tools, reasoning, tool choice
         (upcoming.turn > 1).then(|| Prepared::new().with_model(strong.clone()).with_tools(["write"]))
@@ -316,7 +317,7 @@ let agent = Agent::new(model)
     });
 ```
 
-`approve`, `compact`, `prepare` and `finish_turn` are shortcuts for methods of the `Hooks` trait; platform users who need
+`approve`, `repair`, `after_tool`, `compact`, `prepare` and `finish_turn` are shortcuts for methods of the `Hooks` trait; platform users who need
 every intervention point implement `Hooks` and pass it with `.hooks(..)`. The timing, order and concurrency of every hook are part of
 the contract (documented and covered by state-machine tests); changing when a hook fires is a breaking
 change, so a new timing means a new hook.

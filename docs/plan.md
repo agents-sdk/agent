@@ -330,8 +330,10 @@ answer on the last turn" each as a test against `Faux`; compaction tests unchang
 Borrowed from: pi `beforeToolCall` / `afterToolCall` / `prepareArguments`, AI SDK `needsApproval`,
 `toolApproval`, `refineToolInput`, `repairToolCall`.
 
-- `before_tool` per call: allow, deny with a reason, or rewrite the arguments. `approve` becomes its
-  closure shortcut; per-tool approval marks (RFC 0005) select which calls reach it.
+- Before a call: `approve` answers allow, deny with a reason, or **rewrite** the arguments (one
+  hook, not a second `before_tool`: rewriting is a decision about the call, and a person editing
+  arguments before approving is the same act). Per-tool approval marks (RFC 0005) select which calls
+  reach it.
 - `after_tool` per result: replace or trim the result (redaction, size limits) before the model sees
   it; the application decides any limit.
 - `repair` for a call that names an unknown tool or whose arguments do not parse: return a fixed call
@@ -475,7 +477,7 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 - [x] 3.1 Loop control
 - [x] 3.2 Request controls (RFC 0010)
 - [x] 3.3 Turn preparation
-- [ ] 3.4 Tool call lifecycle
+- [x] 3.4 Tool call lifecycle
 - [ ] 3.5 Tool results and execution
 - [ ] 3.6 Run context
 - [ ] 3.7 Composing hooks

@@ -72,6 +72,15 @@ pub(crate) async fn drive<M: AppMessage>(
                         .tasks
                         .push(Box::pin(async move { Input::Prepared(prepared.await) }));
                 }
+                Effect::Repair(calls) => {
+                    for (call, problem) in calls {
+                        let id = call.id.clone();
+                        let repaired = env.hooks.repair(call, problem);
+                        sources
+                            .tasks
+                            .push(Box::pin(async move { Input::Repaired(id, repaired.await) }));
+                    }
+                }
                 Effect::AskApproval(calls) => {
                     for call in calls {
                         let id = call.id.clone();
@@ -89,7 +98,9 @@ pub(crate) async fn drive<M: AppMessage>(
                 }
                 Effect::RunTools(calls) => {
                     for call in calls {
-                        sources.tasks.push(run_tool(&env.tools, &progress, call));
+                        sources
+                            .tasks
+                            .push(run_tool(&env.tools, &env.hooks, &progress, call));
                     }
                 }
                 Effect::Emit(event) => {
@@ -120,18 +131,20 @@ pub(crate) async fn drive<M: AppMessage>(
 
 fn run_tool<M: AppMessage>(
     tools: &Tools,
+    hooks: &HookSet<M>,
     progress: &Sender<Progress>,
     call: ToolCall,
 ) -> BoxFuture<Input<M>> {
     let tool = tools.get(&call.name);
+    let after_tool = hooks.after_tool();
     let cx = ToolCx::new(call.id.clone(), progress.clone());
     Box::pin(async move {
         // Errors are defined away: an unknown tool or a failed call is a result the model sees.
-        let done = match tool {
+        let mut done: ToolDone = match tool {
             None => {
                 ToolResult::error(call.id.clone(), format!("unknown tool `{}`", call.name)).into()
             }
-            Some(tool) => match tool.call(call.args, cx).await {
+            Some(tool) => match tool.call(call.args.clone(), cx).await {
                 Ok(output) => ToolDone {
                     result: ToolResult::new(call.id.clone(), output.content),
                     terminate: output.terminate,
@@ -139,6 +152,13 @@ fn run_tool<M: AppMessage>(
                 Err(err) => ToolResult::error(call.id.clone(), err.to_string()).into(),
             },
         };
+        if let Some(after_tool) = after_tool {
+            let id = call.id.clone();
+            if let Some(mut result) = after_tool(call.clone(), done.result.clone()).await {
+                result.call_id = id;
+                done.result = result;
+            }
+        }
         Input::ToolFinished(call.id, done)
     })
 }
