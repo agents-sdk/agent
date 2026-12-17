@@ -16,6 +16,15 @@ them like any other.
 | [0002](0002-runtime-and-communication.md) | runtime and communication | accepted (baseline) |
 | [0003](0003-extension-points.md) | extension points | accepted (baseline) |
 | [0004](0004-public-transport.md) | a public `Transport` | draft |
+| [0005](0005-per-tool-approval.md) | per-tool approval | draft (G1 question 1) |
+| [0006](0006-tool-arguments.md) | tool arguments: a struct as the arguments, borrowed parameters | draft (G1 question 2) |
+| [0007](0007-tool-failures-and-results.md) | `ErrorKind::Tool`, `ToolResult::text()` | draft (G1 question 3) |
+| [0008](0008-sub-agents.md) | sub-agents: typed input and nested events | draft (G1 questions 4, 7) |
+| [0009](0009-history-turns.md) | history turns for compaction | draft (friction 3.2) |
+
+RFCs 0005–0009 answer G1 questions from the reference apps' friction log. They are drafts for the
+reviewers: each is accepted, changed or withdrawn at G1. Questions 5, 6 and 8–12 have no draft: the
+proposal there is to keep the current design, and the review decides.
 
 Every one-way decision in [stability.md](../docs/design/stability.md#one-way-decisions-locked-before-10)
 names the RFC that records it.
@@ -30,9 +39,9 @@ The unresolved questions of every RFC, in one place before milestone M2:
 | 0001 | realtime and voice as a later trait | after 1.0 |
 | 0001 | xAI `cost_in_usd_ticks` read by name in the `openai-chat` mapper; should be a quirk | a protocol PR |
 | 0001 | `EmbedRequest` before the first embedding protocol | the first embedding protocol |
-| 0002 | sub-agents (`as_tool`) and their nested events (`.describe(..)` landed in 2.2) | plan 2.4, reference app 5 (multi-agent research) |
-| 2.2 | a tool's own failure has no `ErrorKind`; it is wrapped as `Provider`. An `ErrorKind::Tool` would be a spec addition | G1 review |
-| 2.2 | one struct parameter nests (`{"query": {..}}`); a `#[tool(flatten)]` or "the only parameter is the arguments" rule | G1 review, from the reference apps |
+| 0002 | sub-agents' input and nested events | RFC 0008 |
+| 2.2 | a tool's own failure has no `ErrorKind` | RFC 0007 |
+| 2.2 | one struct parameter nests (`{"query": {..}}`) | RFC 0006 |
 | 0002 | an opt-in bound on queues for chatty tools | M2 benchmarks |
 | 0002 | `Faux` and event assertions | plan 2.3 |
 | 0003 | sealing traits not meant for outside implementation | before 1.0 |
