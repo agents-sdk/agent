@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("ollama"), model: Some("qwen3:4b"), response_id: Some("chatcmpl-473"), state: None } }
+Start { meta: Meta { provider: Some("ollama"), model: Some("qwen3:4b"), response_id: Some("chatcmpl-473"), request_id: None, state: None } }
 Text[0] ×64: "Hmm, the user just asked me to reply with exactly the single word \"pong\". That's pretty straightforward. \n\nOkay, let me think about this. The user seems to be testing a very specific instruction - they want nothing but the word \"pong\" with no extra characters or explanations. \n\nI recall that in computing"
 Usage(Usage { input: 18, cache_read: 0, cache_write: 0, output: 64, reasoning: 0, cost: None })
 BlockDone { index: 0, content: Text(Text { text: "Hmm, the user just asked me to reply with exactly the single word \"pong\". That's pretty straightforward. \n\nOkay, let me think about this. The user seems to be testing a very specific instruction - they want nothing but the word \"pong\" with no extra characters or explanations. \n\nI recall that in computing", annotations: [] }) }

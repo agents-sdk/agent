@@ -37,6 +37,12 @@ pub(crate) trait Endpoint: Debug + Send + Sync {
         Vec::new()
     }
 
+    /// The response header carrying the provider's request ID, if its API sends one: read into
+    /// `Meta::request_id` and onto errors.
+    fn request_id_header(&self) -> Option<&'static str> {
+        None
+    }
+
     /// A fresh decoder of this provider's response body.
     fn decoder(&self) -> Box<dyn Decoder>;
 

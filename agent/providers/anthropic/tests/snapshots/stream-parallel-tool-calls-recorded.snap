@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("anthropic"), model: Some("claude-sonnet-4-6"), response_id: Some("msg_011CfikU8TWFS3vaML1c3EFy"), state: None } }
+Start { meta: Meta { provider: Some("anthropic"), model: Some("claude-sonnet-4-6"), response_id: Some("msg_011CfikU8TWFS3vaML1c3EFy"), request_id: None, state: None } }
 Usage(Usage { input: 700, cache_read: 0, cache_write: 0, output: 5, reasoning: 0, cost: None })
 Text[0] ×5: "I'll call both tools simultaneously right now!"
 BlockDone { index: 0, content: Text(Text { text: "I'll call both tools simultaneously right now!", annotations: [] }) }

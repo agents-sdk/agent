@@ -129,12 +129,16 @@ impl Endpoint for MessagesEndpoint {
         vec![("anthropic-version", self.0.api_version.clone())]
     }
 
+    fn request_id_header(&self) -> Option<&'static str> {
+        Some("request-id")
+    }
+
     fn decoder(&self) -> Box<dyn Decoder> {
         Box::new(Some(MessagesDecoder::new(&self.0)))
     }
 
     fn status_error(&self, status: u16, body: &str, retry_after: Option<Duration>) -> Error {
-        // The `request-id` response header is not read by the shell yet; the body's ID is.
+        // The body's request ID; the shell adds the `request-id` header's when the body has none.
         status_error(status, body, retry_after, None, &self.0.provider)
     }
 }

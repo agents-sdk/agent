@@ -101,7 +101,10 @@ impl Normalizer {
                 self.emit(&mut out, event);
                 self.stopped = true;
             }
-            StreamEvent::Usage(_) | StreamEvent::Warning(_) | StreamEvent::Unknown(_) => {
+            StreamEvent::Usage(_)
+            | StreamEvent::Warning(_)
+            | StreamEvent::Transport(_)
+            | StreamEvent::Unknown(_) => {
                 self.emit(&mut out, event);
             }
         }

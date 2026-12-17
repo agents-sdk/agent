@@ -147,7 +147,7 @@ async fn streams_a_response_over_http() {
 async fn http_errors_are_classified_with_retry_after_and_model() {
     let (url, _) = serve(Reply::Body {
         status: "429 Too Many Requests",
-        headers: "retry-after: 7\r\n",
+        headers: "retry-after: 7\r\nx-request-id: req_429\r\n",
         body: r#"{"error":{"message":"Rate limit reached.","type":"rate_limit_error"}}"#.to_owned(),
         piece: 1024,
     })
@@ -155,6 +155,7 @@ async fn http_errors_are_classified_with_retry_after_and_model() {
     let err = model(&url).prompt("hi").await.unwrap_err();
     assert_eq!(err.kind(), ErrorKind::RateLimited);
     assert_eq!(err.retry_after(), Some(Duration::from_secs(7)));
+    assert_eq!(err.request_id(), Some("req_429"));
     assert_eq!(err.provider(), Some("openai"));
     assert_eq!(err.model(), Some("gpt-5"));
     assert!(!err.to_string().contains("sk-test"));
@@ -233,8 +234,9 @@ async fn request_headers_go_last_and_warnings_follow_start() {
         events.push(event.unwrap());
     }
     assert!(matches!(events[0], StreamEvent::Start { .. }));
+    assert!(matches!(&events[1], StreamEvent::Transport(t) if t.status == 200));
     assert!(
-        matches!(&events[1], StreamEvent::Warning(w) if w.setting.as_deref() == Some("seed")),
+        matches!(&events[2], StreamEvent::Warning(w) if w.setting.as_deref() == Some("seed")),
         "{events:?}"
     );
     assert_eq!(
@@ -251,5 +253,29 @@ async fn request_headers_go_last_and_warnings_follow_start() {
     assert!(
         !request.head.contains("sk-test"),
         "the request's header replaced the key's"
+    );
+}
+
+#[tokio::test]
+async fn the_response_reports_its_request_id_and_headers() {
+    let (url, _) = serve(Reply::Body {
+        status: "200 OK",
+        headers: "x-request-id: req_7\r\nx-ratelimit-remaining-requests: 41\r\nset-cookie: s=1\r\n",
+        body: TEXT.to_owned(),
+        piece: 64,
+    })
+    .await;
+    let reply = model(&url).prompt("hi").await.unwrap();
+    assert_eq!(reply.message.meta.request_id.as_deref(), Some("req_7"));
+    let transport = reply.transport.unwrap();
+    assert_eq!(transport.status, 200);
+    assert_eq!(
+        transport.header("x-ratelimit-remaining-requests"),
+        Some("41")
+    );
+    assert_eq!(
+        transport.header("set-cookie"),
+        None,
+        "cookies are never kept"
     );
 }

@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("xai"), model: Some("grok-3-mini"), response_id: Some("de9d896d-e946-b3a7-bb14-75ab33326930"), state: None } }
+Start { meta: Meta { provider: Some("xai"), model: Some("grok-3-mini"), response_id: Some("de9d896d-e946-b3a7-bb14-75ab33326930"), request_id: None, state: None } }
 Reasoning[0] ×5: "First, the user is"
 BlockDone { index: 0, content: Reasoning(Reasoning { text: "First, the user is", signature: None, encrypted: None }) }
 ToolCallStart { index: 1, id: ToolCallId("call_55117580"), name: "weather", executor: Client }

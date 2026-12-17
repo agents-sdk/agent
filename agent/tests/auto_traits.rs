@@ -128,6 +128,8 @@ fn run_channel_auto_traits() {
     data::<agent::core::Upcoming>();
     data::<agent::core::RunContext>();
     data::<agent::core::Delivery>();
+    data::<agent::core::ModelCall>();
+    data::<agent::provider::TransportInfo>();
     data::<agent::core::Undelivered>();
     data::<agent::core::Prepared>();
     stream::<agent::RunStream>();

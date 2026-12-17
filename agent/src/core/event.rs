@@ -1,16 +1,19 @@
 //! The items of channel C3 and their fold. Pure.
 
+use std::time::{Duration, SystemTime};
+
 use crate::provider::{
-    Content, Json, Message, ModelId, Reasoning, Role, ToolCall, ToolCallId, ToolResult, Unknown,
-    Usage, Warning,
+    Content, Json, Message, Meta, ModelId, Reasoning, Role, StopReason, ToolCall, ToolCallId,
+    ToolResult, TransportInfo, Unknown, Usage, Warning,
 };
 
 /// What happens in a run, in order. The only outward interface of a run: UIs, logs, persistence and
 /// observability all consume these.
 ///
-/// Per turn: `Text` / `Thinking` / `ToolCall` in model order; then `ToolProgress` and `ToolResult`
-/// of that turn's tool calls (concurrent calls in completion order); then `Committed` with the
-/// turn's messages and `TurnDone`. Exactly one `Done`, always last.
+/// Per turn: `TurnStart`; `Text` / `Thinking` / `ToolCall` in model order; `ModelCall` when the
+/// call ends; then, per tool call, `ToolStart`, its `ToolProgress`, `ToolDone` and `ToolResult`
+/// (concurrent calls in completion order); then `Committed` with the turn's messages and
+/// `TurnDone`. Exactly one `Done`, always last.
 ///
 /// Every change a run makes to the history is an event: the history after a run is the history it
 /// was given, with every `Committed` appended and every `Compacted` replacing it. Persistence
@@ -65,6 +68,26 @@ pub enum Event<M = Message> {
         /// That turn's usage.
         usage: Usage,
     },
+    /// A model call ended: completed, failed, or dropped (an interrupt, an abort). Sent by the run's
+    /// shell, which keeps the clock, before the turn's `Committed` / `TurnDone`.
+    ModelCall(ModelCall),
+    /// A tool call started running, after approval and scheduling. Sent by the run's shell.
+    #[non_exhaustive]
+    ToolStart {
+        /// The call.
+        id: ToolCallId,
+        /// When it started.
+        at: SystemTime,
+    },
+    /// A tool call finished running, `after_tool` included; its `ToolResult` follows. Sent by the
+    /// run's shell.
+    #[non_exhaustive]
+    ToolDone {
+        /// The call.
+        id: ToolCallId,
+        /// How long it ran.
+        duration: Duration,
+    },
     /// A setting of a model call's request did not take effect as asked (RFC 0010), for example a
     /// seed the protocol cannot send.
     Warning(Warning),
@@ -73,6 +96,52 @@ pub enum Event<M = Message> {
     /// Provider data this version does not recognize. No stability promise: the contents follow the
     /// vendor.
     Raw(Unknown),
+}
+
+/// One model call as observed by the run: what it asked for, who answered, and how long it took.
+/// What an OpenTelemetry span or a log line of the call needs, with no hook.
+///
+/// ```
+/// use agent::core::ModelCall;
+/// use agent::testing::Faux;
+/// use agent::{Agent, Event};
+///
+/// # #[tokio::main(flavor = "current_thread")] async fn main() {
+/// let agent = Agent::new(Faux::new().say("hi").model());
+/// let mut run = agent.prompt("hello").stream();
+/// let mut calls: Vec<ModelCall> = Vec::new();
+/// while let Some(Ok(event)) = run.next().await {
+///     if let Event::ModelCall(call) = event {
+///         calls.push(call);
+///     }
+/// }
+/// assert_eq!(calls.len(), 1);
+/// assert_eq!(calls[0].turn, 1);
+/// assert!(calls[0].stop.is_some(), "it completed");
+/// # }
+/// ```
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct ModelCall {
+    /// The turn the call belongs to. A call dropped by an interrupt and the call made again share it.
+    pub turn: u32,
+    /// The model the call went to.
+    pub model: ModelId,
+    /// The response's meta as it started: the model that actually answered (`meta.model`), the
+    /// response and request IDs. Empty when the call failed before a response started.
+    pub meta: Meta,
+    /// The response's HTTP status and headers (rate limits), when the transport has them.
+    pub transport: Option<TransportInfo>,
+    /// The usage the call reported.
+    pub usage: Usage,
+    /// Why the response ended; `None` when the call failed or was dropped.
+    pub stop: Option<StopReason>,
+    /// When the call was made.
+    pub started: SystemTime,
+    /// How long it took, to its last event.
+    pub duration: Duration,
+    /// How long until its first content (text, reasoning or a tool call), if it produced any.
+    pub first_output: Option<Duration>,
 }
 
 /// The result of a run.
@@ -177,6 +246,9 @@ impl RunFold {
             | Event::Warning(_)
             | Event::TurnStart { .. }
             | Event::ToolInput { .. }
+            | Event::ModelCall(_)
+            | Event::ToolStart { .. }
+            | Event::ToolDone { .. }
             | Event::Committed(_)
             | Event::Compacted(_) => {}
         }

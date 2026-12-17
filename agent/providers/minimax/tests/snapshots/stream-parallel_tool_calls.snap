@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("minimax"), model: Some("MiniMax-M4"), response_id: Some("chatcmpl-minimax"), state: None } }
+Start { meta: Meta { provider: Some("minimax"), model: Some("MiniMax-M4"), response_id: Some("chatcmpl-minimax"), request_id: None, state: None } }
 ToolCallStart { index: 0, id: ToolCallId("call_1"), name: "get_weather", executor: Client }
 ToolCallArgs[0] ×1: "{\"city\":\"Paris\"}"
 ToolCallEnd { index: 0 }

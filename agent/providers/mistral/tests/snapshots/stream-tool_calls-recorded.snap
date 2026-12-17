@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("mistral"), model: Some("mistral-small-latest"), response_id: Some("8c43202b44ad47e38d084326c849ae5c"), state: None } }
+Start { meta: Meta { provider: Some("mistral"), model: Some("mistral-small-latest"), response_id: Some("8c43202b44ad47e38d084326c849ae5c"), request_id: None, state: None } }
 ToolCallStart { index: 0, id: ToolCallId("25I0btFeP"), name: "lookup_record", executor: Client }
 ToolCallArgs[0] ×1: "{\"record\": \"alpha\"}"
 ToolCallEnd { index: 0 }

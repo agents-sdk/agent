@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("anthropic"), model: Some("claude-sonnet-4-6"), response_id: Some("msg_011CfikjYrsag8ZVhbTBoNM8"), state: None } }
+Start { meta: Meta { provider: Some("anthropic"), model: Some("claude-sonnet-4-6"), response_id: Some("msg_011CfikjYrsag8ZVhbTBoNM8"), request_id: None, state: None } }
 Usage(Usage { input: 703, cache_read: 0, cache_write: 0, output: 22, reasoning: 0, cost: None })
 ToolCallStart { index: 0, id: ToolCallId("toolu_01GmCL1fghqcG9yf4uWRdvv4"), name: "subtract", executor: Client }
 ToolCallArgs[0] ×3: "{\"x\": 2, \"y\": 5}"

@@ -141,6 +141,13 @@ fn every_stream_event_sample_reads_and_is_canonical() {
         matches!(&warnings[1], StreamEvent::Warning(w) if w.setting.as_deref() == Some("seed"))
     );
     assert!(matches!(&warnings[2], StreamEvent::Warning(w) if w.setting.is_none()));
+    let transport = &all["transport.json"];
+    assert!(
+        matches!(&transport[0], StreamEvent::Start { meta } if meta.request_id.as_deref() == Some("req_011"))
+    );
+    assert!(
+        matches!(&transport[1], StreamEvent::Transport(t) if t.status == 200 && t.header("request-id") == Some("req_011"))
+    );
 }
 
 #[cfg(feature = "core")]
@@ -185,6 +192,27 @@ fn every_agent_event_sample_reads_and_is_canonical() {
     );
     assert!(
         matches!(&all["warning.json"][0], Event::Warning(w) if w.setting.as_deref() == Some("reasoning"))
+    );
+    let observed = &all["observed.json"];
+    let Event::ModelCall(call) = &observed[1] else {
+        panic!("a model call")
+    };
+    assert_eq!(
+        call.meta.model.as_deref(),
+        Some("gpt-5-2026-08-07"),
+        "who answered"
+    );
+    assert_eq!(call.meta.request_id.as_deref(), Some("req_1"));
+    assert_eq!(call.duration, std::time::Duration::from_millis(1250));
+    assert_eq!(
+        call.first_output,
+        Some(std::time::Duration::from_micros(812_500))
+    );
+    assert!(
+        matches!(&observed[3], Event::ToolDone { duration, .. } if duration.as_micros() == 37_500)
+    );
+    assert!(
+        matches!(&observed[4], Event::ModelCall(c) if c.stop.is_none() && c.transport.is_none())
     );
 }
 

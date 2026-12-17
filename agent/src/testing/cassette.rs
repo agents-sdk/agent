@@ -171,6 +171,8 @@ impl Transport for Replay {
             Ok(HttpResponse {
                 status: response.status,
                 retry_after: response.retry_after,
+                // Cassettes keep no response headers: they may name accounts or organizations.
+                headers: Vec::new(),
                 body: Box::new(Chunks(response.chunks.into_iter())),
             })
         })
@@ -227,6 +229,7 @@ impl Transport for Record {
             Ok(HttpResponse {
                 status: response.status,
                 retry_after: response.retry_after,
+                headers: response.headers,
                 body: Box::new(Recording {
                     cassette,
                     at,

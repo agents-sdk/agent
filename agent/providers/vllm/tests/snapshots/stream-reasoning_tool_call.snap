@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("vllm"), model: Some("Qwen/Qwen3-0.6B"), response_id: Some("chatcmpl-1b7e3d2a9c4f5e6a"), state: None } }
+Start { meta: Meta { provider: Some("vllm"), model: Some("Qwen/Qwen3-0.6B"), response_id: Some("chatcmpl-1b7e3d2a9c4f5e6a"), request_id: None, state: None } }
 Reasoning[0] ×3: "The user asks for the weather of Paris: that is the `get_weather` tool."
 BlockDone { index: 0, content: Reasoning(Reasoning { text: "The user asks for the weather of Paris: that is the `get_weather` tool.", signature: None, encrypted: None }) }
 ToolCallStart { index: 1, id: ToolCallId("chatcmpl-tool-7c2a9e4f1d5b38a6"), name: "get_weather", executor: Client }

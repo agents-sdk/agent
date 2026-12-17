@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("vllm"), model: Some("Qwen/Qwen3-0.6B"), response_id: Some("chatcmpl-1b7e3d2a9c4f5e6a"), state: None } }
+Start { meta: Meta { provider: Some("vllm"), model: Some("Qwen/Qwen3-0.6B"), response_id: Some("chatcmpl-1b7e3d2a9c4f5e6a"), request_id: None, state: None } }
 ToolCallStart { index: 0, id: ToolCallId("chatcmpl-tool-0d4c6b8a2f1e3d5c"), name: "get_weather", executor: Client }
 ToolCallArgs[0] ×2: "{\"city\":\"Paris\"}"
 ToolCallEnd { index: 0 }

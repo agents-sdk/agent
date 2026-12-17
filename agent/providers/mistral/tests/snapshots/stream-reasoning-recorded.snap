@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("mistral"), model: Some("magistral-medium-2507"), response_id: Some("a4e29c5b82f94d67b23e108a7c9df6e1"), state: None } }
+Start { meta: Meta { provider: Some("mistral"), model: Some("magistral-medium-2507"), response_id: Some("a4e29c5b82f94d67b23e108a7c9df6e1"), request_id: None, state: None } }
 Reasoning[0] ×2: "The user is asking for 2+2. This is basic arithmetic. 2+2=4."
 BlockDone { index: 0, content: Reasoning(Reasoning { text: "The user is asking for 2+2. This is basic arithmetic. 2+2=4.", signature: None, encrypted: None }) }
 Text[1] ×1: "2 + 2 = 4"

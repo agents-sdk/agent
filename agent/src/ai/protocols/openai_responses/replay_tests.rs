@@ -192,6 +192,7 @@ fn shape(events: &[StreamEvent]) -> Vec<String> {
                     .unwrap_or_default()
             ),
             StreamEvent::Unknown(unknown) => format!("Unknown({})", unknown.kind),
+            StreamEvent::Transport(t) => format!("Transport({})", t.status),
         })
         .collect()
 }

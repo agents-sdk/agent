@@ -220,6 +220,16 @@ can fail (`testing::rules` tests a run broken in each way):
 Progress a tool reports is delivered before its result even when the tool reports and returns within
 one poll: the shell holds the finished call back until the progress it sent on the way is out.
 
+### Observed events
+
+`ModelCall`, `ToolStart` and `ToolDone` (RFC 0011) are sent by the shell (`core::observe`), which
+keeps the only clock; the core never sees them. A model call is reported when it ends: at `Stop`
+(after its content events, before the turn's tools, `Committed` and `TurnDone`), at its failure, or
+when the run drops it (an interrupt reports the dropped call and the new one with the same turn).
+`ToolStart` comes when the call's task starts, after approval and scheduling; `ToolDone` right before
+its `ToolResult`. Together they carry what a tracing subscriber needs (`examples/apps/spans.rs`);
+there is no tracing hook.
+
 ## The shell
 
 The machine above is `core::step` (pure). `core::drive` is the only code that runs it: it feeds inputs

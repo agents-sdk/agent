@@ -14,6 +14,7 @@ expression: replay(PARALLEL_TOOL_CALLS.as_bytes()).0
             response_id: Some(
                 "resp_04e4622a89e88c4e006ab396e7c8b487d0a9d6f6b4853a0506",
             ),
+            request_id: None,
             state: None,
         },
     },

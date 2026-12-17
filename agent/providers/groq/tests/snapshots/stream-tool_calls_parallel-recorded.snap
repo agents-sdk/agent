@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("groq"), model: Some("qwen/qwen3.8-27b"), response_id: Some("chatcmpl-7584f495-a879-4815-bffe-cbe515644d8e"), state: None } }
+Start { meta: Meta { provider: Some("groq"), model: Some("qwen/qwen3.8-27b"), response_id: Some("chatcmpl-7584f495-a879-4815-bffe-cbe515644d8e"), request_id: None, state: None } }
 ToolCallStart { index: 0, id: ToolCallId("n8wnr03ej"), name: "lookup_harbor_label", executor: Client }
 ToolCallArgs[0] ×1: "{}"
 ToolCallEnd { index: 0 }

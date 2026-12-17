@@ -28,6 +28,7 @@ agent                      crate root: the names most users need (see "Root and 
 │   ├── control            control messages (channel C4)                         (internal)
 │   ├── delivery           Delivery, Undelivered: what became of a queued message — pure   step 3.8
 │   ├── steering           Steering: the handle steer/interrupt/follow_up return          step 3.8
+│   ├── observe            the run's clock: ModelCall, ToolStart, ToolDone events — shell  step 3.9
 │   ├── agent              Agent, Run, RunFuture
 │   ├── sub_agent          Agent::as_tool: an agent as another's tool
 │   ├── message            AppMessage — pure

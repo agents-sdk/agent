@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("fireworks"), model: Some("accounts/fireworks/models/kimi-k3"), response_id: Some("chatcmpl-9c41e7b02a5d4f3e8d6a1c0b5e9f7d23"), state: None } }
+Start { meta: Meta { provider: Some("fireworks"), model: Some("accounts/fireworks/models/kimi-k3"), response_id: Some("chatcmpl-9c41e7b02a5d4f3e8d6a1c0b5e9f7d23"), request_id: None, state: None } }
 Reasoning[0] ×3: "The user asks for the weather in Paris: the `weather` tool is the one to call."
 BlockDone { index: 0, content: Reasoning(Reasoning { text: "The user asks for the weather in Paris: the `weather` tool is the one to call.", signature: None, encrypted: None }) }
 ToolCallStart { index: 1, id: ToolCallId("call_5f0c1e9a7b3d4c6e"), name: "weather", executor: Client }

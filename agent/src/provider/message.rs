@@ -139,6 +139,9 @@ pub struct Meta {
     pub model: Option<String>,
     /// The provider's response ID.
     pub response_id: Option<String>,
+    /// The provider's ID for the HTTP request, from the response header its protocol names; what a
+    /// provider's support asks for.
+    pub request_id: Option<String>,
     /// An opaque continuation token; see [`ProviderState`].
     pub state: Option<ProviderState>,
 }
@@ -162,6 +165,18 @@ impl Meta {
     #[must_use]
     pub fn with_response_id(mut self, id: impl Into<String>) -> Self {
         self.response_id = Some(id.into());
+        self
+    }
+
+    /// Sets the request ID.
+    ///
+    /// ```
+    /// let meta = agent::provider::Meta::default().with_request_id("req_1");
+    /// assert_eq!(meta.request_id.as_deref(), Some("req_1"));
+    /// ```
+    #[must_use]
+    pub fn with_request_id(mut self, id: impl Into<String>) -> Self {
+        self.request_id = Some(id.into());
         self
     }
 

@@ -6,7 +6,7 @@ use std::task::{Context, Poll};
 use super::accumulate::Accumulator;
 use super::normalize::Normalizer;
 use crate::provider::{
-    Error, ErrorKind, EventStream, Message, StopReason, StreamEvent, Usage, Warning,
+    Error, ErrorKind, EventStream, Message, StopReason, StreamEvent, TransportInfo, Usage, Warning,
 };
 
 /// A complete model response.
@@ -40,6 +40,8 @@ pub struct Response {
     /// # Ok(()) }
     /// ```
     pub warnings: Vec<Warning>,
+    /// The response's HTTP status and headers, when the transport has them (RFC 0011).
+    pub transport: Option<TransportInfo>,
 }
 
 impl Response {
@@ -109,6 +111,7 @@ impl ResponseStream {
             usage: self.acc.usage().clone(),
             stop,
             warnings: self.acc.warnings().to_vec(),
+            transport: self.acc.transport().cloned(),
         }
     }
 
@@ -126,6 +129,7 @@ impl ResponseStream {
                 .cloned()
                 .unwrap_or(StopReason::EndTurn),
             warnings: self.acc.warnings().to_vec(),
+            transport: self.acc.transport().cloned(),
         })
     }
 

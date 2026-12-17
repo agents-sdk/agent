@@ -8,7 +8,8 @@ use super::Endpoint;
 use crate::ai::http::{ApiKey, Header, HttpRequest, Transport, read_to_string};
 use crate::ai::providers::{KeyHeader, Resolved};
 use crate::provider::{
-    Error, EventSender, EventStream, ModelInfo, Provider, Request, StreamEvent, Warning,
+    Error, EventSender, EventStream, ModelInfo, Provider, Request, StreamEvent, TransportInfo,
+    Warning,
 };
 
 /// Largest error body read; enough for any JSON error object.
@@ -87,7 +88,7 @@ async fn run(
     req: &Request,
 ) -> Result<(), Error> {
     let body = endpoint.request_body(req, sent.info)?;
-    let mut warnings = endpoint.warnings(req, &body);
+    let warnings = endpoint.warnings(req, &body);
     let mut headers = vec![(
         "content-type".to_owned(),
         Header::Plain("application/json".to_owned()),
@@ -116,16 +117,36 @@ async fn run(
         .await
         .map_err(|e| e.with_provider(endpoint.provider()))?;
 
+    let request_id = endpoint.request_id_header().and_then(|name| {
+        response
+            .headers
+            .iter()
+            .find(|(n, _)| n.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.clone())
+    });
     if !(200..300).contains(&response.status) {
         let text = read_to_string(response.body.as_mut(), ERROR_BODY_LIMIT).await;
-        return Err(endpoint.status_error(response.status, &text, response.retry_after));
+        let err = endpoint.status_error(response.status, &text, response.retry_after);
+        return Err(match request_id {
+            Some(id) if err.request_id().is_none() => err.with_request_id(id),
+            _ => err,
+        });
     }
 
+    let transport = std::mem::take(&mut response.headers).into_iter().fold(
+        TransportInfo::new(response.status),
+        |info, (name, value)| info.with_header(&name, value),
+    );
+    let mut after_start = AfterStart {
+        request_id,
+        transport: Some(transport),
+        warnings,
+    };
     let mut decoder = endpoint.decoder();
     loop {
         match response.body.chunk().await {
             Ok(Some(chunk)) => {
-                if forward(tx, decoder.feed(&chunk), &mut warnings).is_err() {
+                if forward(tx, decoder.feed(&chunk), &mut after_start).is_err() {
                     return Ok(());
                 }
             }
@@ -133,28 +154,40 @@ async fn run(
             Err(err) => return Err(err.with_provider(endpoint.provider())),
         }
     }
-    let _ = forward(tx, decoder.finish(), &mut warnings);
+    let _ = forward(tx, decoder.finish(), &mut after_start);
     Ok(())
 }
 
 /// Sends the decoder's output; the request's warnings go right after `Start`, the first event the
 /// pipeline emits.
+/// What the shell adds to the stream at `Start`: the request ID in its meta, then the transport's
+/// view of the response, then the request's warnings.
+struct AfterStart {
+    request_id: Option<String>,
+    transport: Option<TransportInfo>,
+    warnings: Vec<Warning>,
+}
+
 fn forward(
     tx: &EventSender,
     items: Vec<Result<StreamEvent, Error>>,
-    warnings: &mut Vec<Warning>,
+    after: &mut AfterStart,
 ) -> Result<(), crate::provider::StreamClosed> {
     for item in items {
         match item {
-            Ok(event) => {
-                let started = matches!(event, StreamEvent::Start { .. });
-                tx.send(event)?;
-                if started {
-                    for warning in warnings.drain(..) {
-                        tx.send(StreamEvent::Warning(warning))?;
-                    }
+            Ok(StreamEvent::Start { mut meta }) => {
+                if meta.request_id.is_none() {
+                    meta.request_id = after.request_id.take();
+                }
+                tx.send(StreamEvent::Start { meta })?;
+                if let Some(transport) = after.transport.take() {
+                    tx.send(StreamEvent::Transport(transport))?;
+                }
+                for warning in after.warnings.drain(..) {
+                    tx.send(StreamEvent::Warning(warning))?;
                 }
             }
+            Ok(event) => tx.send(event)?,
             Err(err) => tx.fail(err)?,
         }
     }

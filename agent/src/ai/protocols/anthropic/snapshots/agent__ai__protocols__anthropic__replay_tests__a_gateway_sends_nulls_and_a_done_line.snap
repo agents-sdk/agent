@@ -14,6 +14,7 @@ expression: reply.events
             response_id: Some(
                 "msg_REDACTED_1",
             ),
+            request_id: None,
             state: None,
         },
     },

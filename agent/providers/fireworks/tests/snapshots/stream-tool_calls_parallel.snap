@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("fireworks"), model: Some("accounts/fireworks/models/kimi-k3"), response_id: Some("chatcmpl-4b7e2f91c03d5a68e1f2a3b4c5d6e7f8"), state: None } }
+Start { meta: Meta { provider: Some("fireworks"), model: Some("accounts/fireworks/models/kimi-k3"), response_id: Some("chatcmpl-4b7e2f91c03d5a68e1f2a3b4c5d6e7f8"), request_id: None, state: None } }
 ToolCallStart { index: 0, id: ToolCallId("call_1a2b3c4d5e6f7081"), name: "weather", executor: Client }
 ToolCallArgs[0] ×1: "{\"city\":\"Paris\"}"
 ToolCallEnd { index: 0 }

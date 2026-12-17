@@ -26,7 +26,7 @@ pub(crate) mod wire;
 
 pub use embed::{EmbedFuture, EmbedRequest, Embedder, Embeddings};
 pub use error::{Error, ErrorKind};
-pub use event::{StopReason, StreamEvent, Usage, Warning};
+pub use event::{StopReason, StreamEvent, TransportInfo, Usage, Warning};
 pub use ids::{ModelId, ToolCallId};
 pub use message::{
     Annotation, Content, Executor, Media, MediaSource, Message, Meta, ProviderState, Reasoning,

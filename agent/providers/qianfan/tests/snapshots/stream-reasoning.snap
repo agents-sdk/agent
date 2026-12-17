@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("qianfan"), model: Some("deepseek-v4-pro"), response_id: Some("as-qianfan0123456789abcdef"), state: None } }
+Start { meta: Meta { provider: Some("qianfan"), model: Some("deepseek-v4-pro"), response_id: Some("as-qianfan0123456789abcdef"), request_id: None, state: None } }
 Reasoning[0] ×2: "Compare 9.9 and 9.11 by decimals."
 BlockDone { index: 0, content: Reasoning(Reasoning { text: "Compare 9.9 and 9.11 by decimals.", signature: None, encrypted: None }) }
 Text[1] ×2: "9.9 is larger than 9.11."

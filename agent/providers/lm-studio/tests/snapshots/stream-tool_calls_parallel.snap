@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("lm-studio"), model: Some("lmstudio-community/qwen2.5-7b-instruct"), response_id: Some("chatcmpl-9b4j7c2f5g8h1d6m3p0kslaq"), state: None } }
+Start { meta: Meta { provider: Some("lm-studio"), model: Some("lmstudio-community/qwen2.5-7b-instruct"), response_id: Some("chatcmpl-9b4j7c2f5g8h1d6m3p0kslaq"), request_id: None, state: None } }
 ToolCallStart { index: 0, id: ToolCallId("209317654"), name: "get_current_weather", executor: Client }
 ToolCallArgs[0] ×2: "{\"location\":\"San Francisco\"}"
 ToolCallEnd { index: 0 }

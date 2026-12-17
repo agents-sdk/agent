@@ -1,7 +1,7 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Start { meta: Meta { provider: Some("mistral"), model: Some("mistral-small-latest"), response_id: Some("chatcmpl-REDACTED_1"), state: None } }
+Start { meta: Meta { provider: Some("mistral"), model: Some("mistral-small-latest"), response_id: Some("chatcmpl-REDACTED_1"), request_id: None, state: None } }
 Text[0] ×3: "{\"total\": 42}"
 BlockDone { index: 0, content: Text(Text { text: "{\"total\": 42}", annotations: [] }) }
 ToolCallStart { index: 1, id: ToolCallId("call_REDACTED_1"), name: "add", executor: Client }
