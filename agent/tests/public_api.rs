@@ -28,6 +28,13 @@ const ALLOWED: &[&str] = &[
     "serde_json",
 ];
 
+/// The primitive types. `cargo public-api` writes the methods of their trait impls as
+/// `pub fn bool::schema()`: a type before the `::`, not a crate.
+const PRIMITIVES: &[&str] = &[
+    "bool", "char", "str", "f32", "f64", "i8", "i16", "i32", "i64", "i128", "isize", "u8", "u16",
+    "u32", "u64", "u128", "usize",
+];
+
 /// The crate roots of every path in `line`: `serde_json` in `-> serde_json::Value`.
 fn roots(line: &str) -> Vec<&str> {
     let bytes = line.as_bytes();
@@ -41,7 +48,11 @@ fn roots(line: &str) -> Vec<&str> {
         }
         // Only the first segment of a path: not preceded by `::`, and lowercase (not `Self::`).
         let first = start < 2 || &line[start - 2..start] != "::";
-        if first && start < end && bytes[start].is_ascii_lowercase() {
+        if first
+            && start < end
+            && bytes[start].is_ascii_lowercase()
+            && !PRIMITIVES.contains(&&line[start..end])
+        {
             found.push(&line[start..end]);
         }
         at = end + 2;
