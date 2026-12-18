@@ -1,8 +1,40 @@
 pub mod agent
+pub use agent::Schema
 pub use agent::tool
 pub use agent::tools
 pub mod agent::ai
 pub mod agent::ai::middleware
+pub struct agent::ai::middleware::Budget
+impl agent::ai::middleware::Budget
+pub fn agent::ai::middleware::Budget::spent_tokens(&self) -> u64
+pub fn agent::ai::middleware::Budget::tokens(u64) -> Self
+pub fn agent::ai::middleware::Budget::usd(f64) -> Self
+impl agent::ai::middleware::Middleware for agent::ai::middleware::Budget
+pub fn agent::ai::middleware::Budget::call(&self, agent::provider::Request, agent::ai::middleware::Next) -> agent::provider::EventStream
+impl core::clone::Clone for agent::ai::middleware::Budget
+pub fn agent::ai::middleware::Budget::clone(&self) -> Self
+impl core::fmt::Debug for agent::ai::middleware::Budget
+pub fn agent::ai::middleware::Budget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct agent::ai::middleware::Defaults
+impl agent::ai::middleware::Middleware for agent::ai::middleware::Defaults
+pub fn agent::ai::middleware::Defaults::call(&self, agent::provider::Request, agent::ai::middleware::Next) -> agent::provider::EventStream
+impl core::clone::Clone for agent::ai::middleware::Defaults
+pub fn agent::ai::middleware::Defaults::clone(&self) -> Self
+impl core::fmt::Debug for agent::ai::middleware::Defaults
+pub fn agent::ai::middleware::Defaults::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct agent::ai::middleware::MemoryCache
+impl agent::ai::middleware::MemoryCache
+pub fn agent::ai::middleware::MemoryCache::is_empty(&self) -> bool
+pub fn agent::ai::middleware::MemoryCache::new() -> Self
+impl agent::ai::middleware::Cache for agent::ai::middleware::MemoryCache
+pub fn agent::ai::middleware::MemoryCache::get(&self, &str) -> core::option::Option<alloc::vec::Vec<agent::provider::StreamEvent>>
+pub fn agent::ai::middleware::MemoryCache::put(&self, &str, alloc::vec::Vec<agent::provider::StreamEvent>)
+impl core::clone::Clone for agent::ai::middleware::MemoryCache
+pub fn agent::ai::middleware::MemoryCache::clone(&self) -> Self
+impl core::default::Default for agent::ai::middleware::MemoryCache
+pub fn agent::ai::middleware::MemoryCache::default() -> Self
+impl core::fmt::Debug for agent::ai::middleware::MemoryCache
+pub fn agent::ai::middleware::MemoryCache::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct agent::ai::middleware::Next
 impl agent::ai::middleware::Next
 pub fn agent::ai::middleware::Next::run(&self, agent::provider::Request) -> agent::provider::EventStream
@@ -10,26 +42,114 @@ impl core::clone::Clone for agent::ai::middleware::Next
 pub fn agent::ai::middleware::Next::clone(&self) -> Self
 impl core::fmt::Debug for agent::ai::middleware::Next
 pub fn agent::ai::middleware::Next::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct agent::ai::middleware::Retry
+impl agent::ai::middleware::Retry
+pub fn agent::ai::middleware::Retry::attempts(u32) -> Self
+pub fn agent::ai::middleware::Retry::backoff(self, core::time::Duration) -> Self
+pub fn agent::ai::middleware::Retry::honor_retry_after(self) -> Self
+pub fn agent::ai::middleware::Retry::on(self, &[agent::ErrorKind]) -> Self
+impl agent::ai::middleware::Middleware for agent::ai::middleware::Retry
+pub fn agent::ai::middleware::Retry::call(&self, agent::provider::Request, agent::ai::middleware::Next) -> agent::provider::EventStream
+impl core::clone::Clone for agent::ai::middleware::Retry
+pub fn agent::ai::middleware::Retry::clone(&self) -> Self
+impl core::fmt::Debug for agent::ai::middleware::Retry
+pub fn agent::ai::middleware::Retry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct agent::ai::middleware::ThinkTags
+impl agent::ai::middleware::ThinkTags
+pub fn agent::ai::middleware::ThinkTags::starts_inside(self) -> Self
+impl agent::ai::middleware::Middleware for agent::ai::middleware::ThinkTags
+pub fn agent::ai::middleware::ThinkTags::call(&self, agent::provider::Request, agent::ai::middleware::Next) -> agent::provider::EventStream
+impl core::clone::Clone for agent::ai::middleware::ThinkTags
+pub fn agent::ai::middleware::ThinkTags::clone(&self) -> Self
+impl core::fmt::Debug for agent::ai::middleware::ThinkTags
+pub fn agent::ai::middleware::ThinkTags::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct agent::ai::middleware::Timeout
+impl agent::ai::middleware::Timeout
+pub fn agent::ai::middleware::Timeout::first_event(self, core::time::Duration) -> Self
+pub fn agent::ai::middleware::Timeout::idle(self, core::time::Duration) -> Self
+pub fn agent::ai::middleware::Timeout::new() -> Self
+pub fn agent::ai::middleware::Timeout::total(self, core::time::Duration) -> Self
+impl agent::ai::middleware::Middleware for agent::ai::middleware::Timeout
+pub fn agent::ai::middleware::Timeout::call(&self, agent::provider::Request, agent::ai::middleware::Next) -> agent::provider::EventStream
+impl core::clone::Clone for agent::ai::middleware::Timeout
+pub fn agent::ai::middleware::Timeout::clone(&self) -> Self
+impl core::default::Default for agent::ai::middleware::Timeout
+pub fn agent::ai::middleware::Timeout::default() -> Self
+impl core::fmt::Debug for agent::ai::middleware::Timeout
+pub fn agent::ai::middleware::Timeout::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for agent::ai::middleware::Timeout
+pub trait agent::ai::middleware::Cache: core::marker::Send + core::marker::Sync + 'static
+pub fn agent::ai::middleware::Cache::get(&self, &str) -> core::option::Option<alloc::vec::Vec<agent::provider::StreamEvent>>
+pub fn agent::ai::middleware::Cache::put(&self, &str, alloc::vec::Vec<agent::provider::StreamEvent>)
+impl agent::ai::middleware::Cache for agent::ai::middleware::MemoryCache
+pub fn agent::ai::middleware::MemoryCache::get(&self, &str) -> core::option::Option<alloc::vec::Vec<agent::provider::StreamEvent>>
+pub fn agent::ai::middleware::MemoryCache::put(&self, &str, alloc::vec::Vec<agent::provider::StreamEvent>)
 pub trait agent::ai::middleware::Middleware: core::marker::Send + core::marker::Sync + 'static
 pub fn agent::ai::middleware::Middleware::call(&self, agent::provider::Request, agent::ai::middleware::Next) -> agent::provider::EventStream
+impl agent::ai::middleware::Middleware for agent::ai::middleware::Budget
+pub fn agent::ai::middleware::Budget::call(&self, agent::provider::Request, agent::ai::middleware::Next) -> agent::provider::EventStream
+impl agent::ai::middleware::Middleware for agent::ai::middleware::Defaults
+pub fn agent::ai::middleware::Defaults::call(&self, agent::provider::Request, agent::ai::middleware::Next) -> agent::provider::EventStream
+impl agent::ai::middleware::Middleware for agent::ai::middleware::Retry
+pub fn agent::ai::middleware::Retry::call(&self, agent::provider::Request, agent::ai::middleware::Next) -> agent::provider::EventStream
+impl agent::ai::middleware::Middleware for agent::ai::middleware::ThinkTags
+pub fn agent::ai::middleware::ThinkTags::call(&self, agent::provider::Request, agent::ai::middleware::Next) -> agent::provider::EventStream
+impl agent::ai::middleware::Middleware for agent::ai::middleware::Timeout
+pub fn agent::ai::middleware::Timeout::call(&self, agent::provider::Request, agent::ai::middleware::Next) -> agent::provider::EventStream
+pub fn agent::ai::middleware::defaults(agent::provider::Request) -> agent::ai::middleware::Defaults
 pub fn agent::ai::middleware::from_fn<F>(F) -> impl agent::ai::middleware::Middleware where F: core::ops::function::Fn(agent::provider::Request, agent::ai::middleware::Next) -> agent::provider::EventStream + core::marker::Send + core::marker::Sync + 'static
+pub fn agent::ai::middleware::think_tags(impl core::convert::Into<alloc::string::String>) -> agent::ai::middleware::ThinkTags
+pub struct agent::ai::ApiKey(_)
+impl agent::ApiKey
+pub fn agent::ApiKey::new(impl core::convert::Into<alloc::string::String>) -> Self
+impl core::clone::Clone for agent::ApiKey
+pub fn agent::ApiKey::clone(&self) -> Self
+impl core::fmt::Debug for agent::ApiKey
+pub fn agent::ApiKey::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct agent::ai::Model
 impl agent::Model
+pub fn agent::Model::budget(self, agent::ai::middleware::Budget) -> Self
+pub fn agent::Model::cache(self, impl agent::ai::middleware::Cache) -> Self
+pub fn agent::Model::fallback(self, agent::Model) -> Self
 pub fn agent::Model::id(&self) -> &agent::provider::ModelId
+pub fn agent::Model::info(&self) -> core::option::Option<agent::provider::ModelInfo>
+pub fn agent::Model::level(&self) -> core::option::Option<agent::provider::Level>
 pub fn agent::Model::new(impl agent::provider::Provider, agent::provider::ModelId) -> Self
 pub fn agent::Model::prompt(&self, impl core::convert::Into<agent::Message>) -> agent::Prompt
+pub fn agent::Model::retry(self, agent::ai::middleware::Retry) -> Self
+pub fn agent::Model::timeout(self, agent::ai::middleware::Timeout) -> Self
 pub fn agent::Model::with(self, impl agent::ai::middleware::Middleware) -> Self
 impl core::clone::Clone for agent::Model
 pub fn agent::Model::clone(&self) -> Self
 impl core::fmt::Debug for agent::Model
 pub fn agent::Model::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct agent::ai::Profile
+impl agent::Profile
+pub fn agent::Profile::base_url(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn agent::Profile::built_in(&str) -> core::result::Result<Self, agent::Error>
+pub fn agent::Profile::from_toml(&str) -> core::result::Result<Self, agent::Error>
+pub fn agent::Profile::id(&self) -> &str
+pub fn agent::Profile::key(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn agent::Profile::key_from<F, Fut>(self, F) -> Self where F: core::ops::function::Fn() -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::result::Result<agent::ApiKey, agent::Error>> + core::marker::Send + 'static
+pub fn agent::Profile::model(&self, &str) -> core::result::Result<agent::Model, agent::Error>
+pub fn agent::Profile::warnings(&self) -> &[alloc::string::String]
+impl core::clone::Clone for agent::Profile
+pub fn agent::Profile::clone(&self) -> Self
+impl core::fmt::Debug for agent::Profile
+pub fn agent::Profile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct agent::ai::Prompt
 impl agent::Prompt
+pub fn agent::Prompt::header(self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Prompt::max_output_tokens(self, u32) -> Self
+pub fn agent::Prompt::parse<T: serde_core::de::DeserializeOwned + agent::Schema>(self) -> impl core::future::future::Future<Output = core::result::Result<T, agent::Error>> + core::marker::Send + 'static
+pub fn agent::Prompt::reasoning(self, agent::provider::Effort) -> Self
+pub fn agent::Prompt::seed(self, u64) -> Self
 pub fn agent::Prompt::stream(self) -> agent::ResponseStream
 pub fn agent::Prompt::system(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Prompt::temperature(self, f32) -> Self
 pub fn agent::Prompt::text_stream(self) -> agent::TextStream
+pub fn agent::Prompt::tool_choice(self, agent::provider::ToolChoice) -> Self
+pub fn agent::Prompt::top_p(self, f32) -> Self
 impl core::fmt::Debug for agent::Prompt
 pub fn agent::Prompt::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::future::into_future::IntoFuture for agent::Prompt
@@ -45,7 +165,9 @@ pub fn agent::PromptFuture::poll(core::pin::Pin<&mut Self>, &mut core::task::wak
 #[non_exhaustive] pub struct agent::ai::Response
 pub agent::ai::Response::message: agent::Message
 pub agent::ai::Response::stop: agent::provider::StopReason
+pub agent::ai::Response::transport: core::option::Option<agent::provider::TransportInfo>
 pub agent::ai::Response::usage: agent::provider::Usage
+pub agent::ai::Response::warnings: alloc::vec::Vec<agent::provider::Warning>
 impl agent::Response
 pub fn agent::Response::text(&self) -> alloc::string::String
 impl core::clone::Clone for agent::Response
@@ -69,47 +191,234 @@ pub fn agent::TextStream::abort(self) -> agent::Response
 pub async fn agent::TextStream::next(&mut self) -> core::option::Option<core::result::Result<alloc::string::String, agent::Error>>
 impl core::fmt::Debug for agent::TextStream
 pub fn agent::TextStream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub trait agent::ai::Schema
+pub fn agent::ai::Schema::optional() -> bool
+pub fn agent::ai::Schema::schema() -> agent::provider::JsonSchema
+impl agent::Schema for agent::provider::Json
+pub fn agent::provider::Json::optional() -> bool
+pub fn agent::provider::Json::schema() -> agent::provider::JsonSchema
+impl agent::Schema for alloc::string::String
+pub fn alloc::string::String::optional() -> bool
+pub fn alloc::string::String::schema() -> agent::provider::JsonSchema
+impl agent::Schema for bool
+pub fn bool::optional() -> bool
+pub fn bool::schema() -> agent::provider::JsonSchema
+impl agent::Schema for char
+pub fn char::optional() -> bool
+pub fn char::schema() -> agent::provider::JsonSchema
+impl agent::Schema for f32
+pub fn f32::optional() -> bool
+pub fn f32::schema() -> agent::provider::JsonSchema
+impl agent::Schema for f64
+pub fn f64::optional() -> bool
+pub fn f64::schema() -> agent::provider::JsonSchema
+impl agent::Schema for i128
+pub fn i128::optional() -> bool
+pub fn i128::schema() -> agent::provider::JsonSchema
+impl agent::Schema for i16
+pub fn i16::optional() -> bool
+pub fn i16::schema() -> agent::provider::JsonSchema
+impl agent::Schema for i32
+pub fn i32::optional() -> bool
+pub fn i32::schema() -> agent::provider::JsonSchema
+impl agent::Schema for i64
+pub fn i64::optional() -> bool
+pub fn i64::schema() -> agent::provider::JsonSchema
+impl agent::Schema for i8
+pub fn i8::optional() -> bool
+pub fn i8::schema() -> agent::provider::JsonSchema
+impl agent::Schema for isize
+pub fn isize::optional() -> bool
+pub fn isize::schema() -> agent::provider::JsonSchema
+impl agent::Schema for std::path::PathBuf
+pub fn std::path::PathBuf::optional() -> bool
+pub fn std::path::PathBuf::schema() -> agent::provider::JsonSchema
+impl agent::Schema for str
+pub fn str::optional() -> bool
+pub fn str::schema() -> agent::provider::JsonSchema
+impl agent::Schema for u128
+pub fn u128::optional() -> bool
+pub fn u128::schema() -> agent::provider::JsonSchema
+impl agent::Schema for u16
+pub fn u16::optional() -> bool
+pub fn u16::schema() -> agent::provider::JsonSchema
+impl agent::Schema for u32
+pub fn u32::optional() -> bool
+pub fn u32::schema() -> agent::provider::JsonSchema
+impl agent::Schema for u64
+pub fn u64::optional() -> bool
+pub fn u64::schema() -> agent::provider::JsonSchema
+impl agent::Schema for u8
+pub fn u8::optional() -> bool
+pub fn u8::schema() -> agent::provider::JsonSchema
+impl agent::Schema for usize
+pub fn usize::optional() -> bool
+pub fn usize::schema() -> agent::provider::JsonSchema
+impl<T: agent::Schema + ?core::marker::Sized> agent::Schema for alloc::boxed::Box<T>
+pub fn alloc::boxed::Box<T>::optional() -> bool
+pub fn alloc::boxed::Box<T>::schema() -> agent::provider::JsonSchema
+impl<T: agent::Schema + ?core::marker::Sized> agent::Schema for alloc::rcs::arc::Arc<T>
+pub fn alloc::rcs::arc::Arc<T>::optional() -> bool
+pub fn alloc::rcs::arc::Arc<T>::schema() -> agent::provider::JsonSchema
+impl<T: agent::Schema, S> agent::Schema for std::collections::hash::map::HashMap<alloc::string::String, T, S>
+pub fn std::collections::hash::map::HashMap<alloc::string::String, T, S>::optional() -> bool
+pub fn std::collections::hash::map::HashMap<alloc::string::String, T, S>::schema() -> agent::provider::JsonSchema
+impl<T: agent::Schema> agent::Schema for alloc::collections::btree::map::BTreeMap<alloc::string::String, T>
+pub fn alloc::collections::btree::map::BTreeMap<alloc::string::String, T>::optional() -> bool
+pub fn alloc::collections::btree::map::BTreeMap<alloc::string::String, T>::schema() -> agent::provider::JsonSchema
+impl<T: agent::Schema> agent::Schema for alloc::vec::Vec<T>
+pub fn alloc::vec::Vec<T>::optional() -> bool
+pub fn alloc::vec::Vec<T>::schema() -> agent::provider::JsonSchema
+impl<T: agent::Schema> agent::Schema for core::option::Option<T>
+pub fn core::option::Option<T>::optional() -> bool
+pub fn core::option::Option<T>::schema() -> agent::provider::JsonSchema
 pub fn agent::ai::model(&str) -> core::result::Result<agent::Model, agent::Error>
 pub mod agent::conformance
+#[non_exhaustive] pub enum agent::conformance::Verdict
+pub agent::conformance::Verdict::Fail(alloc::string::String)
+pub agent::conformance::Verdict::Pass
+impl core::clone::Clone for agent::conformance::Verdict
+pub fn agent::conformance::Verdict::clone(&self) -> Self
+impl core::cmp::Eq for agent::conformance::Verdict
+impl core::cmp::PartialEq for agent::conformance::Verdict
+pub fn agent::conformance::Verdict::eq(&self, &Self) -> bool
+impl core::fmt::Debug for agent::conformance::Verdict
+pub fn agent::conformance::Verdict::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for agent::conformance::Verdict
+#[non_exhaustive] pub struct agent::conformance::Entry
+pub agent::conformance::Entry::invariant: &'static agent::conformance::Invariant
+pub agent::conformance::Entry::verdict: agent::conformance::Verdict
+impl core::clone::Clone for agent::conformance::Entry
+pub fn agent::conformance::Entry::clone(&self) -> Self
+impl core::cmp::Eq for agent::conformance::Entry
+impl core::cmp::PartialEq for agent::conformance::Entry
+pub fn agent::conformance::Entry::eq(&self, &Self) -> bool
+impl core::fmt::Debug for agent::conformance::Entry
+pub fn agent::conformance::Entry::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for agent::conformance::Entry
+#[non_exhaustive] pub struct agent::conformance::Invariant
+pub agent::conformance::Invariant::id: &'static str
+pub agent::conformance::Invariant::level: agent::provider::Level
+pub agent::conformance::Invariant::rule: &'static str
+pub agent::conformance::Invariant::section: &'static str
+impl core::clone::Clone for agent::conformance::Invariant
+pub fn agent::conformance::Invariant::clone(&self) -> Self
+impl core::cmp::Eq for agent::conformance::Invariant
+impl core::cmp::PartialEq for agent::conformance::Invariant
+pub fn agent::conformance::Invariant::eq(&self, &Self) -> bool
+impl core::fmt::Debug for agent::conformance::Invariant
+pub fn agent::conformance::Invariant::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for agent::conformance::Invariant
+#[non_exhaustive] pub struct agent::conformance::Report
+impl agent::conformance::Report
+pub fn agent::conformance::Report::assert_level(&self, agent::provider::Level)
+pub fn agent::conformance::Report::entries(&self) -> &[agent::conformance::Entry]
+pub fn agent::conformance::Report::failures(&self) -> impl core::iter::traits::iterator::Iterator<Item = &agent::conformance::Entry>
+pub fn agent::conformance::Report::level(&self) -> core::option::Option<agent::provider::Level>
+impl core::clone::Clone for agent::conformance::Report
+pub fn agent::conformance::Report::clone(&self) -> Self
+impl core::cmp::Eq for agent::conformance::Report
+impl core::cmp::PartialEq for agent::conformance::Report
+pub fn agent::conformance::Report::eq(&self, &Self) -> bool
+impl core::fmt::Debug for agent::conformance::Report
+pub fn agent::conformance::Report::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for agent::conformance::Report
+pub fn agent::conformance::Report::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for agent::conformance::Report
+pub fn agent::conformance::invariants() -> &'static [agent::conformance::Invariant]
+pub async fn agent::conformance::run(&agent::Model) -> agent::conformance::Report
 pub mod agent::core
+pub mod agent::core::tool
+pub fn agent::core::tool::from_fn<A, F, Fut>(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, agent::provider::JsonSchema, F) -> impl agent::Tool where A: serde_core::de::DeserializeOwned + core::marker::Send + 'static, F: core::ops::function::Fn(A, agent::ToolCx) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::result::Result<agent::Output, agent::Error>> + core::marker::Send + 'static
 #[non_exhaustive] pub enum agent::core::Approval
 pub agent::core::Approval::Allow
 #[non_exhaustive] pub agent::core::Approval::Deny
 pub agent::core::Approval::Deny::reason: alloc::string::String
+#[non_exhaustive] pub agent::core::Approval::Rewrite
+pub agent::core::Approval::Rewrite::args: agent::provider::Json
 impl agent::Approval
 pub fn agent::Approval::deny(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn agent::Approval::rewrite(agent::provider::Json) -> Self
 impl core::clone::Clone for agent::Approval
 pub fn agent::Approval::clone(&self) -> Self
-impl core::cmp::Eq for agent::Approval
 impl core::cmp::PartialEq for agent::Approval
 pub fn agent::Approval::eq(&self, &Self) -> bool
 impl core::fmt::Debug for agent::Approval
 pub fn agent::Approval::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for agent::Approval
-#[non_exhaustive] pub enum agent::core::Event
+#[non_exhaustive] pub enum agent::core::Decision<M>
+pub agent::core::Decision::Continue(alloc::vec::Vec<M>)
+pub agent::core::Decision::Stop
+impl<M: core::clone::Clone> core::clone::Clone for agent::core::Decision<M>
+pub fn agent::core::Decision<M>::clone(&self) -> Self
+impl<M: core::cmp::PartialEq> core::cmp::PartialEq for agent::core::Decision<M>
+pub fn agent::core::Decision<M>::eq(&self, &Self) -> bool
+impl<M: core::cmp::PartialEq> core::marker::StructuralPartialEq for agent::core::Decision<M>
+impl<M: core::fmt::Debug> core::fmt::Debug for agent::core::Decision<M>
+pub fn agent::core::Decision<M>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+#[non_exhaustive] pub enum agent::core::Delivery
+pub agent::core::Delivery::Appended
+pub agent::core::Delivery::Delivered
+pub agent::core::Delivery::Delivered::turn: u32
+pub agent::core::Delivery::NotDelivered
+pub agent::core::Delivery::NotDelivered::reason: agent::core::Undelivered
+impl agent::core::Delivery
+pub const fn agent::core::Delivery::is_delivered(&self) -> bool
+impl core::clone::Clone for agent::core::Delivery
+pub fn agent::core::Delivery::clone(&self) -> Self
+impl core::cmp::Eq for agent::core::Delivery
+impl core::cmp::PartialEq for agent::core::Delivery
+pub fn agent::core::Delivery::eq(&self, &Self) -> bool
+impl core::fmt::Debug for agent::core::Delivery
+pub fn agent::core::Delivery::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for agent::core::Delivery
+impl core::marker::StructuralPartialEq for agent::core::Delivery
+#[non_exhaustive] pub enum agent::core::Event<M>
+pub agent::core::Event::Committed(alloc::vec::Vec<M>)
+pub agent::core::Event::Compacted(alloc::vec::Vec<M>)
 pub agent::core::Event::Done(agent::Summary)
+pub agent::core::Event::ModelCall(agent::core::ModelCall)
 pub agent::core::Event::Raw(agent::provider::Unknown)
 pub agent::core::Event::Text(alloc::string::String)
 pub agent::core::Event::Thinking(alloc::string::String)
 pub agent::core::Event::ToolCall(agent::provider::ToolCall)
+#[non_exhaustive] pub agent::core::Event::ToolDone
+pub agent::core::Event::ToolDone::duration: core::time::Duration
+pub agent::core::Event::ToolDone::id: agent::provider::ToolCallId
+#[non_exhaustive] pub agent::core::Event::ToolInput
+pub agent::core::Event::ToolInput::delta: alloc::string::String
+pub agent::core::Event::ToolInput::id: agent::provider::ToolCallId
 #[non_exhaustive] pub agent::core::Event::ToolProgress
 pub agent::core::Event::ToolProgress::data: agent::provider::Json
 pub agent::core::Event::ToolProgress::id: agent::provider::ToolCallId
 pub agent::core::Event::ToolResult(agent::provider::ToolResult)
+#[non_exhaustive] pub agent::core::Event::ToolStart
+pub agent::core::Event::ToolStart::at: std::time::SystemTime
+pub agent::core::Event::ToolStart::id: agent::provider::ToolCallId
 #[non_exhaustive] pub agent::core::Event::TurnDone
 pub agent::core::Event::TurnDone::usage: agent::provider::Usage
-impl core::clone::Clone for agent::Event
-pub fn agent::Event::clone(&self) -> Self
-impl core::cmp::PartialEq for agent::Event
-pub fn agent::Event::eq(&self, &Self) -> bool
-impl core::fmt::Debug for agent::Event
-pub fn agent::Event::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for agent::Event
+#[non_exhaustive] pub agent::core::Event::TurnStart
+pub agent::core::Event::TurnStart::model: agent::provider::ModelId
+pub agent::core::Event::TurnStart::turn: u32
+pub agent::core::Event::Warning(agent::provider::Warning)
+impl<'de, M: serde_core::de::DeserializeOwned> serde_core::de::Deserialize<'de> for agent::Event<M>
+pub fn agent::Event<M>::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
+impl<M: core::clone::Clone> core::clone::Clone for agent::Event<M>
+pub fn agent::Event<M>::clone(&self) -> Self
+impl<M: core::cmp::PartialEq> core::cmp::PartialEq for agent::Event<M>
+pub fn agent::Event<M>::eq(&self, &Self) -> bool
+impl<M: core::cmp::PartialEq> core::marker::StructuralPartialEq for agent::Event<M>
+impl<M: core::fmt::Debug> core::fmt::Debug for agent::Event<M>
+pub fn agent::Event<M>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<M: serde_core::ser::Serialize> serde_core::ser::Serialize for agent::Event<M>
+pub fn agent::Event<M>::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
 #[non_exhaustive] pub enum agent::core::Outcome
 pub agent::core::Outcome::Aborted
 pub agent::core::Outcome::Completed
 pub agent::core::Outcome::Failed
 pub agent::core::Outcome::MaxTurns
+pub agent::core::Outcome::Stopped
+pub agent::core::Outcome::Terminated
 impl core::clone::Clone for agent::core::Outcome
 pub fn agent::core::Outcome::clone(&self) -> Self
 impl core::cmp::Eq for agent::core::Outcome
@@ -123,29 +432,95 @@ impl core::hash::Hash for agent::core::Outcome
 pub fn agent::core::Outcome::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for agent::core::Outcome
 impl core::marker::StructuralPartialEq for agent::core::Outcome
+#[non_exhaustive] pub enum agent::core::Replay
+pub agent::core::Replay::Never
+pub agent::core::Replay::Safe
+impl core::clone::Clone for agent::core::Replay
+pub fn agent::core::Replay::clone(&self) -> Self
+impl core::cmp::Eq for agent::core::Replay
+impl core::cmp::PartialEq for agent::core::Replay
+pub fn agent::core::Replay::eq(&self, &Self) -> bool
+impl core::default::Default for agent::core::Replay
+pub fn agent::core::Replay::default() -> Self
+impl core::fmt::Debug for agent::core::Replay
+pub fn agent::core::Replay::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for agent::core::Replay
+pub fn agent::core::Replay::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for agent::core::Replay
+impl core::marker::StructuralPartialEq for agent::core::Replay
+#[non_exhaustive] pub enum agent::core::Undelivered
+pub agent::core::Undelivered::Aborted
+pub agent::core::Undelivered::Failed
+impl core::clone::Clone for agent::core::Undelivered
+pub fn agent::core::Undelivered::clone(&self) -> Self
+impl core::cmp::Eq for agent::core::Undelivered
+impl core::cmp::PartialEq for agent::core::Undelivered
+pub fn agent::core::Undelivered::eq(&self, &Self) -> bool
+impl core::fmt::Debug for agent::core::Undelivered
+pub fn agent::core::Undelivered::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for agent::core::Undelivered
+impl core::marker::StructuralPartialEq for agent::core::Undelivered
 pub struct agent::core::Agent<M: agent::core::AppMessage>
 impl agent::Agent
 pub fn agent::Agent::new(agent::Model) -> Self
+impl<M: agent::core::AppMessage + serde_core::ser::Serialize> agent::Agent<M>
+pub fn agent::Agent<M>::as_tool(&self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> impl agent::Tool
 impl<M: agent::core::AppMessage> agent::Agent<M>
+pub fn agent::Agent<M>::after_tool<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::provider::ToolCall, agent::provider::ToolResult, agent::core::RunContext) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::option::Option<agent::provider::ToolResult>> + core::marker::Send + 'static
 pub fn agent::Agent<M>::app(agent::Model) -> Self
-pub fn agent::Agent<M>::approve<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::provider::ToolCall) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = agent::Approval> + core::marker::Send + 'static
-pub fn agent::Agent<M>::follow_up(&self, impl core::convert::Into<M>)
+pub fn agent::Agent<M>::approve<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::provider::ToolCall, agent::core::RunContext) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = agent::Approval> + core::marker::Send + 'static
+pub fn agent::Agent<M>::compact<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(alloc::vec::Vec<M>) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::option::Option<alloc::vec::Vec<M>>> + core::marker::Send + 'static
+pub fn agent::Agent<M>::context<T: core::marker::Send + core::marker::Sync + 'static>(self, T) -> Self
+pub fn agent::Agent<M>::finish_turn<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::core::Turn) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::option::Option<agent::core::Decision<M>>> + core::marker::Send + 'static
+pub fn agent::Agent<M>::follow_up(&self, impl core::convert::Into<M>) -> agent::core::Steering
 pub fn agent::Agent<M>::history(&self) -> alloc::vec::Vec<M>
+pub fn agent::Agent<M>::hooks(self, impl agent::Hooks<M>) -> Self
+pub fn agent::Agent<M>::interrupt(&self, impl core::convert::Into<M>) -> agent::core::Steering
 pub fn agent::Agent<M>::max_turns(self, u32) -> Self
-pub fn agent::Agent<M>::prompt(&self, impl core::convert::Into<M>) -> agent::Run
-pub fn agent::Agent<M>::steer(&self, impl core::convert::Into<M>)
+pub fn agent::Agent<M>::prepare<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::core::Upcoming<M>) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::option::Option<agent::core::Prepared<M>>> + core::marker::Send + 'static
+pub fn agent::Agent<M>::prompt(&self, impl core::convert::Into<M>) -> agent::Run<M>
+pub fn agent::Agent<M>::repair<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::provider::ToolCall, alloc::string::String, agent::core::RunContext) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::option::Option<agent::provider::ToolCall>> + core::marker::Send + 'static
+pub fn agent::Agent<M>::restore(self, agent::Snapshot<M>) -> Self
+pub fn agent::Agent<M>::run(&self, alloc::vec::Vec<M>) -> agent::Run<M>
+pub fn agent::Agent<M>::snapshot(&self) -> agent::Snapshot<M>
+pub fn agent::Agent<M>::steer(&self, impl core::convert::Into<M>) -> agent::core::Steering
 pub fn agent::Agent<M>::system(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Agent<M>::tool(self, impl agent::Tool) -> Self
+pub fn agent::Agent<M>::tool_concurrency(self, usize) -> Self
+pub fn agent::Agent<M>::tools(self, impl agent::ToolSet) -> Self
 impl<M: agent::core::AppMessage> core::clone::Clone for agent::Agent<M>
 pub fn agent::Agent<M>::clone(&self) -> Self
 impl<M: agent::core::AppMessage> core::fmt::Debug for agent::Agent<M>
 pub fn agent::Agent<M>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+#[non_exhaustive] pub struct agent::core::ModelCall
+pub agent::core::ModelCall::duration: core::time::Duration
+pub agent::core::ModelCall::first_output: core::option::Option<core::time::Duration>
+pub agent::core::ModelCall::meta: agent::provider::Meta
+pub agent::core::ModelCall::model: agent::provider::ModelId
+pub agent::core::ModelCall::started: std::time::SystemTime
+pub agent::core::ModelCall::stop: core::option::Option<agent::provider::StopReason>
+pub agent::core::ModelCall::transport: core::option::Option<agent::provider::TransportInfo>
+pub agent::core::ModelCall::turn: u32
+pub agent::core::ModelCall::usage: agent::provider::Usage
+impl core::clone::Clone for agent::core::ModelCall
+pub fn agent::core::ModelCall::clone(&self) -> Self
+impl core::cmp::PartialEq for agent::core::ModelCall
+pub fn agent::core::ModelCall::eq(&self, &Self) -> bool
+impl core::fmt::Debug for agent::core::ModelCall
+pub fn agent::core::ModelCall::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for agent::core::ModelCall
 #[non_exhaustive] pub struct agent::core::Output
 pub agent::core::Output::content: alloc::vec::Vec<agent::provider::Content>
+pub agent::core::Output::details: core::option::Option<agent::provider::Json>
+pub agent::core::Output::is_error: bool
+pub agent::core::Output::terminate: bool
 impl agent::Output
+pub fn agent::Output::error(impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Output::json(agent::provider::Json) -> Self
 pub fn agent::Output::new(alloc::vec::Vec<agent::provider::Content>) -> Self
+pub fn agent::Output::terminate(self) -> Self
 pub fn agent::Output::text(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn agent::Output::with_details(self, agent::provider::Json) -> Self
 impl core::clone::Clone for agent::Output
 pub fn agent::Output::clone(&self) -> Self
 impl core::cmp::PartialEq for agent::Output
@@ -153,28 +528,92 @@ pub fn agent::Output::eq(&self, &Self) -> bool
 impl core::fmt::Debug for agent::Output
 pub fn agent::Output::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for agent::Output
-pub struct agent::core::Run
-impl agent::Run
-pub fn agent::Run::stream(self) -> agent::RunStream
-impl core::fmt::Debug for agent::Run
-pub fn agent::Run::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::future::into_future::IntoFuture for agent::Run
-pub type agent::Run::IntoFuture = agent::RunFuture
-pub type agent::Run::Output = core::result::Result<agent::Summary, agent::Error>
-pub fn agent::Run::into_future(self) -> agent::RunFuture
+impl serde_core::ser::Serialize for agent::Output
+pub fn agent::Output::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
+#[non_exhaustive] pub struct agent::core::Prepared<M>
+pub agent::core::Prepared::history: core::option::Option<alloc::vec::Vec<M>>
+pub agent::core::Prepared::model: core::option::Option<agent::Model>
+pub agent::core::Prepared::provider_options: core::option::Option<agent::provider::Json>
+pub agent::core::Prepared::reasoning: core::option::Option<agent::provider::Effort>
+pub agent::core::Prepared::system: core::option::Option<alloc::string::String>
+pub agent::core::Prepared::tool_choice: core::option::Option<agent::provider::ToolChoice>
+pub agent::core::Prepared::tools: core::option::Option<alloc::vec::Vec<alloc::string::String>>
+impl<M> agent::core::Prepared<M>
+pub fn agent::core::Prepared<M>::new() -> Self
+pub fn agent::core::Prepared<M>::with_history(self, alloc::vec::Vec<M>) -> Self
+pub fn agent::core::Prepared<M>::with_model(self, agent::Model) -> Self
+pub fn agent::core::Prepared<M>::with_provider_options(self, agent::provider::Json) -> Self
+pub fn agent::core::Prepared<M>::with_reasoning(self, agent::provider::Effort) -> Self
+pub fn agent::core::Prepared<M>::with_system(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn agent::core::Prepared<M>::with_tool_choice(self, agent::provider::ToolChoice) -> Self
+pub fn agent::core::Prepared<M>::with_tools<I, S>(self, I) -> Self where I: core::iter::traits::collect::IntoIterator<Item = S>, S: core::convert::Into<alloc::string::String>
+impl<M: core::clone::Clone> core::clone::Clone for agent::core::Prepared<M>
+pub fn agent::core::Prepared<M>::clone(&self) -> Self
+impl<M: core::fmt::Debug> core::fmt::Debug for agent::core::Prepared<M>
+pub fn agent::core::Prepared<M>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<M> core::default::Default for agent::core::Prepared<M>
+pub fn agent::core::Prepared<M>::default() -> Self
+pub struct agent::core::Run<M>
+impl<M> agent::Run<M>
+pub fn agent::Run<M>::context<T: core::marker::Send + core::marker::Sync + 'static>(self, T) -> Self
+pub fn agent::Run<M>::stream(self) -> agent::RunStream<M>
+impl<M: core::marker::Send + 'static> core::future::into_future::IntoFuture for agent::Run<M>
+pub type agent::Run<M>::IntoFuture = agent::RunFuture
+pub type agent::Run<M>::Output = core::result::Result<agent::Summary, agent::Error>
+pub fn agent::Run<M>::into_future(self) -> agent::RunFuture
+impl<M> core::fmt::Debug for agent::Run<M>
+pub fn agent::Run<M>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct agent::core::RunContext
+impl agent::core::RunContext
+pub fn agent::core::RunContext::get<T: 'static>(&self) -> core::option::Option<&T>
+pub fn agent::core::RunContext::is_empty(&self) -> bool
+pub fn agent::core::RunContext::new() -> Self
+pub fn agent::core::RunContext::require<T: 'static>(&self) -> core::result::Result<&T, agent::Error>
+pub fn agent::core::RunContext::with<T: core::marker::Send + core::marker::Sync + 'static>(self, T) -> Self
+impl core::clone::Clone for agent::core::RunContext
+pub fn agent::core::RunContext::clone(&self) -> Self
+impl core::cmp::PartialEq for agent::core::RunContext
+pub fn agent::core::RunContext::eq(&self, &Self) -> bool
+impl core::default::Default for agent::core::RunContext
+pub fn agent::core::RunContext::default() -> Self
+impl core::fmt::Debug for agent::core::RunContext
+pub fn agent::core::RunContext::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct agent::core::RunFuture(_)
 impl core::fmt::Debug for agent::RunFuture
 pub fn agent::RunFuture::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::future::future::Future for agent::RunFuture
 pub type agent::RunFuture::Output = core::result::Result<agent::Summary, agent::Error>
 pub fn agent::RunFuture::poll(core::pin::Pin<&mut Self>, &mut core::task::wake::Context<'_>) -> core::task::poll::Poll<Self::Output>
-pub struct agent::core::RunStream
-impl agent::RunStream
-pub fn agent::RunStream::abort(self) -> agent::Summary
-pub async fn agent::RunStream::next(&mut self) -> core::option::Option<core::result::Result<agent::Event, agent::Error>>
-pub fn agent::RunStream::summary(&self) -> &agent::Summary
-impl core::fmt::Debug for agent::RunStream
-pub fn agent::RunStream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct agent::core::RunStream<M>
+impl<M> agent::RunStream<M>
+pub fn agent::RunStream<M>::abort(self) -> agent::Summary
+pub async fn agent::RunStream<M>::next(&mut self) -> core::option::Option<core::result::Result<agent::Event<M>, agent::Error>>
+pub fn agent::RunStream<M>::summary(&self) -> &agent::Summary
+impl<M> core::fmt::Debug for agent::RunStream<M>
+pub fn agent::RunStream<M>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+#[non_exhaustive] pub struct agent::core::Snapshot<M>
+pub agent::core::Snapshot::history: alloc::vec::Vec<M>
+pub agent::core::Snapshot::queued: alloc::vec::Vec<M>
+impl<M> agent::Snapshot<M>
+pub fn agent::Snapshot<M>::new(alloc::vec::Vec<M>) -> Self
+pub fn agent::Snapshot<M>::with_queued(self, alloc::vec::Vec<M>) -> Self
+impl<'de, M: serde_core::de::DeserializeOwned> serde_core::de::Deserialize<'de> for agent::Snapshot<M>
+pub fn agent::Snapshot<M>::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
+impl<M: core::clone::Clone> core::clone::Clone for agent::Snapshot<M>
+pub fn agent::Snapshot<M>::clone(&self) -> Self
+impl<M: core::cmp::PartialEq> core::cmp::PartialEq for agent::Snapshot<M>
+pub fn agent::Snapshot<M>::eq(&self, &Self) -> bool
+impl<M: core::cmp::PartialEq> core::marker::StructuralPartialEq for agent::Snapshot<M>
+impl<M: core::fmt::Debug> core::fmt::Debug for agent::Snapshot<M>
+pub fn agent::Snapshot<M>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<M: serde_core::ser::Serialize> serde_core::ser::Serialize for agent::Snapshot<M>
+pub fn agent::Snapshot<M>::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
+pub struct agent::core::Steering
+impl core::fmt::Debug for agent::core::Steering
+pub fn agent::core::Steering::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::future::future::Future for agent::core::Steering
+pub type agent::core::Steering::Output = agent::core::Delivery
+pub fn agent::core::Steering::poll(core::pin::Pin<&mut Self>, &mut core::task::wake::Context<'_>) -> core::task::poll::Poll<agent::core::Delivery>
 #[non_exhaustive] pub struct agent::core::Summary
 pub agent::core::Summary::message: agent::Message
 pub agent::core::Summary::outcome: agent::core::Outcome
@@ -191,35 +630,105 @@ pub fn agent::Summary::default() -> Self
 impl core::fmt::Debug for agent::Summary
 pub fn agent::Summary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for agent::Summary
+impl serde_core::ser::Serialize for agent::Summary
+pub fn agent::Summary::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
+impl<'de> serde_core::de::Deserialize<'de> for agent::Summary
+pub fn agent::Summary::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
 pub struct agent::core::ToolCx
 impl agent::ToolCx
 pub fn agent::ToolCx::call_id(&self) -> &agent::provider::ToolCallId
 pub async fn agent::ToolCx::cancelled(&self)
+pub fn agent::ToolCx::context(&self) -> &agent::core::RunContext
 pub fn agent::ToolCx::is_cancelled(&self) -> bool
 pub fn agent::ToolCx::progress(&self, impl core::convert::Into<agent::provider::Json>)
 impl core::clone::Clone for agent::ToolCx
 pub fn agent::ToolCx::clone(&self) -> Self
 impl core::fmt::Debug for agent::ToolCx
 pub fn agent::ToolCx::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct agent::core::Tools
+impl agent::Tools
+pub fn agent::Tools::names(&self) -> alloc::vec::Vec<&str>
+pub fn agent::Tools::new() -> Self
+pub fn agent::Tools::tool(self, impl agent::Tool) -> Self
+pub fn agent::Tools::tools(self, impl agent::ToolSet) -> Self
+impl agent::ToolSet for agent::Tools
+pub fn agent::Tools::add_to(self, agent::Tools) -> agent::Tools
+impl core::clone::Clone for agent::Tools
+pub fn agent::Tools::clone(&self) -> Self
+impl core::default::Default for agent::Tools
+pub fn agent::Tools::default() -> Self
+impl core::fmt::Debug for agent::Tools
+pub fn agent::Tools::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+#[non_exhaustive] pub struct agent::core::Turn
+pub agent::core::Turn::context: agent::core::RunContext
+pub agent::core::Turn::message: agent::Message
+pub agent::core::Turn::number: u32
+pub agent::core::Turn::results: alloc::vec::Vec<agent::provider::ToolResult>
+pub agent::core::Turn::terminate: bool
+pub agent::core::Turn::usage: agent::provider::Usage
+impl agent::core::Turn
+pub fn agent::core::Turn::called(&self, &str) -> bool
+pub fn agent::core::Turn::new(u32, agent::Message) -> Self
+impl core::clone::Clone for agent::core::Turn
+pub fn agent::core::Turn::clone(&self) -> Self
+impl core::cmp::PartialEq for agent::core::Turn
+pub fn agent::core::Turn::eq(&self, &Self) -> bool
+impl core::fmt::Debug for agent::core::Turn
+pub fn agent::core::Turn::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for agent::core::Turn
+#[non_exhaustive] pub struct agent::core::Upcoming<M>
+pub agent::core::Upcoming::context: agent::core::RunContext
+pub agent::core::Upcoming::history: alloc::vec::Vec<M>
+pub agent::core::Upcoming::model: agent::provider::ModelId
+pub agent::core::Upcoming::tools: alloc::vec::Vec<alloc::string::String>
+pub agent::core::Upcoming::turn: u32
+impl<M> agent::core::Upcoming<M>
+pub fn agent::core::Upcoming<M>::new(agent::provider::ModelId, alloc::vec::Vec<M>) -> Self
+impl<M: core::clone::Clone> core::clone::Clone for agent::core::Upcoming<M>
+pub fn agent::core::Upcoming<M>::clone(&self) -> Self
+impl<M: core::fmt::Debug> core::fmt::Debug for agent::core::Upcoming<M>
+pub fn agent::core::Upcoming<M>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub trait agent::core::AppMessage: core::convert::From<agent::Message> + core::clone::Clone + core::fmt::Debug + core::marker::Send + core::marker::Sync + 'static
 pub fn agent::core::AppMessage::to_llm(&self) -> core::option::Option<&agent::Message>
 impl agent::core::AppMessage for agent::Message
 pub fn agent::Message::to_llm(&self) -> core::option::Option<&agent::Message>
+pub trait agent::core::Hooks<M: agent::core::AppMessage>: core::marker::Send + core::marker::Sync + 'static
+pub fn agent::core::Hooks::after_tool(&self, agent::provider::ToolCall, agent::provider::ToolResult, agent::core::RunContext) -> impl core::future::future::Future<Output = core::option::Option<agent::provider::ToolResult>> + core::marker::Send
+pub fn agent::core::Hooks::approve(&self, agent::provider::ToolCall, agent::core::RunContext) -> impl core::future::future::Future<Output = agent::Approval> + core::marker::Send
+pub fn agent::core::Hooks::compact(&self, alloc::vec::Vec<M>) -> impl core::future::future::Future<Output = core::option::Option<alloc::vec::Vec<M>>> + core::marker::Send
+pub fn agent::core::Hooks::finish_turn(&self, agent::core::Turn) -> impl core::future::future::Future<Output = core::option::Option<agent::core::Decision<M>>> + core::marker::Send
+pub fn agent::core::Hooks::prepare(&self, agent::core::Upcoming<M>) -> impl core::future::future::Future<Output = core::option::Option<agent::core::Prepared<M>>> + core::marker::Send
+pub fn agent::core::Hooks::repair(&self, agent::provider::ToolCall, alloc::string::String, agent::core::RunContext) -> impl core::future::future::Future<Output = core::option::Option<agent::provider::ToolCall>> + core::marker::Send
 pub trait agent::core::Tool: core::marker::Send + core::marker::Sync + 'static
 pub fn agent::core::Tool::call(&self, agent::provider::Json, agent::ToolCx) -> impl core::future::future::Future<Output = core::result::Result<agent::Output, agent::Error>> + core::marker::Send
+pub fn agent::core::Tool::describe(self, impl core::convert::Into<alloc::string::String>) -> impl agent::Tool where Self: core::marker::Sized
+pub fn agent::core::Tool::exclusive(self) -> impl agent::Tool where Self: core::marker::Sized
+pub fn agent::core::Tool::is_exclusive(&self) -> bool
+pub fn agent::core::Tool::needs_approval(self) -> impl agent::Tool where Self: core::marker::Sized
+pub fn agent::core::Tool::needs_approval_if<F>(self, F) -> impl agent::Tool where Self: core::marker::Sized, F: core::ops::function::Fn(&agent::provider::Json) -> bool + core::marker::Send + core::marker::Sync + 'static
+pub fn agent::core::Tool::replay(&self) -> agent::core::Replay
+pub fn agent::core::Tool::replayable(self) -> impl agent::Tool where Self: core::marker::Sized
 pub fn agent::core::Tool::spec(&self) -> agent::provider::ToolSpec
+pub trait agent::core::ToolSet
+pub fn agent::core::ToolSet::add_to(self, agent::Tools) -> agent::Tools
+impl agent::ToolSet for agent::Tools
+pub fn agent::Tools::add_to(self, agent::Tools) -> agent::Tools
+pub fn agent::core::turns<M: agent::core::AppMessage>(&[M]) -> alloc::vec::Vec<core::ops::range::Range<usize>>
 pub mod agent::prelude
+pub use agent::prelude::Schema
 pub use agent::prelude::tool
 pub use agent::prelude::tools
 #[non_exhaustive] pub enum agent::prelude::Approval
 pub agent::prelude::Approval::Allow
 #[non_exhaustive] pub agent::prelude::Approval::Deny
 pub agent::prelude::Approval::Deny::reason: alloc::string::String
+#[non_exhaustive] pub agent::prelude::Approval::Rewrite
+pub agent::prelude::Approval::Rewrite::args: agent::provider::Json
 impl agent::Approval
 pub fn agent::Approval::deny(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn agent::Approval::rewrite(agent::provider::Json) -> Self
 impl core::clone::Clone for agent::Approval
 pub fn agent::Approval::clone(&self) -> Self
-impl core::cmp::Eq for agent::Approval
 impl core::cmp::PartialEq for agent::Approval
 pub fn agent::Approval::eq(&self, &Self) -> bool
 impl core::fmt::Debug for agent::Approval
@@ -227,6 +736,7 @@ pub fn agent::Approval::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::
 impl core::marker::StructuralPartialEq for agent::Approval
 #[non_exhaustive] pub enum agent::prelude::ErrorKind
 pub agent::prelude::ErrorKind::Auth
+pub agent::prelude::ErrorKind::BudgetExceeded
 pub agent::prelude::ErrorKind::ContentFilter
 pub agent::prelude::ErrorKind::ContextOverflow
 pub agent::prelude::ErrorKind::Decode
@@ -236,6 +746,7 @@ pub agent::prelude::ErrorKind::Overloaded
 pub agent::prelude::ErrorKind::Provider
 pub agent::prelude::ErrorKind::RateLimited
 pub agent::prelude::ErrorKind::Timeout
+pub agent::prelude::ErrorKind::Tool
 impl core::clone::Clone for agent::ErrorKind
 pub fn agent::ErrorKind::clone(&self) -> Self
 impl core::cmp::Eq for agent::ErrorKind
@@ -247,38 +758,73 @@ impl core::hash::Hash for agent::ErrorKind
 pub fn agent::ErrorKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for agent::ErrorKind
 impl core::marker::StructuralPartialEq for agent::ErrorKind
-#[non_exhaustive] pub enum agent::prelude::Event
+#[non_exhaustive] pub enum agent::prelude::Event<M>
+pub agent::prelude::Event::Committed(alloc::vec::Vec<M>)
+pub agent::prelude::Event::Compacted(alloc::vec::Vec<M>)
 pub agent::prelude::Event::Done(agent::Summary)
+pub agent::prelude::Event::ModelCall(agent::core::ModelCall)
 pub agent::prelude::Event::Raw(agent::provider::Unknown)
 pub agent::prelude::Event::Text(alloc::string::String)
 pub agent::prelude::Event::Thinking(alloc::string::String)
 pub agent::prelude::Event::ToolCall(agent::provider::ToolCall)
+#[non_exhaustive] pub agent::prelude::Event::ToolDone
+pub agent::prelude::Event::ToolDone::duration: core::time::Duration
+pub agent::prelude::Event::ToolDone::id: agent::provider::ToolCallId
+#[non_exhaustive] pub agent::prelude::Event::ToolInput
+pub agent::prelude::Event::ToolInput::delta: alloc::string::String
+pub agent::prelude::Event::ToolInput::id: agent::provider::ToolCallId
 #[non_exhaustive] pub agent::prelude::Event::ToolProgress
 pub agent::prelude::Event::ToolProgress::data: agent::provider::Json
 pub agent::prelude::Event::ToolProgress::id: agent::provider::ToolCallId
 pub agent::prelude::Event::ToolResult(agent::provider::ToolResult)
+#[non_exhaustive] pub agent::prelude::Event::ToolStart
+pub agent::prelude::Event::ToolStart::at: std::time::SystemTime
+pub agent::prelude::Event::ToolStart::id: agent::provider::ToolCallId
 #[non_exhaustive] pub agent::prelude::Event::TurnDone
 pub agent::prelude::Event::TurnDone::usage: agent::provider::Usage
-impl core::clone::Clone for agent::Event
-pub fn agent::Event::clone(&self) -> Self
-impl core::cmp::PartialEq for agent::Event
-pub fn agent::Event::eq(&self, &Self) -> bool
-impl core::fmt::Debug for agent::Event
-pub fn agent::Event::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for agent::Event
+#[non_exhaustive] pub agent::prelude::Event::TurnStart
+pub agent::prelude::Event::TurnStart::model: agent::provider::ModelId
+pub agent::prelude::Event::TurnStart::turn: u32
+pub agent::prelude::Event::Warning(agent::provider::Warning)
+impl<'de, M: serde_core::de::DeserializeOwned> serde_core::de::Deserialize<'de> for agent::Event<M>
+pub fn agent::Event<M>::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
+impl<M: core::clone::Clone> core::clone::Clone for agent::Event<M>
+pub fn agent::Event<M>::clone(&self) -> Self
+impl<M: core::cmp::PartialEq> core::cmp::PartialEq for agent::Event<M>
+pub fn agent::Event<M>::eq(&self, &Self) -> bool
+impl<M: core::cmp::PartialEq> core::marker::StructuralPartialEq for agent::Event<M>
+impl<M: core::fmt::Debug> core::fmt::Debug for agent::Event<M>
+pub fn agent::Event<M>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<M: serde_core::ser::Serialize> serde_core::ser::Serialize for agent::Event<M>
+pub fn agent::Event<M>::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
 pub struct agent::prelude::Agent<M: agent::core::AppMessage>
 impl agent::Agent
 pub fn agent::Agent::new(agent::Model) -> Self
+impl<M: agent::core::AppMessage + serde_core::ser::Serialize> agent::Agent<M>
+pub fn agent::Agent<M>::as_tool(&self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> impl agent::Tool
 impl<M: agent::core::AppMessage> agent::Agent<M>
+pub fn agent::Agent<M>::after_tool<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::provider::ToolCall, agent::provider::ToolResult, agent::core::RunContext) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::option::Option<agent::provider::ToolResult>> + core::marker::Send + 'static
 pub fn agent::Agent<M>::app(agent::Model) -> Self
-pub fn agent::Agent<M>::approve<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::provider::ToolCall) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = agent::Approval> + core::marker::Send + 'static
-pub fn agent::Agent<M>::follow_up(&self, impl core::convert::Into<M>)
+pub fn agent::Agent<M>::approve<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::provider::ToolCall, agent::core::RunContext) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = agent::Approval> + core::marker::Send + 'static
+pub fn agent::Agent<M>::compact<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(alloc::vec::Vec<M>) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::option::Option<alloc::vec::Vec<M>>> + core::marker::Send + 'static
+pub fn agent::Agent<M>::context<T: core::marker::Send + core::marker::Sync + 'static>(self, T) -> Self
+pub fn agent::Agent<M>::finish_turn<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::core::Turn) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::option::Option<agent::core::Decision<M>>> + core::marker::Send + 'static
+pub fn agent::Agent<M>::follow_up(&self, impl core::convert::Into<M>) -> agent::core::Steering
 pub fn agent::Agent<M>::history(&self) -> alloc::vec::Vec<M>
+pub fn agent::Agent<M>::hooks(self, impl agent::Hooks<M>) -> Self
+pub fn agent::Agent<M>::interrupt(&self, impl core::convert::Into<M>) -> agent::core::Steering
 pub fn agent::Agent<M>::max_turns(self, u32) -> Self
-pub fn agent::Agent<M>::prompt(&self, impl core::convert::Into<M>) -> agent::Run
-pub fn agent::Agent<M>::steer(&self, impl core::convert::Into<M>)
+pub fn agent::Agent<M>::prepare<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::core::Upcoming<M>) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::option::Option<agent::core::Prepared<M>>> + core::marker::Send + 'static
+pub fn agent::Agent<M>::prompt(&self, impl core::convert::Into<M>) -> agent::Run<M>
+pub fn agent::Agent<M>::repair<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::provider::ToolCall, alloc::string::String, agent::core::RunContext) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::option::Option<agent::provider::ToolCall>> + core::marker::Send + 'static
+pub fn agent::Agent<M>::restore(self, agent::Snapshot<M>) -> Self
+pub fn agent::Agent<M>::run(&self, alloc::vec::Vec<M>) -> agent::Run<M>
+pub fn agent::Agent<M>::snapshot(&self) -> agent::Snapshot<M>
+pub fn agent::Agent<M>::steer(&self, impl core::convert::Into<M>) -> agent::core::Steering
 pub fn agent::Agent<M>::system(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Agent<M>::tool(self, impl agent::Tool) -> Self
+pub fn agent::Agent<M>::tool_concurrency(self, usize) -> Self
+pub fn agent::Agent<M>::tools(self, impl agent::ToolSet) -> Self
 impl<M: agent::core::AppMessage> core::clone::Clone for agent::Agent<M>
 pub fn agent::Agent<M>::clone(&self) -> Self
 impl<M: agent::core::AppMessage> core::fmt::Debug for agent::Agent<M>
@@ -336,9 +882,16 @@ impl<'de> serde_core::de::Deserialize<'de> for agent::Message
 pub fn agent::Message::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
 pub struct agent::prelude::Model
 impl agent::Model
+pub fn agent::Model::budget(self, agent::ai::middleware::Budget) -> Self
+pub fn agent::Model::cache(self, impl agent::ai::middleware::Cache) -> Self
+pub fn agent::Model::fallback(self, agent::Model) -> Self
 pub fn agent::Model::id(&self) -> &agent::provider::ModelId
+pub fn agent::Model::info(&self) -> core::option::Option<agent::provider::ModelInfo>
+pub fn agent::Model::level(&self) -> core::option::Option<agent::provider::Level>
 pub fn agent::Model::new(impl agent::provider::Provider, agent::provider::ModelId) -> Self
 pub fn agent::Model::prompt(&self, impl core::convert::Into<agent::Message>) -> agent::Prompt
+pub fn agent::Model::retry(self, agent::ai::middleware::Retry) -> Self
+pub fn agent::Model::timeout(self, agent::ai::middleware::Timeout) -> Self
 pub fn agent::Model::with(self, impl agent::ai::middleware::Middleware) -> Self
 impl core::clone::Clone for agent::Model
 pub fn agent::Model::clone(&self) -> Self
@@ -346,10 +899,16 @@ impl core::fmt::Debug for agent::Model
 pub fn agent::Model::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 #[non_exhaustive] pub struct agent::prelude::Output
 pub agent::prelude::Output::content: alloc::vec::Vec<agent::provider::Content>
+pub agent::prelude::Output::details: core::option::Option<agent::provider::Json>
+pub agent::prelude::Output::is_error: bool
+pub agent::prelude::Output::terminate: bool
 impl agent::Output
+pub fn agent::Output::error(impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Output::json(agent::provider::Json) -> Self
 pub fn agent::Output::new(alloc::vec::Vec<agent::provider::Content>) -> Self
+pub fn agent::Output::terminate(self) -> Self
 pub fn agent::Output::text(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn agent::Output::with_details(self, agent::provider::Json) -> Self
 impl core::clone::Clone for agent::Output
 pub fn agent::Output::clone(&self) -> Self
 impl core::cmp::PartialEq for agent::Output
@@ -357,13 +916,21 @@ pub fn agent::Output::eq(&self, &Self) -> bool
 impl core::fmt::Debug for agent::Output
 pub fn agent::Output::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for agent::Output
+impl serde_core::ser::Serialize for agent::Output
+pub fn agent::Output::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
 pub struct agent::prelude::Prompt
 impl agent::Prompt
+pub fn agent::Prompt::header(self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Prompt::max_output_tokens(self, u32) -> Self
+pub fn agent::Prompt::parse<T: serde_core::de::DeserializeOwned + agent::Schema>(self) -> impl core::future::future::Future<Output = core::result::Result<T, agent::Error>> + core::marker::Send + 'static
+pub fn agent::Prompt::reasoning(self, agent::provider::Effort) -> Self
+pub fn agent::Prompt::seed(self, u64) -> Self
 pub fn agent::Prompt::stream(self) -> agent::ResponseStream
 pub fn agent::Prompt::system(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Prompt::temperature(self, f32) -> Self
 pub fn agent::Prompt::text_stream(self) -> agent::TextStream
+pub fn agent::Prompt::tool_choice(self, agent::provider::ToolChoice) -> Self
+pub fn agent::Prompt::top_p(self, f32) -> Self
 impl core::fmt::Debug for agent::Prompt
 pub fn agent::Prompt::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::future::into_future::IntoFuture for agent::Prompt
@@ -379,7 +946,9 @@ pub fn agent::PromptFuture::poll(core::pin::Pin<&mut Self>, &mut core::task::wak
 #[non_exhaustive] pub struct agent::prelude::Response
 pub agent::prelude::Response::message: agent::Message
 pub agent::prelude::Response::stop: agent::provider::StopReason
+pub agent::prelude::Response::transport: core::option::Option<agent::provider::TransportInfo>
 pub agent::prelude::Response::usage: agent::provider::Usage
+pub agent::prelude::Response::warnings: alloc::vec::Vec<agent::provider::Warning>
 impl agent::Response
 pub fn agent::Response::text(&self) -> alloc::string::String
 impl core::clone::Clone for agent::Response
@@ -397,13 +966,13 @@ pub async fn agent::ResponseStream::next(&mut self) -> core::option::Option<core
 pub fn agent::ResponseStream::usage(&self) -> &agent::provider::Usage
 impl core::fmt::Debug for agent::ResponseStream
 pub fn agent::ResponseStream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct agent::prelude::RunStream
-impl agent::RunStream
-pub fn agent::RunStream::abort(self) -> agent::Summary
-pub async fn agent::RunStream::next(&mut self) -> core::option::Option<core::result::Result<agent::Event, agent::Error>>
-pub fn agent::RunStream::summary(&self) -> &agent::Summary
-impl core::fmt::Debug for agent::RunStream
-pub fn agent::RunStream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct agent::prelude::RunStream<M>
+impl<M> agent::RunStream<M>
+pub fn agent::RunStream<M>::abort(self) -> agent::Summary
+pub async fn agent::RunStream<M>::next(&mut self) -> core::option::Option<core::result::Result<agent::Event<M>, agent::Error>>
+pub fn agent::RunStream<M>::summary(&self) -> &agent::Summary
+impl<M> core::fmt::Debug for agent::RunStream<M>
+pub fn agent::RunStream<M>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 #[non_exhaustive] pub struct agent::prelude::Summary
 pub agent::prelude::Summary::message: agent::Message
 pub agent::prelude::Summary::outcome: agent::core::Outcome
@@ -420,6 +989,10 @@ pub fn agent::Summary::default() -> Self
 impl core::fmt::Debug for agent::Summary
 pub fn agent::Summary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for agent::Summary
+impl serde_core::ser::Serialize for agent::Summary
+pub fn agent::Summary::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
+impl<'de> serde_core::de::Deserialize<'de> for agent::Summary
+pub fn agent::Summary::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
 pub struct agent::prelude::TextStream
 impl agent::TextStream
 pub fn agent::TextStream::abort(self) -> agent::Response
@@ -430,18 +1003,135 @@ pub struct agent::prelude::ToolCx
 impl agent::ToolCx
 pub fn agent::ToolCx::call_id(&self) -> &agent::provider::ToolCallId
 pub async fn agent::ToolCx::cancelled(&self)
+pub fn agent::ToolCx::context(&self) -> &agent::core::RunContext
 pub fn agent::ToolCx::is_cancelled(&self) -> bool
 pub fn agent::ToolCx::progress(&self, impl core::convert::Into<agent::provider::Json>)
 impl core::clone::Clone for agent::ToolCx
 pub fn agent::ToolCx::clone(&self) -> Self
 impl core::fmt::Debug for agent::ToolCx
 pub fn agent::ToolCx::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct agent::prelude::Tools
+impl agent::Tools
+pub fn agent::Tools::names(&self) -> alloc::vec::Vec<&str>
+pub fn agent::Tools::new() -> Self
+pub fn agent::Tools::tool(self, impl agent::Tool) -> Self
+pub fn agent::Tools::tools(self, impl agent::ToolSet) -> Self
+impl agent::ToolSet for agent::Tools
+pub fn agent::Tools::add_to(self, agent::Tools) -> agent::Tools
+impl core::clone::Clone for agent::Tools
+pub fn agent::Tools::clone(&self) -> Self
+impl core::default::Default for agent::Tools
+pub fn agent::Tools::default() -> Self
+impl core::fmt::Debug for agent::Tools
+pub fn agent::Tools::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub trait agent::prelude::Hooks<M: agent::core::AppMessage>: core::marker::Send + core::marker::Sync + 'static
+pub fn agent::prelude::Hooks::after_tool(&self, agent::provider::ToolCall, agent::provider::ToolResult, agent::core::RunContext) -> impl core::future::future::Future<Output = core::option::Option<agent::provider::ToolResult>> + core::marker::Send
+pub fn agent::prelude::Hooks::approve(&self, agent::provider::ToolCall, agent::core::RunContext) -> impl core::future::future::Future<Output = agent::Approval> + core::marker::Send
+pub fn agent::prelude::Hooks::compact(&self, alloc::vec::Vec<M>) -> impl core::future::future::Future<Output = core::option::Option<alloc::vec::Vec<M>>> + core::marker::Send
+pub fn agent::prelude::Hooks::finish_turn(&self, agent::core::Turn) -> impl core::future::future::Future<Output = core::option::Option<agent::core::Decision<M>>> + core::marker::Send
+pub fn agent::prelude::Hooks::prepare(&self, agent::core::Upcoming<M>) -> impl core::future::future::Future<Output = core::option::Option<agent::core::Prepared<M>>> + core::marker::Send
+pub fn agent::prelude::Hooks::repair(&self, agent::provider::ToolCall, alloc::string::String, agent::core::RunContext) -> impl core::future::future::Future<Output = core::option::Option<agent::provider::ToolCall>> + core::marker::Send
 pub trait agent::prelude::Provider: core::marker::Send + core::marker::Sync + 'static
 pub fn agent::prelude::Provider::model_info(&self, &agent::provider::ModelId) -> core::option::Option<agent::provider::ModelInfo>
 pub fn agent::prelude::Provider::stream(&self, agent::provider::Request) -> agent::provider::EventStream
+impl agent::provider::Provider for agent::testing::Faux
+pub fn agent::testing::Faux::model_info(&self, &agent::provider::ModelId) -> core::option::Option<agent::provider::ModelInfo>
+pub fn agent::testing::Faux::stream(&self, agent::provider::Request) -> agent::provider::EventStream
+pub trait agent::prelude::Schema
+pub fn agent::prelude::Schema::optional() -> bool
+pub fn agent::prelude::Schema::schema() -> agent::provider::JsonSchema
+impl agent::Schema for agent::provider::Json
+pub fn agent::provider::Json::optional() -> bool
+pub fn agent::provider::Json::schema() -> agent::provider::JsonSchema
+impl agent::Schema for alloc::string::String
+pub fn alloc::string::String::optional() -> bool
+pub fn alloc::string::String::schema() -> agent::provider::JsonSchema
+impl agent::Schema for bool
+pub fn bool::optional() -> bool
+pub fn bool::schema() -> agent::provider::JsonSchema
+impl agent::Schema for char
+pub fn char::optional() -> bool
+pub fn char::schema() -> agent::provider::JsonSchema
+impl agent::Schema for f32
+pub fn f32::optional() -> bool
+pub fn f32::schema() -> agent::provider::JsonSchema
+impl agent::Schema for f64
+pub fn f64::optional() -> bool
+pub fn f64::schema() -> agent::provider::JsonSchema
+impl agent::Schema for i128
+pub fn i128::optional() -> bool
+pub fn i128::schema() -> agent::provider::JsonSchema
+impl agent::Schema for i16
+pub fn i16::optional() -> bool
+pub fn i16::schema() -> agent::provider::JsonSchema
+impl agent::Schema for i32
+pub fn i32::optional() -> bool
+pub fn i32::schema() -> agent::provider::JsonSchema
+impl agent::Schema for i64
+pub fn i64::optional() -> bool
+pub fn i64::schema() -> agent::provider::JsonSchema
+impl agent::Schema for i8
+pub fn i8::optional() -> bool
+pub fn i8::schema() -> agent::provider::JsonSchema
+impl agent::Schema for isize
+pub fn isize::optional() -> bool
+pub fn isize::schema() -> agent::provider::JsonSchema
+impl agent::Schema for std::path::PathBuf
+pub fn std::path::PathBuf::optional() -> bool
+pub fn std::path::PathBuf::schema() -> agent::provider::JsonSchema
+impl agent::Schema for str
+pub fn str::optional() -> bool
+pub fn str::schema() -> agent::provider::JsonSchema
+impl agent::Schema for u128
+pub fn u128::optional() -> bool
+pub fn u128::schema() -> agent::provider::JsonSchema
+impl agent::Schema for u16
+pub fn u16::optional() -> bool
+pub fn u16::schema() -> agent::provider::JsonSchema
+impl agent::Schema for u32
+pub fn u32::optional() -> bool
+pub fn u32::schema() -> agent::provider::JsonSchema
+impl agent::Schema for u64
+pub fn u64::optional() -> bool
+pub fn u64::schema() -> agent::provider::JsonSchema
+impl agent::Schema for u8
+pub fn u8::optional() -> bool
+pub fn u8::schema() -> agent::provider::JsonSchema
+impl agent::Schema for usize
+pub fn usize::optional() -> bool
+pub fn usize::schema() -> agent::provider::JsonSchema
+impl<T: agent::Schema + ?core::marker::Sized> agent::Schema for alloc::boxed::Box<T>
+pub fn alloc::boxed::Box<T>::optional() -> bool
+pub fn alloc::boxed::Box<T>::schema() -> agent::provider::JsonSchema
+impl<T: agent::Schema + ?core::marker::Sized> agent::Schema for alloc::rcs::arc::Arc<T>
+pub fn alloc::rcs::arc::Arc<T>::optional() -> bool
+pub fn alloc::rcs::arc::Arc<T>::schema() -> agent::provider::JsonSchema
+impl<T: agent::Schema, S> agent::Schema for std::collections::hash::map::HashMap<alloc::string::String, T, S>
+pub fn std::collections::hash::map::HashMap<alloc::string::String, T, S>::optional() -> bool
+pub fn std::collections::hash::map::HashMap<alloc::string::String, T, S>::schema() -> agent::provider::JsonSchema
+impl<T: agent::Schema> agent::Schema for alloc::collections::btree::map::BTreeMap<alloc::string::String, T>
+pub fn alloc::collections::btree::map::BTreeMap<alloc::string::String, T>::optional() -> bool
+pub fn alloc::collections::btree::map::BTreeMap<alloc::string::String, T>::schema() -> agent::provider::JsonSchema
+impl<T: agent::Schema> agent::Schema for alloc::vec::Vec<T>
+pub fn alloc::vec::Vec<T>::optional() -> bool
+pub fn alloc::vec::Vec<T>::schema() -> agent::provider::JsonSchema
+impl<T: agent::Schema> agent::Schema for core::option::Option<T>
+pub fn core::option::Option<T>::optional() -> bool
+pub fn core::option::Option<T>::schema() -> agent::provider::JsonSchema
 pub trait agent::prelude::Tool: core::marker::Send + core::marker::Sync + 'static
 pub fn agent::prelude::Tool::call(&self, agent::provider::Json, agent::ToolCx) -> impl core::future::future::Future<Output = core::result::Result<agent::Output, agent::Error>> + core::marker::Send
+pub fn agent::prelude::Tool::describe(self, impl core::convert::Into<alloc::string::String>) -> impl agent::Tool where Self: core::marker::Sized
+pub fn agent::prelude::Tool::exclusive(self) -> impl agent::Tool where Self: core::marker::Sized
+pub fn agent::prelude::Tool::is_exclusive(&self) -> bool
+pub fn agent::prelude::Tool::needs_approval(self) -> impl agent::Tool where Self: core::marker::Sized
+pub fn agent::prelude::Tool::needs_approval_if<F>(self, F) -> impl agent::Tool where Self: core::marker::Sized, F: core::ops::function::Fn(&agent::provider::Json) -> bool + core::marker::Send + core::marker::Sync + 'static
+pub fn agent::prelude::Tool::replay(&self) -> agent::core::Replay
+pub fn agent::prelude::Tool::replayable(self) -> impl agent::Tool where Self: core::marker::Sized
 pub fn agent::prelude::Tool::spec(&self) -> agent::provider::ToolSpec
+pub trait agent::prelude::ToolSet
+pub fn agent::prelude::ToolSet::add_to(self, agent::Tools) -> agent::Tools
+impl agent::ToolSet for agent::Tools
+pub fn agent::Tools::add_to(self, agent::Tools) -> agent::Tools
 pub fn agent::prelude::model(&str) -> core::result::Result<agent::Model, agent::Error>
 pub type agent::prelude::Result<T, E> = core::result::Result<T, E>
 pub mod agent::provider
@@ -480,8 +1170,36 @@ impl serde_core::ser::Serialize for agent::provider::Content
 pub fn agent::provider::Content::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
 impl<'de> serde_core::de::Deserialize<'de> for agent::provider::Content
 pub fn agent::provider::Content::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
+#[non_exhaustive] pub enum agent::provider::Effort
+pub agent::provider::Effort::High
+pub agent::provider::Effort::Low
+pub agent::provider::Effort::Max
+pub agent::provider::Effort::Medium
+pub agent::provider::Effort::Minimal
+pub agent::provider::Effort::None
+pub agent::provider::Effort::XHigh
+impl agent::provider::Effort
+pub const agent::provider::Effort::ALL: [agent::provider::Effort; 7]
+pub fn agent::provider::Effort::from_name(&str) -> core::option::Option<Self>
+pub fn agent::provider::Effort::name(self) -> &'static str
+impl core::clone::Clone for agent::provider::Effort
+pub fn agent::provider::Effort::clone(&self) -> Self
+impl core::cmp::Eq for agent::provider::Effort
+impl core::cmp::Ord for agent::provider::Effort
+pub fn agent::provider::Effort::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for agent::provider::Effort
+pub fn agent::provider::Effort::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for agent::provider::Effort
+pub fn agent::provider::Effort::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for agent::provider::Effort
+pub fn agent::provider::Effort::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for agent::provider::Effort
+pub fn agent::provider::Effort::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for agent::provider::Effort
+impl core::marker::StructuralPartialEq for agent::provider::Effort
 #[non_exhaustive] pub enum agent::provider::ErrorKind
 pub agent::provider::ErrorKind::Auth
+pub agent::provider::ErrorKind::BudgetExceeded
 pub agent::provider::ErrorKind::ContentFilter
 pub agent::provider::ErrorKind::ContextOverflow
 pub agent::provider::ErrorKind::Decode
@@ -491,6 +1209,7 @@ pub agent::provider::ErrorKind::Overloaded
 pub agent::provider::ErrorKind::Provider
 pub agent::provider::ErrorKind::RateLimited
 pub agent::provider::ErrorKind::Timeout
+pub agent::provider::ErrorKind::Tool
 impl core::clone::Clone for agent::ErrorKind
 pub fn agent::ErrorKind::clone(&self) -> Self
 impl core::cmp::Eq for agent::ErrorKind
@@ -518,6 +1237,32 @@ impl core::hash::Hash for agent::provider::Executor
 pub fn agent::provider::Executor::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for agent::provider::Executor
 impl core::marker::StructuralPartialEq for agent::provider::Executor
+#[non_exhaustive] pub enum agent::provider::Level
+pub agent::provider::Level::AgentReady
+pub agent::provider::Level::Complete
+pub agent::provider::Level::Reasoning
+pub agent::provider::Level::Text
+pub agent::provider::Level::Tools
+impl agent::provider::Level
+pub fn agent::provider::Level::from_number(u8) -> core::option::Option<Self>
+pub fn agent::provider::Level::number(self) -> u8
+impl core::clone::Clone for agent::provider::Level
+pub fn agent::provider::Level::clone(&self) -> Self
+impl core::cmp::Eq for agent::provider::Level
+impl core::cmp::Ord for agent::provider::Level
+pub fn agent::provider::Level::cmp(&self, &Self) -> core::cmp::Ordering
+impl core::cmp::PartialEq for agent::provider::Level
+pub fn agent::provider::Level::eq(&self, &Self) -> bool
+impl core::cmp::PartialOrd for agent::provider::Level
+pub fn agent::provider::Level::partial_cmp(&self, &Self) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for agent::provider::Level
+pub fn agent::provider::Level::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for agent::provider::Level
+pub fn agent::provider::Level::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for agent::provider::Level
+pub fn agent::provider::Level::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for agent::provider::Level
+impl core::marker::StructuralPartialEq for agent::provider::Level
 #[non_exhaustive] pub enum agent::provider::MediaSource
 pub agent::provider::MediaSource::Base64(alloc::string::String)
 pub agent::provider::MediaSource::Url(alloc::string::String)
@@ -587,8 +1332,10 @@ pub agent::provider::StreamEvent::ToolCallStart::executor: agent::provider::Exec
 pub agent::provider::StreamEvent::ToolCallStart::id: agent::provider::ToolCallId
 pub agent::provider::StreamEvent::ToolCallStart::index: u32
 pub agent::provider::StreamEvent::ToolCallStart::name: alloc::string::String
+pub agent::provider::StreamEvent::Transport(agent::provider::TransportInfo)
 pub agent::provider::StreamEvent::Unknown(agent::provider::Unknown)
 pub agent::provider::StreamEvent::Usage(agent::provider::Usage)
+pub agent::provider::StreamEvent::Warning(agent::provider::Warning)
 impl core::clone::Clone for agent::provider::StreamEvent
 pub fn agent::provider::StreamEvent::clone(&self) -> Self
 impl core::cmp::PartialEq for agent::provider::StreamEvent
@@ -596,6 +1343,60 @@ pub fn agent::provider::StreamEvent::eq(&self, &Self) -> bool
 impl core::fmt::Debug for agent::provider::StreamEvent
 pub fn agent::provider::StreamEvent::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for agent::provider::StreamEvent
+impl serde_core::ser::Serialize for agent::provider::StreamEvent
+pub fn agent::provider::StreamEvent::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
+impl<'de> serde_core::de::Deserialize<'de> for agent::provider::StreamEvent
+pub fn agent::provider::StreamEvent::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
+#[non_exhaustive] pub enum agent::provider::ToolChoice
+pub agent::provider::ToolChoice::Auto
+pub agent::provider::ToolChoice::None
+pub agent::provider::ToolChoice::Required
+pub agent::provider::ToolChoice::Tool(alloc::string::String)
+impl agent::provider::ToolChoice
+pub fn agent::provider::ToolChoice::tool(impl core::convert::Into<alloc::string::String>) -> Self
+impl core::clone::Clone for agent::provider::ToolChoice
+pub fn agent::provider::ToolChoice::clone(&self) -> Self
+impl core::cmp::Eq for agent::provider::ToolChoice
+impl core::cmp::PartialEq for agent::provider::ToolChoice
+pub fn agent::provider::ToolChoice::eq(&self, &Self) -> bool
+impl core::fmt::Debug for agent::provider::ToolChoice
+pub fn agent::provider::ToolChoice::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for agent::provider::ToolChoice
+pub fn agent::provider::ToolChoice::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for agent::provider::ToolChoice
+pub struct agent::provider::EmbedFuture(_)
+impl agent::provider::EmbedFuture
+pub fn agent::provider::EmbedFuture::new(impl core::future::future::Future<Output = core::result::Result<agent::provider::Embeddings, agent::Error>> + core::marker::Send + 'static) -> Self
+impl core::fmt::Debug for agent::provider::EmbedFuture
+pub fn agent::provider::EmbedFuture::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::future::future::Future for agent::provider::EmbedFuture
+pub type agent::provider::EmbedFuture::Output = core::result::Result<agent::provider::Embeddings, agent::Error>
+pub fn agent::provider::EmbedFuture::poll(core::pin::Pin<&mut Self>, &mut core::task::wake::Context<'_>) -> core::task::poll::Poll<Self::Output>
+#[non_exhaustive] pub struct agent::provider::EmbedRequest
+pub agent::provider::EmbedRequest::inputs: alloc::vec::Vec<alloc::string::String>
+pub agent::provider::EmbedRequest::model: agent::provider::ModelId
+pub agent::provider::EmbedRequest::provider_options: agent::provider::Json
+impl agent::provider::EmbedRequest
+pub fn agent::provider::EmbedRequest::new(agent::provider::ModelId, alloc::vec::Vec<alloc::string::String>) -> Self
+impl core::clone::Clone for agent::provider::EmbedRequest
+pub fn agent::provider::EmbedRequest::clone(&self) -> Self
+impl core::cmp::PartialEq for agent::provider::EmbedRequest
+pub fn agent::provider::EmbedRequest::eq(&self, &Self) -> bool
+impl core::fmt::Debug for agent::provider::EmbedRequest
+pub fn agent::provider::EmbedRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for agent::provider::EmbedRequest
+#[non_exhaustive] pub struct agent::provider::Embeddings
+pub agent::provider::Embeddings::usage: agent::provider::Usage
+pub agent::provider::Embeddings::vectors: alloc::vec::Vec<alloc::vec::Vec<f32>>
+impl agent::provider::Embeddings
+pub fn agent::provider::Embeddings::new(alloc::vec::Vec<alloc::vec::Vec<f32>>, agent::provider::Usage) -> Self
+impl core::clone::Clone for agent::provider::Embeddings
+pub fn agent::provider::Embeddings::clone(&self) -> Self
+impl core::cmp::PartialEq for agent::provider::Embeddings
+pub fn agent::provider::Embeddings::eq(&self, &Self) -> bool
+impl core::fmt::Debug for agent::provider::Embeddings
+pub fn agent::provider::Embeddings::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for agent::provider::Embeddings
 pub struct agent::provider::Error
 impl agent::Error
 pub fn agent::Error::kind(&self) -> agent::ErrorKind
@@ -694,11 +1495,13 @@ pub fn agent::Message::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> c
 #[non_exhaustive] pub struct agent::provider::Meta
 pub agent::provider::Meta::model: core::option::Option<alloc::string::String>
 pub agent::provider::Meta::provider: core::option::Option<alloc::string::String>
+pub agent::provider::Meta::request_id: core::option::Option<alloc::string::String>
 pub agent::provider::Meta::response_id: core::option::Option<alloc::string::String>
 pub agent::provider::Meta::state: core::option::Option<agent::provider::ProviderState>
 impl agent::provider::Meta
 pub fn agent::provider::Meta::with_model(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::provider::Meta::with_provider(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn agent::provider::Meta::with_request_id(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::provider::Meta::with_response_id(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::provider::Meta::with_state(self, agent::provider::ProviderState) -> Self
 impl core::clone::Clone for agent::provider::Meta
@@ -737,11 +1540,15 @@ pub type agent::provider::ModelId::Err = agent::Error
 pub fn agent::provider::ModelId::from_str(&str) -> core::result::Result<Self, agent::Error>
 #[non_exhaustive] pub struct agent::provider::ModelInfo
 pub agent::provider::ModelInfo::context_window: core::option::Option<u32>
+pub agent::provider::ModelInfo::efforts: core::option::Option<alloc::vec::Vec<agent::provider::Effort>>
 pub agent::provider::ModelInfo::id: agent::provider::ModelId
+pub agent::provider::ModelInfo::level: core::option::Option<agent::provider::Level>
 pub agent::provider::ModelInfo::max_output_tokens: core::option::Option<u32>
 impl agent::provider::ModelInfo
 pub fn agent::provider::ModelInfo::new(agent::provider::ModelId) -> Self
 pub fn agent::provider::ModelInfo::with_context_window(self, u32) -> Self
+pub fn agent::provider::ModelInfo::with_efforts(self, alloc::vec::Vec<agent::provider::Effort>) -> Self
+pub fn agent::provider::ModelInfo::with_level(self, agent::provider::Level) -> Self
 pub fn agent::provider::ModelInfo::with_max_output_tokens(self, u32) -> Self
 impl core::clone::Clone for agent::provider::ModelInfo
 pub fn agent::provider::ModelInfo::clone(&self) -> Self
@@ -778,26 +1585,36 @@ impl core::fmt::Debug for agent::provider::Reasoning
 pub fn agent::provider::Reasoning::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for agent::provider::Reasoning
 #[non_exhaustive] pub struct agent::provider::Request
+pub agent::provider::Request::headers: alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
 pub agent::provider::Request::max_output_tokens: core::option::Option<u32>
 pub agent::provider::Request::messages: alloc::vec::Vec<agent::Message>
 pub agent::provider::Request::model: agent::provider::ModelId
 pub agent::provider::Request::output_schema: core::option::Option<agent::provider::JsonSchema>
 pub agent::provider::Request::provider_options: agent::provider::Json
+pub agent::provider::Request::reasoning: core::option::Option<agent::provider::Effort>
+pub agent::provider::Request::seed: core::option::Option<u64>
 pub agent::provider::Request::stop: alloc::vec::Vec<alloc::string::String>
 pub agent::provider::Request::system: core::option::Option<alloc::string::String>
 pub agent::provider::Request::temperature: core::option::Option<f32>
+pub agent::provider::Request::tool_choice: core::option::Option<agent::provider::ToolChoice>
 pub agent::provider::Request::tools: alloc::vec::Vec<agent::provider::ToolSpec>
+pub agent::provider::Request::top_p: core::option::Option<f32>
 impl agent::provider::Request
 pub fn agent::provider::Request::new(agent::provider::ModelId) -> Self
+pub fn agent::provider::Request::with_header(self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::provider::Request::with_max_output_tokens(self, u32) -> Self
 pub fn agent::provider::Request::with_message(self, agent::Message) -> Self
 pub fn agent::provider::Request::with_messages(self, alloc::vec::Vec<agent::Message>) -> Self
 pub fn agent::provider::Request::with_output_schema(self, agent::provider::JsonSchema) -> Self
 pub fn agent::provider::Request::with_provider_options(self, impl core::convert::Into<alloc::string::String>, agent::provider::Json) -> Self
+pub fn agent::provider::Request::with_reasoning(self, agent::provider::Effort) -> Self
+pub fn agent::provider::Request::with_seed(self, u64) -> Self
 pub fn agent::provider::Request::with_stop(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::provider::Request::with_system(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::provider::Request::with_temperature(self, f32) -> Self
 pub fn agent::provider::Request::with_tool(self, agent::provider::ToolSpec) -> Self
+pub fn agent::provider::Request::with_tool_choice(self, agent::provider::ToolChoice) -> Self
+pub fn agent::provider::Request::with_top_p(self, f32) -> Self
 impl core::clone::Clone for agent::provider::Request
 pub fn agent::provider::Request::clone(&self) -> Self
 impl core::cmp::PartialEq for agent::provider::Request
@@ -874,11 +1691,14 @@ impl core::marker::StructuralPartialEq for agent::provider::ToolCallId
 #[non_exhaustive] pub struct agent::provider::ToolResult
 pub agent::provider::ToolResult::call_id: agent::provider::ToolCallId
 pub agent::provider::ToolResult::content: alloc::vec::Vec<agent::provider::Content>
+pub agent::provider::ToolResult::details: core::option::Option<agent::provider::Json>
 pub agent::provider::ToolResult::is_error: bool
 impl agent::provider::ToolResult
+pub fn agent::provider::ToolResult::content_text(&self) -> alloc::string::String
 pub fn agent::provider::ToolResult::error(impl core::convert::Into<agent::provider::ToolCallId>, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::provider::ToolResult::new(impl core::convert::Into<agent::provider::ToolCallId>, alloc::vec::Vec<agent::provider::Content>) -> Self
 pub fn agent::provider::ToolResult::text(impl core::convert::Into<agent::provider::ToolCallId>, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn agent::provider::ToolResult::with_details(self, agent::provider::Json) -> Self
 impl core::clone::Clone for agent::provider::ToolResult
 pub fn agent::provider::ToolResult::clone(&self) -> Self
 impl core::cmp::PartialEq for agent::provider::ToolResult
@@ -899,6 +1719,21 @@ pub fn agent::provider::ToolSpec::eq(&self, &Self) -> bool
 impl core::fmt::Debug for agent::provider::ToolSpec
 pub fn agent::provider::ToolSpec::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for agent::provider::ToolSpec
+#[non_exhaustive] pub struct agent::provider::TransportInfo
+pub agent::provider::TransportInfo::headers: alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
+pub agent::provider::TransportInfo::status: u16
+impl agent::provider::TransportInfo
+pub fn agent::provider::TransportInfo::header(&self, &str) -> core::option::Option<&str>
+pub fn agent::provider::TransportInfo::new(u16) -> Self
+pub fn agent::provider::TransportInfo::with_header(self, &str, impl core::convert::Into<alloc::string::String>) -> Self
+impl core::clone::Clone for agent::provider::TransportInfo
+pub fn agent::provider::TransportInfo::clone(&self) -> Self
+impl core::cmp::Eq for agent::provider::TransportInfo
+impl core::cmp::PartialEq for agent::provider::TransportInfo
+pub fn agent::provider::TransportInfo::eq(&self, &Self) -> bool
+impl core::fmt::Debug for agent::provider::TransportInfo
+pub fn agent::provider::TransportInfo::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for agent::provider::TransportInfo
 #[non_exhaustive] pub struct agent::provider::Unknown
 pub agent::provider::Unknown::kind: alloc::string::String
 pub agent::provider::Unknown::provider: core::option::Option<alloc::string::String>
@@ -938,21 +1773,98 @@ impl core::marker::StructuralPartialEq for agent::provider::Usage
 impl core::ops::arith::Add for agent::provider::Usage
 pub type agent::provider::Usage::Output = agent::provider::Usage
 pub fn agent::provider::Usage::add(self, agent::provider::Usage) -> agent::provider::Usage
+impl serde_core::ser::Serialize for agent::provider::Usage
+pub fn agent::provider::Usage::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
+impl<'de> serde_core::de::Deserialize<'de> for agent::provider::Usage
+pub fn agent::provider::Usage::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
+#[non_exhaustive] pub struct agent::provider::Warning
+pub agent::provider::Warning::message: alloc::string::String
+pub agent::provider::Warning::setting: core::option::Option<alloc::string::String>
+impl agent::provider::Warning
+pub fn agent::provider::Warning::new(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn agent::provider::Warning::unsupported(impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
+impl core::clone::Clone for agent::provider::Warning
+pub fn agent::provider::Warning::clone(&self) -> Self
+impl core::cmp::Eq for agent::provider::Warning
+impl core::cmp::PartialEq for agent::provider::Warning
+pub fn agent::provider::Warning::eq(&self, &Self) -> bool
+impl core::fmt::Debug for agent::provider::Warning
+pub fn agent::provider::Warning::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for agent::provider::Warning
 pub const agent::provider::SPEC_VERSION: u32
+pub trait agent::provider::Embedder: core::marker::Send + core::marker::Sync + 'static
+pub fn agent::provider::Embedder::embed(&self, agent::provider::EmbedRequest) -> agent::provider::EmbedFuture
 pub trait agent::provider::Provider: core::marker::Send + core::marker::Sync + 'static
 pub fn agent::provider::Provider::model_info(&self, &agent::provider::ModelId) -> core::option::Option<agent::provider::ModelInfo>
 pub fn agent::provider::Provider::stream(&self, agent::provider::Request) -> agent::provider::EventStream
+impl agent::provider::Provider for agent::testing::Faux
+pub fn agent::testing::Faux::model_info(&self, &agent::provider::ModelId) -> core::option::Option<agent::provider::ModelInfo>
+pub fn agent::testing::Faux::stream(&self, agent::provider::Request) -> agent::provider::EventStream
 pub type agent::provider::Json = serde_json::value::Value
 pub mod agent::testing
+pub struct agent::testing::Cassette
+impl agent::testing::Cassette
+pub fn agent::testing::Cassette::from_json(&str) -> core::result::Result<Self, agent::Error>
+pub fn agent::testing::Cassette::new() -> Self
+pub fn agent::testing::Cassette::record(&self, &str) -> core::result::Result<agent::Model, agent::Error>
+pub fn agent::testing::Cassette::replay(&self, &str) -> core::result::Result<agent::Model, agent::Error>
+pub fn agent::testing::Cassette::to_json(&self) -> alloc::string::String
+pub fn agent::testing::Cassette::unplayed(&self) -> usize
+impl core::clone::Clone for agent::testing::Cassette
+pub fn agent::testing::Cassette::clone(&self) -> Self
+impl core::default::Default for agent::testing::Cassette
+pub fn agent::testing::Cassette::default() -> Self
+impl core::fmt::Debug for agent::testing::Cassette
+pub fn agent::testing::Cassette::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct agent::testing::Faux
+impl agent::testing::Faux
+pub fn agent::testing::Faux::call(self, impl core::convert::Into<alloc::string::String>, serde_json::value::Value) -> Self
+pub fn agent::testing::Faux::calls<N: core::convert::Into<alloc::string::String>>(self, impl core::iter::traits::collect::IntoIterator<Item = (N, serde_json::value::Value)>) -> Self
+pub fn agent::testing::Faux::events(self, impl core::iter::traits::collect::IntoIterator<Item = agent::provider::StreamEvent>) -> Self
+pub fn agent::testing::Faux::fail(self, agent::Error) -> Self
+pub fn agent::testing::Faux::model(&self) -> agent::Model
+pub fn agent::testing::Faux::new() -> Self
+pub fn agent::testing::Faux::requests(&self) -> alloc::vec::Vec<agent::provider::Request>
+pub fn agent::testing::Faux::say(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn agent::testing::Faux::unplayed(&self) -> usize
+impl agent::provider::Provider for agent::testing::Faux
+pub fn agent::testing::Faux::model_info(&self, &agent::provider::ModelId) -> core::option::Option<agent::provider::ModelInfo>
+pub fn agent::testing::Faux::stream(&self, agent::provider::Request) -> agent::provider::EventStream
+impl core::clone::Clone for agent::testing::Faux
+pub fn agent::testing::Faux::clone(&self) -> Self
+impl core::default::Default for agent::testing::Faux
+pub fn agent::testing::Faux::default() -> Self
+impl core::fmt::Debug for agent::testing::Faux
+pub fn agent::testing::Faux::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct agent::testing::Transcript<M>
+impl<M: agent::core::AppMessage> agent::testing::Transcript<M>
+pub fn agent::testing::Transcript<M>::assert_valid(&self)
+pub fn agent::testing::Transcript<M>::error(&self) -> core::option::Option<&agent::Error>
+pub fn agent::testing::Transcript<M>::events(&self) -> &[agent::Event<M>]
+pub fn agent::testing::Transcript<M>::history(&self, alloc::vec::Vec<M>) -> alloc::vec::Vec<M> where M: core::clone::Clone
+pub async fn agent::testing::Transcript<M>::of(agent::Run<M>) -> Self
+pub fn agent::testing::Transcript<M>::summary(&self) -> core::option::Option<&agent::Summary>
+pub fn agent::testing::Transcript<M>::text(&self) -> alloc::string::String
+pub fn agent::testing::Transcript<M>::tool_calls(&self) -> alloc::vec::Vec<&str>
+pub fn agent::testing::Transcript<M>::tool_results(&self) -> alloc::vec::Vec<&agent::provider::ToolResult>
+impl<M: core::clone::Clone> core::clone::Clone for agent::testing::Transcript<M>
+pub fn agent::testing::Transcript<M>::clone(&self) -> Self
+impl<M: core::fmt::Debug> core::fmt::Debug for agent::testing::Transcript<M>
+pub fn agent::testing::Transcript<M>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub async fn agent::testing::call(&impl agent::Tool, agent::provider::Json) -> core::result::Result<agent::Output, agent::Error>
+pub async fn agent::testing::call_with(&impl agent::Tool, agent::provider::Json, agent::core::RunContext) -> core::result::Result<agent::Output, agent::Error>
+pub macro agent::conformance!
 #[non_exhaustive] pub enum agent::Approval
 pub agent::Approval::Allow
 #[non_exhaustive] pub agent::Approval::Deny
 pub agent::Approval::Deny::reason: alloc::string::String
+#[non_exhaustive] pub agent::Approval::Rewrite
+pub agent::Approval::Rewrite::args: agent::provider::Json
 impl agent::Approval
 pub fn agent::Approval::deny(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn agent::Approval::rewrite(agent::provider::Json) -> Self
 impl core::clone::Clone for agent::Approval
 pub fn agent::Approval::clone(&self) -> Self
-impl core::cmp::Eq for agent::Approval
 impl core::cmp::PartialEq for agent::Approval
 pub fn agent::Approval::eq(&self, &Self) -> bool
 impl core::fmt::Debug for agent::Approval
@@ -960,6 +1872,7 @@ pub fn agent::Approval::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::
 impl core::marker::StructuralPartialEq for agent::Approval
 #[non_exhaustive] pub enum agent::ErrorKind
 pub agent::ErrorKind::Auth
+pub agent::ErrorKind::BudgetExceeded
 pub agent::ErrorKind::ContentFilter
 pub agent::ErrorKind::ContextOverflow
 pub agent::ErrorKind::Decode
@@ -969,6 +1882,7 @@ pub agent::ErrorKind::Overloaded
 pub agent::ErrorKind::Provider
 pub agent::ErrorKind::RateLimited
 pub agent::ErrorKind::Timeout
+pub agent::ErrorKind::Tool
 impl core::clone::Clone for agent::ErrorKind
 pub fn agent::ErrorKind::clone(&self) -> Self
 impl core::cmp::Eq for agent::ErrorKind
@@ -980,42 +1894,84 @@ impl core::hash::Hash for agent::ErrorKind
 pub fn agent::ErrorKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for agent::ErrorKind
 impl core::marker::StructuralPartialEq for agent::ErrorKind
-#[non_exhaustive] pub enum agent::Event
+#[non_exhaustive] pub enum agent::Event<M>
+pub agent::Event::Committed(alloc::vec::Vec<M>)
+pub agent::Event::Compacted(alloc::vec::Vec<M>)
 pub agent::Event::Done(agent::Summary)
+pub agent::Event::ModelCall(agent::core::ModelCall)
 pub agent::Event::Raw(agent::provider::Unknown)
 pub agent::Event::Text(alloc::string::String)
 pub agent::Event::Thinking(alloc::string::String)
 pub agent::Event::ToolCall(agent::provider::ToolCall)
+#[non_exhaustive] pub agent::Event::ToolDone
+pub agent::Event::ToolDone::duration: core::time::Duration
+pub agent::Event::ToolDone::id: agent::provider::ToolCallId
+#[non_exhaustive] pub agent::Event::ToolInput
+pub agent::Event::ToolInput::delta: alloc::string::String
+pub agent::Event::ToolInput::id: agent::provider::ToolCallId
 #[non_exhaustive] pub agent::Event::ToolProgress
 pub agent::Event::ToolProgress::data: agent::provider::Json
 pub agent::Event::ToolProgress::id: agent::provider::ToolCallId
 pub agent::Event::ToolResult(agent::provider::ToolResult)
+#[non_exhaustive] pub agent::Event::ToolStart
+pub agent::Event::ToolStart::at: std::time::SystemTime
+pub agent::Event::ToolStart::id: agent::provider::ToolCallId
 #[non_exhaustive] pub agent::Event::TurnDone
 pub agent::Event::TurnDone::usage: agent::provider::Usage
-impl core::clone::Clone for agent::Event
-pub fn agent::Event::clone(&self) -> Self
-impl core::cmp::PartialEq for agent::Event
-pub fn agent::Event::eq(&self, &Self) -> bool
-impl core::fmt::Debug for agent::Event
-pub fn agent::Event::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::StructuralPartialEq for agent::Event
+#[non_exhaustive] pub agent::Event::TurnStart
+pub agent::Event::TurnStart::model: agent::provider::ModelId
+pub agent::Event::TurnStart::turn: u32
+pub agent::Event::Warning(agent::provider::Warning)
+impl<'de, M: serde_core::de::DeserializeOwned> serde_core::de::Deserialize<'de> for agent::Event<M>
+pub fn agent::Event<M>::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
+impl<M: core::clone::Clone> core::clone::Clone for agent::Event<M>
+pub fn agent::Event<M>::clone(&self) -> Self
+impl<M: core::cmp::PartialEq> core::cmp::PartialEq for agent::Event<M>
+pub fn agent::Event<M>::eq(&self, &Self) -> bool
+impl<M: core::cmp::PartialEq> core::marker::StructuralPartialEq for agent::Event<M>
+impl<M: core::fmt::Debug> core::fmt::Debug for agent::Event<M>
+pub fn agent::Event<M>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<M: serde_core::ser::Serialize> serde_core::ser::Serialize for agent::Event<M>
+pub fn agent::Event<M>::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
 pub struct agent::Agent<M: agent::core::AppMessage>
 impl agent::Agent
 pub fn agent::Agent::new(agent::Model) -> Self
+impl<M: agent::core::AppMessage + serde_core::ser::Serialize> agent::Agent<M>
+pub fn agent::Agent<M>::as_tool(&self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> impl agent::Tool
 impl<M: agent::core::AppMessage> agent::Agent<M>
+pub fn agent::Agent<M>::after_tool<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::provider::ToolCall, agent::provider::ToolResult, agent::core::RunContext) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::option::Option<agent::provider::ToolResult>> + core::marker::Send + 'static
 pub fn agent::Agent<M>::app(agent::Model) -> Self
-pub fn agent::Agent<M>::approve<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::provider::ToolCall) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = agent::Approval> + core::marker::Send + 'static
-pub fn agent::Agent<M>::follow_up(&self, impl core::convert::Into<M>)
+pub fn agent::Agent<M>::approve<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::provider::ToolCall, agent::core::RunContext) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = agent::Approval> + core::marker::Send + 'static
+pub fn agent::Agent<M>::compact<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(alloc::vec::Vec<M>) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::option::Option<alloc::vec::Vec<M>>> + core::marker::Send + 'static
+pub fn agent::Agent<M>::context<T: core::marker::Send + core::marker::Sync + 'static>(self, T) -> Self
+pub fn agent::Agent<M>::finish_turn<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::core::Turn) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::option::Option<agent::core::Decision<M>>> + core::marker::Send + 'static
+pub fn agent::Agent<M>::follow_up(&self, impl core::convert::Into<M>) -> agent::core::Steering
 pub fn agent::Agent<M>::history(&self) -> alloc::vec::Vec<M>
+pub fn agent::Agent<M>::hooks(self, impl agent::Hooks<M>) -> Self
+pub fn agent::Agent<M>::interrupt(&self, impl core::convert::Into<M>) -> agent::core::Steering
 pub fn agent::Agent<M>::max_turns(self, u32) -> Self
-pub fn agent::Agent<M>::prompt(&self, impl core::convert::Into<M>) -> agent::Run
-pub fn agent::Agent<M>::steer(&self, impl core::convert::Into<M>)
+pub fn agent::Agent<M>::prepare<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::core::Upcoming<M>) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::option::Option<agent::core::Prepared<M>>> + core::marker::Send + 'static
+pub fn agent::Agent<M>::prompt(&self, impl core::convert::Into<M>) -> agent::Run<M>
+pub fn agent::Agent<M>::repair<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::provider::ToolCall, alloc::string::String, agent::core::RunContext) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::option::Option<agent::provider::ToolCall>> + core::marker::Send + 'static
+pub fn agent::Agent<M>::restore(self, agent::Snapshot<M>) -> Self
+pub fn agent::Agent<M>::run(&self, alloc::vec::Vec<M>) -> agent::Run<M>
+pub fn agent::Agent<M>::snapshot(&self) -> agent::Snapshot<M>
+pub fn agent::Agent<M>::steer(&self, impl core::convert::Into<M>) -> agent::core::Steering
 pub fn agent::Agent<M>::system(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Agent<M>::tool(self, impl agent::Tool) -> Self
+pub fn agent::Agent<M>::tool_concurrency(self, usize) -> Self
+pub fn agent::Agent<M>::tools(self, impl agent::ToolSet) -> Self
 impl<M: agent::core::AppMessage> core::clone::Clone for agent::Agent<M>
 pub fn agent::Agent<M>::clone(&self) -> Self
 impl<M: agent::core::AppMessage> core::fmt::Debug for agent::Agent<M>
 pub fn agent::Agent<M>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct agent::ApiKey(_)
+impl agent::ApiKey
+pub fn agent::ApiKey::new(impl core::convert::Into<alloc::string::String>) -> Self
+impl core::clone::Clone for agent::ApiKey
+pub fn agent::ApiKey::clone(&self) -> Self
+impl core::fmt::Debug for agent::ApiKey
+pub fn agent::ApiKey::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct agent::Error
 impl agent::Error
 pub fn agent::Error::kind(&self) -> agent::ErrorKind
@@ -1069,9 +2025,16 @@ impl<'de> serde_core::de::Deserialize<'de> for agent::Message
 pub fn agent::Message::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
 pub struct agent::Model
 impl agent::Model
+pub fn agent::Model::budget(self, agent::ai::middleware::Budget) -> Self
+pub fn agent::Model::cache(self, impl agent::ai::middleware::Cache) -> Self
+pub fn agent::Model::fallback(self, agent::Model) -> Self
 pub fn agent::Model::id(&self) -> &agent::provider::ModelId
+pub fn agent::Model::info(&self) -> core::option::Option<agent::provider::ModelInfo>
+pub fn agent::Model::level(&self) -> core::option::Option<agent::provider::Level>
 pub fn agent::Model::new(impl agent::provider::Provider, agent::provider::ModelId) -> Self
 pub fn agent::Model::prompt(&self, impl core::convert::Into<agent::Message>) -> agent::Prompt
+pub fn agent::Model::retry(self, agent::ai::middleware::Retry) -> Self
+pub fn agent::Model::timeout(self, agent::ai::middleware::Timeout) -> Self
 pub fn agent::Model::with(self, impl agent::ai::middleware::Middleware) -> Self
 impl core::clone::Clone for agent::Model
 pub fn agent::Model::clone(&self) -> Self
@@ -1079,10 +2042,16 @@ impl core::fmt::Debug for agent::Model
 pub fn agent::Model::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 #[non_exhaustive] pub struct agent::Output
 pub agent::Output::content: alloc::vec::Vec<agent::provider::Content>
+pub agent::Output::details: core::option::Option<agent::provider::Json>
+pub agent::Output::is_error: bool
+pub agent::Output::terminate: bool
 impl agent::Output
+pub fn agent::Output::error(impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Output::json(agent::provider::Json) -> Self
 pub fn agent::Output::new(alloc::vec::Vec<agent::provider::Content>) -> Self
+pub fn agent::Output::terminate(self) -> Self
 pub fn agent::Output::text(impl core::convert::Into<alloc::string::String>) -> Self
+pub fn agent::Output::with_details(self, agent::provider::Json) -> Self
 impl core::clone::Clone for agent::Output
 pub fn agent::Output::clone(&self) -> Self
 impl core::cmp::PartialEq for agent::Output
@@ -1090,13 +2059,35 @@ pub fn agent::Output::eq(&self, &Self) -> bool
 impl core::fmt::Debug for agent::Output
 pub fn agent::Output::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for agent::Output
+impl serde_core::ser::Serialize for agent::Output
+pub fn agent::Output::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
+pub struct agent::Profile
+impl agent::Profile
+pub fn agent::Profile::base_url(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn agent::Profile::built_in(&str) -> core::result::Result<Self, agent::Error>
+pub fn agent::Profile::from_toml(&str) -> core::result::Result<Self, agent::Error>
+pub fn agent::Profile::id(&self) -> &str
+pub fn agent::Profile::key(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn agent::Profile::key_from<F, Fut>(self, F) -> Self where F: core::ops::function::Fn() -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::result::Result<agent::ApiKey, agent::Error>> + core::marker::Send + 'static
+pub fn agent::Profile::model(&self, &str) -> core::result::Result<agent::Model, agent::Error>
+pub fn agent::Profile::warnings(&self) -> &[alloc::string::String]
+impl core::clone::Clone for agent::Profile
+pub fn agent::Profile::clone(&self) -> Self
+impl core::fmt::Debug for agent::Profile
+pub fn agent::Profile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct agent::Prompt
 impl agent::Prompt
+pub fn agent::Prompt::header(self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Prompt::max_output_tokens(self, u32) -> Self
+pub fn agent::Prompt::parse<T: serde_core::de::DeserializeOwned + agent::Schema>(self) -> impl core::future::future::Future<Output = core::result::Result<T, agent::Error>> + core::marker::Send + 'static
+pub fn agent::Prompt::reasoning(self, agent::provider::Effort) -> Self
+pub fn agent::Prompt::seed(self, u64) -> Self
 pub fn agent::Prompt::stream(self) -> agent::ResponseStream
 pub fn agent::Prompt::system(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Prompt::temperature(self, f32) -> Self
 pub fn agent::Prompt::text_stream(self) -> agent::TextStream
+pub fn agent::Prompt::tool_choice(self, agent::provider::ToolChoice) -> Self
+pub fn agent::Prompt::top_p(self, f32) -> Self
 impl core::fmt::Debug for agent::Prompt
 pub fn agent::Prompt::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::future::into_future::IntoFuture for agent::Prompt
@@ -1112,7 +2103,9 @@ pub fn agent::PromptFuture::poll(core::pin::Pin<&mut Self>, &mut core::task::wak
 #[non_exhaustive] pub struct agent::Response
 pub agent::Response::message: agent::Message
 pub agent::Response::stop: agent::provider::StopReason
+pub agent::Response::transport: core::option::Option<agent::provider::TransportInfo>
 pub agent::Response::usage: agent::provider::Usage
+pub agent::Response::warnings: alloc::vec::Vec<agent::provider::Warning>
 impl agent::Response
 pub fn agent::Response::text(&self) -> alloc::string::String
 impl core::clone::Clone for agent::Response
@@ -1130,28 +2123,46 @@ pub async fn agent::ResponseStream::next(&mut self) -> core::option::Option<core
 pub fn agent::ResponseStream::usage(&self) -> &agent::provider::Usage
 impl core::fmt::Debug for agent::ResponseStream
 pub fn agent::ResponseStream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-pub struct agent::Run
-impl agent::Run
-pub fn agent::Run::stream(self) -> agent::RunStream
-impl core::fmt::Debug for agent::Run
-pub fn agent::Run::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::future::into_future::IntoFuture for agent::Run
-pub type agent::Run::IntoFuture = agent::RunFuture
-pub type agent::Run::Output = core::result::Result<agent::Summary, agent::Error>
-pub fn agent::Run::into_future(self) -> agent::RunFuture
+pub struct agent::Run<M>
+impl<M> agent::Run<M>
+pub fn agent::Run<M>::context<T: core::marker::Send + core::marker::Sync + 'static>(self, T) -> Self
+pub fn agent::Run<M>::stream(self) -> agent::RunStream<M>
+impl<M: core::marker::Send + 'static> core::future::into_future::IntoFuture for agent::Run<M>
+pub type agent::Run<M>::IntoFuture = agent::RunFuture
+pub type agent::Run<M>::Output = core::result::Result<agent::Summary, agent::Error>
+pub fn agent::Run<M>::into_future(self) -> agent::RunFuture
+impl<M> core::fmt::Debug for agent::Run<M>
+pub fn agent::Run<M>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct agent::RunFuture(_)
 impl core::fmt::Debug for agent::RunFuture
 pub fn agent::RunFuture::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::future::future::Future for agent::RunFuture
 pub type agent::RunFuture::Output = core::result::Result<agent::Summary, agent::Error>
 pub fn agent::RunFuture::poll(core::pin::Pin<&mut Self>, &mut core::task::wake::Context<'_>) -> core::task::poll::Poll<Self::Output>
-pub struct agent::RunStream
-impl agent::RunStream
-pub fn agent::RunStream::abort(self) -> agent::Summary
-pub async fn agent::RunStream::next(&mut self) -> core::option::Option<core::result::Result<agent::Event, agent::Error>>
-pub fn agent::RunStream::summary(&self) -> &agent::Summary
-impl core::fmt::Debug for agent::RunStream
-pub fn agent::RunStream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct agent::RunStream<M>
+impl<M> agent::RunStream<M>
+pub fn agent::RunStream<M>::abort(self) -> agent::Summary
+pub async fn agent::RunStream<M>::next(&mut self) -> core::option::Option<core::result::Result<agent::Event<M>, agent::Error>>
+pub fn agent::RunStream<M>::summary(&self) -> &agent::Summary
+impl<M> core::fmt::Debug for agent::RunStream<M>
+pub fn agent::RunStream<M>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+#[non_exhaustive] pub struct agent::Snapshot<M>
+pub agent::Snapshot::history: alloc::vec::Vec<M>
+pub agent::Snapshot::queued: alloc::vec::Vec<M>
+impl<M> agent::Snapshot<M>
+pub fn agent::Snapshot<M>::new(alloc::vec::Vec<M>) -> Self
+pub fn agent::Snapshot<M>::with_queued(self, alloc::vec::Vec<M>) -> Self
+impl<'de, M: serde_core::de::DeserializeOwned> serde_core::de::Deserialize<'de> for agent::Snapshot<M>
+pub fn agent::Snapshot<M>::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
+impl<M: core::clone::Clone> core::clone::Clone for agent::Snapshot<M>
+pub fn agent::Snapshot<M>::clone(&self) -> Self
+impl<M: core::cmp::PartialEq> core::cmp::PartialEq for agent::Snapshot<M>
+pub fn agent::Snapshot<M>::eq(&self, &Self) -> bool
+impl<M: core::cmp::PartialEq> core::marker::StructuralPartialEq for agent::Snapshot<M>
+impl<M: core::fmt::Debug> core::fmt::Debug for agent::Snapshot<M>
+pub fn agent::Snapshot<M>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<M: serde_core::ser::Serialize> serde_core::ser::Serialize for agent::Snapshot<M>
+pub fn agent::Snapshot<M>::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
 #[non_exhaustive] pub struct agent::Summary
 pub agent::Summary::message: agent::Message
 pub agent::Summary::outcome: agent::core::Outcome
@@ -1168,6 +2179,10 @@ pub fn agent::Summary::default() -> Self
 impl core::fmt::Debug for agent::Summary
 pub fn agent::Summary::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for agent::Summary
+impl serde_core::ser::Serialize for agent::Summary
+pub fn agent::Summary::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
+impl<'de> serde_core::de::Deserialize<'de> for agent::Summary
+pub fn agent::Summary::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
 pub struct agent::TextStream
 impl agent::TextStream
 pub fn agent::TextStream::abort(self) -> agent::Response
@@ -1178,14 +2193,128 @@ pub struct agent::ToolCx
 impl agent::ToolCx
 pub fn agent::ToolCx::call_id(&self) -> &agent::provider::ToolCallId
 pub async fn agent::ToolCx::cancelled(&self)
+pub fn agent::ToolCx::context(&self) -> &agent::core::RunContext
 pub fn agent::ToolCx::is_cancelled(&self) -> bool
 pub fn agent::ToolCx::progress(&self, impl core::convert::Into<agent::provider::Json>)
 impl core::clone::Clone for agent::ToolCx
 pub fn agent::ToolCx::clone(&self) -> Self
 impl core::fmt::Debug for agent::ToolCx
 pub fn agent::ToolCx::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct agent::Tools
+impl agent::Tools
+pub fn agent::Tools::names(&self) -> alloc::vec::Vec<&str>
+pub fn agent::Tools::new() -> Self
+pub fn agent::Tools::tool(self, impl agent::Tool) -> Self
+pub fn agent::Tools::tools(self, impl agent::ToolSet) -> Self
+impl agent::ToolSet for agent::Tools
+pub fn agent::Tools::add_to(self, agent::Tools) -> agent::Tools
+impl core::clone::Clone for agent::Tools
+pub fn agent::Tools::clone(&self) -> Self
+impl core::default::Default for agent::Tools
+pub fn agent::Tools::default() -> Self
+impl core::fmt::Debug for agent::Tools
+pub fn agent::Tools::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub trait agent::Hooks<M: agent::core::AppMessage>: core::marker::Send + core::marker::Sync + 'static
+pub fn agent::Hooks::after_tool(&self, agent::provider::ToolCall, agent::provider::ToolResult, agent::core::RunContext) -> impl core::future::future::Future<Output = core::option::Option<agent::provider::ToolResult>> + core::marker::Send
+pub fn agent::Hooks::approve(&self, agent::provider::ToolCall, agent::core::RunContext) -> impl core::future::future::Future<Output = agent::Approval> + core::marker::Send
+pub fn agent::Hooks::compact(&self, alloc::vec::Vec<M>) -> impl core::future::future::Future<Output = core::option::Option<alloc::vec::Vec<M>>> + core::marker::Send
+pub fn agent::Hooks::finish_turn(&self, agent::core::Turn) -> impl core::future::future::Future<Output = core::option::Option<agent::core::Decision<M>>> + core::marker::Send
+pub fn agent::Hooks::prepare(&self, agent::core::Upcoming<M>) -> impl core::future::future::Future<Output = core::option::Option<agent::core::Prepared<M>>> + core::marker::Send
+pub fn agent::Hooks::repair(&self, agent::provider::ToolCall, alloc::string::String, agent::core::RunContext) -> impl core::future::future::Future<Output = core::option::Option<agent::provider::ToolCall>> + core::marker::Send
+pub trait agent::Schema
+pub fn agent::Schema::optional() -> bool
+pub fn agent::Schema::schema() -> agent::provider::JsonSchema
+impl agent::Schema for agent::provider::Json
+pub fn agent::provider::Json::optional() -> bool
+pub fn agent::provider::Json::schema() -> agent::provider::JsonSchema
+impl agent::Schema for alloc::string::String
+pub fn alloc::string::String::optional() -> bool
+pub fn alloc::string::String::schema() -> agent::provider::JsonSchema
+impl agent::Schema for bool
+pub fn bool::optional() -> bool
+pub fn bool::schema() -> agent::provider::JsonSchema
+impl agent::Schema for char
+pub fn char::optional() -> bool
+pub fn char::schema() -> agent::provider::JsonSchema
+impl agent::Schema for f32
+pub fn f32::optional() -> bool
+pub fn f32::schema() -> agent::provider::JsonSchema
+impl agent::Schema for f64
+pub fn f64::optional() -> bool
+pub fn f64::schema() -> agent::provider::JsonSchema
+impl agent::Schema for i128
+pub fn i128::optional() -> bool
+pub fn i128::schema() -> agent::provider::JsonSchema
+impl agent::Schema for i16
+pub fn i16::optional() -> bool
+pub fn i16::schema() -> agent::provider::JsonSchema
+impl agent::Schema for i32
+pub fn i32::optional() -> bool
+pub fn i32::schema() -> agent::provider::JsonSchema
+impl agent::Schema for i64
+pub fn i64::optional() -> bool
+pub fn i64::schema() -> agent::provider::JsonSchema
+impl agent::Schema for i8
+pub fn i8::optional() -> bool
+pub fn i8::schema() -> agent::provider::JsonSchema
+impl agent::Schema for isize
+pub fn isize::optional() -> bool
+pub fn isize::schema() -> agent::provider::JsonSchema
+impl agent::Schema for std::path::PathBuf
+pub fn std::path::PathBuf::optional() -> bool
+pub fn std::path::PathBuf::schema() -> agent::provider::JsonSchema
+impl agent::Schema for str
+pub fn str::optional() -> bool
+pub fn str::schema() -> agent::provider::JsonSchema
+impl agent::Schema for u128
+pub fn u128::optional() -> bool
+pub fn u128::schema() -> agent::provider::JsonSchema
+impl agent::Schema for u16
+pub fn u16::optional() -> bool
+pub fn u16::schema() -> agent::provider::JsonSchema
+impl agent::Schema for u32
+pub fn u32::optional() -> bool
+pub fn u32::schema() -> agent::provider::JsonSchema
+impl agent::Schema for u64
+pub fn u64::optional() -> bool
+pub fn u64::schema() -> agent::provider::JsonSchema
+impl agent::Schema for u8
+pub fn u8::optional() -> bool
+pub fn u8::schema() -> agent::provider::JsonSchema
+impl agent::Schema for usize
+pub fn usize::optional() -> bool
+pub fn usize::schema() -> agent::provider::JsonSchema
+impl<T: agent::Schema + ?core::marker::Sized> agent::Schema for alloc::boxed::Box<T>
+pub fn alloc::boxed::Box<T>::optional() -> bool
+pub fn alloc::boxed::Box<T>::schema() -> agent::provider::JsonSchema
+impl<T: agent::Schema + ?core::marker::Sized> agent::Schema for alloc::rcs::arc::Arc<T>
+pub fn alloc::rcs::arc::Arc<T>::optional() -> bool
+pub fn alloc::rcs::arc::Arc<T>::schema() -> agent::provider::JsonSchema
+impl<T: agent::Schema, S> agent::Schema for std::collections::hash::map::HashMap<alloc::string::String, T, S>
+pub fn std::collections::hash::map::HashMap<alloc::string::String, T, S>::optional() -> bool
+pub fn std::collections::hash::map::HashMap<alloc::string::String, T, S>::schema() -> agent::provider::JsonSchema
+impl<T: agent::Schema> agent::Schema for alloc::collections::btree::map::BTreeMap<alloc::string::String, T>
+pub fn alloc::collections::btree::map::BTreeMap<alloc::string::String, T>::optional() -> bool
+pub fn alloc::collections::btree::map::BTreeMap<alloc::string::String, T>::schema() -> agent::provider::JsonSchema
+impl<T: agent::Schema> agent::Schema for alloc::vec::Vec<T>
+pub fn alloc::vec::Vec<T>::optional() -> bool
+pub fn alloc::vec::Vec<T>::schema() -> agent::provider::JsonSchema
+impl<T: agent::Schema> agent::Schema for core::option::Option<T>
+pub fn core::option::Option<T>::optional() -> bool
+pub fn core::option::Option<T>::schema() -> agent::provider::JsonSchema
 pub trait agent::Tool: core::marker::Send + core::marker::Sync + 'static
 pub fn agent::Tool::call(&self, agent::provider::Json, agent::ToolCx) -> impl core::future::future::Future<Output = core::result::Result<agent::Output, agent::Error>> + core::marker::Send
+pub fn agent::Tool::describe(self, impl core::convert::Into<alloc::string::String>) -> impl agent::Tool where Self: core::marker::Sized
+pub fn agent::Tool::exclusive(self) -> impl agent::Tool where Self: core::marker::Sized
+pub fn agent::Tool::is_exclusive(&self) -> bool
+pub fn agent::Tool::needs_approval(self) -> impl agent::Tool where Self: core::marker::Sized
+pub fn agent::Tool::needs_approval_if<F>(self, F) -> impl agent::Tool where Self: core::marker::Sized, F: core::ops::function::Fn(&agent::provider::Json) -> bool + core::marker::Send + core::marker::Sync + 'static
+pub fn agent::Tool::replay(&self) -> agent::core::Replay
+pub fn agent::Tool::replayable(self) -> impl agent::Tool where Self: core::marker::Sized
 pub fn agent::Tool::spec(&self) -> agent::provider::ToolSpec
+pub trait agent::ToolSet
+pub fn agent::ToolSet::add_to(self, agent::Tools) -> agent::Tools
+impl agent::ToolSet for agent::Tools
+pub fn agent::Tools::add_to(self, agent::Tools) -> agent::Tools
 pub fn agent::model(&str) -> core::result::Result<agent::Model, agent::Error>
 pub type agent::Result<T, E> = core::result::Result<T, E>
