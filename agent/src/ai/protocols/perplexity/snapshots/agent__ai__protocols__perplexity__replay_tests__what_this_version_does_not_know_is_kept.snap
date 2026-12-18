@@ -1,0 +1,13 @@
+---
+source: agent/src/ai/protocols/perplexity/replay_tests.rs
+expression: "shape(&replay(UNKNOWN.as_bytes()).0).join(\"\\n\")"
+---
+Start(Some("openai/gpt-5.1"), Some("resp-123"))
+Done(0, Unknown(Unknown { provider: Some("perplexity"), kind: "finance_results", raw: Object {"categories": Array [String("quote")], "results": Array [Object {"category": String("quote"), "content": String("AAPL: $230.00"), "sources": Array [String("https://example.com/quote")], "tickers": Array [String("AAPL")]}], "tickers": Array [String("AAPL")], "type": String("finance_results")} }))
+Reasoning(1) "Searching the web..."
+Done(1, Reasoning, 20 chars)
+Text(2) "Done."
+Done(2, Text, 5 chars, 0 annotations: [])
+Unknown(response.web_hook.ping)
+Usage(Usage { input: 90, cache_read: 20, cache_write: 10, output: 45, reasoning: 5, cost: Some(0.006) })
+Stop(EndTurn, state )

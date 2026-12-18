@@ -23,7 +23,12 @@ mod think_split;
 pub(crate) mod providers;
 mod response;
 pub(crate) mod schema;
-#[cfg(any(feature = "openai", feature = "anthropic", feature = "google"))]
+#[cfg(any(
+    feature = "openai",
+    feature = "anthropic",
+    feature = "google",
+    feature = "perplexity"
+))]
 mod sse;
 #[cfg(feature = "tokio")]
 mod time;

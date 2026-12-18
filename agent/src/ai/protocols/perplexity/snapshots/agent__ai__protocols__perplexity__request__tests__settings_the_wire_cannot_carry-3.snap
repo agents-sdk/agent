@@ -1,0 +1,36 @@
+---
+source: agent/src/ai/protocols/perplexity/request.rs
+expression: shown(&req)
+---
+{
+  "input": [
+    {
+      "content": "Hello",
+      "role": "user",
+      "type": "message"
+    }
+  ],
+  "preset": "low",
+  "stream": true,
+  "tools": [
+    {
+      "description": "Look up the weather for a city",
+      "name": "weather",
+      "parameters": {
+        "properties": {
+          "city": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "city"
+        ],
+        "type": "object"
+      },
+      "type": "function"
+    }
+  ],
+  "top_p": null
+}
+warning: Some("tool_choice"): a call to `weather` was asked, but the Agent API selects tools itself: sent without a tool choice
+warning: Some("top_p"): not sent to `perplexity`: removed by its provider options

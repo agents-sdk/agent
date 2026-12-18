@@ -1,0 +1,4 @@
+data: {"type": "response.failed", "sequence_number": 0, "error": {"message": "Agent run failed", "type": "server_error"}}
+
+data: [DONE]
+
