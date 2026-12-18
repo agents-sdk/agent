@@ -23,5 +23,7 @@ endpoint: ChatEndpoint(
         error_codes: {
             "1261": ContextOverflow,
         },
+        think_tags: None,
+        think_starts_inside: false,
     },
 )

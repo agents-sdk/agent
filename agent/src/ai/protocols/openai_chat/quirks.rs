@@ -30,6 +30,11 @@ pub(crate) struct Quirks {
     /// The codes the endpoint's errors carry beyond the protocol's own, and what each one means
     /// here.
     pub(crate) error_codes: BTreeMap<String, ErrorKind>,
+    /// The tag the endpoint's models write their reasoning in, inside the text (`think` for
+    /// `<think>…</think>`): split out into reasoning blocks, as `middleware::think_tags` does.
+    pub(crate) think_tags: Option<String>,
+    /// The response starts inside the reasoning: the chat template wrote the opening tag.
+    pub(crate) think_starts_inside: bool,
 }
 
 impl Quirks {
@@ -54,6 +59,8 @@ impl Quirks {
             structured_output: StructuredOutput::JsonSchema,
             finish_reasons: BTreeMap::new(),
             error_codes: BTreeMap::new(),
+            think_tags: None,
+            think_starts_inside: false,
         }
     }
 }
@@ -155,6 +162,14 @@ pub(crate) fn read(
                     ],
                 )?;
             }
+            "think_tags" => {
+                quirks.think_tags =
+                    Some(quirk::text(&quirk::value_of(value, &key, id)?, &key, id)?);
+            }
+            "think_starts_inside" => {
+                quirks.think_starts_inside =
+                    quirk::flag(&quirk::value_of(value, &key, id)?, &key, id)?;
+            }
             "finish_reasons" | "error_codes" => read_vocabulary(&mut quirks, &key, value, id)?,
             _ => quirk::unknown(id, &key, &value, warnings)?,
         }
@@ -171,6 +186,12 @@ pub(crate) fn read(
             format!(
                 "quirk `send_reasoning` is `{written}`, which needs `reasoning_field`, the field the reasoning goes back in"
             ),
+        ));
+    }
+    if quirks.think_starts_inside && quirks.think_tags.is_none() {
+        return Err(invalid(
+            id,
+            "quirk `think_starts_inside` needs `think_tags`, the tag the reasoning ends with",
         ));
     }
     Ok(quirks)

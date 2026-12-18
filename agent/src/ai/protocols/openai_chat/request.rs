@@ -428,6 +428,8 @@ mod tests {
             structured_output: StructuredOutput::JsonObject,
             finish_reasons: BTreeMap::new(),
             error_codes: BTreeMap::new(),
+            think_tags: None,
+            think_starts_inside: false,
         };
         let req = Request::new(ModelId::parse("deepseek/deepseek-chat").unwrap())
             .with_system("be brief")

@@ -73,6 +73,8 @@ value.
 | `reasoning_field` | The delta field that carries reasoning text, such as `reasoning_content` |
 | `send_reasoning` | `never`, `current_turn` or `always`: the reasoning of the current turn's assistant messages — or of every one — goes back in `reasoning_field` with the next request. A thinking model that calls tools needs it there (Qwen on DashScope); an endpoint that reads back what it sent takes every turn's (Zhipu). |
 | `usage_in_stream` | `end` (a last chunk, when asked) or `none` |
+| `think_tags` | a tag name (`"think"`): the endpoint's models write reasoning inside their text as `<think>…</think>`; it is split out into reasoning blocks, as `middleware::think_tags` does. Only for an endpoint where every model does it. |
+| `think_starts_inside` | `true`: the chat template writes the opening tag into the prompt, so responses start in reasoning. Needs `think_tags`. |
 | `structured_output` | `json_schema`, `json_object` or `none` |
 | `finish_reasons` | A table of the finish reasons the endpoint sends beyond the protocol's own (`stop`, `tool_calls`, `length`, `content_filter`) to what each means here: `end_turn`, `tool_use`, `max_tokens`, `stop_sequence` or `content_filter`. A reason not named is kept as written. |
 | `error_codes` | A table of the error codes the endpoint sends beyond the protocol's own to what each means here: `rate_limited`, `overloaded`, `auth`, `invalid_request`, `context_overflow`, `content_filter` or `timeout`. A code not named is read from the HTTP status. |

@@ -18,5 +18,7 @@ endpoint: ChatEndpoint(
             "model_length": MaxTokens,
         },
         error_codes: {},
+        think_tags: None,
+        think_starts_inside: false,
     },
 )

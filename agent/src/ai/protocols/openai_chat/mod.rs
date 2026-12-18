@@ -27,6 +27,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::{Decoder, Endpoint};
+use crate::ai::think_split::ThinkSplit;
 use crate::provider::{Error, Json, ModelInfo, Request, StreamEvent, Warning};
 use response::ResponseMapper;
 
@@ -82,7 +83,14 @@ impl Endpoint for ChatEndpoint {
     }
 
     fn decoder(&self) -> Box<dyn Decoder> {
-        Box::new(Some(StreamDecoder::new(&self.0)))
+        let decoder: Box<dyn Decoder> = Box::new(Some(StreamDecoder::new(&self.0)));
+        match &self.0.think_tags {
+            Some(tag) => Box::new(ThinkTagged {
+                inner: decoder,
+                split: ThinkSplit::new(tag, self.0.think_starts_inside),
+            }),
+            None => decoder,
+        }
     }
 
     fn provider(&self) -> &str {
@@ -107,3 +115,36 @@ mod replay_tests;
 
 #[cfg(all(test, feature = "reqwest"))]
 mod http_tests;
+
+/// A decoder whose text is split at think tags (the `think_tags` quirk). Its input is the inner
+/// decoder's normalized output, which is what the splitter needs.
+struct ThinkTagged {
+    inner: Box<dyn Decoder>,
+    split: ThinkSplit,
+}
+
+/// The events of `items`, split.
+fn split_items(
+    split: &mut ThinkSplit,
+    items: Vec<Result<StreamEvent, Error>>,
+) -> Vec<Result<StreamEvent, Error>> {
+    items
+        .into_iter()
+        .flat_map(|item| match item {
+            Ok(event) => split.apply(event).into_iter().map(Ok).collect(),
+            Err(err) => vec![Err(err)],
+        })
+        .collect()
+}
+
+impl Decoder for ThinkTagged {
+    fn feed(&mut self, chunk: &[u8]) -> Vec<Result<StreamEvent, Error>> {
+        let items = self.inner.feed(chunk);
+        split_items(&mut self.split, items)
+    }
+
+    fn finish(self: Box<Self>) -> Vec<Result<StreamEvent, Error>> {
+        let Self { inner, mut split } = *self;
+        split_items(&mut split, inner.finish())
+    }
+}

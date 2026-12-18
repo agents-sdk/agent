@@ -17,6 +17,7 @@ agent                      crate root: the names most users need (see "Root and 
 │   ├── protocols/*        one module per wire protocol, pure                    (internal)
 │   ├── accumulate         events → message, pure                                (internal)
 │   ├── normalize          provider output → spec ordering, pure                 (internal)
+│   ├── think_split        `<think>` text → reasoning blocks, pure               (internal) step 3.11
 │   ├── sse                server-sent-events decoding, pure                     (internal)
 │   ├── schema             Schema: a type's JSON Schema (tool arguments, `parse::<T>()`) — pure
 │   └── http               the HTTP shell and Transport                          (internal; RFC 0004)
@@ -83,8 +84,8 @@ test until it is classified, so the decision is made in review.
 
 | Kind | Files (today) |
 | --- | --- |
-| pure | `provider/{error,event,ids,message,model,order,request,wire}.rs`, `ai/{accumulate,normalize,sse}.rs`, `ai/providers/{mod,catalog,profile,registry}.rs`, `ai/protocols/{mod,endpoint,quirk,pipeline}.rs`, `ai/protocols/*/{mod,request,response,error,quirks}.rs`, `ai/schema.rs`, `core/{approval,control,event,message,snapshot,step,wire}.rs`, `testing/{tape,script,rules}.rs`, `conformance/{registry,scenario,check,report}.rs` |
-| shell | `lib.rs`, `provider/{mod,pipe,stream}.rs`, `ai/{mod,model,profile,prompt,response,http,time}.rs`, `ai/middleware/{mod,budget,cache,fallback,retry,timeout}.rs`, `provider/embed.rs`, `ai/protocols/shell.rs`, `core/{mod,agent,drive,hooks,run,run_stream,tools,tool_cx}.rs`, `testing/{mod,cassette,faux,transcript,call}.rs`, `conformance/{mod,run}.rs` |
+| pure | `provider/{error,event,ids,message,model,order,request,wire}.rs`, `ai/{accumulate,normalize,sse,think_split}.rs`, `ai/providers/{mod,catalog,profile,registry}.rs`, `ai/protocols/{mod,endpoint,quirk,pipeline}.rs`, `ai/protocols/*/{mod,request,response,error,quirks}.rs`, `ai/schema.rs`, `core/{approval,context,delivery,event,layers,message,snapshot,step,wire}.rs`, `testing/{tape,script,rules}.rs`, `conformance/{registry,scenario,check,report}.rs` |
+| shell | `lib.rs`, `provider/{mod,pipe,stream}.rs`, `ai/{mod,model,profile,prompt,response,http,key,time}.rs`, `ai/middleware/{mod,budget,cache,defaults,fallback,retry,think_tags,timeout}.rs`, `provider/embed.rs`, `ai/protocols/shell.rs`, `core/{mod,agent,control,drive,hooks,observe,run,run_stream,steering,tools,tool_cx}.rs`, `testing/{mod,cassette,faux,transcript,call}.rs`, `conformance/{mod,run}.rs` |
 | test | `**/*_tests.rs`, and everything after `#[cfg(test)]` in a file |
 
 ## Root and prelude
@@ -139,6 +140,7 @@ review.
 | `ApiKey` (`new`; redacted `Debug`) | `ai` (root) | data | stable | providers § The profile model |
 | `Model::with`; `Middleware`, `Next`, `from_fn` | `ai`, `ai::middleware` | channel C6 | stable | communication § C6 |
 | `Model::{retry, fallback, cache, budget, timeout}`; `Retry`, `Budget`, `Cache`, `MemoryCache`, `Timeout` (`tokio`) | `ai`, `ai::middleware` | middleware | stable | extension-points § Built-in middleware |
+| `think_tags`, `ThinkTags` (`starts_inside`), `defaults`, `Defaults` | `ai::middleware` | middleware | stable | extension-points § Built-in middleware |
 | `Embedder`, `EmbedRequest`, `Embeddings`, `EmbedFuture` | `provider` | trait, data | stable (no implementation yet) | extension-points § Embedder |
 | `Event<M = Message>`, `Summary`, `Outcome` | `core` (root: `Event`, `Summary`) | data | stable | communication § C3; extension-points § Events |
 | `RunStream<M = Message>` | `core` (root) | channel C3 | stable | communication § C3 |
