@@ -162,3 +162,6 @@ mod tests {
 
 #[cfg(test)]
 mod replay_tests;
+
+#[cfg(all(test, feature = "reqwest"))]
+mod http_tests;
