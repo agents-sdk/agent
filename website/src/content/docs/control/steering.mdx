@@ -1,0 +1,59 @@
+---
+title: Steering and interrupting
+description: Send messages to a running agent, interrupt it, queue follow-ups, and know what became of each message.
+---
+
+import Program from '../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+A run can take a while. Users change their minds, add details, or want to redirect it. Three methods
+send a message to the agent's running prompt, from any task:
+
+| Method | When the message is seen |
+| --- | --- |
+| `agent.steer(msg)` | before the next model call, after the tools of the current turn finish |
+| `agent.interrupt(msg)` | like `steer`, but if the current model call has not produced anything yet, it is dropped and made again with the message |
+| `agent.follow_up(msg)` | when the prompt would otherwise be finished; the run then continues with it |
+
+If no prompt is running, the message is simply added to the conversation for the next one.
+
+<Program name="steering" />
+
+## What became of a message
+
+Each method returns a `Steering`. You can ignore it, or `.await` it to learn the outcome, a
+`Delivery`:
+
+| `Delivery` | Meaning |
+| --- | --- |
+| `Delivered { turn }` | the model call of turn `turn` saw it |
+| `Appended` | no prompt was running, or the prompt ended first: it is in the conversation for the next prompt |
+| `NotDelivered { reason: Aborted }` | the run was dropped before the message was used |
+| `NotDelivered { reason: Failed }` | the run failed before the message was used |
+
+```rust
+use agent::core::Delivery;
+
+match agent.steer("Use metric units").await {
+    Delivery::Delivered { turn } => show(format!("applied from step {turn}")),
+    Delivery::Appended => show("saved for your next message"),
+    _ => show("not applied"),
+}
+```
+
+## Interrupting safely
+
+`interrupt` never stops a tool that is running, and never throws away an answer that has started:
+once the model has written anything, or while tools and hooks run, it behaves exactly like `steer`.
+When it does restart a call, the new call belongs to the same turn, and any tokens the provider
+already reported for the dropped call still count in the run's usage.
+
+## Stopping instead
+
+To stop a run, drop its stream or call `abort()` on it (see [Run events](/agents/events/#stopping-a-run)).
+Messages that were waiting for that run are reported as `NotDelivered { reason: Aborted }`.
+
+<Aside>
+	A stateless `agent.run(history)` has no conversation of its own, so there is nothing to steer: the
+	methods above apply to the prompt started with `agent.prompt(..)`.
+</Aside>

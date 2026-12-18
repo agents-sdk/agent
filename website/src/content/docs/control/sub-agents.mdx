@@ -1,0 +1,47 @@
+---
+title: Sub-agents
+description: Let an agent delegate work to other agents, and follow what they do.
+---
+
+import Program from '../../../components/Program.astro';
+
+An agent can be a tool of another agent. The lead agent decides what to delegate; each sub-agent
+works with its own model, system prompt and tools, and returns its final answer as the tool result.
+
+<Program name="sub_agents" />
+
+## `as_tool`
+
+```rust
+let tool = researcher.as_tool("research", "Researches one focused question");
+```
+
+The tool takes one argument, `task` (a string), which becomes the sub-agent's prompt. Its result is
+the sub-agent's final answer. Each call starts from the sub-agent's configuration with a fresh
+conversation: the lead decides what context to pass in the task.
+
+Sub-agents can have sub-agents of their own. They can use different providers: a cheap fast model
+for searching, a strong one for writing.
+
+## Following what a sub-agent does
+
+While a sub-agent works, each of its events reaches the lead's run as an `Event::ToolProgress` for the
+call that runs it. The progress `data` is the sub-agent's event as JSON, so a UI decodes it with
+serde:
+
+```rust
+if let Event::ToolProgress { id, data, .. } = event {
+    if let Ok(inner) = serde_json::from_value::<Event>(data) {
+        // `inner` is the sub-agent's event; `id` is the lead's tool call that runs it.
+    }
+}
+```
+
+The lead's `ToolCall` event (with the same `id`) tells you which sub-agent it is.
+
+## Context, cancellation and usage
+
+- The sub-agent's run gets the lead run's [context](/control/context/).
+- Dropping the lead's run cancels the sub-agents it is waiting for.
+- A sub-agent's model calls appear in its own events (`ModelCall`, nested as progress); the lead's
+  summary counts only the lead's calls.

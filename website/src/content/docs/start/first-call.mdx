@@ -1,0 +1,72 @@
+---
+title: Your first model call
+description: Call a model, read the answer and its usage, and understand what each line does.
+---
+
+import Program from '../../../components/Program.astro';
+
+The smallest useful program: ask a model one question and print the answer.
+
+<Program name="first_call" />
+
+Run it:
+
+```sh
+ANTHROPIC_API_KEY=... cargo run
+```
+
+## What each line does
+
+**`agent::model("anthropic/claude-sonnet-5-5")?`** creates a `Model`. The ID has two parts:
+the provider before the first `/`, the model after it. This call does not send anything; it checks
+that the provider exists and that its key is set, and fails right away if not. A typo shows up when
+the program starts, not on the first request.
+
+**`model.prompt("…")`** builds a request. Nothing happens until you consume it, which you do in one of
+two ways:
+
+- **`.await`** waits for the whole answer and gives you a `Response`;
+- **`.stream()`** or **`.text_stream()`** give you the answer piece by piece (see
+  [Streaming](/models/streaming/)).
+
+**`reply.text()`** is the answer's text. A `Response` also carries:
+
+| Field | What it is |
+| --- | --- |
+| `message` | the full assistant message: text, reasoning, tool calls |
+| `usage` | tokens: `input`, `output`, `cache_read`, `cache_write`, `reasoning`; `cost` when the provider reports it |
+| `stop` | why it ended: `EndTurn`, `MaxTokens`, `ToolUse`, … |
+| `warnings` | settings the provider did not apply as asked (see [Prompts and settings](/models/prompts/)) |
+
+## Adding settings
+
+Settings go between `prompt(..)` and `.await`:
+
+```rust
+let reply = model
+    .prompt("Write a product name for a Rust linter.")
+    .system("You are a branding expert. Answer with the name only.")
+    .temperature(0.9)
+    .max_output_tokens(20)
+    .await?;
+```
+
+## When it fails
+
+Every fallible call returns `agent::Result<T>`. The error says what kind of failure it was, so you
+can decide what to do:
+
+```rust
+use agent::ErrorKind;
+
+match model.prompt("Hello").await {
+    Ok(reply) => println!("{}", reply.text()),
+    Err(e) if e.kind() == ErrorKind::RateLimited => println!("slow down: retry after {:?}", e.retry_after()),
+    Err(e) => return Err(e),
+}
+```
+
+[Errors and failures](/production/errors/) covers every kind, and
+[Middleware](/production/middleware/) shows how to retry automatically.
+
+**Next:** give the model a tool and let it act, in [Your first agent](/start/first-agent/).

@@ -1,0 +1,74 @@
+---
+title: Run events
+description: Every event a run emits, their order, and how to build a live view from them.
+---
+
+import Program from '../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+`agent.prompt(..).stream()` yields the run as `Event`s. Events are how a UI shows progress, how
+logs and traces are written, and how conversations are saved: everything that happens in a run
+shows up here.
+
+<Program name="agent_events" />
+
+## The events
+
+| Event | When |
+| --- | --- |
+| `TurnStart { turn, model }` | a model call is about to be made |
+| `Text(delta)` | more answer text |
+| `Thinking(delta)` | more reasoning, if the model shares it |
+| `ToolCall(call)` | the model asked for a tool |
+| `ToolInput { id, delta }` | a tool call's arguments as they are written, for live display |
+| `ModelCall(call)` | a model call ended, with its timing, usage and IDs; see [Observability](/production/observability/) |
+| `ToolStart { id, at }` | a tool call started running |
+| `ToolProgress { id, data }` | a running tool reported progress |
+| `ToolDone { id, duration }` | a tool call finished |
+| `ToolResult(result)` | the result the model will see |
+| `Committed(messages)` | messages added to the conversation: a whole turn at a time |
+| `Compacted(history)` | the conversation was replaced by a compaction |
+| `Warning(warning)` | a setting did not apply as asked |
+| `TurnDone { usage }` | the turn finished |
+| `Done(summary)` | the run ended; always the last event |
+
+## Order
+
+Within a turn: `TurnStart`; then `Text`, `Thinking` and `ToolCall` in the order the model wrote
+them; `ModelCall` when the call ends; then for each tool call `ToolStart`, its `ToolProgress`,
+`ToolDone` and `ToolResult` (calls running at once finish in any order); then `Committed` and
+`TurnDone`. Exactly one `Done` ends every run, whatever happened.
+
+## Stopping a run
+
+Drop the stream to cancel the run. `abort()` stops it and returns the summary so far, with
+`Outcome::Aborted`:
+
+```rust
+let mut run = agent.prompt("Research everything about Rust.").stream();
+while let Some(event) = run.next().await {
+    if let Event::TurnDone { .. } = event? {
+        if run.summary().turns >= 3 {
+            let summary = run.abort();
+            println!("stopped after {} turns", summary.turns);
+            break;
+        }
+    }
+}
+```
+
+`run.summary()` is the summary so far, available at any point.
+
+## Events as data
+
+`Event` is serializable (as JSON with a version number), so you can send events to a browser over
+SSE or WebSocket, write them to a log, or replay them later:
+
+```rust
+let json = serde_json::to_string(&event)?;   // {"v":1,"type":"text","text":"Hello"}
+```
+
+<Aside>
+	The library never prints anything. Progress, results and errors are data; how to present them is
+	your application's choice.
+</Aside>

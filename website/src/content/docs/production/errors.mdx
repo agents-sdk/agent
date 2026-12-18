@@ -1,0 +1,96 @@
+---
+title: Errors and failures
+description: Error kinds, partial results, and how failures inside tools and runs are reported.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Every fallible operation returns `agent::Result<T>`, whose error is one type: `agent::Error`. You
+decide what to do by its **kind**, and nothing the model produced before a failure is lost.
+
+## Error kinds
+
+```rust
+use agent::ErrorKind;
+
+match model.prompt(question).await {
+    Ok(reply) => println!("{}", reply.text()),
+    Err(e) => match e.kind() {
+        ErrorKind::RateLimited | ErrorKind::Overloaded => retry_later(e.retry_after()),
+        ErrorKind::Auth => refresh_credentials(),
+        ErrorKind::ContextOverflow => shorten_and_retry(),
+        _ => return Err(e),
+    },
+}
+```
+
+| Kind | Meaning |
+| --- | --- |
+| `RateLimited` | too many requests; `retry_after()` says how long to wait when the provider says |
+| `Overloaded` | the provider is temporarily overloaded |
+| `Auth` | the key is missing, wrong or expired |
+| `InvalidRequest` | the request was refused as invalid (a bad setting, an unsupported input), or a misuse such as a second prompt while one runs |
+| `ContextOverflow` | the input is longer than the model's context window |
+| `ContentFilter` | the provider's content filter blocked the request or the answer |
+| `Network` | the connection failed or broke |
+| `Timeout` | a limit set with the [timeout middleware](/production/middleware/#timeouts) passed |
+| `Decode` | an answer could not be read, for example not the type `parse::<T>()` asked for |
+| `Provider` | another failure reported by the provider |
+| `BudgetExceeded` | the [budget middleware](/production/middleware/#budgets) refused the call |
+| `Tool` | a tool failed (seen in tool code and tests; the model receives tool failures as results) |
+
+`ErrorKind` is non-exhaustive: always keep a `_` arm.
+
+## What an error carries
+
+| Method | Returns |
+| --- | --- |
+| `e.kind()` | the kind |
+| `e.partial()` | the message produced before the failure, if any |
+| `e.retry_after()` | how long the provider asked you to wait |
+| `e.provider()`, `e.model()` | where it happened |
+| `e.request_id()` | the provider's request ID, to quote to their support |
+
+`Display` gives a lowercase message with the details; `Debug` adds everything.
+
+## Partial results
+
+A call that fails half-way still has what was streamed before the failure:
+
+```rust
+match model.prompt("Write a long report.").await {
+    Err(e) if e.kind() == ErrorKind::Network => {
+        if let Some(partial) = e.partial() {
+            save_draft(partial.text());
+        }
+    }
+    other => { other?; }
+}
+```
+
+An agent run that fails keeps its history up to the last completed turn; the failed turn is not
+added.
+
+## Failures that are not errors
+
+Some things go wrong without failing the run, because the model can recover:
+
+- **A tool returns `Err` or `Output::error(..)`**: the model receives an error result and continues.
+- **The model sends arguments that do not decode**: the model receives the decoding error.
+- **The model calls a tool that does not exist**: the model is told so (or a [`repair`
+  hook](/control/hooks/#repair) fixes the call).
+- **A call is denied**: the model receives the reason.
+- **The answer hit the output limit in the middle of a tool call**: that call does not run, and the
+  model is told why.
+
+You see all of these in the events (`ToolResult` with `is_error`), never as an `Err`.
+
+## Stopping is not failing
+
+Dropping or aborting a stream ends the call or run with `StopReason::Aborted` / `Outcome::Aborted`
+and returns what was produced, not an error. See [Streaming](/models/streaming/#stopping-early).
+
+<Aside>
+	Errors detected before anything is sent (an unknown provider, a missing key, an invalid profile)
+	are returned when you create the model, at startup.
+</Aside>

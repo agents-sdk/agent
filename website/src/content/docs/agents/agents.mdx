@@ -1,0 +1,82 @@
+---
+title: Agents and the loop
+description: How an agent runs, how it ends, and how to configure it.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+An `Agent` combines a model, a system prompt, tools and hooks, and runs a loop:
+
+1. send the conversation to the model;
+2. if the answer asks for tools, run them (approving first where required);
+3. add the answer and the results to the conversation, and go back to 1;
+4. when the model answers without asking for tools, the run is complete.
+
+## Building an agent
+
+```rust
+use agent::Agent;
+
+let agent = Agent::new(model)
+    .system("You are a support assistant for Acme. Be brief and friendly.")
+    .tool(LookupOrderTool)
+    .tools(KnowledgeBase::new())
+    .max_turns(25); // optional safety net
+```
+
+Builder methods return the agent, so configuration reads top to bottom. There is no `build()` step.
+
+| Method | What it sets |
+| --- | --- |
+| `.system(text)` | the system prompt of every model call |
+| `.tool(t)` / `.tools(set)` | tools |
+| `.max_turns(n)` | end the run after `n` model calls (`Outcome::MaxTurns`) |
+| `.tool_concurrency(n)` | at most `n` tool calls of a turn at once |
+| `.context(value)` | a value every run's tools and hooks can read; see [Run context](/control/context/) |
+| `.approve(..)`, `.prepare(..)`, `.finish_turn(..)`, … | hooks; see [Hooks](/control/hooks/) |
+
+## Running
+
+`agent.prompt(message)` starts a run and returns a `Run`. Like a prompt, it is consumed one of two
+ways:
+
+```rust
+let summary = agent.prompt("Where is my order #1042?").await?;   // the result
+let mut events = agent.prompt("And #1043?").stream();             // the events
+```
+
+`Summary` has the last message (`summary.text()`), the number of `turns`, the total `usage`, and the
+`outcome`.
+
+## How a run ends
+
+| `Outcome` | Why |
+| --- | --- |
+| `Completed` | the model answered without asking for tools |
+| `MaxTurns` | the `max_turns` limit you set was reached |
+| `Terminated` | every tool call of the last turn asked to end the run (`Output::terminate`) |
+| `Stopped` | a `finish_turn` hook decided to stop |
+| `Aborted` | the run was dropped or aborted |
+| `Failed` | the model call failed; `.await` returns the error |
+
+`.await` returns `Err` only for `Failed`. Every other outcome is a normal end, reported in the
+summary, and the error of a failed run still carries what was produced before it (see
+[Errors and failures](/production/errors/)).
+
+<Aside type="caution">
+	There is **no default turn limit**. An agent whose tools always invite another call can loop for a
+	long time. Set `max_turns` where that matters, or decide with a [`finish_turn` hook](/control/hooks/#finish_turn).
+</Aside>
+
+## One run at a time
+
+An `Agent` keeps one conversation, so it runs one prompt at a time. Starting a second prompt while
+one is running is an error of kind `InvalidRequest`; to add to the running prompt, use
+[`steer` or `follow_up`](/control/steering/). To serve many users, use one agent per conversation, or
+the stateless `run(history)` described in [Conversations and history](/agents/history/).
+
+## Agents are handles
+
+`Agent` is cheap to clone, and every clone refers to the same agent: the same conversation and the
+same running prompt. Clone it into a task to steer from there, or into a web handler to read its
+history.

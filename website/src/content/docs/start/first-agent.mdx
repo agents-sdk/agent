@@ -1,0 +1,76 @@
+---
+title: Your first agent
+description: Give a model a tool, let it call the tool as often as it needs, and keep the conversation.
+---
+
+import Program from '../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+A model on its own can only write text. An **agent** can act: you give it tools, and it calls them
+until it has what it needs to answer.
+
+<Program name="first_agent" />
+
+## The tool
+
+`#[tool]` turns the function into something a model can call:
+
+- the doc comment (`/// Look up the current weather for a city`) is the description the model reads
+  to decide when to use it; a tool without one does not compile;
+- each parameter becomes an argument, and its doc comment describes it;
+- the macro leaves `weather` as an ordinary function and adds a type named after it, `WeatherTool`,
+  which you register with `.tool(WeatherTool)`.
+
+## The loop
+
+`agent.prompt(..)` starts a **run**. The agent sends your message to the model; if the model asks for
+a tool, the agent runs it, sends the result back, and calls the model again. When the model answers
+without asking for tools, the run is done.
+
+```text
+you ─▶ model ─▶ wants weather("Shanghai") ─▶ tool runs ─▶ model ─▶ "Yes, take an umbrella."
+```
+
+`.await` on a run gives you a `Summary`:
+
+| Field | What it is |
+| --- | --- |
+| `message` | the last assistant message; `done.text()` is its text |
+| `turns` | how many model calls the run made |
+| `usage` | tokens summed over every call |
+| `outcome` | how it ended: `Completed`, `MaxTurns`, `Stopped`, … |
+
+<Aside>
+	There is no built-in limit on turns: a run continues until the model stops calling tools. If you
+	want a safety net, set one with `.max_turns(20)`; the run then ends with `Outcome::MaxTurns`.
+</Aside>
+
+## The conversation
+
+An `Agent` keeps its conversation. The second `prompt` in the program above sees the first question,
+the tool call and the answer, so "And what should I wear?" makes sense. `agent.history()` returns the
+conversation so far.
+
+`Agent` is a cheap handle: clone it to use the same agent from several tasks. To serve many users from
+one configuration without keeping state in memory, see
+[Conversations and history](/agents/history/).
+
+## Watching it work
+
+Instead of `.await`, call `.stream()` to see each step as it happens:
+
+```rust
+use agent::Event;
+
+let mut run = agent.prompt("Weather in Tokyo?").stream();
+while let Some(event) = run.next().await {
+    match event? {
+        Event::Text(delta) => print!("{delta}"),
+        Event::ToolCall(call) => println!("\n[calling {}]", call.name),
+        _ => {}
+    }
+}
+```
+
+That is the whole model of `agent`. The rest of the guide goes deeper into each piece, starting with
+[Models and providers](/models/providers/).

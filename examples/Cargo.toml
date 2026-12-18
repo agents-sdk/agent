@@ -31,6 +31,76 @@ path = "coding.rs"
 name = "research"
 path = "research.rs"
 
+
+# The guide's programs (website/): each page shows one of these, so the site's code builds.
+[[example]]
+name = "first_call"
+path = "guide/first_call.rs"
+
+[[example]]
+name = "first_agent"
+path = "guide/first_agent.rs"
+
+[[example]]
+name = "streaming"
+path = "guide/streaming.rs"
+
+[[example]]
+name = "typed_output"
+path = "guide/typed_output.rs"
+
+[[example]]
+name = "tools"
+path = "guide/tools.rs"
+
+[[example]]
+name = "agent_events"
+path = "guide/agent_events.rs"
+
+[[example]]
+name = "approval"
+path = "guide/approval.rs"
+
+[[example]]
+name = "steering"
+path = "guide/steering.rs"
+
+[[example]]
+name = "context"
+path = "guide/context.rs"
+
+[[example]]
+name = "hooks"
+path = "guide/hooks.rs"
+
+[[example]]
+name = "sub_agents"
+path = "guide/sub_agents.rs"
+
+[[example]]
+name = "middleware"
+path = "guide/middleware.rs"
+
+[[example]]
+name = "credentials"
+path = "guide/credentials.rs"
+
+[[example]]
+name = "observability"
+path = "guide/observability.rs"
+
+[[example]]
+name = "persistence"
+path = "guide/persistence.rs"
+
+[[example]]
+name = "testing"
+path = "guide/testing.rs"
+
+[[example]]
+name = "custom_provider"
+path = "guide/custom_provider.rs"
+
 # The apps' own tests: each runs the app on a scripted model (`agent::testing::Faux`).
 [[test]]
 name = "apps"

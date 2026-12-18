@@ -1,0 +1,89 @@
+---
+title: Testing
+description: Test agents and tools with scripted models, assertions on events, recorded cassettes, and the conformance suite.
+---
+
+import Program from '../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Agents are code, and they deserve tests that run fast, offline, and the same every time. Enable the
+`testing` feature for your tests:
+
+```toml title="Cargo.toml"
+[dev-dependencies]
+agent = { git = "https://github.com/agents-sdk/agent", features = ["testing"] }
+```
+
+<Program name="testing" />
+
+## `Faux`: a scripted model
+
+`Faux` plays a script, one response per model call:
+
+| Method | The next response |
+| --- | --- |
+| `.say(text)` | answers with text |
+| `.call(tool, args)` | calls one tool |
+| `.calls([(tool, args), …])` | calls several tools in one response |
+| `.fail(error)` | the call fails with this error |
+| `.events([…])` | exactly these stream events |
+
+`faux.model()` is a `Model` like any other, so the code under test does not change: build your agent
+in a function that takes a `Model`, and pass a real one in production and `faux.model()` in tests.
+`faux.requests()` returns every request the model received, to check what your agent sent.
+
+## `Transcript`: assertions on a run
+
+`Transcript::of(run).await` collects a run's events:
+
+| Method | Returns |
+| --- | --- |
+| `assert_valid()` | panics unless the events follow every rule: order, one `Done`, every call answered |
+| `text()` | the final answer |
+| `tool_calls()` | the names of the tools called, in order |
+| `tool_results()` | the results |
+| `events()` | every event |
+| `summary()` / `error()` | how it ended |
+
+## Testing a tool alone
+
+`agent::testing::call(&tool, args)` runs one tool call without a model. `call_with(&tool, args,
+context)` adds a [run context](/control/context/).
+
+## Cassettes: real responses, replayed
+
+To test against what a real provider actually sends, record once and replay forever:
+
+```rust
+use agent::testing::Cassette;
+
+// Record (needs the key; run once, by hand):
+let cassette = Cassette::new();
+let model = cassette.record("anthropic/claude-sonnet-5-5")?;
+my_agent(model).prompt("…").await?;
+std::fs::write("tests/cassettes/refund.json", cassette.to_json())?;
+
+// Replay (in CI, no key, no network):
+let cassette = Cassette::from_json(include_str!("cassettes/refund.json"))?;
+let model = cassette.replay("anthropic/claude-sonnet-5-5")?;
+```
+
+Recordings strip authentication headers. A replayed request that differs from the recorded one, or
+one more than was recorded, fails with `InvalidRequest`, so a change in what your agent sends is
+noticed.
+
+## The conformance suite
+
+If you write a [provider](/extending/providers/), one macro checks it against every rule the library
+relies on:
+
+```rust
+// tests/conformance.rs (with the `conformance` feature)
+agent::conformance!(my_provider_model()?, agent::provider::Level::Tools);
+```
+
+<Aside>
+	Tests with `Faux` check your code, not the model's judgment. To evaluate how well an agent performs
+	on real tasks, run real models on a set of cases; that is an evaluation, which lives outside this
+	crate.
+</Aside>
