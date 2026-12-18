@@ -18,24 +18,28 @@ const WEB_SEARCH: &str =
     include_str!("../../../../testdata/perplexity/agent-web-search.recorded.sse");
 // Written from the events of the AI SDK's tests; see the README next to them.
 const TOOL_CALL: &str = include_str!("../../../../testdata/perplexity/tool_call.sse");
+const TOOL_CALLS: &str = include_str!("../../../../testdata/perplexity/tool_calls.sse");
 const REASONING: &str = include_str!("../../../../testdata/perplexity/reasoning.sse");
 const MAX_TOKENS: &str = include_str!("../../../../testdata/perplexity/max_tokens.sse");
 const CONTENT_FILTER: &str = include_str!("../../../../testdata/perplexity/content_filter.sse");
 const FAILED: &str = include_str!("../../../../testdata/perplexity/failed.sse");
 const BARE_TERMINAL: &str = include_str!("../../../../testdata/perplexity/bare_terminal.sse");
+const EMPTY: &str = include_str!("../../../../testdata/perplexity/empty.sse");
 const MISSING_TEXT: &str = include_str!("../../../../testdata/perplexity/missing_text.sse");
 const UNKNOWN: &str = include_str!("../../../../testdata/perplexity/unknown.sse");
 const CUT: &str = include_str!("../../../../testdata/perplexity/cut.sse");
 
 /// Every body, recorded or written, for the properties that must hold for all of them.
-const BODIES: [&str; 10] = [
+const BODIES: [&str; 12] = [
     WEB_SEARCH,
     TOOL_CALL,
+    TOOL_CALLS,
     REASONING,
     MAX_TOKENS,
     CONTENT_FILTER,
     FAILED,
     BARE_TERMINAL,
+    EMPTY,
     MISSING_TEXT,
     UNKNOWN,
     CUT,
@@ -259,6 +263,46 @@ fn a_tool_call_arrives_whole_and_the_reply_waits_for_it() {
             .with_cost(0.006)
     );
     insta::assert_snapshot!(shape(&replay(TOOL_CALL.as_bytes()).0).join("\n"));
+}
+
+#[test]
+fn two_calls_in_one_reply() {
+    let acc = complete(TOOL_CALLS);
+    assert_eq!(
+        calls(&acc),
+        [
+            (
+                "call-123".to_owned(),
+                "weather".to_owned(),
+                json!({ "city": "San Francisco" })
+            ),
+            (
+                "call-456".to_owned(),
+                "get_time".to_owned(),
+                json!({ "zone": "UTC" })
+            ),
+        ]
+    );
+    assert_eq!(acc.stop_reason(), Some(&StopReason::ToolUse));
+    // Told by their items and again by the terminal response: each goes out once.
+    let started = replay(TOOL_CALLS.as_bytes())
+        .0
+        .iter()
+        .filter(|event| matches!(event, StreamEvent::ToolCallStart { .. }))
+        .count();
+    assert_eq!(started, 2);
+}
+
+#[test]
+fn an_empty_reply() {
+    let acc = complete(EMPTY);
+    assert!(
+        acc.message().content.is_empty(),
+        "{:?}",
+        acc.message().content
+    );
+    assert_eq!(acc.stop_reason(), Some(&StopReason::EndTurn));
+    assert_eq!(acc.meta().response_id.as_deref(), Some("resp-123"));
 }
 
 #[test]

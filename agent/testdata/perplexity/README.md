@@ -31,11 +31,13 @@ the recorded reply is.
 | File | What it shows | The test its events are |
 | --- | --- | --- |
 | `tool_call.sse` | a call arrives whole in its item (`response.output_item.done`), and the reply ends `requires_action` | "streams function calls from output items" |
+| `tool_calls.sse` | two calls in one reply, each whole in its item and told again by the terminal response; the reply ends `requires_action` | the call of "streams function calls from output items", twice |
 | `reasoning.sse` | the six `response.reasoning.*` events, each with its thought | "streams Agent API reasoning thoughts" |
 | `max_tokens.sse` | `response.incomplete` with `incomplete_details.reason: max_output_tokens`; no delta came, the text is the response's own | "handles incomplete terminal events and preserves usage" |
 | `content_filter.sse` | the same with `reason: content_filter` | — |
 | `failed.sse` | `response.failed` with a `server_error` | "emits stream failures as errors" |
 | `bare_terminal.sse` | `response.completed` with no response object | "preserves an explicit %s event without response details" |
+| `empty.sse` | a completed response with no output item and no usage | `createResponse({ output: [], usage: undefined })` of the tests |
 | `missing_text.sse` | a part's `done` event and item carry text no delta delivered; two text parts in one message | "appends only missing text and does not repeat completed content parts" |
 | `unknown.sse` | a native tool trace of a kind this version does not know (`finance_results`), a `search_web` trace that leaves no tool call, and an event of a kind this version does not know | "accepts native tool results without treating them as web search results"; the trace is the recorded reply's |
 | `cut.sse` | the recorded reply up to its first text delta: what a connection that drops keeps | "handles a truncated stream" |

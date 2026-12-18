@@ -1,0 +1,6 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("perplexity"), model: Some("openai/gpt-5.1"), response_id: Some("resp-123"), request_id: None, state: None } }
+Stop { reason: EndTurn, state: None }
+ended
