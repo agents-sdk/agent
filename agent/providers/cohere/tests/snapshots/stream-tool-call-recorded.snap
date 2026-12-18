@@ -1,0 +1,17 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("cohere"), model: None, response_id: Some("2941521a-b87a-45f6-9b0d-235fd66c3025"), request_id: None, state: None } }
+Reasoning[0] ×27: "I will use the weather tool to find the weather in San Francisco and the cityAttractions tool to find attractions in San Francisco."
+BlockDone { index: 0, content: Reasoning(Reasoning { text: "I will use the weather tool to find the weather in San Francisco and the cityAttractions tool to find attractions in San Francisco.", signature: None, encrypted: None }) }
+ToolCallStart { index: 1, id: ToolCallId("weather_e8p4pn45zt0t"), name: "weather", executor: Client }
+ToolCallArgs[1] ×7: "{\"location\": \"San Francisco\"}"
+ToolCallEnd { index: 1 }
+BlockDone { index: 1, content: ToolCall(ToolCall { id: ToolCallId("weather_e8p4pn45zt0t"), name: "weather", args: Object {"location": String("San Francisco")}, executor: Client }) }
+ToolCallStart { index: 2, id: ToolCallId("cityAttractions_pyxssbwnq9fq"), name: "cityAttractions", executor: Client }
+ToolCallArgs[2] ×7: "{\"city\": \"San Francisco\"}"
+ToolCallEnd { index: 2 }
+BlockDone { index: 2, content: ToolCall(ToolCall { id: ToolCallId("cityAttractions_pyxssbwnq9fq"), name: "cityAttractions", args: Object {"city": String("San Francisco")}, executor: Client }) }
+Usage(Usage { input: 45, cache_read: 1504, cache_write: 0, output: 95, reasoning: 0, cost: None })
+Stop { reason: ToolUse, state: None }
+ended

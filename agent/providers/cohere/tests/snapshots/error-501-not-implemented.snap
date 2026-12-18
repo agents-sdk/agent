@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+InvalidRequest: this error is returned when the requested feature is not implemented (provider: cohere) (retry after: None)

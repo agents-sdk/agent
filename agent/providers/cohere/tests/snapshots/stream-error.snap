@@ -1,0 +1,8 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("cohere"), model: None, response_id: Some("3f0c5c2a-1f2c-4d1e-9c8a-7b6d5e4f3a21"), request_id: None, state: None } }
+Unknown(Unknown { provider: Some("cohere"), kind: "error", raw: Object {"error": String("overloaded")} })
+Usage(Usage { input: 3, cache_read: 0, cache_write: 0, output: 0, reasoning: 0, cost: None })
+Stop { reason: Unknown("ERROR"), state: None }
+ended

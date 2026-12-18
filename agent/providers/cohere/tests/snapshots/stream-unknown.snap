@@ -1,0 +1,12 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("cohere"), model: None, response_id: Some("3f0c5c2a-1f2c-4d1e-9c8a-7b6d5e4f3a21"), request_id: None, state: None } }
+Unknown(Unknown { provider: Some("cohere"), kind: "debug", raw: Object {"event_type": String("stream-start"), "type": String("debug")} })
+Text[0] ×1: "ok"
+Unknown(Unknown { provider: Some("cohere"), kind: "x-new-event", raw: Object {"payload": Number(1), "type": String("x-new-event")} })
+Unknown(Unknown { provider: Some("cohere"), kind: "content-start", raw: Object {"delta": Object {"message": Object {"content": Object {"type": String("x-new-part"), "x": String("kept")}}}, "index": Number(1), "type": String("content-start")} })
+Unknown(Unknown { provider: Some("cohere"), kind: "content-end", raw: Object {"index": Number(1), "type": String("content-end")} })
+BlockDone { index: 0, content: Text(Text { text: "ok", annotations: [] }) }
+Stop { reason: Unknown("TIMEOUT"), state: None }
+ended

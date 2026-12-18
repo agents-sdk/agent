@@ -1,0 +1,12 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("cohere"), model: None, response_id: Some("66dec7d7-45e6-427c-8fd9-7d6375d12046"), request_id: None, state: None } }
+Reasoning[0] ×12: "I will use the currentTime tool to find the current time."
+BlockDone { index: 0, content: Reasoning(Reasoning { text: "I will use the currentTime tool to find the current time.", signature: None, encrypted: None }) }
+ToolCallStart { index: 1, id: ToolCallId("currentTime_y46ar19t5gvw"), name: "currentTime", executor: Client }
+ToolCallEnd { index: 1 }
+BlockDone { index: 1, content: ToolCall(ToolCall { id: ToolCallId("currentTime_y46ar19t5gvw"), name: "currentTime", args: Object {}, executor: Client }) }
+Usage(Usage { input: 741, cache_read: 704, cache_write: 0, output: 43, reasoning: 0, cost: None })
+Stop { reason: ToolUse, state: None }
+ended

@@ -1,0 +1,86 @@
+event: message-start
+data: {"delta":{"message":{"citations":[],"content":[],"role":"assistant","tool_calls":[],"tool_plan":""}},"id":"8b46a216-c727-4419-adde-65721087b399","type":"message-start"}
+
+event: tool-plan-delta
+data: {"delta":{"message":{"tool_plan":"I"}},"type":"tool-plan-delta"}
+
+event: tool-plan-delta
+data: {"delta":{"message":{"tool_plan":" will"}},"type":"tool-plan-delta"}
+
+event: tool-plan-delta
+data: {"delta":{"message":{"tool_plan":" use"}},"type":"tool-plan-delta"}
+
+event: tool-plan-delta
+data: {"delta":{"message":{"tool_plan":" the"}},"type":"tool-plan-delta"}
+
+event: tool-plan-delta
+data: {"delta":{"message":{"tool_plan":" subtract"}},"type":"tool-plan-delta"}
+
+event: tool-plan-delta
+data: {"delta":{"message":{"tool_plan":" tool"}},"type":"tool-plan-delta"}
+
+event: tool-plan-delta
+data: {"delta":{"message":{"tool_plan":" to"}},"type":"tool-plan-delta"}
+
+event: tool-plan-delta
+data: {"delta":{"message":{"tool_plan":" calculate"}},"type":"tool-plan-delta"}
+
+event: tool-plan-delta
+data: {"delta":{"message":{"tool_plan":" 2"}},"type":"tool-plan-delta"}
+
+event: tool-plan-delta
+data: {"delta":{"message":{"tool_plan":" -"}},"type":"tool-plan-delta"}
+
+event: tool-plan-delta
+data: {"delta":{"message":{"tool_plan":" 5"}},"type":"tool-plan-delta"}
+
+event: tool-plan-delta
+data: {"delta":{"message":{"tool_plan":"."}},"type":"tool-plan-delta"}
+
+event: tool-call-start
+data: {"delta":{"message":{"tool_calls":{"function":{"arguments":"","name":"subtract"},"id":"subtract_d41p5xnhmncp","type":"function"}}},"index":0,"type":"tool-call-start"}
+
+event: tool-call-delta
+data: {"delta":{"message":{"tool_calls":{"function":{"arguments":"{\""}}}},"index":0,"type":"tool-call-delta"}
+
+event: tool-call-delta
+data: {"delta":{"message":{"tool_calls":{"function":{"arguments":"x"}}}},"index":0,"type":"tool-call-delta"}
+
+event: tool-call-delta
+data: {"delta":{"message":{"tool_calls":{"function":{"arguments":"\":"}}}},"index":0,"type":"tool-call-delta"}
+
+event: tool-call-delta
+data: {"delta":{"message":{"tool_calls":{"function":{"arguments":" "}}}},"index":0,"type":"tool-call-delta"}
+
+event: tool-call-delta
+data: {"delta":{"message":{"tool_calls":{"function":{"arguments":"2"}}}},"index":0,"type":"tool-call-delta"}
+
+event: tool-call-delta
+data: {"delta":{"message":{"tool_calls":{"function":{"arguments":","}}}},"index":0,"type":"tool-call-delta"}
+
+event: tool-call-delta
+data: {"delta":{"message":{"tool_calls":{"function":{"arguments":" \""}}}},"index":0,"type":"tool-call-delta"}
+
+event: tool-call-delta
+data: {"delta":{"message":{"tool_calls":{"function":{"arguments":"y"}}}},"index":0,"type":"tool-call-delta"}
+
+event: tool-call-delta
+data: {"delta":{"message":{"tool_calls":{"function":{"arguments":"\":"}}}},"index":0,"type":"tool-call-delta"}
+
+event: tool-call-delta
+data: {"delta":{"message":{"tool_calls":{"function":{"arguments":" "}}}},"index":0,"type":"tool-call-delta"}
+
+event: tool-call-delta
+data: {"delta":{"message":{"tool_calls":{"function":{"arguments":"5"}}}},"index":0,"type":"tool-call-delta"}
+
+event: tool-call-delta
+data: {"delta":{"message":{"tool_calls":{"function":{"arguments":"}"}}}},"index":0,"type":"tool-call-delta"}
+
+event: tool-call-end
+data: {"index":0,"type":"tool-call-end"}
+
+event: message-end
+data: {"delta":{"finish_reason":"TOOL_CALL","usage":{"billed_units":{"input_tokens":77,"output_tokens":24},"cached_tokens":112,"tokens":{"input_tokens":1518,"output_tokens":56}}},"type":"message-end"}
+
+data: [DONE]
+

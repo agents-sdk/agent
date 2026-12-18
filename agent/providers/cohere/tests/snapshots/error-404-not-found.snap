@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+InvalidRequest: model 'command-does-not-exist' not found, make sure the correct model ID was used and that you have access to the model (provider: cohere) (retry after: None)

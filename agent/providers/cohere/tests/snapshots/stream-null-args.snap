@@ -1,0 +1,10 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("cohere"), model: None, response_id: Some("3f0c5c2a-1f2c-4d1e-9c8a-7b6d5e4f3a21"), request_id: None, state: None } }
+ToolCallStart { index: 0, id: ToolCallId("test-tool-call"), name: "currentTime", executor: Client }
+ToolCallArgs[0] ×1: "null"
+ToolCallEnd { index: 0 }
+BlockDone { index: 0, content: ToolCall(ToolCall { id: ToolCallId("test-tool-call"), name: "currentTime", args: Object {}, executor: Client }) }
+Stop { reason: ToolUse, state: None }
+ended

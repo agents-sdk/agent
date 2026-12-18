@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Provider: this error is returned when a request is cancelled by the user (provider: cohere) (retry after: None)

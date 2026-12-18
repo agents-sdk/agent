@@ -1,0 +1,13 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("cohere"), model: None, response_id: Some("3f0c5c2a-1f2c-4d1e-9c8a-7b6d5e4f3a21"), request_id: None, state: None } }
+Reasoning[0] ×1: "Call the tool."
+BlockDone { index: 0, content: Reasoning(Reasoning { text: "Call the tool.", signature: None, encrypted: None }) }
+ToolCallStart { index: 1, id: ToolCallId("c1"), name: "clock", executor: Client }
+ToolCallEnd { index: 1 }
+BlockDone { index: 1, content: ToolCall(ToolCall { id: ToolCallId("c1"), name: "clock", args: Object {}, executor: Client }) }
+Reasoning[2] ×1: " Then report."
+BlockDone { index: 2, content: Reasoning(Reasoning { text: " Then report.", signature: None, encrypted: None }) }
+Stop { reason: ToolUse, state: None }
+ended

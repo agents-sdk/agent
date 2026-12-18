@@ -1,0 +1,19 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+{
+  "messages": [
+    {
+      "content": "hi",
+      "role": "user"
+    }
+  ],
+  "model": "command-a-03-2025",
+  "response_format": {
+    "json_schema": {
+      "type": "object"
+    },
+    "type": "json_object"
+  },
+  "stream": true
+}
