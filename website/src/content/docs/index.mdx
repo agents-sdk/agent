@@ -1,0 +1,59 @@
+---
+title: Build AI agents in Rust
+description: agent is a Rust framework for model calls, tools and agents, built to stay stable and easy to use.
+template: splash
+hero:
+  tagline: One crate for calling models, giving them tools, and running agents. Plain Rust, explicit errors, nothing hidden.
+  actions:
+    - text: Get started
+      link: /start/introduction/
+      icon: right-arrow
+    - text: View on GitHub
+      link: https://github.com/agents-sdk/agent
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+```rust
+use agent::{Agent, tool};
+
+/// Look up the current weather for a city
+#[tool]
+async fn weather(city: String) -> agent::Result<String> {
+    Ok(format!("{city}: 22°C, light rain"))
+}
+
+let agent = Agent::new(agent::model("anthropic/claude-sonnet-5-5")?).tool(WeatherTool);
+let done = agent.prompt("Do I need an umbrella in Shanghai?").await?;
+println!("{}", done.text());
+```
+
+<CardGrid>
+	<Card title="Any model, one API" icon="random">
+		OpenAI, Anthropic, DeepSeek, Qwen, Groq, Ollama and more than a dozen others behind one
+		`Model` type. Switching is a string.
+	</Card>
+	<Card title="Tools are functions" icon="puzzle">
+		Put `#[tool]` on an `async fn`. Doc comments become descriptions, `Option` parameters become
+		optional, errors go back to the model.
+	</Card>
+	<Card title="Agents you can steer" icon="rocket">
+		Approve calls, steer a running agent, shape every model call with hooks, delegate to
+		sub-agents.
+	</Card>
+	<Card title="Built for production" icon="approve-check">
+		Retries, fallbacks, timeouts, budgets, timed events for tracing, snapshots, and test doubles
+		that need no network.
+	</Card>
+</CardGrid>
+
+## Where to start
+
+<CardGrid>
+	<LinkCard title="Your first model call" description="Install the crate and get an answer in five lines." href="/start/first-call/" />
+	<LinkCard title="Your first agent" description="Give a model a tool and let it work." href="/start/first-agent/" />
+	<LinkCard title="Controlling a run" description="Approval, steering, context and hooks." href="/control/approval/" />
+	<LinkCard title="Production" description="Errors, middleware, observability, persistence, testing." href="/production/errors/" />
+</CardGrid>

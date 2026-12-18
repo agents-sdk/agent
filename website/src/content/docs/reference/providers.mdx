@@ -1,0 +1,50 @@
+---
+title: Built-in providers
+description: Every provider built into agent, its ID, its key variable, and its default address.
+---
+
+Each provider is used as `id/model`, for example `deepseek/deepseek-chat`. A provider's address can
+be changed with its base-URL variable, or in code with `Profile::built_in(id)?.base_url(..)`.
+
+## Hosted
+
+| ID | Provider | Key variable | Base-URL variable | Model catalog |
+| --- | --- | --- | --- | --- |
+| `anthropic` | Anthropic | `ANTHROPIC_API_KEY` | `ANTHROPIC_BASE_URL` | yes |
+| `openai` | OpenAI | `OPENAI_API_KEY` | `OPENAI_BASE_URL` | |
+| `cerebras` | Cerebras | `CEREBRAS_API_KEY` | `CEREBRAS_BASE_URL` | yes |
+| `deepseek` | DeepSeek | `DEEPSEEK_API_KEY` | `DEEPSEEK_BASE_URL` | yes |
+| `doubao` | Volcengine Doubao (Ark) | `ARK_API_KEY` | `ARK_BASE_URL` | yes |
+| `fireworks` | Fireworks AI | `FIREWORKS_API_KEY` | `FIREWORKS_BASE_URL` | yes |
+| `groq` | Groq | `GROQ_API_KEY` | `GROQ_BASE_URL` | yes |
+| `hunyuan` | Tencent Hunyuan | `TENCENT_TOKENHUB_API_KEY` | `HUNYUAN_BASE_URL` | yes |
+| `minimax` | MiniMax | `MINIMAX_API_KEY` | `MINIMAX_BASE_URL` | yes |
+| `mistral` | Mistral AI | `MISTRAL_API_KEY` | `MISTRAL_BASE_URL` | yes |
+| `moonshot` | Moonshot AI (Kimi) | `MOONSHOT_API_KEY` | `MOONSHOT_BASE_URL` | yes |
+| `openrouter` | OpenRouter | `OPENROUTER_API_KEY` | `OPENROUTER_BASE_URL` | |
+| `qianfan` | Baidu Qianfan | `QIANFAN_API_KEY` | `QIANFAN_BASE_URL` | yes |
+| `qwen` | Alibaba Qwen (DashScope) | `DASHSCOPE_API_KEY` | `DASHSCOPE_BASE_URL` | yes |
+| `together` | Together AI | `TOGETHER_API_KEY` | `TOGETHER_BASE_URL` | yes |
+| `xai` | xAI | `XAI_API_KEY` | `XAI_BASE_URL` | |
+| `zhipu` | Zhipu AI (GLM) | `ZHIPU_API_KEY` | `ZHIPU_BASE_URL` | yes |
+
+## Local and self-hosted
+
+These need no key (set the variable if your server requires one).
+
+| ID | Server | Default address (variable) | Optional key variable |
+| --- | --- | --- | --- |
+| `ollama` | Ollama | `http://localhost:11434/v1` (`OLLAMA_BASE_URL`) | `OLLAMA_API_KEY` |
+| `lm-studio` | LM Studio | `http://localhost:1234/v1` (`LMSTUDIO_BASE_URL`) | `LMSTUDIO_API_KEY` |
+| `llama-cpp` | llama.cpp server | `http://localhost:8080/v1` (`LLAMACPP_BASE_URL`) | `LLAMACPP_API_KEY` |
+| `vllm` | vLLM | `http://localhost:8000/v1` (`VLLM_BASE_URL`) | `VLLM_API_KEY` |
+| `sglang` | SGLang | `http://localhost:30000/v1` (`SGLANG_BASE_URL`) | `SGLANG_API_KEY` |
+| `openai-chat` | any Chat Completions endpoint | set `OPENAI_CHAT_BASE_URL` | `OPENAI_CHAT_API_KEY` |
+
+## Model catalogs
+
+Providers with a catalog know their models' context window, output limit, and reasoning efforts
+(`model.info()`). Models missing from a catalog still work, with protocol defaults.
+
+The definitive list is the [`agent/providers/`](https://github.com/agents-sdk/agent/tree/main/agent/providers)
+directory: each provider is one directory with its profile and catalog.

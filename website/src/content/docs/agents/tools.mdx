@@ -1,0 +1,152 @@
+---
+title: Tools
+description: Write tools as functions or methods, describe their arguments, report progress, and return results and errors.
+---
+
+import Program from '../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+A tool is something the model can ask your program to do. You write it as a Rust function; the
+library generates the JSON Schema the model sees, decodes the model's arguments, runs your function,
+and sends the result back.
+
+<Program name="tools" />
+
+## `#[tool]` on a function
+
+```rust
+/// Look up the current weather for a city      ← the tool's description (required)
+#[tool]
+async fn weather(
+    /// City name, for example "Shanghai"        ← the argument's description
+    city: String,
+    unit: Option<Unit>,                          ← Option: not required
+    cx: ToolCx,                                  ← not an argument: the call's context
+) -> Result<String, String> { … }
+```
+
+- **The description is required.** It comes from the doc comment, or from
+  `#[tool(description = "…")]`. A tool without one is a compile error, because a model cannot use a
+  tool it cannot understand.
+- **The name** is the function's name; change it with `#[tool(name = "get_weather")]`.
+- **Parameters** are owned types that implement `Deserialize` and `Schema` (see
+  [Typed output](/models/typed-output/#the-schema-derive)), so enums and structs work as arguments.
+- The function stays an ordinary function you can call and test. The macro adds one type,
+  `WeatherTool`, which you register with `.tool(WeatherTool)`.
+- `async fn` or plain `fn`, as you like.
+
+## Return values
+
+| You return | The model receives |
+| --- | --- |
+| `String` / `&str` | the text |
+| a `Serialize` type | its JSON |
+| `()` | an empty result |
+| `Output` | exactly what you built |
+| `Result<T, E>` | `Ok` as above; `Err` (any `Display` error) as an error result |
+
+An error result is not a failure of the run: the model reads it and usually tries something else. The
+same happens when the model sends arguments that do not decode: it gets the decoding error back and
+can correct itself.
+
+### `Output` for more control
+
+```rust
+use agent::Output;
+use serde_json::json;
+
+Output::text("done");
+Output::json(json!({ "temperature": 22 }));
+Output::error("3 tests failed")                       // an error result, with…
+    .with_details(json!({ "failed": ["a", "b", "c"] })); // …data for your app, never sent to the model
+Output::text("Here is your answer").terminate();       // end the run after this turn
+```
+
+`details` stays in the history and on the `ToolResult` event, so a UI can render a diff or a table
+while the model reads only the text.
+
+## Many tools from one type: `#[tools]`
+
+Put `#[tools]` on an `impl` block and every method becomes a tool sharing `&self`. Register the
+value with `.tools(value)`:
+
+```rust
+#[tools]
+impl Notes {
+    /// Save a note under a title
+    fn save(&self, title: String, text: String) -> String { … }
+    /// Read a note by its title
+    fn read(&self, title: String) -> Result<String, String> { … }
+}
+
+let agent = Agent::new(model).tools(Notes::default());
+```
+
+Helpers that should not be tools go in a separate, ordinary `impl` block.
+
+## Tool options
+
+Attributes on a tool, or methods when you register it:
+
+| Attribute | Method | Effect |
+| --- | --- | --- |
+| `#[tool(needs_approval)]` | `.needs_approval()` | ask before running it; see [Approval](/control/approval/) |
+| | `.needs_approval_if(rule)` | ask only for some arguments |
+| `#[tool(exclusive)]` | `.exclusive()` | never runs at the same time as another tool call |
+| `#[tool(replay = "safe")]` | `.replayable()` | safe to run again after a restart (idempotent) |
+| `#[tool(description = "…")]` | `.describe("…")` | replace the description |
+
+```rust
+let agent = Agent::new(model)
+    .tool(DeployTool.needs_approval().exclusive())
+    .tool(SearchTool.describe("Search the internal wiki"));
+```
+
+## The call's context: `ToolCx`
+
+Add a `cx: ToolCx` parameter to get:
+
+| Method | What for |
+| --- | --- |
+| `cx.progress(json)` | report progress; it arrives as `Event::ToolProgress` while the tool runs |
+| `cx.is_cancelled()` / `cx.cancelled().await` | stop work when the run is dropped |
+| `cx.call_id()` | the ID of this call |
+| `cx.context()` | per-request values such as the signed-in user; see [Run context](/control/context/) |
+
+```rust
+/// Index a repository
+#[tool]
+async fn index(path: String, cx: ToolCx) -> agent::Result<String> {
+    for (n, file) in list_files(&path).enumerate() {
+        if cx.is_cancelled() {
+            break;
+        }
+        cx.progress(serde_json::json!({ "indexed": n, "file": file }));
+        index_file(file).await?;
+    }
+    Ok("indexed".into())
+}
+```
+
+## Concurrency
+
+When the model asks for several tools in one turn, they run **at the same time** by default. Limit
+it if a downstream service needs that:
+
+```rust
+let agent = Agent::new(model).tool(FetchTool).tool_concurrency(4);
+```
+
+A tool that must never overlap with others (one that writes shared files, say) is marked
+`exclusive` instead.
+
+## Tools without macros
+
+`agent::core::tool::from_fn(name, description, schema, closure)` builds a tool at runtime, for
+tools loaded from configuration or a remote catalog. Implement the `Tool` trait directly for full
+control; it has two required methods, `spec` and `call`.
+
+<Aside>
+	Clippy's pedantic `needless_pass_by_value` lint flags owned `String` parameters that are only read.
+	Tool parameters are owned by design (they are decoded from JSON); allow the lint on tool functions.
+</Aside>

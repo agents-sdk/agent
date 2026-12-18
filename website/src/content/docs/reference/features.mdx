@@ -1,0 +1,38 @@
+---
+title: Feature flags
+description: Every Cargo feature of agent and what it enables.
+---
+
+Features are additive: enabling one never removes anything, and every combination compiles. They are
+never renamed or removed.
+
+| Feature | Default | Enables | Brings |
+| --- | --- | --- | --- |
+| `core` | yes | `Agent`, tools, hooks, events, snapshots | `ai` |
+| `macros` | yes | `#[tool]`, `#[tools]`, `#[derive(Schema)]` | `core` |
+| `openai` | yes | the OpenAI Chat Completions protocol, used by OpenAI and every OpenAI-compatible provider | `ai` |
+| `anthropic` | yes | the Anthropic Messages protocol | `ai` |
+| `reqwest` | yes | the HTTP client: `agent::model`, `Profile`, `ApiKey` | `tokio` |
+| `tokio` | through `reqwest` | the timer behind `Retry::backoff` and `Model::timeout` | `ai` |
+| `ai` | through the above | `Model`, prompts, streaming, typed output, middleware | |
+| `testing` | no | `Faux`, `Transcript`, `Cassette`, `testing::call`, `testing::call_with` | `ai` |
+| `conformance` | no | `agent::conformance!` and the provider conformance suite | `testing`, `tokio` |
+| `google`, `bedrock` | no | protocols under construction; not usable from a provider yet | `ai` |
+
+Features starting with `unstable-` are incubating and may change in any release.
+
+## Typical sets
+
+```toml
+# An application (the defaults):
+agent = { git = "https://github.com/agents-sdk/agent" }
+
+# Only Anthropic, no OpenAI protocol:
+agent = { git = "https://github.com/agents-sdk/agent", default-features = false, features = ["core", "macros", "anthropic", "reqwest"] }
+
+# A library that implements Provider and nothing else:
+agent = { git = "https://github.com/agents-sdk/agent", default-features = false }
+```
+
+With no features at all you get `agent::provider`: the types and the `Provider` trait, with almost no
+dependencies. It compiles on `wasm32`, as does `ai`.

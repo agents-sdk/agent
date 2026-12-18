@@ -32,6 +32,7 @@ let reply = agent.prompt("What's the weather in Shanghai?").await?;
 | [`agent-macros/`](agent-macros) | `#[tool]` / `#[tools]`; an implementation detail of `agent` |
 | [`examples/`](examples) | runnable reference apps (a workspace member, never published) |
 | [`docs/design/`](docs/design/README.md) | the design: the source of truth for what the code does |
+| [`website/`](website) | the user guide, from installation to advanced use |
 | [`rfcs/`](rfcs) | proposed changes to the public API and the provider spec |
 
 ## Contributing

@@ -1,0 +1,105 @@
+---
+title: Models and providers
+description: Model IDs, built-in providers, local models, gateways, and what a Model knows about itself.
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+Every call goes through a `Model`. You get one from a model ID, and it works the same whichever
+provider is behind it.
+
+## Model IDs
+
+A model ID is `provider/model`. Everything after the **first** `/` is the model name, passed to the
+provider as it is, so names that contain slashes work too:
+
+```rust
+let claude = agent::model("anthropic/claude-sonnet-5-5")?;
+let gpt = agent::model("openai/gpt-5")?;
+let deepseek = agent::model("deepseek/deepseek-chat")?;
+let llama = agent::model("openrouter/meta-llama/llama-4-maverick")?; // model: "meta-llama/llama-4-maverick"
+```
+
+`agent::model` checks three things before returning: the ID has the right shape, the provider is
+built in, and its key is set (unless the provider needs none). All three fail **at startup**, with an
+error that says what to fix.
+
+A model name the library does not know is fine: new models work the day they launch. The library
+simply knows less about them (see [What a model knows](#what-a-model-knows)).
+
+## Built-in providers
+
+<Tabs>
+<TabItem label="Hosted">
+| ID prefix | Provider | Key variable |
+| --- | --- | --- |
+| `anthropic/` | Anthropic | `ANTHROPIC_API_KEY` |
+| `openai/` | OpenAI | `OPENAI_API_KEY` |
+| `deepseek/` | DeepSeek | `DEEPSEEK_API_KEY` |
+| `qwen/` | Alibaba Qwen (DashScope) | `DASHSCOPE_API_KEY` |
+| `openrouter/` | OpenRouter | `OPENROUTER_API_KEY` |
+| `groq/`, `mistral/`, `xai/`, `together/`, … | | see [Built-in providers](/reference/providers/) |
+</TabItem>
+<TabItem label="Local">
+| ID prefix | Server | Default address |
+| --- | --- | --- |
+| `ollama/` | Ollama | `http://localhost:11434/v1` |
+| `lm-studio/` | LM Studio | `http://localhost:1234/v1` |
+| `llama-cpp/` | llama.cpp server | `http://localhost:8080/v1` |
+| `vllm/` | vLLM | `http://localhost:8000/v1` |
+| `sglang/` | SGLang | `http://localhost:30000/v1` |
+
+Local servers need no key. Point one somewhere else with its base-URL variable, for example
+`OLLAMA_BASE_URL=http://gpu-box:11434/v1`.
+</TabItem>
+</Tabs>
+
+The full list, with every variable, is on the [Built-in providers](/reference/providers/) page.
+
+## Any OpenAI-compatible endpoint
+
+For a server that speaks the OpenAI Chat Completions API and has no built-in provider, use
+`openai-chat/` and give it a base URL:
+
+```sh
+export OPENAI_CHAT_BASE_URL=https://llm.internal.example/v1
+export OPENAI_CHAT_API_KEY=...   # if it needs one
+```
+
+```rust
+let model = agent::model("openai-chat/my-model")?;
+```
+
+When you use the same endpoint often, or it needs special handling, describe it once in a
+[provider profile](/extending/profiles/).
+
+## What a model knows
+
+For catalogued models, the `Model` knows its limits:
+
+```rust
+let model = agent::model("anthropic/claude-sonnet-5-5")?;
+if let Some(info) = model.info() {
+    println!("context window: {:?}", info.context_window);
+    println!("max output:     {:?}", info.max_output_tokens);
+}
+```
+
+`info()` is `None` for models not in the catalog; calls still work, with the protocol's defaults.
+
+## Models are cheap handles
+
+`Model` is a handle around a shared connection: clone it freely, pass it to tasks, store it in your
+application state. Middleware (retries, timeouts, …) wraps a model and returns a `Model` again, so the
+type never changes:
+
+```rust
+use agent::ai::middleware::Retry;
+
+let model = agent::model("openai/gpt-5")?.retry(Retry::attempts(3));
+```
+
+<Aside>
+	Keys from code, keys that expire, and per-request keys are covered in
+	[Keys and credentials](/production/credentials/).
+</Aside>

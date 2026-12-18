@@ -1,0 +1,30 @@
+---
+title: Defaults
+description: What agent does when you set nothing, and why there are so few defaults.
+---
+
+`agent` provides mechanisms and leaves decisions to your application. Where a framework would pick a
+number (a turn limit, a timeout, a concurrency cap), `agent` has none until you set one, because
+there is no value every application would agree on.
+
+| Behavior | When you set nothing |
+| --- | --- |
+| loop end | the run ends when the model stops calling tools; no turn limit unless you set `.max_turns(n)` |
+| several tool calls in one turn | all run at once; `.tool_concurrency(n)` limits them; an `exclusive` tool runs alone |
+| tool calls cut off by the output limit | none runs; each gets an error result saying why |
+| invalid tool arguments, tool errors | sent back to the model as the tool's result; the run continues |
+| approval | everything is allowed |
+| retry, fallback, cache, budget, timeouts | off |
+| temperature, top_p, seed | not sent; the provider's defaults apply |
+| reasoning effort, tool choice | not sent; the model's defaults apply |
+| max output tokens | not sent, except where the protocol requires it (Anthropic): then the model's limit from the catalog |
+| a setting the provider cannot apply | the call goes ahead; a `Warning` says so |
+| context compaction | off; an input over the window fails with `ContextOverflow` |
+| tool name | the function's name; the generated type is the name in UpperCamelCase plus `Tool` |
+| schema | fields in declaration order; `Option` fields not required; enums without data become string enums |
+
+The library also never writes text into what the model sees beyond a few documented messages that
+explain a mechanism to it (a denied call's reason, a call cut off by the output limit), never reads
+configuration files, and never prints.
+
+These defaults are part of the stability contract: they change only in a major release.

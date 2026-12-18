@@ -1,0 +1,79 @@
+---
+title: Prompts and settings
+description: System prompts, sampling, token limits, reasoning effort, tool choice, headers, and warnings.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+`model.prompt(input)` returns a `Prompt`: a request you can configure before sending it. Settings are
+methods; each one is optional, and anything you do not set is left to the provider.
+
+```rust
+use agent::provider::Effort;
+
+let reply = model
+    .prompt("Review this function for bugs: …")
+    .system("You are a senior Rust reviewer. Be specific.")
+    .max_output_tokens(1_500)
+    .temperature(0.2)
+    .reasoning(Effort::High)
+    .await?;
+```
+
+## Every setting
+
+| Method | What it does |
+| --- | --- |
+| `.system(text)` | the system prompt for this call |
+| `.max_output_tokens(n)` | the most tokens the answer may use |
+| `.temperature(t)` | sampling temperature |
+| `.top_p(p)` | nucleus sampling |
+| `.seed(n)` | a seed, for providers that support repeatable sampling |
+| `.reasoning(effort)` | how hard a reasoning model thinks: `Effort::None`, `Minimal`, `Low`, `Medium`, `High`, `XHigh`, `Max` |
+| `.tool_choice(choice)` | whether tools must be used: `ToolChoice::Auto`, `None`, `Required`, `Tool(name)` |
+| `.header(name, value)` | an extra HTTP header for this call |
+
+`Effort` and `ToolChoice` live in `agent::provider`.
+
+## Input
+
+`prompt` accepts a `&str`, a `String` or a `Message`. A plain string is one user message. To send a
+whole conversation, or images and documents, build `Message`s; see
+[Images and documents](/models/media/).
+
+## When a setting does not apply
+
+Providers differ. Some ignore a seed, some models do not reason, some accept only certain effort
+levels. Rather than fail or silently drop the setting, the call goes ahead and the response says
+what happened:
+
+```rust
+let reply = model.prompt("Hi").seed(42).await?;
+for warning in &reply.warnings {
+    println!("{:?}: {}", warning.setting, warning.message);
+}
+```
+
+<Aside>
+	Warnings are data, never printed by the library. Log them, show them in a debug panel, or turn them
+	into errors in your tests.
+</Aside>
+
+## Settings for every call
+
+To apply the same settings to every call through a model (a house temperature, a default token
+limit), use the `defaults` middleware instead of repeating them; a call's own settings still win.
+See [Middleware](/production/middleware/#defaults).
+
+## Provider-specific options
+
+Options only one provider has go in JSON under that provider's name, so they never leak into other
+providers. A request carries them as `provider_options`; set them in a
+[custom middleware](/production/middleware/#your-own-middleware) (or for every call with the
+[`defaults` middleware](/production/middleware/#defaults)):
+
+```rust
+use serde_json::json;
+
+let request = request.with_provider_options("openai", json!({ "service_tier": "flex" }));
+```

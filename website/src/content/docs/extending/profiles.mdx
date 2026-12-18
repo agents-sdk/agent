@@ -1,0 +1,77 @@
+---
+title: Provider profiles
+description: Describe an OpenAI- or Anthropic-compatible endpoint in a few lines of TOML, with its quirks.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Most model servers speak an existing protocol, each with small differences. A **profile** describes
+such an endpoint in TOML: where it is, how it authenticates, and how it differs from the protocol.
+Every built-in provider is a profile; you can write your own.
+
+```rust
+use agent::Profile;
+
+const GATEWAY: &str = r#"
+schema   = 1
+id       = "gateway"
+protocol = "openai-chat"
+base_url = "https://llm.internal.example/v1"
+auth     = { scheme = "bearer", env = "GATEWAY_KEY" }
+
+[quirks]
+max_tokens_field  = "max_tokens"
+structured_output = "json_object"
+"#;
+
+let gateway = Profile::from_toml(GATEWAY)?;
+for warning in gateway.warnings() {
+    eprintln!("profile: {warning}"); // unknown keys are reported, not fatal
+}
+let model = gateway.model("llama-4-70b")?; // ID: gateway/llama-4-70b
+```
+
+## The fields
+
+| Field | What it is |
+| --- | --- |
+| `schema` | `1` |
+| `id` | the provider part of model IDs (`a-z`, `0-9`, `-`) |
+| `protocol` | `openai-chat` or `anthropic-messages` |
+| `base_url` | where requests go |
+| `base_url_env` | a variable that overrides `base_url` when set |
+| `auth` | `{ scheme = "bearer", env = "VAR" }` (an `Authorization: Bearer` header), `{ scheme = "header", header = "x-api-key", env = "VAR" }`, or `{ scheme = "none" }`; add `required = false` when the key is optional |
+| `[quirks]` | how the endpoint differs from the protocol; see below |
+
+Keys and the base URL can also be set from code, overriding the profile: `.key(..)`,
+`.key_from(..)`, `.base_url(..)` (see [Keys and credentials](/production/credentials/)).
+
+## Quirks of `openai-chat` endpoints
+
+| Quirk | Values |
+| --- | --- |
+| `max_tokens_field` | `max_completion_tokens` (OpenAI) or `max_tokens` (most others) |
+| `developer_role` | `true` if the endpoint wants the system prompt as a `developer` message |
+| `reasoning_field` | the field that carries reasoning text, such as `reasoning_content` |
+| `send_reasoning` | `never`, `current_turn` or `always`: send reasoning back with the next request |
+| `usage_in_stream` | `end` if usage arrives in a last chunk when asked, `none` if never |
+| `structured_output` | `json_schema`, `json_object` or `none` |
+| `think_tags` | a tag name, when the endpoint's models write reasoning as `<think>…</think>` in the text |
+| `think_starts_inside` | `true` when responses start inside the reasoning (needs `think_tags`) |
+| `finish_reasons` | a table mapping extra finish reasons to `end_turn`, `tool_use`, `max_tokens`, … |
+| `error_codes` | a table mapping extra error codes to `rate_limited`, `overloaded`, `auth`, … |
+
+`anthropic-messages` endpoints have `api_version`, the `anthropic-version` header to send.
+
+## Contributing a built-in provider
+
+A built-in provider is one directory in
+[`agent/providers/`](https://github.com/agents-sdk/agent/tree/main/agent/providers): `provider.toml`
+(the profile), an optional `models.toml` (the model catalog: context windows, output limits,
+reasoning efforts), and test data. A pull request that adds one touches only that directory. The
+directory's README explains the full format.
+
+<Aside>
+	When an endpoint behaves in a way no quirk describes, that is a new quirk of the protocol, added in a
+	pull request of its own. Profiles never contain code.
+</Aside>

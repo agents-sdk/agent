@@ -1,0 +1,70 @@
+---
+title: Custom providers
+description: Implement the Provider trait for an in-house model server, a gateway, or a test double.
+---
+
+import Program from '../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+If your model server speaks the OpenAI Chat Completions or Anthropic Messages API, you need no code:
+write a [provider profile](/extending/profiles/). Implement `Provider` when it speaks something else:
+an in-house protocol, a local inference library, a gateway with its own API.
+
+<Program name="custom_provider" />
+
+## The trait
+
+```rust
+pub trait Provider: Send + Sync + 'static {
+    fn stream(&self, request: Request) -> EventStream;
+}
+```
+
+One method. It receives a `Request` (model, system prompt, messages, tools, settings) and returns a
+stream of `StreamEvent`s. Cancelling is dropping the stream; you do not implement it.
+
+Wrap it in a model with `Model::new(provider, ModelId::parse("myprovider/model")?)`, and everything
+works on it: prompts, typed output, middleware, agents.
+
+## Your provider maps; the library does the rest
+
+A provider only turns the wire format into events. The library accumulates text, assembles tool-call
+arguments from partial JSON, totals usage, handles cancellation, and puts events in order. Send:
+
+1. `Start { meta }` first;
+2. the content as deltas: `TextDelta`, `ReasoningDelta`, `ToolCallStart` / `ToolCallDelta` /
+   `ToolCallEnd`, each block identified by its `index`;
+3. `Usage` whenever you know it;
+4. `Stop { reason }` last.
+
+`EventStream::new(|tx| async move { … })` runs your async code as the stream is polled, with no task
+spawned, on any executor. `EventStream::from_events(..)` serves a response you already have in full.
+
+Errors are sent with the stream's sender as `agent::Error` values with the right `ErrorKind`, so
+retries and fallbacks treat your provider like any other.
+
+## Check it with the conformance suite
+
+The suite exercises a provider against every rule the library relies on, level by level (text, tools,
+agent use, reasoning):
+
+```toml title="Cargo.toml"
+[dev-dependencies]
+agent = { git = "https://github.com/agents-sdk/agent", features = ["conformance"] }
+```
+
+```rust title="tests/conformance.rs"
+use agent::provider::{Level, ModelId};
+
+agent::conformance!(
+    agent::Model::new(MyProvider::from_env(), ModelId::parse("mine/large")?),
+    Level::Tools,
+);
+```
+
+The test prints a report of every check and fails unless the provider reaches the level.
+
+<Aside>
+	"Supported" in `agent` always means a stated conformance level: a provider that passes `Tools` works
+	with agents that call tools, whoever wrote it.
+</Aside>

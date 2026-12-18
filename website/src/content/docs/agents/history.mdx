@@ -1,0 +1,70 @@
+---
+title: Conversations and history
+description: How an agent keeps its conversation, how to read it, and how to serve many users without state.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## A stateful agent
+
+`Agent::new(model)` keeps the conversation in memory. Each completed turn is added to it, so the next
+prompt continues where the last one stopped.
+
+```rust
+let agent = Agent::new(model);
+agent.prompt("My favourite language is Rust.").await?;
+agent.prompt("What did I say my favourite language was?").await?; // it knows
+
+for message in agent.history() {
+    println!("{:?}: {}", message.role, message.text());
+}
+```
+
+The history always holds **whole turns**: an assistant message that called tools is always followed
+by the results of those calls. An aborted or failed turn is not added.
+
+## A stateless run
+
+A server usually does not keep an agent per user in memory. It loads the conversation from a
+database, runs, and stores what was added. `agent.run(history)` does exactly that: it runs on the
+history you give it and keeps nothing itself.
+
+```rust
+let agent = Agent::new(model).tool(SearchTool); // one, shared by every request
+
+async fn handle(agent: &Agent, user_message: String, db: &Db) -> agent::Result<String> {
+    let mut history = db.load().await;
+    history.push(Message::user(user_message));
+    db.append(history.last().cloned()).await;
+
+    let mut run = agent.run(history).stream();
+    let mut answer = String::new();
+    while let Some(event) = run.next().await {
+        match event? {
+            Event::Committed(messages) => db.append_all(messages).await, // every change, a turn at a time
+            Event::Text(delta) => answer.push_str(&delta),
+            _ => {}
+        }
+    }
+    Ok(answer)
+}
+```
+
+Every change to the history is an `Event::Committed` (or `Event::Compacted` when a
+[compaction](/control/hooks/#compact) replaced it), so storing those events keeps the database exactly
+in step.
+
+<Aside>
+	Many runs of one agent can go on at once with `run`; each has its own history. Per-request values,
+	such as the signed-in user, go in the [run context](/control/context/).
+</Aside>
+
+## Saving and restoring
+
+To save a stateful agent's conversation and restore it later, take a snapshot; see
+[Persistence](/production/persistence/).
+
+## Long conversations
+
+When a conversation outgrows the context window, replace older turns with a summary using the
+[`compact` hook](/control/hooks/#compact).

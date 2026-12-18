@@ -1,0 +1,81 @@
+---
+title: Typed output
+description: Get a Rust struct back from a model with parse::<T>() and #[derive(Schema)].
+---
+
+import Program from '../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+When you want data rather than prose, ask for a type. `parse::<T>()` sends the type's JSON Schema
+with the request (each provider's structured-output mode is used where it has one) and deserializes
+the answer into `T`.
+
+<Program name="typed_output" />
+
+## The `Schema` derive
+
+A type you parse into needs two derives: serde's `Deserialize` and `agent::Schema`.
+
+- Doc comments on the type and its fields become descriptions in the schema: they tell the model what
+  each field means, so write them for the model.
+- Supported types: strings, numbers, `bool`, `Vec<T>`, `Option<T>` (not required), `HashMap` and
+  `BTreeMap` with string keys, nested structs, enums, `Box`, `Arc`, and `serde_json::Value` (anything).
+- serde attributes that the schema must follow are followed: `rename_all` and
+  `deny_unknown_fields` on the type, `rename`, `default` and `skip` on fields.
+- serde attributes that would make the schema lie (`flatten`, `tag`, `untagged`, `with`, …) are a
+  **compile error**, not a silent mismatch.
+
+```rust
+#[derive(Deserialize, Schema)]
+#[serde(rename_all = "snake_case")]
+enum Priority { Low, Normal, Urgent }
+
+#[derive(Deserialize, Schema)]
+struct Ticket {
+    /// One line, no more than 80 characters
+    title: String,
+    priority: Priority,
+    /// Labels from the team's taxonomy, if any apply
+    #[serde(default)]
+    labels: Vec<String>,
+}
+```
+
+## When the answer does not fit
+
+`parse` is strict: it neither repairs nor retries. If the answer is not a valid `T`, you get an error
+of kind `ErrorKind::Decode`, and the model's answer is still there:
+
+```rust
+use agent::ErrorKind;
+
+match model.prompt(text).parse::<Ticket>().await {
+    Ok(ticket) => file(ticket),
+    Err(e) if e.kind() == ErrorKind::Decode => {
+        let raw = e.partial().map(agent::Message::text).unwrap_or_default();
+        eprintln!("not a ticket: {raw}");
+    }
+    Err(e) => return Err(e),
+}
+```
+
+<Aside>
+	Models without a native structured-output mode sometimes wrap JSON in a Markdown code fence, which
+	is a `Decode` error. Prefer providers and models with structured output for extraction work, or
+	strip fences in a [middleware](/production/middleware/#your-own-middleware).
+</Aside>
+
+## Many documents at once
+
+Running many extractions concurrently is ordinary async Rust. The library sets no concurrency limit,
+so choose one that fits your rate limits:
+
+```rust
+use futures::stream::{self, StreamExt}; // the `futures` crate
+
+let tickets: Vec<_> = stream::iter(emails)
+    .map(|email| { let model = model.clone(); async move { model.prompt(email).parse::<Ticket>().await } })
+    .buffered(8) // at most 8 calls in flight, results in input order
+    .collect()
+    .await;
+```

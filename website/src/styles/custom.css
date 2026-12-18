@@ -1,0 +1,11 @@
+/* Rust-ish accent; Starlight derives the rest of the palette from these. */
+:root {
+	--sl-color-accent-low: #3a1d0f;
+	--sl-color-accent: #d2691e;
+	--sl-color-accent-high: #f6d3b8;
+}
+:root[data-theme='light'] {
+	--sl-color-accent-low: #fbe3d1;
+	--sl-color-accent: #b4520f;
+	--sl-color-accent-high: #4a230a;
+}

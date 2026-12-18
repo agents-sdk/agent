@@ -1,0 +1,53 @@
+---
+title: Persistence
+description: Save conversations as snapshots, store histories turn by turn, and serialize events.
+---
+
+import Program from '../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+There are two ways to keep conversations across restarts. Choose by how your application is built:
+
+| | Snapshot | Stateless runs |
+| --- | --- | --- |
+| Keeps state in | an `Agent` in memory, saved now and then | your database, always |
+| Save with | `agent.snapshot()` | the `Committed` events of each run |
+| Load with | `Agent::new(model).restore(snapshot)` | `agent.run(history)` |
+| Suits | desktop apps, CLIs, one agent per session | servers handling many users |
+
+<Program name="persistence" />
+
+## Snapshots
+
+`agent.snapshot()` returns a `Snapshot`: the conversation (whole turns) and any messages sent to the
+running prompt that it has not taken yet. It serializes with serde:
+
+```json
+{ "v": 1, "history": [ … ], "queued": [ … ] }
+```
+
+Restoring adds the queued messages to the history, as if they had been sent to an idle agent.
+
+A snapshot holds **data only**. The model, tools, hooks and context are code: build the agent the
+same way, then restore.
+
+## Storing turn by turn
+
+With `agent.run(history)`, store every `Event::Committed(messages)` as it arrives; when a compaction
+replaces the history, an `Event::Compacted(history)` arrives instead and replaces it in your store.
+These are the only two ways a history changes, so the database is always exactly what the next
+run needs. See [Conversations and history](/agents/history/#a-stateless-run).
+
+## The wire format
+
+Messages, events and snapshots serialize to a versioned JSON format (`"v": 1`). The rules that make
+stored data last:
+
+- **Read leniently**: unknown fields and kinds are kept or skipped, never an error, so data written by
+  a newer version still loads.
+- **Write strictly**: the library writes only the documented shape.
+- The format version changes only with a major release.
+
+<Aside>
+	Do not store `ToolCx`, the run context or API keys: none of them are data, and none are serialized.
+</Aside>
