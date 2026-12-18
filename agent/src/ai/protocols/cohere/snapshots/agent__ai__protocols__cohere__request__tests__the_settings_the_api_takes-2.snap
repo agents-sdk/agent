@@ -1,0 +1,18 @@
+---
+source: agent/src/ai/protocols/cohere/request.rs
+expression: shown(&req)
+---
+{
+  "messages": [
+    {
+      "content": "Hello",
+      "role": "user"
+    }
+  ],
+  "model": "command-a-03-2025",
+  "stream": true,
+  "thinking": {
+    "type": "enabled"
+  }
+}
+warning: Some("reasoning"): `low` was asked, but the API takes thinking off, on, or on with a token budget: sent as on

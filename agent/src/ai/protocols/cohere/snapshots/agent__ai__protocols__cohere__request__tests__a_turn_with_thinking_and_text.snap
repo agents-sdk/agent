@@ -1,0 +1,39 @@
+---
+source: agent/src/ai/protocols/cohere/request.rs
+expression: shown(&req)
+---
+{
+  "messages": [
+    {
+      "content": "Answer in one word",
+      "role": "system"
+    },
+    {
+      "content": "What is 2 + 2?",
+      "role": "user"
+    },
+    {
+      "content": [
+        {
+          "thinking": "2 + 2 is 4",
+          "type": "thinking"
+        },
+        {
+          "text": "4",
+          "type": "text"
+        }
+      ],
+      "role": "assistant"
+    },
+    {
+      "content": "And 3 + 3?",
+      "role": "user"
+    },
+    {
+      "content": "Be brief",
+      "role": "system"
+    }
+  ],
+  "model": "command-a-reasoning-08-2025",
+  "stream": true
+}

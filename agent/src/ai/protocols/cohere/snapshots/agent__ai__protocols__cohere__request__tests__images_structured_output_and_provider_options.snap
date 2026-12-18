@@ -1,0 +1,35 @@
+---
+source: agent/src/ai/protocols/cohere/request.rs
+expression: shown(&req)
+---
+{
+  "messages": [
+    {
+      "content": [
+        {
+          "text": "What is in these?",
+          "type": "text"
+        },
+        {
+          "text": "Two images",
+          "type": "text"
+        },
+        {
+          "image_url": {
+            "url": "https://example.com/a.png"
+          },
+          "type": "image_url"
+        },
+        {
+          "image_url": {
+            "url": "data:image/jpeg;base64,AAAA"
+          },
+          "type": "image_url"
+        }
+      ],
+      "role": "user"
+    }
+  ],
+  "model": "command-a-vision-07-2025",
+  "stream": true
+}

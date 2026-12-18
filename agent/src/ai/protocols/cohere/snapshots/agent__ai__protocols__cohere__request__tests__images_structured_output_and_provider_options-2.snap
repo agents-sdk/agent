@@ -1,0 +1,51 @@
+---
+source: agent/src/ai/protocols/cohere/request.rs
+expression: shown(&req)
+---
+{
+  "citation_options": {
+    "mode": "FAST"
+  },
+  "documents": [
+    {
+      "data": {
+        "text": "Beacon code amber-73 is assigned to Dock Seven.",
+        "title": "harbor"
+      },
+      "id": "harbor-record-1"
+    }
+  ],
+  "frequency_penalty": 0.2,
+  "k": 0,
+  "messages": [
+    {
+      "content": "Which dock?",
+      "role": "user"
+    }
+  ],
+  "model": "command-a-03-2025",
+  "priority": 3,
+  "safety_mode": "STRICT",
+  "stream": true,
+  "strict_tools": true,
+  "tools": [
+    {
+      "function": {
+        "description": "Look up the weather for a city",
+        "name": "weather",
+        "parameters": {
+          "properties": {
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    }
+  ]
+}

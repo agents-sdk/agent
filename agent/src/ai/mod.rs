@@ -27,7 +27,8 @@ pub(crate) mod schema;
     feature = "openai",
     feature = "anthropic",
     feature = "google",
-    feature = "perplexity"
+    feature = "perplexity",
+    feature = "cohere"
 ))]
 mod sse;
 #[cfg(feature = "tokio")]

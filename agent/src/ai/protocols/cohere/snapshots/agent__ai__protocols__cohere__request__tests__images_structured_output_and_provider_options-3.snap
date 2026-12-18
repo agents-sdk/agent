@@ -1,0 +1,21 @@
+---
+source: agent/src/ai/protocols/cohere/request.rs
+expression: shown(&req)
+---
+{
+  "messages": [
+    {
+      "content": "Why?",
+      "role": "user"
+    }
+  ],
+  "model": "command-a-reasoning-08-2025",
+  "p": null,
+  "stream": true,
+  "thinking": {
+    "token_budget": 2000,
+    "type": "enabled"
+  }
+}
+warning: Some("reasoning"): `max` was asked, but the API takes thinking off, on, or on with a token budget: sent as on
+warning: Some("top_p"): not sent to `cohere`: removed by its provider options

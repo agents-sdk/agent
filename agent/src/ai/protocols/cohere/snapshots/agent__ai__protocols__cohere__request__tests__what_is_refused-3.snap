@@ -1,0 +1,5 @@
+---
+source: agent/src/ai/protocols/cohere/request.rs
+expression: shown(&req)
+---
+refused: the native chat API takes the output of a tool as text only (provider: cohere, model: command-a-03-2025)

@@ -1,0 +1,13 @@
+---
+source: agent/src/ai/protocols/cohere/replay_tests.rs
+expression: "shape(&replay(LATE_PLAN.as_bytes()).0).join(\"\\n\")"
+---
+Start { meta: Meta { provider: Some("cohere"), model: None, response_id: Some("3f0c5c2a-1f2c-4d1e-9c8a-7b6d5e4f3a21"), request_id: None, state: None } }
+thinking 0 "Call the tool."
+done 0 Reasoning(Reasoning { text: "Call the tool.", signature: None, encrypted: None })
+call-start 1 clock
+call-end 1
+done 1 ToolCall(ToolCall { id: ToolCallId("c1"), name: "clock", args: Object {}, executor: Client })
+thinking 2 " Then report."
+done 2 Reasoning(Reasoning { text: " Then report.", signature: None, encrypted: None })
+Stop { reason: ToolUse, state: None }

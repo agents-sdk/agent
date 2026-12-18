@@ -1,0 +1,39 @@
+---
+source: agent/src/ai/protocols/cohere/request.rs
+expression: shown(&req)
+---
+{
+  "max_tokens": 64,
+  "messages": [
+    {
+      "content": "Hello",
+      "role": "user"
+    }
+  ],
+  "model": "command-a-03-2025",
+  "p": 0.9,
+  "response_format": {
+    "json_schema": {
+      "properties": {
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "type": "object"
+    },
+    "type": "json_object"
+  },
+  "seed": 7,
+  "stop_sequences": [
+    "END",
+    "STOP"
+  ],
+  "stream": true,
+  "temperature": 0.3,
+  "thinking": {
+    "type": "disabled"
+  }
+}

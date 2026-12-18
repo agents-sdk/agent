@@ -12,7 +12,8 @@ use crate::ai::normalize::Normalizer;
     feature = "openai",
     feature = "anthropic",
     feature = "google",
-    feature = "perplexity"
+    feature = "perplexity",
+    feature = "cohere"
 ))]
 use crate::ai::sse::{SseDecoder, SseEvent};
 use crate::provider::{Error, ErrorKind, StreamEvent};
@@ -208,7 +209,8 @@ where
     feature = "openai",
     feature = "anthropic",
     feature = "google",
-    feature = "perplexity"
+    feature = "perplexity",
+    feature = "cohere"
 ))]
 impl Framing for SseDecoder {
     type Frame = SseEvent;

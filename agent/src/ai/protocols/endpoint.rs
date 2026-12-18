@@ -82,6 +82,11 @@ pub(crate) const PROTOCOLS: &[Protocol] = &[
         id: "perplexity-agent",
         configure: super::perplexity::configure,
     },
+    #[cfg(feature = "cohere")]
+    Protocol {
+        id: "cohere-chat",
+        configure: super::cohere::configure,
+    },
 ];
 
 /// Every protocol a profile may name, compiled in or not, with the feature that compiles it in:
@@ -91,6 +96,7 @@ pub(crate) const FEATURES: &[(&str, &str)] = &[
     ("openai-chat", "openai"),
     ("anthropic-messages", "anthropic"),
     ("perplexity-agent", "perplexity"),
+    ("cohere-chat", "cohere"),
 ];
 
 /// The protocol a profile names.
