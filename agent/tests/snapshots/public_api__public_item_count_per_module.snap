@@ -3,12 +3,12 @@ source: agent/tests/public_api.rs
 expression: report
 ---
 module: items, members (methods, fields, variants)
-agent: 30, 584
+agent: 30, 588
 agent::ai: 10, 7
 agent::ai::middleware: 12, 48
 agent::conformance: 2, 25
-agent::core: 14, 149
+agent::core: 14, 183
 agent::core::tool: 1, 0
-agent::prelude: 20, 72
+agent::prelude: 20, 73
 agent::provider: 86, 369
 agent::testing: 5, 38
