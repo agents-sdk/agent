@@ -54,7 +54,7 @@ The format is the one `docs/design/providers.md` describes. What this version re
 | --- | --- |
 | `schema` | `1`. A file written for another version is refused whole. |
 | `id` | The provider segment of the model IDs the profile serves: `a-z`, `0-9` and `-`. It is also the `provider_options` namespace and the name on events and errors. |
-| `protocol` | The protocol the provider speaks, from the table in `src/ai/protocols/endpoint.rs`: `openai-chat` or `anthropic-messages` in this version. |
+| `protocol` | The protocol the provider speaks, from the table in `src/ai/protocols/endpoint.rs`: `openai-chat`, `anthropic-messages` or `perplexity-agent` in this version. |
 | `base_url` | Where the requests go. Optional when `base_url_env` can stand in for it. |
 | `base_url_env` | A variable that overrides `base_url` when set, and that is the only source of the URL when there is none. |
 | `auth` | `{ scheme = "bearer", env = "VARIABLE", required = true }` sends `Authorization: Bearer <the variable>`; `required = false` makes the key optional; `{ scheme = "header", header = "x-api-key", env = "VARIABLE" }` sends `x-api-key: <the variable>`; `{ scheme = "none" }` sends no credential. No `auth` table means `none`. |
@@ -86,6 +86,12 @@ value.
 | Quirk | Values |
 | --- | --- |
 | `api_version` | The `anthropic-version` header every request carries; Anthropic's is `2023-06-01`. A compatible endpoint that expects another names it here. |
+
+### Quirks (`perplexity-agent`)
+
+`src/ai/protocols/perplexity/` reads none today: no endpoint that speaks Perplexity's Agent API is
+known to differ from Perplexity's own. A quirk in the table is left out and reported, or refuses
+the profile when it is marked `required`.
 
 The protocol fills the required `max_tokens` from the model's `max_output_tokens` in `models.toml`
 when a request sets no limit.

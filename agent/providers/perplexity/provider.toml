@@ -1,0 +1,10 @@
+# Perplexity's Agent API (`POST /v1/agent`): a reply is a response whose output is a list of items —
+# the sources a web search gathered, the answer with its citations, a call the client is to run —
+# told of by `response.*` events. The API reads no quirk today. The Sonar chat endpoint this provider
+# once spoke (`/chat/completions`, OpenAI's wire) was retired on 2026-09-27 and has no profile here.
+schema       = 1
+id           = "perplexity"
+protocol     = "perplexity-agent"
+base_url     = "https://api.perplexity.ai"
+base_url_env = "PERPLEXITY_BASE_URL"
+auth         = { env = "PERPLEXITY_API_KEY", scheme = "bearer" }
