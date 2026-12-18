@@ -1,0 +1,306 @@
+# What is known about this provider's models, and when that was last checked. Read with the
+# provider's other files; the format is the catalog's (`docs/design/providers.md`). An entry is
+# never deleted: a model that is gone is marked `retired`, and its aliases stay valid.
+
+schema = 1
+
+# xAI's language models. The models are those the AI SDK's matrix names (vercel-ai@824f1f57
+# `packages/xai/src/xai-model-catalog.ts`, `languageModelDefinitions`, in its order), completed by
+# aisdk's capability list for the models it alone lists (aisdk@c981edb
+# `src/providers/xai/capabilities.rs`) and by rig's dated name of `grok-4`. Three references speak
+# to each model: the AI SDK and aisdk say whether it reasons and takes images, and rig's catalog
+# (`crates/rig-core/src/catalog/models.json`, generated from models.dev on 2026-12-11) says that
+# and its limits and the reasoning efforts it takes. What all who speak agree on is stated; where
+# they disagree, a recording decides, and without one nothing is said. No alias is stated anywhere.
+# `README.md` says which models are left out, and what each disagreement came to.
+
+# The AI SDK documents these three; aisdk and rig's catalog name them too, and all three say they
+# reason and take images. The efforts are the AI SDK's and rig's catalog's, which agree; the limits
+# are rig's catalog's.
+[[model]]
+id                = "grok-4.7"
+context_window    = 500000
+max_output_tokens = 500000
+reasoning         = true
+efforts           = ["low", "medium", "high", "xhigh"]
+image             = true
+checked           = "2026-12-18"
+
+[[model]]
+id                = "grok-4.6"
+context_window    = 500000
+max_output_tokens = 500000
+reasoning         = true
+efforts           = ["low", "medium", "high", "xhigh"]
+image             = true
+checked           = "2026-12-18"
+
+[[model]]
+id                = "grok-4.5"
+context_window    = 500000
+max_output_tokens = 500000
+reasoning         = true
+efforts           = ["low", "medium", "high", "xhigh"]
+image             = true
+checked           = "2026-12-18"
+
+# aisdk and rig's catalog say it reasons and takes images; the AI SDK lists it as undocumented, with
+# the efforts rig's catalog gives it. rig's recordings answer it with reasoning, and the reply to a
+# request with an image calls itself `grok-4.3`.
+[[model]]
+id                = "grok-4.3"
+context_window    = 1000000
+max_output_tokens = 30000
+reasoning         = true
+efforts           = ["none", "low", "medium", "high", "xhigh"]
+image             = true
+checked           = "2026-12-18"
+
+# The AI SDK alone names these two, documented. They reject every reasoning effort, `none`
+# included, so they take none. rig's catalog has them under their dated names, entered below.
+[[model]]
+id        = "grok-4.20-reasoning"
+reasoning = true
+efforts   = []
+image     = true
+checked   = "2026-12-18"
+
+[[model]]
+id        = "grok-4.20-non-reasoning"
+reasoning = false
+efforts   = []
+image     = true
+checked   = "2026-12-18"
+
+# The AI SDK alone names it: it reasons, takes four efforts and takes no images. rig's rule for
+# images gives every `grok-4` images, so whether it takes images is not said.
+[[model]]
+id        = "grok-4-1"
+reasoning = true
+efforts   = ["none", "low", "medium", "high"]
+checked   = "2026-12-18"
+
+# aisdk gives it no images; the AI SDK does, and rig's catalog does under its dated name, and rig
+# recorded the dated name reading one, which decides. The efforts are the AI SDK's.
+[[model]]
+id        = "grok-4"
+reasoning = true
+efforts   = ["none", "low", "medium", "high", "xhigh"]
+image     = true
+checked   = "2026-12-18"
+
+# rig's dated name of `grok-4`. rig's catalog says it reasons, takes no effort and has a context of
+# 256,000 tokens; its recordings show it reasoning and reading an image, each reply calling the
+# model `grok-4.3`. models.dev marks it deprecated; rig's recordings still answer it, so it is not
+# retired.
+[[model]]
+id             = "grok-4-0709"
+context_window = 256000
+reasoning      = true
+efforts        = []
+image          = true
+checked        = "2026-12-18"
+
+# The AI SDK lists it as undocumented and says nothing certain of it.
+[[model]]
+id      = "grok-latest"
+checked = "2026-12-18"
+
+# All three say it reasons, and rig's catalog gives it a context of 131,072 tokens. The AI SDK
+# gives it images and aisdk and rig's catalog do not, so whether it takes images is not said; the
+# AI SDK gives it five efforts and rig's catalog two, so none is said. models.dev marks it
+# deprecated; rig's recordings still answer it, so it is not retired.
+[[model]]
+id             = "grok-3-mini"
+context_window = 131072
+reasoning      = true
+checked        = "2026-12-18"
+
+# aisdk and rig's catalog name these four and agree: whether each reasons, and that it takes
+# images. The limits and the efforts are rig's catalog's; the `[]` of the two dated ones is the AI
+# SDK's rule for their family too.
+[[model]]
+id                = "grok-4.20-0309-reasoning"
+context_window    = 1000000
+max_output_tokens = 30000
+reasoning         = true
+efforts           = []
+image             = true
+checked           = "2026-12-18"
+
+[[model]]
+id                = "grok-4.20-0309-non-reasoning"
+context_window    = 1000000
+max_output_tokens = 30000
+reasoning         = false
+efforts           = []
+image             = true
+checked           = "2026-12-18"
+
+[[model]]
+id                = "grok-4.20-multi-agent-0309"
+context_window    = 1000000
+max_output_tokens = 30000
+reasoning         = true
+efforts           = ["low", "medium", "high", "xhigh"]
+image             = true
+checked           = "2026-12-18"
+
+[[model]]
+id                = "grok-build-0.1"
+context_window    = 500000
+max_output_tokens = 500000
+reasoning         = true
+efforts           = ["low", "medium", "high", "xhigh"]
+image             = true
+checked           = "2026-12-18"
+
+# aisdk and rig's catalog name these five and agree: whether each reasons, and whether it takes
+# images. The context windows and the one list of efforts are rig's catalog's. models.dev marks
+# each deprecated; no reference says one is gone, so none is retired.
+[[model]]
+id             = "grok-3-mini-fast"
+context_window = 131072
+reasoning      = true
+efforts        = ["low", "high"]
+image          = false
+checked        = "2026-12-18"
+
+[[model]]
+id             = "grok-3"
+context_window = 131072
+reasoning      = false
+image          = false
+checked        = "2026-12-18"
+
+[[model]]
+id             = "grok-3-fast"
+context_window = 131072
+reasoning      = false
+image          = false
+checked        = "2026-12-18"
+
+[[model]]
+id             = "grok-2-1212"
+context_window = 131072
+reasoning      = false
+image          = false
+checked        = "2026-12-18"
+
+[[model]]
+id             = "grok-2-vision-1212"
+context_window = 32768
+reasoning      = false
+image          = true
+checked        = "2026-12-18"
+
+# aisdk's list alone names the rest: whether a model reasons and takes images is its word, where
+# rig's rule for images (`crates/rig-core/src/providers/xai/mod.rs`, `reads_images`) does not say
+# otherwise. It states no limit and no effort, so none is stated.
+[[model]]
+id        = "grok-4.20-experimental-beta-latest"
+reasoning = true
+image     = true
+checked   = "2026-12-18"
+
+[[model]]
+id        = "grok-4.20-experimental-beta-non-reasoning-latest"
+reasoning = false
+image     = true
+checked   = "2026-12-18"
+
+[[model]]
+id        = "grok-4.20-multi-agent-beta-latest"
+reasoning = true
+image     = true
+checked   = "2026-12-18"
+
+[[model]]
+id        = "grok-4-1-fast"
+reasoning = true
+image     = true
+checked   = "2026-12-18"
+
+[[model]]
+id        = "grok-4-1-fast-non-reasoning"
+reasoning = false
+image     = true
+checked   = "2026-12-18"
+
+[[model]]
+id        = "grok-4-fast"
+reasoning = true
+image     = true
+checked   = "2026-12-18"
+
+[[model]]
+id        = "grok-4-fast-non-reasoning"
+reasoning = false
+image     = true
+checked   = "2026-12-18"
+
+[[model]]
+id        = "grok-code-fast-1"
+reasoning = true
+image     = false
+checked   = "2026-12-18"
+
+[[model]]
+id        = "grok-3-latest"
+reasoning = false
+image     = false
+checked   = "2026-12-18"
+
+[[model]]
+id        = "grok-3-fast-latest"
+reasoning = false
+image     = false
+checked   = "2026-12-18"
+
+[[model]]
+id        = "grok-3-mini-latest"
+reasoning = true
+image     = false
+checked   = "2026-12-18"
+
+[[model]]
+id        = "grok-3-mini-fast-latest"
+reasoning = true
+image     = false
+checked   = "2026-12-18"
+
+[[model]]
+id        = "grok-2"
+reasoning = false
+image     = false
+checked   = "2026-12-18"
+
+[[model]]
+id        = "grok-2-latest"
+reasoning = false
+image     = false
+checked   = "2026-12-18"
+
+[[model]]
+id        = "grok-2-vision"
+reasoning = false
+image     = true
+checked   = "2026-12-18"
+
+[[model]]
+id        = "grok-2-vision-latest"
+reasoning = false
+image     = true
+checked   = "2026-12-18"
+
+[[model]]
+id        = "grok-vision-beta"
+reasoning = false
+image     = true
+checked   = "2026-12-18"
+
+# aisdk gives it no images; rig's rule gives it images, so whether it takes images is not said.
+[[model]]
+id        = "grok-beta"
+reasoning = false
+checked   = "2026-12-18"
