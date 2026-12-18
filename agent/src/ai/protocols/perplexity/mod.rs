@@ -116,4 +116,49 @@ impl Endpoint for AgentEndpoint {
 }
 
 #[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::provider::ErrorKind;
+
+    #[test]
+    fn a_quirk_this_version_does_not_know_is_left_out_or_refuses_the_profile() {
+        let table = |text: &str| toml::from_str(text).unwrap();
+        let mut warnings = Vec::new();
+        let endpoint = configure("x", None, &mut warnings).unwrap();
+        assert_eq!(endpoint.provider(), "x");
+        assert_eq!(endpoint.path(), "/v1/agent");
+        assert_eq!(warnings.len(), 0, "{warnings:?}");
+
+        let mut warnings = Vec::new();
+        configure(
+            "x",
+            Some(table("search_context_size = \"low\"")),
+            &mut warnings,
+        )
+        .unwrap();
+        assert_eq!(
+            warnings,
+            ["profile `x`: unknown quirk `search_context_size` left out"]
+        );
+
+        let mut warnings = Vec::new();
+        let err = configure(
+            "x",
+            Some(table(
+                "search_context_size = { value = \"low\", required = true }",
+            )),
+            &mut warnings,
+        )
+        .unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::InvalidRequest);
+        assert_eq!(
+            err.to_string(),
+            "invalid profile `x`: quirk `search_context_size` is marked required, and this version \
+             does not know it (provider: x)"
+        );
+        assert_eq!(warnings.len(), 0, "{warnings:?}");
+    }
+}
+
+#[cfg(test)]
 mod replay_tests;
