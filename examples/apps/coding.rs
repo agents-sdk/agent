@@ -112,11 +112,12 @@ pub fn compact(history: Vec<Message>) -> Option<Vec<Message>> {
     if history.len() <= COMPACT_AFTER {
         return None;
     }
-    // Start the recent part at a user message, so no tool result is separated from its call.
-    let mut start = history.len() - KEEP_RECENT;
-    while start < history.len() && history[start].role != agent::provider::Role::User {
-        start += 1;
-    }
+    // Keep whole turns, so no tool result is separated from its call.
+    let start = agent::core::turns(&history)
+        .into_iter()
+        .map(|turn| turn.start)
+        .find(|&start| start >= history.len() - KEEP_RECENT)
+        .unwrap_or(history.len());
     let dropped = start - 1;
     let mut messages = history.into_iter();
     let mut kept: Vec<Message> = messages.next().into_iter().collect();

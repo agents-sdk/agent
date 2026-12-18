@@ -26,10 +26,11 @@ them like any other.
 | [0012](0012-credentials-per-request.md) | credentials per request: `Profile::key_from`, `ApiKey`, `Profile::built_in` | accepted (plan 3.10) |
 | [0013](0013-opt-in-middleware.md) | opt-in middleware: `think_tags`, `defaults`; openai-chat `think_tags` quirks | accepted (plan 3.11) |
 
-RFCs 0005–0009 answer G1 questions from the reference apps' friction log. Plan milestone M3 absorbs 0005 (3.4), 0007 (3.5) and 0009 (3.3); RFC 0010 (request
-controls) comes with step 3.2. They are drafts for the
-reviewers: each is accepted, changed or withdrawn at G1. Questions 5, 6 and 8–12 have no draft: the
-proposal there is to keep the current design, and the review decides.
+RFCs 0005–0009 answer G1 questions from the reference apps' friction log. Milestone M3 settled 0005
+(3.4), 0007 (3.5) and 0009 (3.3) and added 0010–0013; those are accepted, and G1 may still change
+them. 0006 (tool arguments) and 0008 (sub-agents) stay drafts for the reviewers: each is accepted,
+changed or withdrawn at G1. Questions 5, 6 and 8–12 have no draft: the proposal there is to keep the
+current design, and the review decides.
 
 Every one-way decision in [stability.md](../docs/design/stability.md#one-way-decisions-locked-before-10)
 names the RFC that records it.
@@ -44,12 +45,14 @@ The unresolved questions of every RFC, in one place before milestone M2:
 | 0001 | realtime and voice as a later trait | after 1.0 |
 | 0001 | xAI `cost_in_usd_ticks` read by name in the `openai-chat` mapper; should be a quirk | a protocol PR |
 | 0001 | `EmbedRequest` before the first embedding protocol | the first embedding protocol |
-| 0002 | sub-agents' input and nested events | RFC 0008 |
-| 2.2 | a tool's own failure has no `ErrorKind` | RFC 0007 |
-| 2.2 | one struct parameter nests (`{"query": {..}}`) | RFC 0006 |
+| 0002 | sub-agents' input and nested events | RFC 0008 (G1) |
+| 2.2 | a tool's own failure has no `ErrorKind` | RFC 0007 (accepted, plan 3.5) |
+| 2.2 | one struct parameter nests (`{"query": {..}}`) | RFC 0006 (G1) |
 | 0002 | an opt-in bound on queues for chatty tools | M2 benchmarks |
 | 0002 | `Faux` and event assertions | plan 2.3 |
 | 0003 | sealing traits not meant for outside implementation | before 1.0 |
 | 0003 | a runtime-neutral timer | RFC 0004 |
-| 0003 | per-turn hooks or events only | M2 reference apps |
+| 0003 | per-turn hooks or events only | plan 3.1 / 3.3: `finish_turn` and `prepare` hooks |
+| 3.12 | a layer-added approval rule for policy libraries (friction P.2) | G1 |
+| 3.12 | `ToolResult::with_text`, `StopReason::as_str()` (friction P.5, S.3) | G1, spec additions |
 | 0004 | public `Transport` types, body streaming, timer | RFC 0004 |

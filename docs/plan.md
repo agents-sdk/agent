@@ -469,6 +469,11 @@ them on; that is a provider pull request of its own). `middleware::defaults(requ
 Re-run the reference apps (2.4) on the M3 API, update the friction log, the API inventory and the
 questions in `review/g1.md`; settle the RFC drafts 0005–0009 that M3 absorbed.
 
+Done: apps re-measured (coding agent 12 → 4 framework-only lines; `compact` now uses `core::turns`),
+two new apps logged (policies, spans: frictions P.1–P.5, S.1–S.4); `review/g1.md` snapshot, API on
+one page, inventory, comparison, friction table and questions 13–18 updated; 0005, 0007, 0009 are
+accepted, 0006 and 0008 stay drafts for G1.
+
 **Not borrowed**, and why: default step limits (policy); framework text about tool changes (policy);
 durable execution, sessions, task graphs (out of scope: other crates, built on `replay`,
 `Committed`, `snapshot`); UI message streams, code mode, tool search, MCP (integrations or ecosystem
@@ -524,5 +529,5 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 - [x] 3.9 Observable runs
 - [x] 3.10 Credentials per request
 - [x] 3.11 Opt-in middleware
-- [ ] 3.12 Refresh G1
+- [x] 3.12 Refresh G1
 - [ ] Gate G1
