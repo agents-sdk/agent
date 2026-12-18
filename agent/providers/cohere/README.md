@@ -35,7 +35,7 @@ unit, in its own pull request.
 | The schema of structured output | `response_format.json_schema`, as the API reference states it | `response_format.schema` (`chat.rs`) | `json_schema` |
 | The plan before the tool calls | validated and not emitted | streamed as reasoning | a reasoning block; `tool_plan` when the turn goes back |
 | Tool arguments of `null`, or none | no arguments | as written | `{}` |
-| The tokens of a usage | `tokens`; "`billed_units` count billed units rather than tokens, so they are never used as token counts" | `tokens` and `billed_units` kept apart; `cached_tokens` is "the part of `tokens.input_tokens` read from the cache" | `tokens`; the cached tokens leave the input |
+| The tokens of a usage | `tokens`; "`billed_units` count billed units rather than tokens, so they are never used as token counts" | `tokens`, else `billed_units`; `cached_tokens` is "the part of `tokens.input_tokens` read from the cache"; a count is read "from a number or a numeric string" | `tokens`; the cached tokens leave the input; a numeric string is a count |
 | A user message | a string when it holds text alone, a list of parts with an image | always a list of parts | as the AI SDK's: both are documented |
 | A tool result | a string | a list of text parts | a string |
 | An assistant turn | no content beside its calls; its reasoning is not sent | text and thinking as parts, the plan as `tool_plan`, the text beside the calls kept | without calls, text and thinking as parts; with calls, the reasoning as `tool_plan` and the text as a string |

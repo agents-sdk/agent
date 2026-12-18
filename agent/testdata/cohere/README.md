@@ -29,8 +29,8 @@ were captured.
 
 ## Written replies (`.sse`)
 
-No reference recorded the cases below. Each file holds the events of one test of a reference, framed
-as the recorded replies are.
+No reference recorded the cases below. Each file holds the events of a test of a reference — or of
+what one reference's reader tolerates — framed as the recorded replies are.
 
 | File | What it shows | The test its events are |
 | --- | --- | --- |
@@ -40,7 +40,7 @@ as the recorded replies are.
 | `unknown.sse` | a `debug` event; a delta carrying the other field than its part holds; a `tool-plan-delta` with nothing; an event and a content part of kinds this version does not know; ends `TIMEOUT` | rig "unknown_and_empty_events_are_skipped"; the finish reason is the API's |
 | `bare-terminal.sse` | `message-end` with neither a finish reason nor a usage, after a part that was never closed | — |
 | `late-plan.sse` | a plan, a call, then a fragment of plan after the call began | rig `streaming.rs`: "A late fragment must reach the writer, not reopen the plan" |
-| `counts-as-strings.sse` | a usage whose counts are digits in strings | vercel-ai "should validate streamed billed input tokens", "… cached tokens" |
+| `counts-as-strings.sse` | a usage whose counts are digits in strings | rig's reader, `crates/rig-core/src/json_utils.rs`: `Lenient::u64` reads a count "from a number or a numeric string". The AI SDK's schema takes numbers only; no test of either shows it |
 | `cut.sse` | `text.recorded.sse` without its last event: what a connection that drops keeps | — |
 
 - **vercel-ai@94bffe07b2**: [vercel/ai](https://github.com/vercel/ai) at
