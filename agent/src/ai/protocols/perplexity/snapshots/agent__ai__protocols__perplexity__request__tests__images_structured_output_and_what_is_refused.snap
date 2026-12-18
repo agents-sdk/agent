@@ -1,0 +1,38 @@
+---
+source: agent/src/ai/protocols/perplexity/request.rs
+expression: shown(&req)
+---
+{
+  "input": [
+    {
+      "content": [
+        {
+          "text": "What is in these?",
+          "type": "input_text"
+        },
+        {
+          "image_url": "https://example.com/a.png",
+          "type": "input_image"
+        },
+        {
+          "image_url": "data:image/jpeg;base64,AAAA",
+          "type": "input_image"
+        }
+      ],
+      "role": "user",
+      "type": "message"
+    }
+  ],
+  "preset": "low",
+  "response_format": {
+    "json_schema": {
+      "name": "output",
+      "schema": {
+        "type": "object"
+      },
+      "strict": true
+    },
+    "type": "json_schema"
+  },
+  "stream": true
+}

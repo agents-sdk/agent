@@ -1,0 +1,15 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+{
+  "input": [
+    {
+      "content": "Which is larger, 9.9 or 9.11?",
+      "role": "user",
+      "type": "message"
+    }
+  ],
+  "max_output_tokens": 256,
+  "preset": "low",
+  "stream": true
+}

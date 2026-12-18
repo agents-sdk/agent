@@ -1,0 +1,8 @@
+data: {"type": "response.created", "sequence_number": 0, "response": {"id": "resp-123", "created_at": 1784292159, "model": "openai/gpt-5.1", "object": "response", "output": [], "status": "completed", "usage": null}}
+
+data: {"type": "response.output_item.done", "sequence_number": 1, "output_index": 0, "item": {"id": "fc-123", "type": "function_call", "status": "completed", "call_id": "call-123", "name": "weather", "arguments": "{\"city\":\"San Francisco\"}"}}
+
+data: {"type": "response.completed", "sequence_number": 2, "response": {"id": "resp-123", "created_at": 1784292159, "model": "openai/gpt-5.1", "object": "response", "output": [{"id": "fc-123", "type": "function_call", "status": "completed", "call_id": "call-123", "name": "weather", "arguments": "{\"city\":\"San Francisco\"}"}], "status": "requires_action", "usage": {"input_tokens": 120, "input_tokens_details": {"cache_creation_input_tokens": 10, "cache_read_input_tokens": 20}, "output_tokens": 45, "output_tokens_details": {"reasoning_tokens": 5}, "total_tokens": 165, "tool_calls_details": {"search_web": {"invocation": 2}}, "cost": {"currency": "USD", "input_cost": 0.001, "output_cost": 0.002, "tool_calls_cost": 0.003, "total_cost": 0.006}}}}
+
+data: [DONE]
+

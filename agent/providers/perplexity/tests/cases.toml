@@ -1,0 +1,11 @@
+# Inputs of the standard requests the provider suite sends through this profile
+# (`src/ai/providers/suite_tests.rs`): the model each one names and the `provider_options` it carries.
+
+[full]
+# The API's own tools are an option, and go beside the request's function tools: a web search with
+# little search context, and at most four steps of the agent.
+model   = "low"
+options = { tools = [{ type = "web_search", search_context_size = "low" }], max_steps = 4 }
+
+[plain]
+model   = "low"

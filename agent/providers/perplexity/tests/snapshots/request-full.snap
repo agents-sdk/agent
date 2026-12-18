@@ -1,0 +1,77 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+{
+  "input": [
+    {
+      "content": "You are a weather assistant",
+      "role": "system",
+      "type": "message"
+    },
+    {
+      "content": "Weather in Paris?",
+      "role": "user",
+      "type": "message"
+    },
+    {
+      "arguments": "{\"city\":\"Paris\"}",
+      "call_id": "call_Paris",
+      "name": "weather",
+      "type": "function_call"
+    },
+    {
+      "call_id": "call_Paris",
+      "name": "weather",
+      "output": "15°C",
+      "type": "function_call_output"
+    },
+    {
+      "content": "And in Shanghai?",
+      "role": "user",
+      "type": "message"
+    },
+    {
+      "arguments": "{\"city\":\"Shanghai\"}",
+      "call_id": "call_Shanghai",
+      "name": "weather",
+      "type": "function_call"
+    },
+    {
+      "call_id": "call_Shanghai",
+      "name": "weather",
+      "output": "22°C",
+      "type": "function_call_output"
+    },
+    {
+      "content": "Shanghai is at 22°C.",
+      "role": "assistant",
+      "type": "message"
+    }
+  ],
+  "max_output_tokens": 1024,
+  "max_steps": 4,
+  "preset": "low",
+  "stream": true,
+  "tools": [
+    {
+      "search_context_size": "low",
+      "type": "web_search"
+    },
+    {
+      "description": "Look up the weather for a city",
+      "name": "weather",
+      "parameters": {
+        "properties": {
+          "city": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "city"
+        ],
+        "type": "object"
+      },
+      "type": "function"
+    }
+  ]
+}

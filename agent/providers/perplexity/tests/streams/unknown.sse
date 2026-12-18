@@ -1,0 +1,22 @@
+data: {"type": "response.created", "sequence_number": 0, "response": {"id": "resp-123", "created_at": 1784292159, "model": "openai/gpt-5.1", "object": "response", "output": [], "status": "completed", "usage": null}}
+
+data: {"type": "response.output_item.done", "sequence_number": 1, "output_index": 0, "item": {"type": "finance_results", "categories": ["quote"], "tickers": ["AAPL"], "results": [{"category": "quote", "content": "AAPL: $230.00", "sources": ["https://example.com/quote"], "tickers": ["AAPL"]}]}}
+
+data: {"type": "response.output_item.added", "sequence_number": 2, "output_index": 1, "item": {"id": "fc-1", "type": "function_call", "status": "completed", "call_id": "call_1", "name": "search_web", "arguments": "{\"queries\":[\"x\"]}"}}
+
+data: {"type": "response.reasoning.search_queries", "sequence_number": 3, "call_id": "call_1", "thought": "Searching the web...", "queries": ["x"]}
+
+data: {"type": "response.output_item.done", "sequence_number": 4, "output_index": 1, "item": {"type": "search_results", "queries": ["x"], "results": []}}
+
+data: {"type": "response.output_item.added", "sequence_number": 5, "output_index": 2, "item": {"id": "msg-1", "type": "message", "role": "assistant", "status": "in_progress", "content": null}}
+
+data: {"type": "response.output_text.delta", "sequence_number": 6, "output_index": 2, "item_id": "msg-1", "content_index": 0, "delta": "Done."}
+
+data: {"type": "response.output_item.done", "sequence_number": 7, "output_index": 2, "item": {"id": "msg-1", "type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_text", "text": "Done.", "annotations": []}]}}
+
+data: {"type": "response.web_hook.ping", "sequence_number": 8, "payload": {"kept": true}}
+
+data: {"type": "response.completed", "sequence_number": 9, "response": {"id": "resp-123", "created_at": 1784292159, "model": "openai/gpt-5.1", "object": "response", "output": [{"type": "finance_results", "categories": ["quote"], "tickers": ["AAPL"], "results": [{"category": "quote", "content": "AAPL: $230.00", "sources": ["https://example.com/quote"], "tickers": ["AAPL"]}]}, {"type": "search_results", "queries": ["x"], "results": []}, {"id": "msg-1", "type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_text", "text": "Done.", "annotations": []}]}], "status": "completed", "usage": {"input_tokens": 120, "input_tokens_details": {"cache_creation_input_tokens": 10, "cache_read_input_tokens": 20}, "output_tokens": 45, "output_tokens_details": {"reasoning_tokens": 5}, "total_tokens": 165, "tool_calls_details": {"search_web": {"invocation": 2}}, "cost": {"currency": "USD", "input_cost": 0.001, "output_cost": 0.002, "tool_calls_cost": 0.003, "total_cost": 0.006}}}}
+
+data: [DONE]
+

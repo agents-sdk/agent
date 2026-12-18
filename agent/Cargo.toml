@@ -33,6 +33,7 @@ openai      = ["ai", "dep:toml"]
 anthropic   = ["ai", "dep:toml"]
 google      = ["ai"]
 bedrock     = ["ai"]
+perplexity  = ["ai", "dep:toml"]
 reqwest     = ["dep:reqwest", "tokio"]
 # A timer for the middleware that waits (`Retry::backoff`, `Model::timeout`). `reqwest` runs on
 # Tokio, so it brings this; on another runtime, these two are not available.

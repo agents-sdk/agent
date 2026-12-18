@@ -1,0 +1,8 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("perplexity"), model: Some("fast"), response_id: Some("resp_5619693e-4309-4fec-b395-5e21e59aba39"), request_id: None, state: None } }
+Reasoning[0] ×2: "Searching the web...Found 10 results"
+BlockDone { index: 0, content: Reasoning(Reasoning { text: "Searching the web...Found 10 results", signature: None, encrypted: None }) }
+Text[1] ×1: "The"
+failed: Network: the stream ended before the response finished (provider: perplexity) (retry after: None)

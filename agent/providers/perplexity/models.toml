@@ -1,0 +1,34 @@
+schema = 1
+
+# What the AI SDK states of the Agent API's models (vercel-ai@79d95b10
+# `packages/perplexity/src/perplexity-model-catalog.ts`, `languageModelDefinitions`): five presets,
+# each routed by the API to a model of its choosing — the recorded reply to `fast` names
+# `openai/gpt-6-luna`. A preset takes images, generates objects and calls tools; whether it reasons,
+# and at which efforts, depends on the model it was routed to, so nothing is said of it. No
+# reference states a context window or an output limit, and the API states no price: the reply says
+# what it cost.
+
+[[model]]
+id      = "fast"
+image   = true
+checked = "2026-12-18"
+
+[[model]]
+id      = "low"
+image   = true
+checked = "2026-12-18"
+
+[[model]]
+id      = "medium"
+image   = true
+checked = "2026-12-18"
+
+[[model]]
+id      = "high"
+image   = true
+checked = "2026-12-18"
+
+[[model]]
+id      = "xhigh"
+image   = true
+checked = "2026-12-18"

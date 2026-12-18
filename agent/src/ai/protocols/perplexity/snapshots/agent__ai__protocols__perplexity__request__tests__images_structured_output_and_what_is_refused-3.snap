@@ -1,0 +1,5 @@
+---
+source: agent/src/ai/protocols/perplexity/request.rs
+expression: shown(&req)
+---
+refused: the Agent API takes the output of a tool as text only (provider: perplexity, model: low)
