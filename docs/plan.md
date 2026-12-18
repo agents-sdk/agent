@@ -40,7 +40,7 @@ says *in which order* it gets built.
 | Providers as directories, provider suite | done (#27) |
 | Conformance, cassettes, macros, testing kit, reference apps, G1 package | done (M1, M2) |
 | Core capabilities found missing against pi and the AI SDK | done (M3) |
-| Durable runs: journal and resume mechanism | planned (M4, after G1) |
+| Durable runs: journal and resume mechanism | journal done (4.1); resume planned (4.2) |
 
 ## Target architecture at a glance
 
@@ -493,6 +493,9 @@ run inside a turn. M4 adds that mechanism, following pi, LangGraph, the AI SDK a
 finished results, run again only `Replay::Safe` calls, and hand the rest to the application.
 At-least-once, never exactly-once; deduplication stays with the application and the systems it calls.
 
+M4 started before G1 at the maintainer's decision (2026-12-18), so G1 reviews it with the rest of
+the API.
+
 Rules for M4, on top of M3's:
 
 - **No policy in the core.** No attempt limit, no storage, no text for interrupted calls; recovery
@@ -512,6 +515,15 @@ Borrowed from: pi durable (intent committed before `execute()`), LangGraph check
 Acceptance: table tests for every entry's position in the event order; folding a run's entries split
 at any point equals folding them whole; no latency or allocation when no layer journals.
 
+Done: `Hooks::journal` and `Agent::journal` (layers in order, the first `Err` ends the chain);
+`Entry` (`Committed` with the run's turn and usage, `Compacted`, `Response`, `Started`, `Finished`)
+from `Effect::Journal` in the pure core and from the tool task in the shell; `Input::Failed` for a
+failed `Finished`; `Checkpoint` (fold, `history`, `turn`, `usage`, `in_doubt`, `settle`); journal
+and checkpoint wire v1 with samples. Changed from the RFC draft: `Response` lists every call of the
+turn and is followed by the denied calls' `Finished`; `Committed` carries the turn and usage, so a
+checkpoint has the run's counters after a turn without tools too. "No allocation" holds without a
+`Hooks` layer or a `journal` closure; any `Hooks` layer turns journaling on, as it does for the
+other hooks (its default answers `Ok` at once).
 ### 4.2 Resume
 
 Borrowed from: pi durable (`replay: never | safe`, interrupted calls), LangGraph (in-flight tasks run
@@ -591,7 +603,7 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 - [x] 3.11 Opt-in middleware
 - [x] 3.12 Refresh G1
 - [ ] Gate G1
-- [ ] 4.1 Journal hook and checkpoints (RFC 0014)
+- [x] 4.1 Journal hook and checkpoints (RFC 0014)
 - [ ] 4.2 Resume (RFC 0014)
 - [ ] 4.3 Suspend at approval
 - [ ] 4.4 Reference executor

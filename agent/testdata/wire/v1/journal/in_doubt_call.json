@@ -1,0 +1,109 @@
+[
+  {
+    "messages": [
+      {
+        "content": [
+          {
+            "text": "Email Ada the report.",
+            "type": "text"
+          }
+        ],
+        "role": "user",
+        "v": 1
+      }
+    ],
+    "turn": 0,
+    "type": "committed",
+    "usage": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "reasoning": 0
+    },
+    "v": 1
+  },
+  {
+    "calls": [
+      {
+        "args": {
+          "to": "ada@example.com"
+        },
+        "executor": "client",
+        "id": "call_1",
+        "name": "send_email",
+        "type": "tool_call"
+      },
+      {
+        "args": {},
+        "executor": "client",
+        "id": "call_2",
+        "name": "read_inbox",
+        "type": "tool_call"
+      }
+    ],
+    "message": {
+      "content": [
+        {
+          "text": "Sending it now.",
+          "type": "text"
+        },
+        {
+          "args": {
+            "to": "ada@example.com"
+          },
+          "executor": "client",
+          "id": "call_1",
+          "name": "send_email",
+          "type": "tool_call"
+        },
+        {
+          "args": {},
+          "executor": "client",
+          "id": "call_2",
+          "name": "read_inbox",
+          "type": "tool_call"
+        }
+      ],
+      "role": "assistant",
+      "v": 1
+    },
+    "turn": 1,
+    "type": "response",
+    "usage": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 120,
+      "output": 30,
+      "reasoning": 0
+    },
+    "v": 1
+  },
+  {
+    "attempt": 1,
+    "id": "call_2",
+    "type": "started",
+    "v": 1
+  },
+  {
+    "result": {
+      "call_id": "call_2",
+      "content": [
+        {
+          "text": "2 unread",
+          "type": "text"
+        }
+      ],
+      "is_error": false,
+      "type": "tool_result"
+    },
+    "type": "finished",
+    "v": 1
+  },
+  {
+    "attempt": 1,
+    "id": "call_1",
+    "type": "started",
+    "v": 1
+  }
+]

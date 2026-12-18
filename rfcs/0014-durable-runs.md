@@ -1,7 +1,7 @@
 # RFC 0014: durable runs (journal and resume)
 
 - Start date: 2026-12-18
-- Status: draft (plan M4, steps 4.1–4.2)
+- Status: accepted for plan step 4.1 (journal, checkpoints); draft for step 4.2 (resume)
 - Affects: public API (new `Hooks::journal`, `core::Entry`, `core::Checkpoint`, `Agent::resume`,
   `ToolCx::attempt`; `Tool::replay` is now read by the run), wire format (journal entries and
   checkpoints, wire v1)
@@ -52,12 +52,14 @@ but nothing records intent; and no entry point starts a run inside a turn.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub enum Entry<M = Message> {
-    /// Messages committed to the history (as `Event::Committed`).
-    Committed(Vec<M>),
+    /// Messages committed to the history (as `Event::Committed`), with the run's turn count and
+    /// usage at that point (a turn's usage is counted before its commit).
+    Committed { messages: Vec<M>, turn: u32, usage: Usage },
     /// The history replaced by `compact` (as `Event::Compacted`).
     Compacted(Vec<M>),
     /// A response that asked for client tools, after `repair` and approval, before any tool of the
-    /// turn runs: the assistant message, the calls that will run (as rewritten), the usage so far.
+    /// turn runs: the assistant message, every client call of the turn (as repaired and rewritten;
+    /// denied calls' `Finished` follow), the usage so far. Only for turns where a call runs.
     Response { turn: u32, message: Message, calls: Vec<ToolCall>, usage: Usage },
     /// A call's code is about to run.
     Started { id: ToolCallId, attempt: u32 },
@@ -102,12 +104,16 @@ until every layer has returned.
 | `Committed`, `Compacted` | right before the event of the same name | sequential |
 | `Response` | after the response ends, `repair` and approval, before the turn's first `Started` | once per turn with client calls |
 | `Started` | in the tool task, after `ToolStart`, before the tool's code | concurrent across calls |
-| `Finished` | in the tool task, after `after_tool`, before the result reaches the core; denied calls when denied | concurrent across calls |
+| `Finished` | in the tool task, after `after_tool`, before the result reaches the core; for denied calls, right after `Response` | concurrent across calls |
 
 Layers run in order; the first `Err` ends the chain. An `Err` on `Started` means the call does not
 run: its result is an error result carrying the error's message (the hook's text, not the
 framework's), and `Finished` is journaled for it. An `Err` on any other entry fails the run with that
 error and the partial content (principle 4).
+
+A turn whose calls are all denied, or cut off by the output limit, has no `Response`: its
+`Committed` holds everything. A run aborted mid-turn leaves its turn open in the journal; the
+executor knows from the outcome that it was aborted and does not resume it.
 
 The journal holds no tokens and no stream deltas: a model call cut off by a crash is made again on
 resume. Its usage is unknown and not counted.

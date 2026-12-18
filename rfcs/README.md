@@ -25,7 +25,7 @@ them like any other.
 | [0011](0011-observable-runs.md) | observable runs: timed model-call and tool events, request IDs, transport info | accepted (plan 3.9) |
 | [0012](0012-credentials-per-request.md) | credentials per request: `Profile::key_from`, `ApiKey`, `Profile::built_in` | accepted (plan 3.10) |
 | [0013](0013-opt-in-middleware.md) | opt-in middleware: `think_tags`, `defaults`; openai-chat `think_tags` quirks | accepted (plan 3.11) |
-| [0014](0014-durable-runs.md) | durable runs: `Hooks::journal`, `Checkpoint`, `Agent::resume`, `ToolCx::attempt` | draft (plan M4, after G1) |
+| [0014](0014-durable-runs.md) | durable runs: `Hooks::journal`, `Checkpoint`, `Agent::resume`, `ToolCx::attempt` | accepted for 4.1 (journal, checkpoints); draft for 4.2 (resume) |
 
 RFCs 0005–0009 answer G1 questions from the reference apps' friction log. Milestone M3 settled 0005
 (3.4), 0007 (3.5) and 0009 (3.3) and added 0010–0013; those are accepted, and G1 may still change

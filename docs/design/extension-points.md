@@ -177,6 +177,7 @@ pub trait Hooks<M: AppMessage = Message>: Send + Sync + 'static {
     fn repair(&self, call: ToolCall, problem: String, context: RunContext) -> impl Future<Output = Option<ToolCall>> + Send { async { None } }
     fn after_tool(&self, call: ToolCall, result: ToolResult, context: RunContext) -> impl Future<Output = Option<ToolResult>> + Send { async { None } }
     fn finish_turn(&self, turn: Turn) -> impl Future<Output = Option<Decision<M>>> + Send { async { None } }
+    fn journal(&self, entry: Entry<M>) -> impl Future<Output = Result<(), Error>> + Send { async { Ok(()) } }
 }
 ```
 
@@ -188,6 +189,7 @@ pub trait Hooks<M: AppMessage = Message>: Send + Sync + 'static {
 | `after_tool` | right after a call ran or failed (not denied or truncated calls), before its `ToolResult` event | once per call | concurrent | `None` keeps the result; `Some(r)` replaces it, keeping the call's ID, for the model and the subscribers |
 | `prepare` | before every model call, after `compact`, on the upcoming call (turn number, history, model, tool names) | once per model call | sequential: the model call waits for it | `None` changes nothing; `Prepared` may replace the history (from then on, as `compact`) and set the model, system prompt, tool subset, reasoning, tool choice and provider options of **this call only** |
 | `finish_turn` | after a turn is committed and `Event::TurnDone` is emitted, before queued messages are taken | once per turn | sequential: the run waits for it | `None` keeps the loop's rule; `Stop` ends the run (`Outcome::Stopped`); `Continue(ms)` makes another model call after committing `ms`; `max_turns` applies |
+| `journal` | at every durable boundary, before the run goes past it: `Committed` / `Compacted` right before the event of that name; `Response` after `repair` and approval, before the turn's first call starts (only for turns where a call runs), followed by the denied calls' `Finished`; `Started` in the tool task after `ToolStart`, before the tool's code; `Finished` after `after_tool`, before the result reaches the run | once per boundary | commits, compactions and responses sequential, nothing else of the run is polled meanwhile; `Started` / `Finished` concurrent across calls, in order per call | `Ok` goes on; `Err` on `Started` keeps the call from running (its result is an error result with the error's message, journaled as `Finished`); `Err` on any other entry fails the run with that error |
 
 A `Hooks` value is one layer. An agent keeps every layer it is given (`.hooks(h)` and each closure
 shortcut), in order, and combines their answers per hook
@@ -207,8 +209,11 @@ needs it reads it; one that does not ignores the argument.
   gives turn ranges, so a compaction can keep or drop whole turns.
 - Changing tools reaches the model only as the request's tool list; the framework writes no message
   about it. A call to a registered tool that was not offered still runs.
+- `journal` is for durable executors in other crates (RFC 0014): its entries fold into a
+  `Checkpoint` (`Checkpoint::apply`), a pure value with wire v1. The framework stores nothing and
+  retries nothing; the hook decides where entries go and what a failure means.
 - `Agent::approve(closure)`, `Agent::repair`, `Agent::after_tool`, `Agent::compact`,
-  `Agent::prepare` and `Agent::finish_turn` each add a layer with one hook; `Agent::hooks(impl Hooks)`
+  `Agent::prepare`, `Agent::finish_turn` and `Agent::journal` each add a layer with one hook; `Agent::hooks(impl Hooks)`
   adds a layer with all of them. Nothing replaces an earlier layer; layers combine per hook
   ([runtime.md](runtime.md#layers)).
 - Only an implemented `approve` produces the `Approving` phase. With the default, no approval is asked

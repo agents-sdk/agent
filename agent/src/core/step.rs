@@ -11,6 +11,7 @@ use super::context::RunContext;
 use super::delivery::{Delivery, Ticket, Undelivered};
 use super::event::{Event, Outcome, Summary};
 use super::history;
+use super::journal::Entry;
 use super::message::AppMessage;
 use super::prepare::{Prepared, Upcoming};
 use super::tools::ApprovalRule;
@@ -24,6 +25,10 @@ use crate::provider::{
 
 /// Fixed for the whole run.
 #[derive(Clone, Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, one per hook the agent has; not states of one thing"
+)]
 pub(crate) struct Config {
     pub(crate) model: ModelId,
     pub(crate) system: Option<String>,
@@ -42,6 +47,8 @@ pub(crate) struct Config {
     pub(crate) exclusive: BTreeSet<String>,
     /// The most tool calls running at once; `None`: no limit.
     pub(crate) tool_concurrency: Option<usize>,
+    /// Whether the `journal` hook records the run's durable boundaries.
+    pub(crate) journaling: bool,
 }
 
 /// The error text of a tool call in a response cut off by the output limit: its arguments may be
@@ -117,6 +124,8 @@ pub(crate) enum Input<M> {
     Approval(ToolCallId, Approval),
     /// A running tool reported progress.
     Progress(ToolCallId, Json),
+    /// A hook the run cannot go on without failed (the `journal` hook, for a finished call).
+    Failed(Error),
     /// A message for before the next model call.
     Steer(Ticket, M),
     /// A steer that also makes the model call in flight again, if it has produced nothing yet.
@@ -152,6 +161,8 @@ pub(crate) enum Effect<M> {
     Emit(Event<M>),
     /// Tell the senders of these queued messages what became of them.
     Report(Vec<Ticket>, Delivery),
+    /// Run the `journal` hook on this entry and wait for it; an error fails the run.
+    Journal(Entry<M>),
     Finish(Summary),
     Fail(Error),
 }
@@ -283,7 +294,7 @@ pub(crate) fn step<M: AppMessage>(
             state.interrupting = true;
         }
         (Phase::Calling, Input::Model(event)) => state.on_model(event, &mut fx),
-        (Phase::Calling, Input::ModelFailed(err)) => {
+        (Phase::Calling, Input::ModelFailed(err)) | (_, Input::Failed(err)) => {
             state.phase = Phase::Done;
             fx.push(Effect::Fail(err));
         }
@@ -527,9 +538,28 @@ impl<M: AppMessage> RunState<M> {
         if allowed.is_empty() {
             self.end_of_turn(fx);
         } else {
+            if self.config.journaling {
+                self.journal_response(fx);
+            }
             self.phase = Phase::RunningTools;
             self.queue = allowed.into();
             self.schedule(fx);
+        }
+    }
+
+    /// The turn's `Response` entry, then the results of its denied calls: everything a resumed run
+    /// needs before any of the turn's calls starts.
+    fn journal_response(&self, fx: &mut Vec<Effect<M>>) {
+        fx.push(Effect::Journal(Entry::Response {
+            turn: self.turns,
+            message: self.last.clone(),
+            calls: self.calls.clone(),
+            usage: self.usage.clone() + self.response.usage().clone(),
+        }));
+        for call in &self.calls {
+            if let Some(result) = self.results.get(&call.id) {
+                fx.push(Effect::Journal(Entry::Finished(result.clone())));
+            }
         }
     }
 
@@ -594,9 +624,10 @@ impl<M: AppMessage> RunState<M> {
             let content = results.iter().cloned().map(Content::ToolResult).collect();
             committed.push(M::from(Message::new(Role::Tool, content)));
         }
-        self.commit(committed, fx);
+        // Counted before the commit, so its journal entry carries the turn's usage.
         let turn_usage = self.response.usage().clone();
         self.usage = std::mem::take(&mut self.usage) + turn_usage.clone();
+        self.commit(committed, fx);
         fx.push(Effect::Emit(Event::TurnDone {
             usage: turn_usage.clone(),
         }));
@@ -712,6 +743,9 @@ impl<M: AppMessage> RunState<M> {
             match history::check(&history) {
                 Ok(()) => {
                     self.history.clone_from(&history);
+                    if self.config.journaling {
+                        fx.push(Effect::Journal(Entry::Compacted(history.clone())));
+                    }
                     fx.push(Effect::Emit(Event::Compacted(history)));
                 }
                 Err(reason) => fx.push(Effect::Emit(Event::Warning(Warning::new(format!(
@@ -771,6 +805,13 @@ impl<M: AppMessage> RunState<M> {
 
     fn commit(&mut self, messages: Vec<M>, fx: &mut Vec<Effect<M>>) {
         self.history.extend(messages.iter().cloned());
+        if self.config.journaling {
+            fx.push(Effect::Journal(Entry::Committed {
+                messages: messages.clone(),
+                turn: self.turns,
+                usage: self.usage.clone(),
+            }));
+        }
         fx.push(Effect::Emit(Event::Committed(messages)));
     }
 
@@ -831,6 +872,7 @@ mod tests {
             repairing: false,
             exclusive: BTreeSet::new(),
             tool_concurrency: None,
+            journaling: false,
         })
     }
 
@@ -926,6 +968,7 @@ mod tests {
                 Effect::Finish(_) => "finish",
                 Effect::Fail(_) => "fail",
                 Effect::Report(..) => "report",
+                Effect::Journal(_) => "journal",
             })
             .collect()
     }
@@ -2058,5 +2101,111 @@ mod tests {
                     }
                 }
             }
+    }
+
+    fn journaling(approval: bool) -> Arc<Config> {
+        with(&config(approval, Some(5)), |c| c.journaling = true)
+    }
+
+    fn entries(fx: &[Effect<Message>]) -> Vec<&Entry> {
+        fx.iter()
+            .filter_map(|e| match e {
+                Effect::Journal(entry) => Some(entry),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn each_durable_boundary_is_journaled_before_the_run_goes_past_it() {
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.extend(tool_reply(&["a", "b"]));
+        inputs.push(Input::Approval("a".into(), Approval::deny("no")));
+        inputs.push(Input::Approval("b".into(), Approval::Allow));
+        inputs.push(Input::ToolFinished(
+            "b".into(),
+            ToolResult::text("b", "B").into(),
+        ));
+        inputs.extend(text_reply("done"));
+        let (_, fx) = run(journaling(true), inputs);
+
+        let shapes: Vec<String> = entries(&fx)
+            .iter()
+            .map(|e| match e {
+                Entry::Committed { turn, .. } => format!("committed {turn}"),
+                Entry::Response { turn, calls, .. } => format!("response {turn} {}", calls.len()),
+                Entry::Finished(r) => format!("finished {}", r.call_id.as_str()),
+                other => format!("{other:?}"),
+            })
+            .collect();
+        // `Started` and the finished call's `Finished` belong to the tool task (the shell).
+        assert_eq!(
+            shapes,
+            [
+                "committed 0",
+                "response 1 2",
+                "finished a",
+                "committed 1",
+                "committed 2"
+            ]
+        );
+        for (i, effect) in fx.iter().enumerate() {
+            if let Effect::Journal(Entry::Committed { messages, .. }) = effect {
+                assert!(
+                    matches!(&fx[i + 1], Effect::Emit(Event::Committed(m)) if m == messages),
+                    "a commit is journaled right before its event"
+                );
+            }
+        }
+        let position = |f: &dyn Fn(&Effect<Message>) -> bool| fx.iter().position(f).unwrap();
+        let response = position(&|e| matches!(e, Effect::Journal(Entry::Response { .. })));
+        let tools = position(&|e| matches!(e, Effect::RunTools(_)));
+        assert!(
+            response < tools,
+            "the response is journaled before any call runs"
+        );
+        match entries(&fx).last() {
+            Some(Entry::Committed { usage, turn, .. }) => {
+                assert_eq!(usage, &finish(&fx).usage);
+                assert_eq!(*turn, finish(&fx).turns);
+            }
+            other => panic!("expected a commit, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn without_a_journal_nothing_is_journaled() {
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.extend(tool_reply(&["a"]));
+        inputs.push(Input::ToolFinished(
+            "a".into(),
+            ToolResult::text("a", "A").into(),
+        ));
+        inputs.extend(text_reply("done"));
+        let (_, fx) = run(config(false, Some(5)), inputs);
+        assert!(entries(&fx).is_empty());
+    }
+
+    #[test]
+    fn a_turn_whose_calls_are_all_denied_journals_only_its_commit() {
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.extend(tool_reply(&["a"]));
+        inputs.push(Input::Approval("a".into(), Approval::deny("no")));
+        let (_, fx) = run(journaling(true), inputs);
+        assert!(
+            !entries(&fx)
+                .iter()
+                .any(|e| matches!(e, Entry::Response { .. }))
+        );
+    }
+
+    #[test]
+    fn a_failed_hook_fails_the_run_in_any_phase() {
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.extend(tool_reply(&["a"]));
+        inputs.push(Input::Failed(Error::new(ErrorKind::Tool, "journal full")));
+        let (s, fx) = run(journaling(false), inputs);
+        assert_eq!(s.phase(), Phase::Done);
+        assert!(matches!(fx.last(), Some(Effect::Fail(e)) if e.kind() == ErrorKind::Tool));
     }
 }

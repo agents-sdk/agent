@@ -1,0 +1,363 @@
+//! [`Entry`] and [`Checkpoint`]: a run's durable boundaries as data, and the fold that turns them
+//! into what a run needs to continue. Pure.
+//!
+//! Hides from users: which run states are durable boundaries, and how an open turn's calls and
+//! results are kept. A durable executor stores entries (or the folded checkpoint) and decides
+//! everything else: where, how, and what to do with a call that was cut off (RFC 0014).
+
+use std::collections::BTreeMap;
+
+use crate::provider::{Message, ToolCall, ToolCallId, ToolResult, Usage};
+
+/// One durable boundary of a run, handed to [`Hooks::journal`](super::Hooks::journal) before the
+/// run goes past it. Folded by [`Checkpoint::apply`].
+///
+/// ```
+/// use agent::core::{Checkpoint, Entry};
+/// use agent::Message;
+///
+/// let entry = Entry::committed(vec![Message::user("hi")]);
+/// let checkpoint = Checkpoint::default().apply(entry);
+/// assert_eq!(checkpoint.history().len(), 1);
+/// ```
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum Entry<M = Message> {
+    /// Messages committed to the history, right before `Event::Committed`, with the run's turn
+    /// count and usage at that point. Closes the open turn, if any.
+    Committed {
+        /// The messages, as in `Event::Committed`.
+        messages: Vec<M>,
+        /// The number of the run's latest turn (0 before the first model call).
+        turn: u32,
+        /// The run's usage so far.
+        usage: Usage,
+    },
+    /// The history replaced by `compact` or `prepare`, right before `Event::Compacted`.
+    Compacted(Vec<M>),
+    /// A response that asked for client tools, after `repair` and approval, before any of its calls
+    /// runs. Opens a turn.
+    Response {
+        /// The turn's number.
+        turn: u32,
+        /// The assistant message, with the calls as they will run (repaired, rewritten).
+        message: Message,
+        /// Every client call of the turn, in the model's order; denied calls' results follow as
+        /// `Finished`.
+        calls: Vec<ToolCall>,
+        /// The run's usage so far, this response included.
+        usage: Usage,
+    },
+    /// A call's code is about to run.
+    Started {
+        /// The call.
+        id: ToolCallId,
+        /// 1 on the call's first run.
+        attempt: u32,
+    },
+    /// A call's result, after `after_tool`, before the run takes it; for a denied call, right after
+    /// the turn's `Response`.
+    Finished(ToolResult),
+}
+
+impl<M> Entry<M> {
+    /// A `Committed` entry at turn 0 with no usage: the first messages of a run.
+    #[must_use]
+    pub fn committed(messages: Vec<M>) -> Self {
+        Self::Committed {
+            messages,
+            turn: 0,
+            usage: Usage::default(),
+        }
+    }
+}
+
+/// What a run needs to continue: the history, the run's counters, and the open turn, if any (a
+/// response whose calls have not all finished). A pure fold over [`Entry`] values: folding any
+/// prefix of a run's entries gives a checkpoint, so a store can append entries and fold them back,
+/// or keep the folded value.
+///
+/// Configuration (model, tools, hooks) and the run context are code, not state, and are not kept.
+/// Serialized as checkpoint wire v1 when `M` is serializable.
+///
+/// ```
+/// use agent::core::{Checkpoint, Entry};
+/// use agent::provider::{Content, ToolCall, ToolResult, Usage};
+/// use agent::Message;
+/// use serde_json::json;
+///
+/// let call = ToolCall::new("c1", "send", json!({ "to": "ada" }));
+/// let checkpoint = Checkpoint::new(vec![Message::user("Write to Ada")])
+///     .apply(Entry::Response {
+///         turn: 1,
+///         message: Message::assistant("").with(Content::ToolCall(call.clone())),
+///         calls: vec![call],
+///         usage: Usage::new(10, 5),
+///     })
+///     .apply(Entry::Started { id: "c1".into(), attempt: 1 });
+/// assert_eq!(checkpoint.in_doubt().len(), 1);
+///
+/// // The application decides what an interrupted call returned.
+/// let settled = checkpoint.settle(ToolResult::error("c1", "interrupted; it may have been sent"));
+/// assert!(settled.in_doubt().is_empty());
+/// ```
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct Checkpoint<M = Message> {
+    history: Vec<M>,
+    turn: u32,
+    usage: Usage,
+    open: Option<OpenTurn>,
+}
+
+/// A turn whose response asked for tools and whose calls have not all been committed.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct OpenTurn {
+    pub(crate) message: Message,
+    pub(crate) calls: Vec<ToolCall>,
+    /// The calls whose code started, with the latest attempt.
+    pub(crate) started: BTreeMap<ToolCallId, u32>,
+    pub(crate) results: BTreeMap<ToolCallId, ToolResult>,
+}
+
+impl<M> Default for Checkpoint<M> {
+    fn default() -> Self {
+        Self::new(Vec::new())
+    }
+}
+
+impl<M> Checkpoint<M> {
+    /// A checkpoint of `history` before any turn of the run.
+    #[must_use]
+    pub fn new(history: Vec<M>) -> Self {
+        Self {
+            history,
+            turn: 0,
+            usage: Usage::default(),
+            open: None,
+        }
+    }
+
+    /// The checkpoint after `entry`. Never fails: an entry about a call the open turn does not
+    /// have changes nothing.
+    #[must_use]
+    pub fn apply(mut self, entry: Entry<M>) -> Self {
+        match entry {
+            Entry::Committed {
+                messages,
+                turn,
+                usage,
+            } => {
+                self.history.extend(messages);
+                self.turn = turn;
+                self.usage = usage;
+                self.open = None;
+            }
+            Entry::Compacted(history) => self.history = history,
+            Entry::Response {
+                turn,
+                message,
+                calls,
+                usage,
+            } => {
+                self.turn = turn;
+                self.usage = usage;
+                self.open = Some(OpenTurn {
+                    message,
+                    calls,
+                    started: BTreeMap::new(),
+                    results: BTreeMap::new(),
+                });
+            }
+            Entry::Started { id, attempt } => {
+                if let Some(open) = self.open.as_mut().filter(|o| o.has(&id)) {
+                    open.started.insert(id, attempt);
+                }
+            }
+            Entry::Finished(result) => {
+                if let Some(open) = self.open.as_mut().filter(|o| o.has(&result.call_id)) {
+                    open.results.insert(result.call_id.clone(), result);
+                }
+            }
+        }
+        self
+    }
+
+    /// The committed history: whole turns.
+    #[must_use]
+    pub fn history(&self) -> &[M] {
+        &self.history
+    }
+
+    /// The number of the run's latest turn.
+    #[must_use]
+    pub fn turn(&self) -> u32 {
+        self.turn
+    }
+
+    /// The run's usage so far. A model call cut off before its response ended is not counted.
+    #[must_use]
+    pub fn usage(&self) -> &Usage {
+        &self.usage
+    }
+
+    /// The calls of the open turn that started and did not finish, with their latest attempt: their
+    /// effect may or may not have happened.
+    #[must_use]
+    pub fn in_doubt(&self) -> Vec<(&ToolCall, u32)> {
+        self.open.as_ref().map_or_else(Vec::new, |open| {
+            open.calls
+                .iter()
+                .filter(|c| !open.results.contains_key(&c.id))
+                .filter_map(|c| open.started.get(&c.id).map(|attempt| (c, *attempt)))
+                .collect()
+        })
+    }
+
+    /// The checkpoint with `result` as the result of the open turn's call with its ID: the
+    /// application's answer for a call that will not run again. Changes nothing if the open turn
+    /// has no such call.
+    #[must_use]
+    pub fn settle(self, result: ToolResult) -> Self {
+        self.apply(Entry::Finished(result))
+    }
+
+    pub(crate) fn parts(&self) -> (&[M], u32, &Usage, Option<&OpenTurn>) {
+        (&self.history, self.turn, &self.usage, self.open.as_ref())
+    }
+
+    pub(crate) fn from_parts(
+        history: Vec<M>,
+        turn: u32,
+        usage: Usage,
+        open: Option<OpenTurn>,
+    ) -> Self {
+        Self {
+            history,
+            turn,
+            usage,
+            open,
+        }
+    }
+}
+
+impl OpenTurn {
+    fn has(&self, id: &ToolCallId) -> bool {
+        self.calls.iter().any(|c| &c.id == id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use proptest::prelude::*;
+    use serde_json::json;
+
+    fn call(id: &str) -> ToolCall {
+        ToolCall::new(id, "t", json!({}))
+    }
+
+    fn response(ids: &[&str]) -> Entry {
+        let calls: Vec<ToolCall> = ids.iter().map(|id| call(id)).collect();
+        let mut message = Message::assistant("");
+        for c in &calls {
+            message = message.with(crate::provider::Content::ToolCall(c.clone()));
+        }
+        Entry::Response {
+            turn: 1,
+            message,
+            calls,
+            usage: Usage::new(3, 2),
+        }
+    }
+
+    fn started(id: &str, attempt: u32) -> Entry {
+        Entry::Started {
+            id: ToolCallId::new(id),
+            attempt,
+        }
+    }
+
+    fn finished(id: &str) -> Entry {
+        Entry::Finished(ToolResult::text(id, "ok"))
+    }
+
+    fn fold(entries: Vec<Entry>) -> Checkpoint {
+        entries
+            .into_iter()
+            .fold(Checkpoint::default(), Checkpoint::apply)
+    }
+
+    #[test]
+    fn a_turn_opens_at_its_response_and_closes_at_its_commit() {
+        let open = fold(vec![
+            Entry::committed(vec![Message::user("go")]),
+            response(&["a", "b", "c"]),
+            started("a", 1),
+            finished("a"),
+            started("b", 1),
+        ]);
+        assert_eq!(open.turn(), 1);
+        assert_eq!(open.usage(), &Usage::new(3, 2));
+        let doubt: Vec<&str> = open.in_doubt().iter().map(|(c, _)| c.id.as_str()).collect();
+        assert_eq!(doubt, ["b"], "a finished, c never started");
+
+        let closed = open.apply(Entry::Committed {
+            messages: vec![Message::assistant("done")],
+            turn: 1,
+            usage: Usage::new(3, 2),
+        });
+        assert!(closed.in_doubt().is_empty());
+        assert_eq!(closed.history().len(), 2);
+    }
+
+    #[test]
+    fn compaction_replaces_the_history() {
+        let c = fold(vec![
+            Entry::committed(vec![Message::user("a"), Message::user("b")]),
+            Entry::Compacted(vec![Message::user("summary")]),
+        ]);
+        assert_eq!(c.history(), [Message::user("summary")]);
+    }
+
+    #[test]
+    fn entries_about_calls_the_turn_does_not_have_change_nothing() {
+        let before = fold(vec![response(&["a"])]);
+        let after = before.clone().apply(started("x", 1)).apply(finished("x"));
+        assert_eq!(before, after);
+        let idle = Checkpoint::<Message>::default().apply(started("a", 1));
+        assert_eq!(idle, Checkpoint::default());
+    }
+
+    #[test]
+    fn settling_keeps_the_applications_result() {
+        let c = fold(vec![response(&["a"]), started("a", 2)]);
+        assert_eq!(c.in_doubt()[0].1, 2);
+        let c = c.settle(ToolResult::error("a", "interrupted"));
+        assert!(c.in_doubt().is_empty());
+    }
+
+    proptest! {
+        /// The fold never panics, and splitting a sequence at any point and folding on from the
+        /// first part's checkpoint equals folding it whole.
+        #[test]
+        fn folding_split_at_any_point_equals_folding_whole(
+            ops in proptest::collection::vec((0u8..5, 0usize..3), 0..30),
+            split in 0usize..30,
+        ) {
+            let ids = ["a", "b", "c"];
+            let entries: Vec<Entry> = ops.iter().map(|(kind, i)| match kind {
+                0 => Entry::committed(vec![Message::user(ids[*i])]),
+                1 => response(&ids[..=*i]),
+                2 => started(ids[*i], 1),
+                3 => finished(ids[*i]),
+                _ => Entry::Compacted(vec![Message::user("s")]),
+            }).collect();
+            let split = split.min(entries.len());
+            let whole = fold(entries.clone());
+            let first = fold(entries[..split].to_vec());
+            let rest = entries[split..].iter().cloned().fold(first, Checkpoint::apply);
+            prop_assert_eq!(whole, rest);
+        }
+    }
+}

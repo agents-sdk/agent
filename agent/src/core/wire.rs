@@ -1,4 +1,5 @@
-//! Event and snapshot wire v1: the JSON form of the agent's events and snapshots. Pure.
+//! Event, snapshot, journal-entry and checkpoint wire v1: the JSON form of the agent's events,
+//! snapshots and durable state. Pure.
 //!
 //! Same rules as messages (`provider::wire`): every object carries `"v": 1`; read leniently (an
 //! event this version cannot read becomes [`Event::Raw`], unknown fields are ignored); write
@@ -11,6 +12,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::event::{Event, ModelCall, Outcome, Summary};
+use super::journal::{Checkpoint, Entry, OpenTurn};
 use super::snapshot::Snapshot;
 use crate::provider::wire::{
     Obj, VERSION, check_version, content_from_json, content_to_json, event_head, meta_from_json,
@@ -18,7 +20,8 @@ use crate::provider::wire::{
     unknown_event_from_json, unknown_event_to_json, usage_from_json, usage_to_json, warning_fields,
     warning_from_json,
 };
-use crate::provider::{Content, Json, Message, ModelId, ToolCallId};
+use crate::provider::{Content, Json, Message, ModelId, ToolCall, ToolCallId, ToolResult, Usage};
+use std::collections::BTreeMap;
 
 // ---------- events ----------
 
@@ -323,6 +326,217 @@ fn snapshot_from_json<M: DeserializeOwned>(v: Json) -> Result<Snapshot<M>, Strin
     Ok(Snapshot::new(history).with_queued(queued))
 }
 
+// ---------- journal entries and checkpoints ----------
+//
+// Unlike events, an entry or checkpoint this version cannot read is an error, never skipped:
+// dropping one would change the state a resumed run starts from.
+
+fn calls_to_json(calls: &[ToolCall]) -> Json {
+    calls
+        .iter()
+        .map(|c| content_to_json(&Content::ToolCall(c.clone())))
+        .collect()
+}
+
+fn calls_from_json(v: Option<&Json>) -> Result<Vec<ToolCall>, String> {
+    let Some(Json::Array(items)) = v else {
+        return Err("`calls` must be an array of tool calls".into());
+    };
+    items
+        .iter()
+        .map(|item| match content_from_json(item.clone()) {
+            Content::ToolCall(call) => Ok(call),
+            _ => Err(format!("not a tool call: {item}")),
+        })
+        .collect()
+}
+
+fn result_to_json(result: &ToolResult) -> Json {
+    content_to_json(&Content::ToolResult(result.clone()))
+}
+
+fn result_from_json(v: Option<&Json>) -> Result<ToolResult, String> {
+    match v.cloned().map(content_from_json) {
+        Some(Content::ToolResult(result)) => Ok(result),
+        _ => Err("`result` must be a tool result".into()),
+    }
+}
+
+fn u32_field(obj: &Obj, key: &str) -> Result<u32, String> {
+    obj.get(key)
+        .and_then(Json::as_u64)
+        .and_then(|n| u32::try_from(n).ok())
+        .ok_or_else(|| format!("`{key}` must be a non-negative integer"))
+}
+
+fn usage_field(obj: &Obj) -> Usage {
+    obj.get("usage")
+        .and_then(usage_from_json)
+        .unwrap_or_default()
+}
+
+fn message_field(obj: &Obj) -> Result<Message, String> {
+    serde_json::from_value(obj.get("message").cloned().ok_or("`message` is missing")?)
+        .map_err(|e| e.to_string())
+}
+
+fn entry_to_json<M: Serialize>(entry: &Entry<M>) -> Result<Json, serde_json::Error> {
+    let (kind, fields): (&str, Vec<(&str, Json)>) = match entry {
+        Entry::Committed {
+            messages,
+            turn,
+            usage,
+        } => (
+            "committed",
+            vec![
+                ("messages", messages_to_json(messages)?),
+                ("turn", (*turn).into()),
+                ("usage", usage_to_json(usage)),
+            ],
+        ),
+        Entry::Compacted(messages) => {
+            ("compacted", vec![("messages", messages_to_json(messages)?)])
+        }
+        Entry::Response {
+            turn,
+            message,
+            calls,
+            usage,
+        } => (
+            "response",
+            vec![
+                ("turn", (*turn).into()),
+                ("message", serde_json::to_value(message)?),
+                ("calls", calls_to_json(calls)),
+                ("usage", usage_to_json(usage)),
+            ],
+        ),
+        Entry::Started { id, attempt } => (
+            "started",
+            vec![("id", id.as_str().into()), ("attempt", (*attempt).into())],
+        ),
+        Entry::Finished(result) => ("finished", vec![("result", result_to_json(result))]),
+    };
+    let mut obj = event_head(kind);
+    for (key, value) in fields {
+        obj.insert(key.into(), value);
+    }
+    Ok(Json::Object(obj))
+}
+
+fn entry_from_json<M: DeserializeOwned>(v: Json) -> Result<Entry<M>, String> {
+    let Json::Object(obj) = v else {
+        return Err("a journal entry must be a JSON object".into());
+    };
+    check_version(&obj)?;
+    let messages = |key: &str| {
+        messages_from_json(obj.get(key))?.ok_or_else(|| format!("`{key}` must be an array"))
+    };
+    match obj.get("type").and_then(Json::as_str) {
+        Some("committed") => Ok(Entry::Committed {
+            messages: messages("messages")?,
+            turn: u32_field(&obj, "turn")?,
+            usage: usage_field(&obj),
+        }),
+        Some("compacted") => Ok(Entry::Compacted(messages("messages")?)),
+        Some("response") => Ok(Entry::Response {
+            turn: u32_field(&obj, "turn")?,
+            message: message_field(&obj)?,
+            calls: calls_from_json(obj.get("calls"))?,
+            usage: usage_field(&obj),
+        }),
+        Some("started") => Ok(Entry::Started {
+            id: ToolCallId::new(
+                obj.get("id")
+                    .and_then(Json::as_str)
+                    .ok_or("`id` must be a string")?,
+            ),
+            attempt: u32_field(&obj, "attempt")?,
+        }),
+        Some("finished") => Ok(Entry::Finished(result_from_json(obj.get("result"))?)),
+        other => Err(format!("unknown journal entry type {other:?}")),
+    }
+}
+
+fn checkpoint_to_json<M: Serialize>(c: &Checkpoint<M>) -> Result<Json, serde_json::Error> {
+    let (history, turn, usage, open) = c.parts();
+    let mut obj = Obj::new();
+    obj.insert("v".into(), VERSION.into());
+    obj.insert("history".into(), messages_to_json(history)?);
+    obj.insert("turn".into(), turn.into());
+    obj.insert("usage".into(), usage_to_json(usage));
+    if let Some(open) = open {
+        let mut o = Obj::new();
+        o.insert("message".into(), serde_json::to_value(&open.message)?);
+        o.insert("calls".into(), calls_to_json(&open.calls));
+        let started: Vec<Json> = open
+            .started
+            .iter()
+            .map(|(id, attempt)| serde_json::json!({ "id": id.as_str(), "attempt": attempt }))
+            .collect();
+        o.insert("started".into(), started.into());
+        let results: Vec<Json> = open.results.values().map(result_to_json).collect();
+        o.insert("results".into(), results.into());
+        obj.insert("open".into(), Json::Object(o));
+    }
+    Ok(Json::Object(obj))
+}
+
+fn checkpoint_from_json<M: DeserializeOwned>(v: Json) -> Result<Checkpoint<M>, String> {
+    let Json::Object(obj) = v else {
+        return Err("a checkpoint must be a JSON object".into());
+    };
+    check_version(&obj)?;
+    let history = messages_from_json(obj.get("history"))?
+        .ok_or("a checkpoint needs `history`, an array of messages")?;
+    let turn = match obj.get("turn") {
+        None => 0,
+        Some(_) => u32_field(&obj, "turn")?,
+    };
+    let open = match obj.get("open") {
+        None | Some(Json::Null) => None,
+        Some(Json::Object(o)) => {
+            let mut started = BTreeMap::new();
+            for item in o
+                .get("started")
+                .and_then(Json::as_array)
+                .into_iter()
+                .flatten()
+            {
+                let item = item.as_object().ok_or("`started` holds objects")?;
+                let id = item
+                    .get("id")
+                    .and_then(Json::as_str)
+                    .ok_or("a started call needs an `id`")?;
+                started.insert(ToolCallId::new(id), u32_field(item, "attempt")?);
+            }
+            let mut results = BTreeMap::new();
+            for item in o
+                .get("results")
+                .and_then(Json::as_array)
+                .into_iter()
+                .flatten()
+            {
+                let result = result_from_json(Some(item))?;
+                results.insert(result.call_id.clone(), result);
+            }
+            Some(OpenTurn {
+                message: message_field(o)?,
+                calls: calls_from_json(o.get("calls"))?,
+                started,
+                results,
+            })
+        }
+        Some(_) => return Err("`open` must be an object".into()),
+    };
+    Ok(Checkpoint::from_parts(
+        history,
+        turn,
+        usage_field(&obj),
+        open,
+    ))
+}
+
 // ---------- serde ----------
 
 impl<M: Serialize> Serialize for Event<M> {
@@ -365,6 +579,34 @@ impl<M: Serialize> Serialize for Snapshot<M> {
 impl<'de, M: DeserializeOwned> Deserialize<'de> for Snapshot<M> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         snapshot_from_json(Json::deserialize(deserializer)?).map_err(D::Error::custom)
+    }
+}
+
+impl<M: Serialize> Serialize for Entry<M> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        entry_to_json(self)
+            .map_err(S::Error::custom)?
+            .serialize(serializer)
+    }
+}
+
+impl<'de, M: DeserializeOwned> Deserialize<'de> for Entry<M> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        entry_from_json(Json::deserialize(deserializer)?).map_err(D::Error::custom)
+    }
+}
+
+impl<M: Serialize> Serialize for Checkpoint<M> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        checkpoint_to_json(self)
+            .map_err(S::Error::custom)?
+            .serialize(serializer)
+    }
+}
+
+impl<'de, M: DeserializeOwned> Deserialize<'de> for Checkpoint<M> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        checkpoint_from_json(Json::deserialize(deserializer)?).map_err(D::Error::custom)
     }
 }
 
@@ -440,5 +682,57 @@ mod tests {
         assert_eq!(s, Snapshot::new(Vec::new()));
         assert!(serde_json::from_value::<Snapshot>(json!({ "v": 2, "history": [] })).is_err());
         assert!(serde_json::from_value::<Snapshot>(json!({ "v": 1 })).is_err());
+    }
+
+    fn every_entry() -> Vec<Entry> {
+        let call = ToolCall::new("c1", "send", json!({ "to": "ada" }));
+        vec![
+            Entry::Committed {
+                messages: vec![Message::user("hi")],
+                turn: 0,
+                usage: Usage::default(),
+            },
+            Entry::Compacted(vec![Message::user("summary")]),
+            Entry::Response {
+                turn: 1,
+                message: Message::assistant("").with(Content::ToolCall(call.clone())),
+                calls: vec![call],
+                usage: Usage::new(10, 5),
+            },
+            Entry::Started {
+                id: ToolCallId::new("c1"),
+                attempt: 1,
+            },
+            Entry::Finished(ToolResult::text("c1", "sent")),
+        ]
+    }
+
+    #[test]
+    fn roundtrips_every_entry_and_its_checkpoint() {
+        let mut checkpoint = Checkpoint::default();
+        for entry in every_entry() {
+            let v = serde_json::to_value(&entry).unwrap();
+            assert_eq!(v["v"], 1, "{v}");
+            let back: Entry = serde_json::from_value(v.clone()).unwrap();
+            assert_eq!(back, entry, "{v}");
+            checkpoint = checkpoint.apply(entry);
+            let v = serde_json::to_value(&checkpoint).unwrap();
+            let back: Checkpoint = serde_json::from_value(v.clone()).unwrap();
+            assert_eq!(back, checkpoint, "{v}");
+        }
+    }
+
+    #[test]
+    fn an_entry_this_version_cannot_read_is_an_error() {
+        for v in [
+            json!({ "v": 1, "type": "handoff" }),
+            json!({ "v": 2, "type": "started", "id": "c1", "attempt": 1 }),
+            json!({ "v": 1, "type": "started", "id": "c1" }),
+        ] {
+            assert!(serde_json::from_value::<Entry>(v.clone()).is_err(), "{v}");
+        }
+        assert!(serde_json::from_value::<Checkpoint>(json!({ "v": 1 })).is_err());
+        let c: Checkpoint = serde_json::from_value(json!({ "v": 1, "history": [] })).unwrap();
+        assert_eq!(c, Checkpoint::default());
     }
 }
