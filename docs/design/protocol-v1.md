@@ -287,6 +287,7 @@ form defined here, separately from the Rust types. Five formats, one set of rule
 | stream event wire v1 | `StreamEvent`, `Usage` | `Serialize`, `Deserialize` | `agent/testdata/wire/v1/stream_event/` |
 | agent event wire v1 | `Event<M>`, `Summary` | when `M` does | `agent/testdata/wire/v1/event/` |
 | snapshot wire v1 | `Snapshot<M>` | when `M` does | `agent/testdata/wire/v1/snapshot/` |
+| journal wire v1 | `Entry<M>`, `Checkpoint<M>` | when `M` does | `agent/testdata/wire/v1/journal/`, `…/checkpoint/` |
 | cassette format v1 | `testing::Cassette` | `from_json`, `to_json` | `agent/testdata/cassette/v1/` |
 
 Profile and catalog TOML (`schema = 1`) follow the same rules; their schemas are in
@@ -363,6 +364,24 @@ where the run is awaited.
 ```
 
 `queued` may be absent (empty). Restoring appends `queued` to `history` (runtime § Snapshots).
+
+### Journal entries and checkpoints
+
+```json
+{ "v": 1, "type": "committed", "messages": [ <M>, … ], "turn": 2, "usage": { … } }
+{ "v": 1, "type": "compacted", "messages": [ <M>, … ] }
+{ "v": 1, "type": "response", "turn": 2, "message": <Message>, "calls": [ <tool_call>, … ], "usage": { … } }
+{ "v": 1, "type": "started", "id": "call_1", "attempt": 1 }
+{ "v": 1, "type": "finished", "result": <tool_result> }
+
+{ "v": 1, "history": [ <M>, … ], "turn": 2, "usage": { … },
+  "open": { "message": <Message>, "calls": [ … ], "started": [ { "id": "call_1", "attempt": 1 } ],
+            "results": [ <tool_result>, … ] } }
+```
+
+Unlike events, an entry or checkpoint this version cannot read (an unknown `type`, a missing field) is
+an error, never skipped: dropping it would change the state a resumed run starts from. `open` is
+absent when no turn is open; `turn` and `usage` may be absent (0, empty).
 
 ### Cassette format v1
 

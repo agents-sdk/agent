@@ -16,8 +16,9 @@ use super::delivery::Delivery;
 use super::drive::{Env, drive};
 use super::event::Event;
 use super::hooks::{
-    AfterToolFn, ApproveFn, CompactFn, FinishTurnFn, HookSet, Hooks, PrepareFn, RepairFn,
+    AfterToolFn, ApproveFn, CompactFn, FinishTurnFn, HookSet, Hooks, JournalFn, PrepareFn, RepairFn,
 };
+use super::journal::Entry;
 use super::message::AppMessage;
 use super::prepare::{Prepared, Upcoming};
 use super::run::{ContextSlot, Run};
@@ -343,6 +344,43 @@ impl<M: AppMessage> Agent<M> {
         self
     }
 
+    /// Adds a [`Hooks::journal`] layer (see [`hooks`](Self::hooks) for how layers combine): records
+    /// each durable boundary of a run before the run goes past it, for durable executors.
+    ///
+    /// ```
+    /// use std::sync::{Arc, Mutex};
+    /// use agent::core::{Checkpoint, Entry};
+    /// use agent::testing::{Faux, Transcript};
+    /// use agent::Agent;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() {
+    /// let entries: Arc<Mutex<Vec<Entry>>> = Arc::default();
+    /// let log = Arc::clone(&entries);
+    /// let agent = Agent::new(Faux::new().say("hi").model()).journal(move |entry| {
+    ///     let log = Arc::clone(&log);
+    ///     async move {
+    ///         log.lock().unwrap().push(entry); // a real journal writes to durable storage
+    ///         Ok(())
+    ///     }
+    /// });
+    /// Transcript::of(agent.prompt("Hello")).await;
+    /// let entries = entries.lock().unwrap().clone();
+    /// let checkpoint = entries.into_iter().fold(Checkpoint::default(), Checkpoint::apply);
+    /// assert_eq!(checkpoint.history().len(), 2); // the prompt and the answer
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn journal<F, Fut>(mut self, journal: F) -> Self
+    where
+        F: Fn(Entry<M>) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<(), Error>> + Send + 'static,
+    {
+        let journal: Arc<JournalFn<M>> =
+            Arc::new(move |entry| -> BoxFuture<Result<(), Error>> { Box::pin(journal(entry)) });
+        Arc::make_mut(&mut self.settings).hooks.add_journal(journal);
+        self
+    }
+
     /// Adds a [`Hooks::prepare`] layer (see [`hooks`](Self::hooks) for how layers combine): changes to each model call before it is made.
     ///
     /// ```
@@ -615,6 +653,7 @@ impl<M: AppMessage> Agent<M> {
             tool_concurrency: settings.tool_concurrency,
             preparing: settings.hooks.prepares(),
             deciding: settings.hooks.finishes_turns(),
+            journaling: settings.hooks.journals(),
         });
         let env = Env {
             model: settings.model.clone(),

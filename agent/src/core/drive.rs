@@ -17,7 +17,8 @@ use std::collections::BTreeMap;
 use super::control::{Control, Kind};
 use super::delivery::{Delivery, Ticket, Undelivered};
 use super::event::{Event, Summary};
-use super::hooks::HookSet;
+use super::hooks::{AfterToolFn, HookSet, JournalFn};
+use super::journal::Entry;
 use super::message::AppMessage;
 use super::observe::Observer;
 use super::steering::Notify;
@@ -27,6 +28,7 @@ use super::tools::{BoxFuture, Tools};
 use crate::ai::{Model, ResponseStream};
 use crate::provider::pipe::{self, Receiver, Sender};
 use crate::provider::{Error, ToolCall, ToolResult};
+use std::sync::Arc;
 
 /// What the shell needs to carry out effects.
 pub(crate) struct Env<M> {
@@ -63,6 +65,7 @@ pub(crate) async fn drive<M: AppMessage>(
     };
     let mut queued = VecDeque::from([first]);
     let mut observer = Observer::default();
+    let journal = env.hooks.journal();
     loop {
         let input = match queued.pop_front() {
             Some(input) => input,
@@ -119,10 +122,16 @@ pub(crate) async fn drive<M: AppMessage>(
                         .push(Box::pin(async move { Input::Decided(decision.await) }));
                 }
                 Effect::RunTools(calls) => {
+                    let task = Task::new(&env, journal.as_ref(), &progress, &context);
                     for call in calls {
-                        sources
-                            .tasks
-                            .push(run_tool(&env.tools, &env.hooks, &progress, &context, call));
+                        sources.tasks.push(task.run(call));
+                    }
+                }
+                // The run does not go past a durable boundary before it is recorded; while the
+                // hook runs, nothing else of the run is polled.
+                Effect::Journal(entry) => {
+                    if let Err(err) = record(journal.as_ref(), entry).await {
+                        return sources.fail(&mut mailbox, &events, err);
                     }
                 }
                 Effect::Emit(event) => {
@@ -132,24 +141,34 @@ pub(crate) async fn drive<M: AppMessage>(
                 }
                 Effect::Report(tickets, delivery) => sources.report(tickets, delivery),
                 Effect::Finish(summary) => {
-                    finish(&mut mailbox, &events, summary);
+                    finish(&mut mailbox, &events, journal.as_ref(), summary).await;
                     return;
                 }
-                Effect::Fail(err) => {
-                    sources.fail_queued(&mut mailbox);
-                    let _ = events.send(Err(err));
-                    return;
-                }
+                Effect::Fail(err) => return sources.fail(&mut mailbox, &events, err),
             }
         }
     }
 }
 
-/// Ends a finished run: what was still in its mailbox is committed after the last turn (and its
-/// senders told), then `Done`.
-fn finish<M: AppMessage>(
+/// Runs the journal on `entry`, if the run has one.
+///
+/// Cancellation safe: dropped, the entry may or may not have been recorded, and the run is gone.
+async fn record<M>(journal: Option<&Arc<JournalFn<M>>>, entry: Entry<M>) -> Result<(), Error> {
+    match journal {
+        Some(journal) => journal(entry).await,
+        None => Ok(()),
+    }
+}
+
+/// Ends a finished run: what was still in its mailbox is committed after the last turn (journaled
+/// first, and its senders told), then `Done`.
+///
+/// Cancellation safe: dropped while journaling, the late messages are neither committed nor
+/// reported.
+async fn finish<M: AppMessage>(
     mailbox: &mut Receiver<Control<M>>,
     events: &Sender<Result<Event<M>, Error>>,
+    journal: Option<&Arc<JournalFn<M>>>,
     summary: Summary,
 ) {
     let (late, notify): (Vec<M>, Vec<Notify>) = mailbox
@@ -158,6 +177,18 @@ fn finish<M: AppMessage>(
         .map(|c| (c.message, c.notify))
         .unzip();
     if !late.is_empty() {
+        let entry = Entry::Committed {
+            messages: late.clone(),
+            turn: summary.turns,
+            usage: summary.usage.clone(),
+        };
+        if let Err(err) = record(journal, entry).await {
+            for notify in notify {
+                let _ = notify.send(Delivery::not_delivered(Undelivered::Failed));
+            }
+            let _ = events.send(Err(err));
+            return;
+        }
         let _ = events.send(Ok(Event::Committed(late)));
     }
     for notify in notify {
@@ -166,45 +197,94 @@ fn finish<M: AppMessage>(
     let _ = events.send(Ok(Event::Done(summary)));
 }
 
-fn run_tool<M: AppMessage>(
-    tools: &Tools,
-    hooks: &HookSet<M>,
-    progress: &Sender<Progress>,
-    context: &RunContext,
-    call: ToolCall,
-) -> BoxFuture<Input<M>> {
-    let tool = tools.get(&call.name);
-    let after_tool = hooks.after_tool();
-    let cx = ToolCx::new(call.id.clone(), progress.clone(), context.clone());
-    let context = context.clone();
-    Box::pin(async move {
-        // Errors are defined away: an unknown tool or a failed call is a result the model sees.
-        let mut done: ToolDone = match tool {
-            None => {
-                ToolResult::error(call.id.clone(), format!("unknown tool `{}`", call.name)).into()
-            }
-            Some(tool) => match tool.call(call.args.clone(), cx).await {
-                Ok(output) => {
-                    let mut result = ToolResult::new(call.id.clone(), output.content);
-                    result.is_error = output.is_error;
-                    result.details = output.details;
-                    ToolDone {
-                        result,
-                        terminate: output.terminate,
-                    }
-                }
-                Err(err) => ToolResult::error(call.id.clone(), err.to_string()).into(),
-            },
-        };
-        if let Some(after_tool) = after_tool {
-            let id = call.id.clone();
-            if let Some(mut result) = after_tool(call.clone(), done.result.clone(), context).await {
-                result.call_id = id;
-                done.result = result;
-            }
+/// What a tool task needs from the run.
+struct Task<'a, M> {
+    tools: &'a Tools,
+    after_tool: Option<Arc<AfterToolFn>>,
+    journal: Option<&'a Arc<JournalFn<M>>>,
+    progress: &'a Sender<Progress>,
+    context: &'a RunContext,
+}
+
+impl<'a, M: AppMessage> Task<'a, M> {
+    fn new(
+        env: &'a Env<M>,
+        journal: Option<&'a Arc<JournalFn<M>>>,
+        progress: &'a Sender<Progress>,
+        context: &'a RunContext,
+    ) -> Self {
+        Self {
+            tools: &env.tools,
+            after_tool: env.hooks.after_tool(),
+            journal,
+            progress,
+            context,
         }
-        Input::ToolFinished(call.id, done)
-    })
+    }
+
+    /// One call: `Started` journaled, the tool, `after_tool`, `Finished` journaled, then its result
+    /// goes to the machine.
+    fn run(&self, call: ToolCall) -> BoxFuture<Input<M>> {
+        let tool = self.tools.get(&call.name);
+        let after_tool = self.after_tool.clone();
+        let journal = self.journal.cloned();
+        let cx = ToolCx::new(call.id.clone(), self.progress.clone(), self.context.clone());
+        let context = self.context.clone();
+        Box::pin(async move {
+            let started = Entry::Started {
+                id: call.id.clone(),
+                attempt: 1,
+            };
+            let started = record(journal.as_ref(), started).await;
+            // Errors are defined away: an unknown tool, a failed call or a failed `Started` is a
+            // result the model sees.
+            let done: ToolDone = match (started, tool) {
+                (Err(err), _) => ToolResult::error(call.id.clone(), err.to_string()).into(),
+                (Ok(()), None) => {
+                    let unknown = format!("unknown tool `{}`", call.name);
+                    let done = ToolResult::error(call.id.clone(), unknown).into();
+                    after(after_tool.as_ref(), &call, done, context).await
+                }
+                (Ok(()), Some(tool)) => match tool.call(call.args.clone(), cx).await {
+                    Ok(output) => {
+                        let mut result = ToolResult::new(call.id.clone(), output.content);
+                        result.is_error = output.is_error;
+                        result.details = output.details;
+                        let done = ToolDone {
+                            result,
+                            terminate: output.terminate,
+                        };
+                        after(after_tool.as_ref(), &call, done, context).await
+                    }
+                    Err(err) => {
+                        let done = ToolResult::error(call.id.clone(), err.to_string()).into();
+                        after(after_tool.as_ref(), &call, done, context).await
+                    }
+                },
+            };
+            let finished = Entry::Finished(done.result.clone());
+            if let Err(err) = record(journal.as_ref(), finished).await {
+                return Input::Failed(err);
+            }
+            Input::ToolFinished(call.id, done)
+        })
+    }
+}
+
+/// The `after_tool` layers on a call that ran or failed.
+async fn after(
+    after_tool: Option<&Arc<AfterToolFn>>,
+    call: &ToolCall,
+    mut done: ToolDone,
+    context: RunContext,
+) -> ToolDone {
+    if let Some(after_tool) = after_tool {
+        if let Some(mut result) = after_tool(call.clone(), done.result.clone(), context).await {
+            result.call_id = call.id.clone();
+            done.result = result;
+        }
+    }
+    done
 }
 
 /// Everything the run is waiting on.
@@ -231,13 +311,20 @@ impl<M: AppMessage> Sources<M> {
         }
     }
 
-    /// The run failed: every message it holds, or that waits in its mailbox, is lost with it.
-    fn fail_queued(&mut self, mailbox: &mut Receiver<Control<M>>) {
+    /// The run failed: every message it holds, or that waits in its mailbox, is lost with it, and
+    /// the error goes to the run's channel.
+    fn fail(
+        &mut self,
+        mailbox: &mut Receiver<Control<M>>,
+        events: &Sender<Result<Event<M>, Error>>,
+        err: Error,
+    ) {
         let failed = Delivery::not_delivered(Undelivered::Failed);
         let queued = mailbox.close().into_iter().map(|c| c.notify);
         for notify in std::mem::take(&mut self.notify).into_values().chain(queued) {
             let _ = notify.send(failed);
         }
+        let _ = events.send(Err(err));
     }
 
     /// The next input, from whichever source is ready. Control messages first, so steering is never

@@ -64,6 +64,7 @@ enum Input<M> {
     Repaired(ToolCallId, Option<ToolCall>), // the repair hook's answer for one call
     Approval(ToolCallId, Approval),
     Progress(ToolCallId, Json),        // from a running tool's ToolCx (C5)
+    Failed(Error),                     // a hook the run cannot go on without failed (journal)
     Steer(M),                          // from the mailbox (C4)
     FollowUp(M),                       // from the mailbox (C4)
     Abort,
@@ -78,6 +79,7 @@ enum Effect<M> {
     FinishTurn(Turn),                  // run the finish_turn hook on the finished turn
     Emit(Event<M>),                    // send on the run's channel (C3); history changes are
                                        // Event::Committed and Event::Compacted
+    Journal(Entry<M>),                 // run the journal hook and wait; only with a journal hook
     Finish(Summary),
     Fail(Error),
 }
@@ -120,6 +122,7 @@ prompt and tools, and `p`'s system prompt, tool subset, reasoning, tool choice a
 | Preparing, Calling, Repairing, Approving, RunningTools, Deciding | `Steer(m)` | unchanged | queued |
 | Preparing, Calling, Repairing, Approving, RunningTools, Deciding | `FollowUp(m)` | unchanged | queued |
 | any but Done | `Abort` | Done | `Finish` (`Aborted`) |
+| any but Done | `Failed(e)` | Done | `Fail(e)` |
 | Done | anything | Done | — |
 | any | an input that does not fit the phase (a stale tool result, a decision for an unknown call) | unchanged | — |
 
@@ -147,6 +150,17 @@ prompt and tools, and `p`'s system prompt, tool subset, reasoning, tool choice a
 shell closes the mailbox, emits what was still queued in it as one more `Committed` (so a message sent
 at the moment the run finished is neither lost nor half-applied), then sends `Event::Done(summary)`.
 For `Fail` it sends an `Err`.
+
+**Journaling.** With a `journal` hook, every `Emit(Committed(ms))` is preceded by
+`Journal(Committed { ms, turn, usage })` (the turn's usage counted first) and every
+`Emit(Compacted(h))` by `Journal(Compacted(h))`. When the last decision lets at least one call run,
+`Journal(Response { turn, message, calls, usage })` (every client call of the turn, as repaired and
+rewritten) comes before *schedule*, followed by `Journal(Finished(r))` for each denied call. The tool
+task journals `Started` before the tool's code and `Finished` after `after_tool`; a failed `Finished`
+comes back as `Failed(e)`. The shell runs `Journal` to completion before the next effect; an error
+fails the run. The commit of what was left in the mailbox at `Finish` is journaled by the shell, with
+the summary's turn and usage. Folding the entries (`Checkpoint::apply`) gives the history the events
+give, plus the open turn (RFC 0014).
 
 **The history is a fold over the events**: the history a run was given, with every `Committed`
 appended and every `Compacted` replacing it. Persistence, `Agent`'s in-memory history and tests all
@@ -294,6 +308,7 @@ Every hook is a method of `Hooks` with a default; each also has a closure shortc
 | `compact` | `Prepare`: before every model call, on the history that call would be built from | once, sequential |
 | `prepare` | `Prepare`: after `compact`, on the upcoming call with the history `compact` returned | once, sequential |
 | `finish_turn` | `FinishTurn`: after every turn's `TurnDone`, before queued messages are taken | once per turn, sequential |
+| `journal` | `Journal`: before every `Committed` / `Compacted` event and before a turn's first call starts; inside the tool task before the tool's code (`Started`) and after `after_tool` (`Finished`) | sequential for run-level entries; concurrent across calls for `Started` / `Finished` |
 | context transform (`AppMessage::to_llm`) | while building each request | — |
 
 ### Layers
@@ -311,6 +326,7 @@ The combination rules are pure steps (`core::layers`) covered by table tests:
 | `compact` | every layer in order, each on the history the ones before it left |
 | `prepare` | after every `compact`; in order, each seeing the call with the earlier changes applied; per setting, the last layer that set it wins |
 | `finish_turn` | in order; any `Stop` stops and ends the chain; the messages of every `Continue` are committed, in layer order |
+| `journal` | every layer in order, each with the same entry; the first `Err` ends the chain and is the answer |
 
 A bundle of tools and hooks is a function `fn(Agent) -> Agent`; no trait. Installation order is the
 application's: a cheap policy installed before a person's approval spares the person the question.

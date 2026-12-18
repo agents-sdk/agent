@@ -9,12 +9,13 @@ use std::sync::Arc;
 
 use super::approval::Approval;
 use super::context::RunContext;
+use super::journal::Entry;
 use super::layers;
 use super::message::AppMessage;
 use super::prepare::{Prepared, Upcoming};
 use super::tools::BoxFuture;
 use super::turn::{Decision, Turn};
-use crate::provider::{Message, ToolCall, ToolResult};
+use crate::provider::{Error, Message, ToolCall, ToolResult};
 
 /// The points where an application intervenes in a run. Every method has a default that changes
 /// nothing; implement the ones you need. When each is called, how often and how concurrently is
@@ -190,6 +191,38 @@ pub trait Hooks<M: AppMessage = Message>: Send + Sync + 'static {
         let _ = turn;
         async { None }
     }
+
+    /// Records a durable boundary of the run before the run goes past it: a commit, a
+    /// compaction, a response whose calls are about to run, a call about to start, a call's result.
+    /// For durable executors (RFC 0014); fold the entries with
+    /// [`Checkpoint::apply`](super::Checkpoint::apply).
+    ///
+    /// The run waits for it. Commits, compactions and responses are journaled one at a time, in
+    /// run order; `Started` and `Finished` from the tool tasks, concurrently across calls, each in
+    /// its call's order. An error on `Started` keeps the call from running: its result is an error
+    /// result with the error's message, journaled as `Finished`. An error on any other entry fails
+    /// the run with that error.
+    ///
+    /// ```
+    /// use std::sync::Mutex;
+    /// use agent::core::{Entry, Hooks};
+    /// use agent::Error;
+    ///
+    /// /// Keeps the journal in memory; a real one writes to storage that survives the process.
+    /// #[derive(Default)]
+    /// struct Journal(Mutex<Vec<Entry>>);
+    ///
+    /// impl Hooks for Journal {
+    ///     async fn journal(&self, entry: Entry) -> Result<(), Error> {
+    ///         self.0.lock().unwrap().push(entry);
+    ///         Ok(())
+    ///     }
+    /// }
+    /// ```
+    fn journal(&self, entry: Entry<M>) -> impl Future<Output = Result<(), Error>> + Send {
+        let _ = entry;
+        async { Ok(()) }
+    }
 }
 
 /// `Hooks` behind a pointer, as the run calls them.
@@ -210,6 +243,7 @@ pub(crate) trait ErasedHooks<M>: Send + Sync + 'static {
         context: RunContext,
     ) -> BoxFuture<Option<ToolResult>>;
     fn finish_turn(self: Arc<Self>, turn: Turn) -> BoxFuture<Option<Decision<M>>>;
+    fn journal(self: Arc<Self>, entry: Entry<M>) -> BoxFuture<Result<(), Error>>;
 }
 
 /// A `Hooks` value as the run stores it.
@@ -249,6 +283,10 @@ impl<M: AppMessage, H: Hooks<M>> ErasedHooks<M> for Erased<H> {
     fn finish_turn(self: Arc<Self>, turn: Turn) -> BoxFuture<Option<Decision<M>>> {
         Box::pin(async move { self.0.finish_turn(turn).await })
     }
+
+    fn journal(self: Arc<Self>, entry: Entry<M>) -> BoxFuture<Result<(), Error>> {
+        Box::pin(async move { self.0.journal(entry).await })
+    }
 }
 
 pub(crate) type ApproveFn = dyn Fn(ToolCall, RunContext) -> BoxFuture<Approval> + Send + Sync;
@@ -259,6 +297,7 @@ pub(crate) type RepairFn =
 pub(crate) type AfterToolFn =
     dyn Fn(ToolCall, ToolResult, RunContext) -> BoxFuture<Option<ToolResult>> + Send + Sync;
 pub(crate) type FinishTurnFn<M> = dyn Fn(Turn) -> BoxFuture<Option<Decision<M>>> + Send + Sync;
+pub(crate) type JournalFn<M> = dyn Fn(Entry<M>) -> BoxFuture<Result<(), Error>> + Send + Sync;
 
 /// One layer of an agent's hooks: a whole [`Hooks`] value, or one closure.
 enum Layer<M> {
@@ -269,6 +308,7 @@ enum Layer<M> {
     Repair(Arc<RepairFn>),
     AfterTool(Arc<AfterToolFn>),
     FinishTurn(Arc<FinishTurnFn<M>>),
+    Journal(Arc<JournalFn<M>>),
 }
 
 impl<M> Clone for Layer<M> {
@@ -281,6 +321,7 @@ impl<M> Clone for Layer<M> {
             Self::Repair(f) => Self::Repair(Arc::clone(f)),
             Self::AfterTool(f) => Self::AfterTool(Arc::clone(f)),
             Self::FinishTurn(f) => Self::FinishTurn(Arc::clone(f)),
+            Self::Journal(f) => Self::Journal(Arc::clone(f)),
         }
     }
 }
@@ -334,6 +375,10 @@ impl<M: AppMessage> HookSet<M> {
         self.layers.push(Layer::FinishTurn(f));
     }
 
+    pub(crate) fn add_journal(&mut self, f: Arc<JournalFn<M>>) {
+        self.layers.push(Layer::Journal(f));
+    }
+
     fn has(&self, wanted: impl Fn(&Layer<M>) -> bool) -> bool {
         self.layers
             .iter()
@@ -354,6 +399,45 @@ impl<M: AppMessage> HookSet<M> {
 
     pub(crate) fn finishes_turns(&self) -> bool {
         self.has(|l| matches!(l, Layer::FinishTurn(_)))
+    }
+
+    pub(crate) fn journals(&self) -> bool {
+        self.has(|l| matches!(l, Layer::Journal(_)))
+    }
+
+    fn journalers(&self) -> Vec<Arc<JournalFn<M>>> {
+        self.layers
+            .iter()
+            .filter_map(|layer| match layer {
+                Layer::Journal(f) => Some(Arc::clone(f)),
+                Layer::Hooks(h) => {
+                    let h = Arc::clone(h);
+                    let f: Arc<JournalFn<M>> = Arc::new(move |entry| Arc::clone(&h).journal(entry));
+                    Some(f)
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Every `journal` layer as one function, in order, until one fails; `None` when no layer has
+    /// the hook, so the run skips it.
+    pub(crate) fn journal(&self) -> Option<Arc<JournalFn<M>>> {
+        let chain = self.journalers();
+        if chain.is_empty() {
+            return None;
+        }
+        let chain: Arc<[Arc<JournalFn<M>>]> = chain.into();
+        let f: Arc<JournalFn<M>> = Arc::new(move |entry| {
+            let chain = Arc::clone(&chain);
+            Box::pin(async move {
+                for layer in chain.iter() {
+                    layer(entry.clone()).await?;
+                }
+                Ok(())
+            })
+        });
+        Some(f)
     }
 
     fn approvers(&self) -> Vec<Arc<ApproveFn>> {

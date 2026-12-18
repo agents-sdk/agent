@@ -1,0 +1,18 @@
+[
+  {
+    "messages": [
+      {
+        "content": [
+          {
+            "text": "Summary: Ada asked for the report; it was sent.",
+            "type": "text"
+          }
+        ],
+        "role": "user",
+        "v": 1
+      }
+    ],
+    "type": "compacted",
+    "v": 1
+  }
+]

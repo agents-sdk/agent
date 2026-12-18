@@ -338,7 +338,7 @@ agent.prompt("my last order?").context(User { id }).await?;     // this run
 // in a tool: let user = cx.context().require::<User>()?;
 ```
 
-`approve`, `repair`, `after_tool`, `compact`, `prepare` and `finish_turn` are shortcuts for methods of the `Hooks` trait; platform users who need
+`approve`, `repair`, `after_tool`, `compact`, `prepare`, `finish_turn` and `journal` are shortcuts for methods of the `Hooks` trait; platform users who need
 every intervention point implement `Hooks` and pass it with `.hooks(..)`. Every call adds a layer and
 none replaces another, so libraries compose: a policy library is `fn(Agent) -> Agent`, and
 `redact::install(protect::install(agent))` keeps both and the app's own hooks

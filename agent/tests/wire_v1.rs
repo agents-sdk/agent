@@ -227,3 +227,41 @@ fn every_snapshot_sample_reads_and_is_canonical() {
         }
     }
 }
+
+#[cfg(feature = "core")]
+#[test]
+fn every_journal_sample_reads_is_canonical_and_folds_to_its_checkpoint() {
+    use agent::core::{Checkpoint, Entry};
+    for (name, entries) in sequence::<Entry>("journal") {
+        let checkpoint = entries
+            .into_iter()
+            .fold(Checkpoint::default(), Checkpoint::apply);
+        if name == "in_doubt_call.json" {
+            let doubt: Vec<&str> = checkpoint
+                .in_doubt()
+                .iter()
+                .map(|(call, _)| call.id.as_str())
+                .collect();
+            assert_eq!(
+                doubt,
+                ["call_1"],
+                "call_2 finished; call_1 started and did not"
+            );
+            let saved = samples("checkpoint")
+                .into_iter()
+                .find(|(n, _)| n == "open_turn.json")
+                .unwrap()
+                .1;
+            assert_eq!(serde_json::to_value(&checkpoint).unwrap(), saved);
+        }
+    }
+}
+
+#[cfg(feature = "core")]
+#[test]
+fn every_checkpoint_sample_reads_and_is_canonical() {
+    for (name, json) in samples("checkpoint") {
+        let checkpoint: agent::core::Checkpoint = canonical(&name, &json);
+        assert!(!checkpoint.history().is_empty(), "{name}");
+    }
+}

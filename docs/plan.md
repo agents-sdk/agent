@@ -39,7 +39,8 @@ says *in which order* it gets built.
 | Extension points: `Hooks`, `ToolSet` / `Tools` / `tool::from_fn`, stateless `Agent::run` with history as events, built-in middleware (`retry`, `fallback`, `cache`, `budget`, `timeout`), `Embedder`, RFC 0004 draft | done (1.4) |
 | Providers as directories, provider suite | done (#27) |
 | Conformance, cassettes, macros, testing kit, reference apps, G1 package | done (M1, M2) |
-| Core capabilities found missing against pi and the AI SDK | planned (M3) |
+| Core capabilities found missing against pi and the AI SDK | done (M3) |
+| Durable runs: journal and resume mechanism | journal done (4.1); resume planned (4.2) |
 
 ## Target architecture at a glance
 
@@ -476,11 +477,82 @@ accepted, 0006 and 0008 stay drafts for G1.
 
 **Not borrowed**, and why: default step limits (policy); framework text about tool changes (policy);
 durable execution, sessions, task graphs (out of scope: other crates, built on `replay`,
-`Committed`, `snapshot`); UI message streams, code mode, tool search, MCP (integrations or ecosystem
+`Committed`, `snapshot`; the journal and resume mechanism durable executors need is M4); UI message streams, code mode, tool search, MCP (integrations or ecosystem
 crates, built on 3.3 and 3.5); HMAC-signed approvals (application); OpenTelemetry built in
 (a subscriber, post-G1).
 
 **Gate G1 — API review** (see the roadmap in `design/README.md`), after M3.
+
+## Milestone M4 — durable runs (after G1)
+
+M3 left durable execution out of scope (it is a crate of its own). That still holds for the executor:
+storage, leases, fencing, restart limits. But the executor cannot be built on the current core: events
+are not awaited, so nothing records a call's intent before its code runs, and no entry point starts a
+run inside a turn. M4 adds that mechanism, following pi, LangGraph, the AI SDK and Temporal
+(RFC 0014): record intent before a call runs and its result before the run takes it; on resume keep
+finished results, run again only `Replay::Safe` calls, and hand the rest to the application.
+At-least-once, never exactly-once; deduplication stays with the application and the systems it calls.
+
+M4 started before G1 at the maintainer's decision (2026-12-18), so G1 reviews it with the rest of
+the API.
+
+Rules for M4, on top of M3's:
+
+- **No policy in the core.** No attempt limit, no storage, no text for interrupted calls; recovery
+  policy is the application's, through `Checkpoint::settle`.
+- **Crash safety is a property, not an example.** Every step tests "crash at any boundary, resume"
+  over generated runs.
+
+### 4.1 Journal hook and checkpoints
+
+Borrowed from: pi durable (intent committed before `execute()`), LangGraph checkpointers.
+
+- `Hooks::journal(Entry)` called and awaited at the boundaries of RFC 0014 (`Committed`, `Compacted`,
+  `Response`, `Started`, `Finished`); its timing goes into extension-points.md and runtime.md's hook
+  table. An `Err` on `Started` keeps the call from running; on any other entry it fails the run.
+- `Checkpoint<M>` as a pure fold over entries; wire v1 for entries and checkpoints, with fixtures.
+
+Acceptance: table tests for every entry's position in the event order; folding a run's entries split
+at any point equals folding them whole; no latency or allocation when no layer journals.
+
+Done: `Hooks::journal` and `Agent::journal` (layers in order, the first `Err` ends the chain);
+`Entry` (`Committed` with the run's turn and usage, `Compacted`, `Response`, `Started`, `Finished`)
+from `Effect::Journal` in the pure core and from the tool task in the shell; `Input::Failed` for a
+failed `Finished`; `Checkpoint` (fold, `history`, `turn`, `usage`, `in_doubt`, `settle`); journal
+and checkpoint wire v1 with samples. Changed from the RFC draft: `Response` lists every call of the
+turn and is followed by the denied calls' `Finished`; `Committed` carries the turn and usage, so a
+checkpoint has the run's counters after a turn without tools too. "No allocation" holds without a
+`Hooks` layer or a `journal` closure; any `Hooks` layer turns journaling on, as it does for the
+other hooks (its default answers `Ok` at once).
+### 4.2 Resume
+
+Borrowed from: pi durable (`replay: never | safe`, interrupted calls), LangGraph (in-flight tasks run
+again).
+
+- `agent.resume(checkpoint)?`: checked synchronously (unsettled in-doubt `Replay::Never` calls and
+  unknown tools are errors at startup), then the stateless run continues inside the open turn.
+- `Checkpoint::in_doubt`, `Checkpoint::settle`, `ToolCx::attempt`; `Tool::replay` is read by resume.
+- Transitions for a resumed turn in runtime.md's table.
+
+Acceptance: property test: for a generated run, crash at every journal boundary, settle in-doubt
+`Never` calls, resume; no `Never` call's code runs twice, every journaled result is kept, the final
+history equals an uninterrupted run's given the same model answers.
+
+### 4.3 Suspend at approval
+
+Borrowed from: pi parked calls, AI SDK `needsApproval` in `WorkflowAgent`, LangGraph `interrupt`,
+OpenAI Agents `RunState` interruptions.
+
+- A run waiting for approval can end with its checkpoint and be resumed with the decision, hours or
+  days later, with no process waiting. Its own RFC; it builds on 4.1 and 4.2.
+
+### 4.4 Reference executor
+
+- `examples/apps/durable.rs`: a file journal, write-ahead, a pi-like policy (interrupted result for
+  `Never` calls, a restart limit for `Safe` ones), the run ID in the run context for idempotency keys.
+- A guide page in `website/` (production section).
+
+Acceptance: the example kills itself at a boundary and resumes in a test (`examples/tests/apps.rs`).
 
 ## After G1 — listed, not planned here
 
@@ -531,3 +603,7 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 - [x] 3.11 Opt-in middleware
 - [x] 3.12 Refresh G1
 - [ ] Gate G1
+- [x] 4.1 Journal hook and checkpoints (RFC 0014)
+- [ ] 4.2 Resume (RFC 0014)
+- [ ] 4.3 Suspend at approval
+- [ ] 4.4 Reference executor
