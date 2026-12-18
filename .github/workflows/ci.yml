@@ -48,8 +48,11 @@ jobs:
       - uses: taiki-e/install-action@cargo-hack
         # Each combination builds `agent` into a new set of artifacts, which cargo never collects,
         # and the powerset doubles with every feature: without this the runner's disk fills. The
-        # flag drops the package's own artifacts before each run and keeps the dependencies'.
+        # flag drops the package's own artifacts before each run and keeps the dependencies'; with
+        # incremental compilation off, the build script leaves no directory per combination either.
       - run: cargo hack check -p agent --feature-powerset --no-dev-deps --clean-per-run
+        env:
+          CARGO_INCREMENTAL: 0
 
   # `provider` and `ai` (with the protocols) compile for the browser.
   wasm:
