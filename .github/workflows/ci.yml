@@ -46,7 +46,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: taiki-e/install-action@cargo-hack
-      - run: cargo hack check -p agent --feature-powerset --no-dev-deps
+        # Each combination builds `agent` into a new set of artifacts, which cargo never collects,
+        # and the powerset doubles with every feature: without this the runner's disk fills. The
+        # flag drops the package's own artifacts before each run and keeps the dependencies'.
+      - run: cargo hack check -p agent --feature-powerset --no-dev-deps --clean-per-run
 
   # `provider` and `ai` (with the protocols) compile for the browser.
   wasm:
