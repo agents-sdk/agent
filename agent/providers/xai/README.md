@@ -3,6 +3,57 @@
 The profile, catalog entries and test data of `xai`. Everything about this provider lives in this
 directory; see [`../README.md`](../README.md) for the layout and how the suite reads it.
 
+## Catalog sources
+
+Where the facts in `models.toml` come from: the AI SDK's matrix of xAI (vercel-ai@824f1f57
+`packages/xai/src/xai-model-catalog.ts`, `languageModelDefinitions`, lines 171–232), aisdk's
+capability list (aisdk@c981edb `src/providers/xai/capabilities.rs`) and rig's catalog
+(`crates/rig-core/src/catalog/models.json`, generated from models.dev on 2026-12-11, the date its
+`generated_at` file states), completed by rig's recordings.
+
+| Entries | What they say | Source |
+| --- | --- | --- |
+| `grok-4.7`, `grok-4.6`, `grok-4.5`, `grok-3-mini` | all three name them: they reason, and the first three take images | the three |
+| `grok-4` | aisdk and the AI SDK name it, and rig names it under its dated name | the three |
+| `grok-4.3` | aisdk's list and rig's catalog name it: it reasons and takes images | aisdk, rig |
+| `grok-4.20-reasoning`, `grok-4.20-non-reasoning`, `grok-4-1`, `grok-latest` | the AI SDK's matrix alone names them | vercel-ai |
+| `grok-4-0709` | rig's dated name of `grok-4`: its catalog and its recordings speak of it | rig |
+| `grok-4.20-0309-reasoning`, `grok-4.20-0309-non-reasoning`, `grok-4.20-multi-agent-0309`, `grok-build-0.1`, `grok-3-mini-fast`, `grok-3`, `grok-3-fast`, `grok-2-1212`, `grok-2-vision-1212` | aisdk's list and rig's catalog name them | aisdk, rig |
+| the 18 others | aisdk's list alone names them | aisdk |
+
+Whether a model reasons and takes images is what all who speak agree on. The references disagree on
+one model, and a recording settles it: aisdk gives `grok-4` no images and the AI SDK and rig's
+catalog give it images; rig sent an `input_image` to `grok-4-0709` and got a 200, in
+`crates/rig-cassette/fixtures/cassettes/xai/image_input_matrix/generated_image_as_user_content.yaml`
+(its second exchange) and `generated_image_as_tool_result.yaml` (its third), so `grok-4` and its
+dated name take images. Where they disagree and nothing is recorded, nothing is said: the AI SDK
+gives `grok-3-mini` images and aisdk and rig's catalog do not; the AI SDK gives `grok-4-1` no images
+and rig's rule for images does (`crates/rig-core/src/providers/xai/mod.rs`, `reads_images`); aisdk
+gives `grok-beta` no images and the rule does.
+
+The `model` of a recorded reply says nothing of the model asked for: each of rig's 54 recorded
+replies that names a model calls itself `grok-4.3`, whether the request named `grok-3-mini`,
+`grok-4-0709` or `grok-4.3`. What the recordings are read for is what they show: the reasoning in
+the replies, and the image that was read.
+
+The context windows and the output limits are rig's catalog's alone: no other reference states one
+for these models (aisdk's list and the AI SDK's matrix state none, and pi's catalog is generated
+from models.dev at build time and is not in its repository). So are the efforts of the models only
+it names. Where the AI SDK and rig's catalog both state efforts, they agree, except on `grok-3-mini`
+(five for the AI SDK, two for rig), whose efforts are therefore not said. The AI SDK audited its
+efforts on xAI's Responses API; no recording of the chat endpoint shows one. `[]` is a model that
+takes no effort: the AI SDK says so of its two `grok-4.20` rows and of the
+`grok-4.20-<date>-reasoning` family, and rig's catalog of `grok-4-0709`. The undocumented
+`grok-latest` states none.
+
+models.dev marks seven of them deprecated (`grok-2-1212`, `grok-2-vision-1212`, `grok-3`,
+`grok-3-fast`, `grok-3-mini`, `grok-3-mini-fast`, `grok-4-0709`); none is retired here, for rig's
+recordings of December 2026 still answer `grok-3-mini` and `grok-4-0709`. No reference states an
+alias, so none is stated. Not entered: the image and video models the references name
+(`grok-imagine-image`, `grok-imagine-image-pro`, `grok-imagine-video`, `grok-imagine-video-1.5`,
+`grok-imagine-video-1.5-lite`, `grok-2-image-1212`), and the speech models rig's catalog names
+(`grok-voice-3.0`, `grok-voice-latest`, `tts-1`).
+
 ## Test data
 
 ### Bodies recorded of xAI (`xai_*.recorded.sse`)
