@@ -17,6 +17,7 @@ mod normalize;
 mod profile;
 mod prompt;
 pub(crate) mod protocols;
+mod think_split;
 // Profiles are TOML, read by the protocols that have profiles (`cfg(profiles)`, set by build.rs).
 #[cfg(profiles)]
 pub(crate) mod providers;

@@ -30,6 +30,8 @@ pub(crate) fn chat_quirks() -> ChatQuirks {
         structured_output: StructuredOutput::JsonSchema,
         finish_reasons: BTreeMap::new(),
         error_codes: BTreeMap::new(),
+        think_tags: None,
+        think_starts_inside: false,
     }
 }
 

@@ -97,6 +97,14 @@ application:
 | `.budget(Budget)` | counts the usage of every call made through this handle and its clones, and refuses calls once the budget is spent (`ErrorKind::BudgetExceeded`) | `Budget::tokens(n)` or `Budget::usd(x)` (the latter counts only costs that a provider or a pricing middleware reported) |
 | `.cache(impl Cache)` | answers a request it has seen with the events stored for it, and stores what a call that ended cleanly produced | the store: the `Cache` trait has `get` and `put` keyed by the request (stable within a process); `MemoryCache` is the in-process store, unbounded, and the application decides when to drop it. A store that must wait is a custom `Middleware` |
 
+Two more built-ins change what a call says rather than how it is made. Both are functions in
+`ai::middleware` added with `.with(..)`, since nothing in them deserves a method on every `Model`:
+
+| Middleware | What it does | What the application decides |
+| --- | --- | --- |
+| `think_tags(tag)` | splits reasoning a model writes inline as `<tag>…</tag>` into reasoning blocks (open models behind OpenAI-compatible servers); `.starts_inside()` when the chat template wrote the opening tag. A profile can do the same with the `think_tags` quirk when its endpoint always needs it | the tag; whether to use it at all |
+| `defaults(Request)` | fills the settings a request leaves unset (system, token limit, sampling, seed, reasoning, tool choice, stop sequences, headers by name, `provider_options` keys at any depth); a setting the call has wins; the defaults' model, messages, tools and output schema are ignored | every value |
+
 "Before any content arrived" means before the first `TextDelta`, `ReasoningDelta` or `ToolCallStart`.
 After that point a second call cannot be joined to the first one, so the error stands and carries
 the partial content.

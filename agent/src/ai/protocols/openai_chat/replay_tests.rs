@@ -30,6 +30,8 @@ fn deepseek() -> Quirks {
         structured_output: StructuredOutput::JsonObject,
         finish_reasons: BTreeMap::new(),
         error_codes: BTreeMap::new(),
+        think_tags: None,
+        think_starts_inside: false,
     }
 }
 
@@ -174,4 +176,48 @@ proptest! {
         let refs: Vec<&[u8]> = pieces.iter().map(Vec::as_slice).collect();
         prop_assert_eq!(comparable(decode(&quirks, &refs)), whole);
     }
+}
+
+#[test]
+fn think_tags_quirk_splits_reasoning_out_of_the_text() {
+    use crate::provider::Content;
+
+    let quirks: toml::Table =
+        toml::from_str("think_tags = \"think\"\nthink_starts_inside = true").unwrap();
+    let endpoint = super::configure("vllm", Some(quirks), &mut Vec::new()).unwrap();
+    let chunk = |content: &str| {
+        format!(
+            "data: {}\n\n",
+            serde_json::json!({ "id": "c", "object": "chat.completion.chunk", "model": "qwen3",
+                "choices": [{ "index": 0, "delta": { "content": content }, "finish_reason": null }] })
+        )
+    };
+    let body = [
+        chunk("\nLet me th"),
+        chunk("ink.</th"),
+        chunk("ink>\n\nSix."),
+        "data: {\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"model\":\"qwen3\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n".to_owned(),
+    ];
+    let mut decoder = endpoint.decoder();
+    let mut events: Vec<StreamEvent> = Vec::new();
+    for piece in &body {
+        events.extend(
+            decoder
+                .feed(piece.as_bytes())
+                .into_iter()
+                .map(Result::unwrap),
+        );
+    }
+    events.extend(decoder.finish().into_iter().map(Result::unwrap));
+    check_order(&events).unwrap();
+    let message = fold(&events).message();
+    assert!(matches!(&message.content[0], Content::Reasoning(r) if r.text == "Let me think."));
+    assert_eq!(message.text(), "Six.");
+}
+
+#[test]
+fn think_starts_inside_needs_think_tags() {
+    let quirks: toml::Table = toml::from_str("think_starts_inside = true").unwrap();
+    let err = super::configure("vllm", Some(quirks), &mut Vec::new()).unwrap_err();
+    assert!(err.to_string().contains("think_tags"), "{err}");
 }

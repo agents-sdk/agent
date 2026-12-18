@@ -18,5 +18,7 @@ endpoint: ChatEndpoint(
         structured_output: JsonSchema,
         finish_reasons: {},
         error_codes: {},
+        think_tags: None,
+        think_starts_inside: false,
     },
 )

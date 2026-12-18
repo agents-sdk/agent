@@ -38,14 +38,18 @@
 
 mod budget;
 pub(crate) mod cache;
+mod defaults;
 mod fallback;
 mod retry;
+mod think_tags;
 #[cfg(feature = "tokio")]
 mod timeout;
 
 pub use budget::Budget;
 pub use cache::{Cache, MemoryCache};
+pub use defaults::{Defaults, defaults};
 pub use retry::Retry;
+pub use think_tags::{ThinkTags, think_tags};
 #[cfg(feature = "tokio")]
 pub use timeout::Timeout;
 

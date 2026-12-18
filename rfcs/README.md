@@ -24,6 +24,7 @@ them like any other.
 | [0010](0010-request-controls.md) | request controls: reasoning effort, tool choice, `top_p`, `seed`, headers, warnings | accepted (plan 3.2) |
 | [0011](0011-observable-runs.md) | observable runs: timed model-call and tool events, request IDs, transport info | accepted (plan 3.9) |
 | [0012](0012-credentials-per-request.md) | credentials per request: `Profile::key_from`, `ApiKey`, `Profile::built_in` | accepted (plan 3.10) |
+| [0013](0013-opt-in-middleware.md) | opt-in middleware: `think_tags`, `defaults`; openai-chat `think_tags` quirks | accepted (plan 3.11) |
 
 RFCs 0005–0009 answer G1 questions from the reference apps' friction log. Plan milestone M3 absorbs 0005 (3.4), 0007 (3.5) and 0009 (3.3); RFC 0010 (request
 controls) comes with step 3.2. They are drafts for the

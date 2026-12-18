@@ -458,6 +458,12 @@ Borrowed from: AI SDK `extractReasoningMiddleware`, `defaultSettingsMiddleware`.
   needs it, its profile can turn it on as a quirk.
 - `middleware::defaults(request)`: fills unset request fields.
 
+Done: `middleware::think_tags(tag)` (`.starts_inside()` for templates that write the opening tag),
+built on a pure splitter (`ai::think_split`) with table tests and a chunking property; the same
+splitter behind the openai-chat quirks `think_tags` / `think_starts_inside` (no built-in profile turns
+them on; that is a provider pull request of its own). `middleware::defaults(request)` with a pure
+`fill`. Both are functions used with `.with(..)`, not `Model` methods.
+
 ### 3.12 Refresh G1
 
 Re-run the reference apps (2.4) on the M3 API, update the friction log, the API inventory and the
@@ -517,6 +523,6 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 - [x] 3.8 Steering outcomes
 - [x] 3.9 Observable runs
 - [x] 3.10 Credentials per request
-- [ ] 3.11 Opt-in middleware
+- [x] 3.11 Opt-in middleware
 - [ ] 3.12 Refresh G1
 - [ ] Gate G1

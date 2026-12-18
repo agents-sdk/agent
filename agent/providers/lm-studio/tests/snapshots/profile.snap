@@ -20,5 +20,7 @@ endpoint: ChatEndpoint(
             "end": EndTurn,
         },
         error_codes: {},
+        think_tags: None,
+        think_starts_inside: false,
     },
 )
