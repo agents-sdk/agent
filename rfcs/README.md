@@ -25,6 +25,7 @@ them like any other.
 | [0011](0011-observable-runs.md) | observable runs: timed model-call and tool events, request IDs, transport info | accepted (plan 3.9) |
 | [0012](0012-credentials-per-request.md) | credentials per request: `Profile::key_from`, `ApiKey`, `Profile::built_in` | accepted (plan 3.10) |
 | [0013](0013-opt-in-middleware.md) | opt-in middleware: `think_tags`, `defaults`; openai-chat `think_tags` quirks | accepted (plan 3.11) |
+| [0014](0014-durable-runs.md) | durable runs: `Hooks::journal`, `Checkpoint`, `Agent::resume`, `ToolCx::attempt` | draft (plan M4, after G1) |
 
 RFCs 0005–0009 answer G1 questions from the reference apps' friction log. Milestone M3 settled 0005
 (3.4), 0007 (3.5) and 0009 (3.3) and added 0010–0013; those are accepted, and G1 may still change
@@ -56,3 +57,6 @@ The unresolved questions of every RFC, in one place before milestone M2:
 | 3.12 | a layer-added approval rule for policy libraries (friction P.2) | G1 |
 | 3.12 | `ToolResult::with_text`, `StopReason::as_str()` (friction P.5, S.3) | G1, spec additions |
 | 0004 | public `Transport` types, body streaming, timer | RFC 0004 |
+| 0014 | suspend at approval (parked calls) | plan 4.3, its own RFC |
+| 0014 | resuming sub-agents with their parent | after RFC 0008 |
+| 0014 | an event that marks a resumed turn | plan 4.2 |
