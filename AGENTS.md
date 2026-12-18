@@ -157,6 +157,8 @@ examples/       reference apps: a workspace member (`publish = false`), run with
                 `cargo run -p examples --example <name>`
 docs/design/    the design
 rfcs/           design changes to the public API and the provider spec
+website/        the user guide (Astro Starlight, deployed to Vercel); its complete programs are
+                examples/guide/*.rs, compiled with the workspace
 ```
 
 Published packages ship only `src/`, `build.rs`, the providers' `provider.toml` and `models.toml`,

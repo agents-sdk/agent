@@ -1,0 +1,61 @@
+---
+title: Your own message type
+description: Keep application messages (notes, UI events, metadata) in an agent's history next to model messages.
+---
+
+An agent's history is a list of `Message` by default. Platforms often need more in the same
+history: a note that a file was uploaded, a UI-only event, a message with a database ID. Give the
+agent your own message type and it keeps those in order, sending only model messages to the model.
+
+## The `AppMessage` trait
+
+```rust
+use agent::Message;
+use agent::core::AppMessage;
+
+#[derive(Clone, Debug)]
+enum Entry {
+    /// What the model sees and says.
+    Chat(Message),
+    /// Shown in the UI, never sent to the model.
+    Notice { text: String },
+}
+
+impl From<Message> for Entry {
+    fn from(message: Message) -> Self {
+        Entry::Chat(message)
+    }
+}
+
+impl AppMessage for Entry {
+    fn to_llm(&self) -> Option<&Message> {
+        match self {
+            Entry::Chat(message) => Some(message),
+            Entry::Notice { .. } => None,
+        }
+    }
+}
+```
+
+- `From<Message>` lets the agent add the model's answers and tool results to your history.
+- `to_llm` says which entries the model sees; `None` keeps an entry out of every request.
+
+## Using it
+
+Create the agent with `Agent::app`, which is `Agent::new` for your type:
+
+```rust
+use agent::Agent;
+
+let agent: Agent<Entry> = Agent::app(model).tool(SearchTool);
+
+let history = vec![
+    Entry::Notice { text: "Ada joined the conversation".into() },
+    Entry::Chat(Message::user("Find the Q3 report")),
+];
+let done = agent.run(history).await?;
+```
+
+Everything else is the same: events carry your type (`Event<Entry>::Committed(Vec<Entry>)`), hooks
+receive histories of it, `steer` accepts it, and snapshots hold it (serialized when your type
+implements `Serialize` and `Deserialize`).

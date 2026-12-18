@@ -1,0 +1,163 @@
+---
+title: Hooks
+description: Change each model call, repair tool calls, edit results, compact history, and decide when a run ends.
+---
+
+import Program from '../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Hooks are async functions the agent calls at fixed points of a run. Each has one job, and each is
+optional: an agent without hooks just runs its loop.
+
+<Program name="hooks" />
+
+## The hooks, in the order a run meets them
+
+| Hook | Called | Returns |
+| --- | --- | --- |
+| [`compact`](#compact) | before every model call | `None`, or a replacement history (kept from then on) |
+| [`prepare`](#prepare) | before every model call, after `compact` | `None`, or changes for this call |
+| [`repair`](#repair) | for each tool call that names no tool or has unreadable arguments | `None`, or a fixed call |
+| [`approve`](/control/approval/) | for each tool call that needs approval | `Allow`, `deny(reason)` or `rewrite(args)` |
+| [`after_tool`](#after_tool) | after each tool call ran | `None`, or a replacement result |
+| [`finish_turn`](#finish_turn) | after each turn | `None`, `Stop`, or `Continue(messages)` |
+
+The hooks on calls (`repair`, `approve`, `after_tool`) run for the calls of a turn at the same time;
+the others run one at a time, and the run waits for them.
+
+## `prepare`
+
+Change the next model call: its model, system prompt, tools, reasoning effort, tool choice,
+provider options, or the history it is built from. `Upcoming` tells you where you are: `turn`,
+`history`, `model` and the names of the available `tools`.
+
+```rust
+use agent::core::{Prepared, Upcoming};
+
+let agent = agent.prepare(|upcoming: Upcoming| async move {
+    if upcoming.turn == 1 {
+        // Plan first, with no tools available.
+        Some(Prepared::new().with_tools(Vec::<String>::new()).with_system("Make a plan. Do not act yet."))
+    } else {
+        None
+    }
+});
+```
+
+Everything except the history applies to **that call only**. A history you return replaces the
+conversation from then on, like a compaction.
+
+## `compact`
+
+Replace the history before a call, to keep a long conversation within the context window. The
+replacement is kept and announced as `Event::Compacted`.
+
+```rust
+.compact(|history: Vec<Message>| async move {
+    if history.len() < 80 { return None; }
+    Some(summarize_old_turns(history).await)
+})
+```
+
+A replacement must never separate a tool call from its result, or the next request would be invalid.
+`agent::core::turns(&history)` splits a history into whole turns (ranges you can keep or drop safely).
+If a hook returns a history that breaks this rule anyway, the agent refuses it, keeps the old one,
+and reports a `Warning`.
+
+## `repair`
+
+Models sometimes call a tool by a wrong name (`readFile` for `read_file`) or send arguments that are
+not a JSON object. Without a `repair` hook, such a call fails and the model sees why. With one, you
+can fix it:
+
+```rust
+.repair(|mut call, problem, _cx| async move {
+    tracing::debug!(%problem, "repairing {}", call.name);
+    let fixed = call.name.replace(|c: char| c.is_ascii_uppercase(), "_").to_lowercase();
+    (fixed != call.name).then(|| { call.name = fixed; call })
+})
+```
+
+## `after_tool`
+
+See or replace a tool's result before the model and your subscribers get it: truncate long output,
+redact secrets, add a note.
+
+```rust
+.after_tool(|_call, result, _cx| async move {
+    let text = result.content_text();
+    (text.len() > 20_000).then(|| ToolResult::text(result.call_id.clone(), format!("{}… (truncated)", &text[..20_000])))
+})
+```
+
+## `finish_turn`
+
+Decide after each turn whether the run goes on. `Turn` has the turn `number`, the assistant
+`message`, the tool `results`, the turn's `usage`, and whether the tools asked to `terminate`.
+
+| Return | Effect |
+| --- | --- |
+| `None` | the normal rule: continue while the model calls tools |
+| `Some(Decision::Stop)` | end the run now (`Outcome::Stopped`) |
+| `Some(Decision::Continue(messages))` | add `messages` and call the model again, even if it called no tools |
+
+```rust
+use agent::core::{Decision, Turn};
+
+.finish_turn(|turn: Turn| async move {
+    // Make the model check its own work once before finishing.
+    (turn.results.is_empty() && turn.number == 1)
+        .then(|| Decision::Continue(vec![Message::user("Check your answer for mistakes, then give the final version.")]))
+})
+```
+
+## Layers
+
+Every hook you add is a **layer**; adding one never removes another. Layers run in the order they
+were added, and each hook has a fixed rule for combining them:
+
+| Hook | How layers combine |
+| --- | --- |
+| `approve` | each sees the call as rewritten so far; the first `Deny` ends the chain |
+| `repair` | the first layer that fixes the call wins |
+| `after_tool` | each sees the result the previous one left |
+| `compact`, then `prepare` | each sees what the previous one left; for each setting, the last one set wins |
+| `finish_turn` | any `Stop` stops; the messages of every `Continue` are added, in order |
+
+So a library can ship behavior as a plain function that adds its hooks, and several such libraries
+compose:
+
+```rust
+pub fn redact_secrets(agent: Agent) -> Agent {
+    agent.after_tool(|_call, result, _cx| async move { redact(&result) })
+}
+
+let agent = redact_secrets(audit_log(Agent::new(model).tool(ShellTool)));
+```
+
+## All hooks in one type
+
+When hooks share state, implement the `Hooks` trait instead of passing closures. Every method has a
+default that changes nothing, so implement only the ones you need, and add it with `.hooks(value)`:
+
+```rust
+use agent::Hooks;
+use agent::core::{Decision, Turn};
+
+struct CostGuard { max_output_tokens: u64, spent: std::sync::atomic::AtomicU64 }
+
+impl Hooks for CostGuard {
+    async fn finish_turn(&self, turn: Turn) -> Option<Decision> {
+        use std::sync::atomic::Ordering;
+        let spent = self.spent.fetch_add(turn.usage.output, Ordering::Relaxed) + turn.usage.output;
+        (spent > self.max_output_tokens).then_some(Decision::Stop)
+    }
+}
+
+let agent = agent.hooks(CostGuard { max_output_tokens: 50_000, spent: Default::default() });
+```
+
+<Aside>
+	Hooks change what the agent does. To *watch* what it does (logging, metrics, traces), read the
+	[run events](/agents/events/) instead: they cost the loop nothing.
+</Aside>

@@ -1,0 +1,112 @@
+---
+title: Approval
+description: Ask a person (or a policy) before a tool runs, and allow, deny or change the call.
+---
+
+import Program from '../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Some tools change things: they write files, send email, spend money. Approval lets a person (or a
+rule) decide before such a call runs.
+
+Approval has two parts:
+
+1. **Mark** the tools that need it, when you register them.
+2. **Decide** in one `approve` hook, which receives each marked call.
+
+<Program name="approval" />
+
+## Marking tools
+
+```rust
+use agent::Tool; // brings `needs_approval` into scope
+
+let agent = Agent::new(model)
+    .tool(ReadFileTool)                        // never asks
+    .tool(DeleteFileTool.needs_approval())     // always asks
+    .tool(PayTool.needs_approval_if(|args| {   // asks for large amounts only
+        args["amount"].as_u64().is_none_or(|amount| amount > 100)
+    }));
+```
+
+Inside a `#[tools]` block, mark a method with `#[tool(needs_approval)]`.
+
+If no tool is marked but you set an `approve` hook, the hook sees **every** call. Once at least one
+tool is marked, only marked calls reach it.
+
+## Deciding
+
+The hook gets the call (its `name` and JSON `args`) and the run's [context](/control/context/), and
+returns an `Approval`:
+
+| Answer | Effect |
+| --- | --- |
+| `Approval::Allow` | the tool runs |
+| `Approval::deny(reason)` | the tool does not run; the model receives `reason` as an error result and can adjust |
+| `Approval::rewrite(args)` | the tool runs with these arguments instead |
+
+```rust
+use agent::Approval;
+use serde_json::json;
+
+let agent = agent.approve(|call, _cx| async move {
+    match call.name.as_str() {
+        // Keep writes inside the sandbox, whatever the model asked for.
+        "write_file" => {
+            let path = call.args["path"].as_str().unwrap_or_default();
+            Approval::rewrite(json!({ "path": format!("sandbox/{path}"), "content": call.args["content"] }))
+        }
+        "delete_file" => Approval::deny("deleting files is disabled in this workspace"),
+        _ => Approval::Allow,
+    }
+});
+```
+
+## Waiting for a person
+
+The hook is `async`: it can wait as long as it needs, for a terminal prompt, a button in a web UI,
+or a chat message. A typical web setup sends the call to the browser and waits on a channel:
+
+```rust
+use tokio::sync::{mpsc, oneshot};
+
+let (to_ui, mut requests) = mpsc::channel::<(ToolCall, oneshot::Sender<Approval>)>(16);
+let agent = agent.approve(move |call, _cx| {
+    let to_ui = to_ui.clone();
+    async move {
+        let (answer, wait) = oneshot::channel();
+        if to_ui.send((call, answer)).await.is_err() {
+            return Approval::deny("no one is there to approve");
+        }
+        wait.await.unwrap_or_else(|_| Approval::deny("the request was abandoned"))
+    }
+});
+// Elsewhere: receive from `requests`, show the call, send the person's answer back.
+```
+
+When several calls of one turn need approval, the hook is called for each of them at the same time,
+so a UI can show them together.
+
+## Layers
+
+Calling `.approve(..)` again adds another approval **layer** instead of replacing the first. The
+layers run in the order they were added; the first `Deny` ends the chain, and a rewrite is what the
+next layer sees. This lets a policy library add its own rule without knowing about yours:
+
+```rust
+let agent = Agent::new(model)
+    .tool(WriteFileTool.needs_approval())
+    .approve(|call, _| async move {                    // a policy: runs first
+        if call.args["path"].as_str() == Some(".env") {
+            Approval::deny(".env is protected")
+        } else {
+            Approval::Allow
+        }
+    })
+    .approve(|call, _| ask_the_user(call));            // then the person
+```
+
+<Aside>
+	Order matters: a cheap automatic rule added before the person's approval spares them questions
+	that would be denied anyway. See [Hooks](/control/hooks/#layers) for how every hook combines.
+</Aside>

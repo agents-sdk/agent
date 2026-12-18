@@ -1,0 +1,39 @@
+---
+title: API docs and design
+description: Where to find the API reference, the design documents, and how the project is run.
+---
+
+import { LinkCard, CardGrid } from '@astrojs/starlight/components';
+
+<CardGrid>
+	<LinkCard title="API reference" description="Every type and method, with examples. Build it locally with cargo doc --open until the crate is on docs.rs." href="https://github.com/agents-sdk/agent/tree/main/agent/src" />
+	<LinkCard title="Design documents" description="The source of truth for what the code does: runtime, protocols, providers, stability." href="https://github.com/agents-sdk/agent/tree/main/docs/design" />
+	<LinkCard title="Reference apps" description="A structured-extraction CLI, a coding agent, a multi-agent research team, policy libraries, a tracing subscriber." href="https://github.com/agents-sdk/agent/tree/main/examples" />
+	<LinkCard title="RFCs" description="Proposed and accepted changes to the public API and the provider spec." href="https://github.com/agents-sdk/agent/tree/main/rfcs" />
+</CardGrid>
+
+## Building the API docs
+
+```sh
+git clone https://github.com/agents-sdk/agent
+cd agent
+cargo doc -p agent --all-features --open
+```
+
+## Running the guide's programs
+
+Every complete program in this guide is in
+[`examples/guide/`](https://github.com/agents-sdk/agent/tree/main/examples/guide) and builds with the
+crate. Run one with:
+
+```sh
+ANTHROPIC_API_KEY=... cargo run -p examples --example first_call
+```
+
+`testing` and `custom_provider` need no key.
+
+## Stability
+
+Before 1.0, the API may change after the API review. From 1.0, the crate follows semver, and so do
+the things beyond signatures that applications depend on: event order, the wire format of messages,
+events and snapshots, request bodies, profile files, and the defaults above.

@@ -1,0 +1,63 @@
+---
+title: Observability
+description: Log, measure and trace every model call and tool call from the run's events.
+---
+
+import Program from '../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Everything an observer needs is in the run's events: you do not need hooks or middleware to log,
+measure or trace an agent. Three events carry timings:
+
+| Event | Fields |
+| --- | --- |
+| `ModelCall(call)` | `turn`, `model` (requested), `meta` (the model that **actually answered**, `response_id`, `request_id`), `usage`, `stop`, `started`, `duration`, `first_output` (time to first token), `transport` (HTTP status and headers) |
+| `ToolStart { id, at }` | when a tool call started running (after approval) |
+| `ToolDone { id, duration }` | how long it ran, `after_tool` included; its `ToolResult` follows |
+
+<Program name="observability" />
+
+## What each field is for
+
+- **`meta.model`**: providers resolve aliases (`gpt-5` → a dated version). Log the answering model to
+  know exactly what produced an answer.
+- **`meta.request_id`**: the ID a provider's support asks for. Errors carry it too
+  (`e.request_id()`).
+- **`first_output`**: time to first token, the latency a user feels.
+- **`stop: None`**: the call failed or was dropped (an [interrupt](/control/steering/) restarts a call;
+  both are reported).
+- **`transport.headers`**: the raw response headers, including the provider's rate-limit headers
+  (`x-ratelimit-remaining-tokens`, `anthropic-ratelimit-requests-remaining`, …). The library does not
+  interpret them; read the ones your provider sends.
+
+```rust
+if let Event::ModelCall(call) = &event {
+    if let Some(remaining) = call.transport.as_ref().and_then(|t| t.header("x-ratelimit-remaining-requests")) {
+        metrics::gauge!("llm_requests_remaining").set(remaining.parse::<f64>().unwrap_or(0.0));
+    }
+}
+```
+
+## OpenTelemetry
+
+Spans need a start and an end; `ModelCall` has `started` and `duration`, and the tool events have
+`at` and `duration`, so a subscriber can build a span for each call after the fact, with the
+[GenAI semantic conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/):
+
+| Event | Span | Attributes |
+| --- | --- | --- |
+| `ModelCall` | `chat {model}` | `gen_ai.request.model`, `gen_ai.response.model`, `gen_ai.response.id`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens` |
+| `ToolStart` + `ToolDone` | `execute_tool {name}` | `gen_ai.tool.name`, `gen_ai.tool.call.id` |
+
+The repository has a complete sketch: [`examples/apps/spans.rs`](https://github.com/agents-sdk/agent/blob/main/examples/apps/spans.rs).
+Because it reads only events, it works on a live run and on events read back from storage alike.
+
+<Aside>
+	Why events and not callbacks: a slow exporter in a callback would slow the agent down. Events are
+	consumed outside the loop, at whatever pace the subscriber can manage.
+</Aside>
+
+## Just the model call
+
+Outside an agent, a single call's `Response` carries the same facts: `usage`, `message.meta` (model,
+response and request IDs), `warnings`, and `transport`.

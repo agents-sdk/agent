@@ -1,0 +1,139 @@
+---
+title: Middleware
+description: Retries, fallbacks, timeouts, budgets, caching, default settings, inline reasoning, and your own middleware.
+---
+
+import Program from '../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Middleware wraps a `Model` and returns a `Model`: everything that uses the model, including agents,
+gets the behavior, and the type never changes. Nothing is on by default, and no middleware picks a
+number for you.
+
+<Program name="middleware" />
+
+Each method wraps the model built so far, so **the first one is the innermost**. In the program
+above, every attempt has its own timeout, the retries happen inside the fallback, and the budget
+counts everything.
+
+## Retries
+
+```rust
+use agent::ai::middleware::Retry;
+
+let model = model.retry(Retry::attempts(3).backoff(Duration::from_millis(500)).honor_retry_after());
+```
+
+- `attempts(n)`: at most `n` calls in all, the first included.
+- `backoff(d)`: wait between attempts (no wait unless set).
+- `honor_retry_after()`: wait as long as the provider asks, when it does.
+- `on(&[kinds])`: which failures to retry; by default the transient ones: `RateLimited`,
+  `Overloaded`, `Network`, `Timeout`.
+
+A call is retried only if it failed **before any content arrived**. Once text has streamed, a second
+call could not be joined to the first, so the error stands, with the partial content.
+
+## Fallbacks
+
+```rust
+let model = primary.fallback(secondary).fallback(last_resort);
+```
+
+When a call fails before any content arrived, the next model is tried. Fallback models can be from
+other providers.
+
+## Timeouts
+
+```rust
+use agent::ai::middleware::Timeout;
+
+let model = model.timeout(
+    Timeout::new()
+        .first_event(Duration::from_secs(20)) // until anything arrives
+        .idle(Duration::from_secs(30))        // between two events
+        .total(Duration::from_secs(300)),     // the whole call
+);
+```
+
+Any combination; each limit is off unless set. A call that passes a limit fails with
+`ErrorKind::Timeout`, keeping what arrived. Timeouts need a timer, which the default features
+include (`tokio`).
+
+## Budgets
+
+```rust
+use agent::ai::middleware::Budget;
+
+let budget = Budget::tokens(1_000_000);
+let model = model.budget(budget.clone());
+// … later
+println!("spent {} tokens", budget.spent_tokens());
+```
+
+The budget counts every call through the model and its clones, and refuses calls once it is spent
+(`ErrorKind::BudgetExceeded`). `Budget::usd(x)` counts cost, which exists only when the provider
+reports it or a pricing middleware sets it: the library holds no prices.
+
+## Caching
+
+```rust
+use agent::ai::middleware::MemoryCache;
+
+let model = model.cache(MemoryCache::new());
+```
+
+A request seen before is answered from the cache. Only calls that ended cleanly are stored.
+`MemoryCache` keeps everything until you drop it; implement the `Cache` trait (`get` and `put`) for
+your own store.
+
+## Defaults
+
+Settings every call gets unless it sets its own:
+
+```rust
+use agent::ai::middleware;
+use agent::provider::Request;
+
+let house = Request::new(model.id().clone())
+    .with_temperature(0.2)
+    .with_max_output_tokens(4_000)
+    .with_header("x-team", "support");
+let model = model.with(middleware::defaults(house));
+```
+
+A call's own setting always wins. Headers are filled by name, and provider options key by key.
+
+## Reasoning written as text
+
+Some open models (DeepSeek R1, Qwen3 served by vLLM, SGLang or Ollama) write their reasoning into the
+answer between `<think>` and `</think>`. `think_tags` turns it into proper reasoning, so `text()` is
+just the answer and `Event::Thinking` gets the reasoning:
+
+```rust
+let model = agent::model("vllm/Qwen/Qwen3-32B")?.with(middleware::think_tags("think"));
+// If the chat template already writes the opening tag into the prompt:
+let model = agent::model("vllm/deepseek-r1")?.with(middleware::think_tags("think").starts_inside());
+```
+
+## Your own middleware
+
+`middleware::from_fn` turns a closure into middleware. It receives the request and `next`; call
+`next.run(request)` to continue:
+
+```rust
+use agent::ai::middleware;
+
+let model = model.with(middleware::from_fn(|mut request, next| {
+    request.headers.push(("x-request-source".into(), "batch-job".into()));
+    tracing::info!(model = %request.model, messages = request.messages.len(), "model call");
+    next.run(request)
+}));
+```
+
+For middleware with state or configuration, implement the `Middleware` trait, whose one method has
+the same shape: `fn call(&self, request: Request, next: Next) -> EventStream`.
+
+<Aside>
+	To *observe* calls (timing, usage, IDs), you do not need middleware: read `Event::ModelCall` from the
+	run's events. See [Observability](/production/observability/).
+</Aside>

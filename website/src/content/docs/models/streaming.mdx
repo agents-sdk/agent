@@ -1,0 +1,71 @@
+---
+title: Streaming
+description: Show an answer as it arrives, read every event, and stop early without losing what arrived.
+---
+
+import Program from '../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+`.await` waits for the whole answer. To show it as it is written, stream it instead. A prompt offers
+two streams:
+
+- **`.text_stream()`**: only the text, piece by piece; the simplest way to print an answer live;
+- **`.stream()`**: every event: text, reasoning, tool calls, usage and the stop reason.
+
+<Program name="streaming" />
+
+## Stream events
+
+`.stream()` yields `StreamEvent`s (from `agent::provider`). The ones you usually handle:
+
+| Event | Meaning |
+| --- | --- |
+| `TextDelta { index, text }` | more text of block `index` |
+| `ReasoningDelta { index, text }` | more of the model's reasoning, if it shares it |
+| `ToolCallStart` / `ToolCallDelta` / `ToolCallEnd` | a tool call being written |
+| `BlockDone { index, content }` | block `index` is complete; `content` is the whole block |
+| `Usage(usage)` | token counts so far; the last one is final |
+| `Stop { reason, .. }` | the end, and why |
+
+Events always arrive in a consistent order whatever the provider: `Start` first, one `Stop` last, the
+deltas of a block together and closed by its `BlockDone`. You can rely on it.
+
+<Aside>
+	The event enums are `#[non_exhaustive]`: new kinds may be added. Always end a `match` with `_ => {}`.
+</Aside>
+
+## Reading the state at any point
+
+While you stream, the stream keeps what arrived:
+
+```rust
+let mut stream = model.prompt("Tell me a long story.").stream();
+while let Some(event) = stream.next().await {
+    event?;
+    if stream.usage().output > 500 {
+        break;
+    }
+}
+```
+
+## Stopping early
+
+Dropping a stream cancels the request. To stop **and keep** what was written so far, call `abort()`:
+it returns a `Response` with the partial message and `stop: StopReason::Aborted`.
+
+```rust
+let mut stream = model.prompt("List every prime.").stream();
+let mut seen = 0;
+while let Some(event) = stream.next().await {
+    event?;
+    seen += 1;
+    if seen == 100 {
+        break;
+    }
+}
+let partial = stream.abort();
+println!("kept {} characters", partial.text().len());
+```
+
+The same holds for agent runs: `RunStream::abort()` returns the run's `Summary` so far. See
+[Run events](/agents/events/).

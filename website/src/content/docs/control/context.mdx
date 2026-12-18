@@ -1,0 +1,70 @@
+---
+title: Run context
+description: Give tools and hooks per-request values, such as the signed-in user or a database pool, without the model seeing them.
+---
+
+import Program from '../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Tools often need things the model must not choose: who the user is, which tenant they belong to, a
+database connection. These go in the **run context**: values your code puts there and your tools and
+hooks read, keyed by their type.
+
+<Program name="context" />
+
+## Putting values in
+
+| Where | Lifetime |
+| --- | --- |
+| `Agent::context(value)` | every run of this agent: shared things such as a connection pool or an HTTP client |
+| `run.context(value)` (on `agent.prompt(..)` or `agent.run(..)`) | this run only: the user, the request ID, a transaction |
+
+A run's value replaces the agent's value of the same type. Values are looked up by type, so give each
+kind of value its own type (`struct User { … }`, not a bare `u64`).
+
+## Reading values
+
+```rust
+// In a tool:
+let user = cx.context().require::<User>()?;  // an error the model sees if missing
+let pool = cx.context().get::<Pool>();        // Option<&Pool>
+
+// In approve, repair and after_tool: the context is an argument.
+.approve(|call, cx| async move { decide(&call, cx.get::<User>()) })
+
+// In prepare and finish_turn: a field.
+.prepare(|upcoming| async move { plan_for(upcoming.context.get::<User>()) })
+```
+
+`require` returns an error of kind `ErrorKind::Tool` when the value is missing. Used with `?` in a
+tool, that becomes an error result the model reads; nothing panics.
+
+## Concurrent runs
+
+One agent can serve many requests at once with `agent.run(history)`. Each run has its own context,
+so each tool call sees the right user:
+
+```rust
+let a = agent.run(history_a).context(User { id: 1, .. });
+let b = agent.run(history_b).context(User { id: 2, .. });
+let (a, b) = tokio::join!(a, b);
+```
+
+## Sub-agents
+
+A [sub-agent](/control/sub-agents/) called as a tool gets the calling run's context, so a user's
+identity flows down to every agent working for them.
+
+<Aside>
+	The context is never sent to the model, never appears in events, and is not saved in snapshots.
+	After restoring a conversation, set the context again for the new run.
+</Aside>
+
+## Testing a tool that reads the context
+
+```rust
+use agent::core::RunContext;
+
+let context = RunContext::new().with(User { id: 7, can_refund: true });
+let output = agent::testing::call_with(&RecentOrdersTool, json!({}), context).await?;
+```

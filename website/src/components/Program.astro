@@ -1,0 +1,42 @@
+---
+// Shows one of the guide's programs from `examples/guide/`, which `cargo` compiles: the code on the
+// page is the code that builds. The file's header (its `//!` doc and lint allowances) is left out.
+import { Code } from '@astrojs/starlight/components';
+
+interface Props {
+	/** The file name in `examples/guide/`, without `.rs`. */
+	name: string;
+}
+
+const files = import.meta.glob('../../../examples/guide/*.rs', {
+	query: '?raw',
+	import: 'default',
+	eager: true,
+}) as Record<string, string>;
+
+const { name } = Astro.props;
+const source = files[`../../../examples/guide/${name}.rs`];
+if (source === undefined) {
+	throw new Error(`no guide program named ${name}`);
+}
+
+function body(text: string): string {
+	const lines = text.split('\n');
+	let i = 0;
+	while (i < lines.length) {
+		const line = lines[i].trim();
+		if (line.startsWith('//!') || line === '') {
+			i += 1;
+		} else if (line.startsWith('#![')) {
+			// An inner attribute, possibly over several lines: skip to its closing `]`.
+			while (i < lines.length && !lines[i].trimEnd().endsWith(']')) i += 1;
+			i += 1;
+		} else {
+			break;
+		}
+	}
+	return lines.slice(i).join('\n').trimEnd();
+}
+---
+
+<Code code={body(source)} lang="rust" title={`examples/guide/${name}.rs`} />

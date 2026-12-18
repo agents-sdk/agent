@@ -1,0 +1,56 @@
+---
+title: Images and documents
+description: Send images, PDFs and whole conversations by building Messages.
+---
+
+A plain string is one user message. For anything else (images, documents, a conversation with
+earlier turns) build `Message` values yourself.
+
+## Images and documents
+
+Content is added to a message with `.with(..)`. Media is either base64 data or a URL the provider
+fetches:
+
+```rust
+use agent::Message;
+use agent::provider::{Content, Media};
+
+let photo = std::fs::read("receipt.jpg")?;
+let encoded = base64_encode(&photo); // with the base64 crate of your choice
+
+let message = Message::user("What is the total on this receipt?")
+    .with(Content::Image(Media::base64("image/jpeg", encoded)));
+
+let reply = model.prompt(message).await?;
+```
+
+```rust
+let message = Message::user("Summarize this paper in five bullet points.")
+    .with(Content::Document(Media::url("application/pdf", "https://arxiv.org/pdf/2401.00001")));
+```
+
+Whether a model accepts images or documents, and which formats, is the provider's rule. If it
+refuses, you get an error of kind `InvalidRequest` from the provider; the library does not guess.
+
+## A conversation
+
+To send earlier turns, give an agent the history (see
+[Conversations and history](/agents/history/)), or send messages directly with an agent's stateless
+`run`:
+
+```rust
+use agent::{Agent, Message};
+
+let history = vec![
+    Message::user("I'm planning a trip to Japan in April."),
+    Message::assistant("April is cherry blossom season. Which cities?"),
+    Message::user("Kyoto and Osaka. What should I book first?"),
+];
+let done = Agent::new(model).run(history).await?;
+```
+
+## Reading what came back
+
+A `Message` holds a list of `Content` blocks: `Text`, `Reasoning`, `ToolCall`, `Image`, and others.
+`message.text()` joins the text blocks; `message.tool_calls()` iterates the tool calls. For anything
+else, match on `message.content`.

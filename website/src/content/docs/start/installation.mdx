@@ -1,0 +1,107 @@
+---
+title: Installation
+description: Add agent to a project, choose features, and set up a provider key.
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+<Steps>
+
+1. **Check your Rust version.** `agent` needs Rust 1.85 or newer.
+
+   ```sh
+   rustc --version
+   ```
+
+2. **Add the dependencies.** `agent` is not published yet, so depend on the Git repository. You also
+   want an async runtime (examples here use Tokio) and serde for typed data.
+
+   ```toml title="Cargo.toml"
+   [dependencies]
+   agent = { git = "https://github.com/agents-sdk/agent" }
+   tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+   serde = { version = "1", features = ["derive"] }
+   serde_json = "1"
+   ```
+
+3. **Set a key for your provider.** Each provider reads its key from an environment variable.
+
+   <Tabs>
+   <TabItem label="Anthropic">
+   ```sh
+   export ANTHROPIC_API_KEY=sk-ant-...
+   ```
+   </TabItem>
+   <TabItem label="OpenAI">
+   ```sh
+   export OPENAI_API_KEY=sk-...
+   ```
+   </TabItem>
+   <TabItem label="DeepSeek">
+   ```sh
+   export DEEPSEEK_API_KEY=sk-...
+   ```
+   </TabItem>
+   <TabItem label="Local (Ollama)">
+   ```sh
+   # No key needed; Ollama listens on localhost:11434 by default.
+   ollama serve
+   ```
+   </TabItem>
+   </Tabs>
+
+   The [built-in providers](/reference/providers/) page lists every provider and its variable. Keys
+   can also come from code; see [Keys and credentials](/production/credentials/).
+
+</Steps>
+
+## Features
+
+The default features cover most applications: the agent runtime, the `#[tool]` macros, the OpenAI
+and Anthropic protocols (which also serve every OpenAI-compatible provider) and an HTTP client.
+
+| Feature | Default | What it adds |
+| --- | --- | --- |
+| `core` | yes | `Agent`, tools, hooks, events |
+| `macros` | yes | `#[tool]`, `#[tools]`, `#[derive(Schema)]` |
+| `openai` | yes | the OpenAI Chat Completions protocol: OpenAI and every OpenAI-compatible provider |
+| `anthropic` | yes | Anthropic Messages |
+| `reqwest` | yes | the HTTP client, `agent::model(..)`, `Profile` (brings `tokio`) |
+| `testing` | no | `Faux`, `Transcript`, `Cassette`, `testing::call` |
+| `conformance` | no | the provider conformance suite |
+
+Add the test doubles for your tests only:
+
+```toml title="Cargo.toml"
+[dev-dependencies]
+agent = { git = "https://github.com/agents-sdk/agent", features = ["testing"] }
+```
+
+<Aside type="note">
+	Gemini and AWS Bedrock protocols are being built (`google` and `bedrock` features) but cannot be
+	used from a provider yet. Until then, reach Gemini through an OpenAI-compatible gateway such as
+	OpenRouter.
+</Aside>
+
+<Aside>
+	Need a smaller build? `default-features = false` and pick what you use, for example
+	`features = ["core", "macros", "anthropic", "reqwest"]`. Every combination compiles on its own.
+</Aside>
+
+## Check that it works
+
+```rust title="src/main.rs"
+#[tokio::main]
+async fn main() -> agent::Result<()> {
+    let model = agent::model("anthropic/claude-sonnet-5-5")?;
+    println!("{}", model.prompt("Say hello.").await?.text());
+    Ok(())
+}
+```
+
+```sh
+cargo run
+```
+
+If the key is missing, the program stops at `agent::model(..)` with an error naming the variable to
+set, before anything is sent.
