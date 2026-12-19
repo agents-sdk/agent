@@ -32,11 +32,16 @@ pub(crate) fn plan(
 ) -> Result<Resumed, Error> {
     let mut attempts = BTreeMap::new();
     let mut blocked = Vec::new();
+    let mut undecided = Vec::new();
     for call in open
         .calls
         .iter()
         .filter(|c| !open.results.contains_key(&c.id))
     {
+        if open.awaiting.contains(&call.id) {
+            undecided.push(format!("`{}` ({})", call.id.as_str(), call.name));
+            continue;
+        }
         match open.started.get(&call.id) {
             None => {
                 attempts.insert(call.id.clone(), 1);
@@ -46,6 +51,16 @@ pub(crate) fn plan(
             }
             Some(_) => blocked.push(format!("`{}` ({})", call.id.as_str(), call.name)),
         }
+    }
+    if !undecided.is_empty() {
+        return Err(Error::new(
+            ErrorKind::InvalidRequest,
+            format!(
+                "cannot resume: these calls wait for a decision: {}; decide them first \
+                 (Checkpoint::decide)",
+                undecided.join(", ")
+            ),
+        ));
     }
     if !blocked.is_empty() {
         return Err(Error::new(
@@ -88,6 +103,7 @@ mod tests {
                 .map(|id| (ToolCallId::new(*id), ToolResult::text(*id, "ok")))
                 .collect(),
             terminating: BTreeSet::new(),
+            awaiting: BTreeSet::new(),
         }
     }
 
@@ -118,6 +134,17 @@ mod tests {
         assert!(
             text.contains("`b` (send)") && text.contains("`d` (gone)"),
             "{text}"
+        );
+    }
+
+    #[test]
+    fn a_call_waiting_for_a_decision_must_be_decided() {
+        let mut turn = open(&[], &["a", "c", "d"]);
+        turn.awaiting.insert(ToolCallId::new("b"));
+        let err = plan(&turn, replay).unwrap_err();
+        assert!(
+            err.to_string().contains("wait for a decision: `b` (send)"),
+            "{err}"
         );
     }
 

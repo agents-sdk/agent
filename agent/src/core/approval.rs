@@ -36,6 +36,20 @@ pub enum Approval {
         /// The arguments to run with.
         args: Json,
     },
+    /// Decide later, outside this run (a person who answers tomorrow). The turn's other calls run;
+    /// then the run ends with `Outcome::Suspended` and an `Event::Suspended` carrying the
+    /// checkpoint, whose [`Checkpoint::decide`](super::Checkpoint::decide) takes the decision and
+    /// [`Agent::resume`](super::Agent::resume) goes on. No process waits meanwhile (RFC 0015).
+    ///
+    /// ```
+    /// use agent::core::Approval;
+    ///
+    /// let ask_later = |amount: u64| {
+    ///     if amount > 1_000 { Approval::Suspend } else { Approval::Allow }
+    /// };
+    /// assert_eq!(ask_later(5_000), Approval::Suspend);
+    /// ```
+    Suspend,
 }
 
 impl Approval {

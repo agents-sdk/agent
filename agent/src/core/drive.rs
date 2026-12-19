@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 
 use super::control::{Control, Kind};
 use super::delivery::{Delivery, Ticket, Undelivered};
-use super::event::{Event, Summary};
+use super::event::{Event, Outcome, Summary};
 use super::hooks::{AfterToolFn, HookSet, JournalFn};
 use super::journal::Entry;
 use super::message::AppMessage;
@@ -176,6 +176,14 @@ async fn finish<M: AppMessage>(
         .into_iter()
         .map(|c| (c.message, c.notify))
         .unzip();
+    if summary.outcome == Outcome::Suspended {
+        // The turn is open: nothing may come between its calls and their results.
+        for notify in notify {
+            let _ = notify.send(Delivery::not_delivered(Undelivered::Suspended));
+        }
+        let _ = events.send(Ok(Event::Done(summary)));
+        return;
+    }
     if !late.is_empty() {
         let entry = Entry::Committed {
             messages: late.clone(),

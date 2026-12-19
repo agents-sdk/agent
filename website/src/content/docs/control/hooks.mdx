@@ -149,7 +149,7 @@ were added, and each hook has a fixed rule for combining them:
 
 | Hook | How layers combine |
 | --- | --- |
-| `approve` | each sees the call as rewritten so far; the first `Deny` ends the chain |
+| `approve` | each sees the call as rewritten so far; the first `Deny` or `Suspend` ends the chain |
 | `repair` | the first layer that fixes the call wins |
 | `after_tool` | each sees the result the previous one left |
 | `compact`, then `prepare` | each sees what the previous one left; for each setting, the last one set wins |

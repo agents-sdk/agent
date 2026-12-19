@@ -7,7 +7,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::provider::{Message, ToolCall, ToolCallId, ToolResult, Usage};
+use super::approval::Approval;
+use crate::provider::{Content, Message, ToolCall, ToolCallId, ToolResult, Usage};
 
 /// One durable boundary of a run, handed to [`Hooks::journal`](super::Hooks::journal) before the
 /// run goes past it. Folded by [`Checkpoint::apply`].
@@ -47,6 +48,12 @@ pub enum Entry<M = Message> {
         calls: Vec<ToolCall>,
         /// The run's usage so far, this response included.
         usage: Usage,
+    },
+    /// Calls of the open turn that wait for a decision the `approve` hook deferred
+    /// ([`Approval::Suspend`]), right after the turn's `Response`. They do not run in this run.
+    Suspended {
+        /// The waiting calls, in the model's order.
+        calls: Vec<ToolCallId>,
     },
     /// A call's code is about to run.
     Started {
@@ -133,6 +140,8 @@ pub(crate) struct OpenTurn {
     pub(crate) results: BTreeMap<ToolCallId, ToolResult>,
     /// The finished calls that asked to end the run.
     pub(crate) terminating: BTreeSet<ToolCallId>,
+    /// The calls that wait for a decision ([`Approval::Suspend`]).
+    pub(crate) awaiting: BTreeSet<ToolCallId>,
 }
 
 impl<M> Default for Checkpoint<M> {
@@ -204,7 +213,13 @@ impl<M> Checkpoint<M> {
                     started: BTreeMap::new(),
                     results: BTreeMap::new(),
                     terminating: BTreeSet::new(),
+                    awaiting: BTreeSet::new(),
                 });
+            }
+            Entry::Suspended { calls } => {
+                if let Some(open) = self.open.as_mut() {
+                    open.awaiting = calls.into_iter().filter(|id| open.has(id)).collect();
+                }
             }
             Entry::Started { id, attempt } => {
                 if let Some(open) = self.open.as_mut().filter(|o| o.has(&id)) {
@@ -218,6 +233,9 @@ impl<M> Checkpoint<M> {
                     } else {
                         open.terminating.remove(&result.call_id);
                     }
+                    // A finished call is no longer in doubt, nor waiting.
+                    open.started.remove(&result.call_id);
+                    open.awaiting.remove(&result.call_id);
                     open.results.insert(result.call_id.clone(), result);
                 }
             }
@@ -331,6 +349,82 @@ impl<M> Checkpoint<M> {
         })
     }
 
+    /// The calls of the open turn that wait for a decision ([`Approval::Suspend`]): `resume`
+    /// refuses the checkpoint until each is [decided](Self::decide).
+    ///
+    /// ```
+    /// use agent::core::{Checkpoint, Entry};
+    /// use agent::provider::{Content, ToolCall, Usage};
+    /// use agent::Message;
+    /// use serde_json::json;
+    ///
+    /// let call = ToolCall::new("c1", "refund", json!({ "cents": 90_000 }));
+    /// let checkpoint: Checkpoint = Checkpoint::default()
+    ///     .apply(Entry::Response {
+    ///         turn: 1,
+    ///         message: Message::assistant("").with(Content::ToolCall(call.clone())),
+    ///         calls: vec![call],
+    ///         usage: Usage::default(),
+    ///     })
+    ///     .apply(Entry::Suspended { calls: vec!["c1".into()] });
+    /// assert_eq!(checkpoint.awaiting()[0].name, "refund");
+    /// ```
+    #[must_use]
+    pub fn awaiting(&self) -> Vec<&ToolCall> {
+        self.open.as_ref().map_or_else(Vec::new, |open| {
+            open.calls
+                .iter()
+                .filter(|c| open.awaiting.contains(&c.id))
+                .collect()
+        })
+    }
+
+    /// The checkpoint with `approval` as the decision for the waiting call `id`: `Allow` lets it
+    /// run when the run resumes, `Rewrite` lets it run with new arguments (the history records
+    /// them), `Deny` gives it an error result with the reason, verbatim, and `Suspend` keeps it
+    /// waiting. Changes nothing if no call `id` waits.
+    ///
+    /// ```
+    /// use agent::core::{Approval, Checkpoint, Entry};
+    /// use agent::provider::{Content, ToolCall, Usage};
+    /// use agent::Message;
+    /// use serde_json::json;
+    ///
+    /// let call = ToolCall::new("c1", "refund", json!({ "cents": 90_000 }));
+    /// let checkpoint: Checkpoint = Checkpoint::default()
+    ///     .apply(Entry::Response {
+    ///         turn: 1,
+    ///         message: Message::assistant("").with(Content::ToolCall(call.clone())),
+    ///         calls: vec![call],
+    ///         usage: Usage::default(),
+    ///     })
+    ///     .apply(Entry::Suspended { calls: vec!["c1".into()] });
+    /// // A person approved a smaller refund the next morning.
+    /// let decided = checkpoint.decide("c1", Approval::rewrite(json!({ "cents": 50_000 })));
+    /// assert!(decided.awaiting().is_empty());
+    /// ```
+    #[must_use]
+    pub fn decide(mut self, id: impl Into<ToolCallId>, approval: Approval) -> Self {
+        let id = id.into();
+        let Some(open) = self.open.as_mut().filter(|o| o.awaiting.contains(&id)) else {
+            return self;
+        };
+        match approval {
+            Approval::Allow => {
+                open.awaiting.remove(&id);
+            }
+            Approval::Rewrite { args } => {
+                open.awaiting.remove(&id);
+                open.rewrite(&id, &args);
+            }
+            Approval::Deny { reason } => {
+                return self.settle(ToolResult::error(id, reason));
+            }
+            Approval::Suspend => {}
+        }
+        self
+    }
+
     pub(crate) fn into_parts(self) -> (Vec<M>, u32, Usage, Option<OpenTurn>) {
         (self.history, self.turn, self.usage, self.open)
     }
@@ -357,6 +451,20 @@ impl<M> Checkpoint<M> {
 impl OpenTurn {
     fn has(&self, id: &ToolCallId) -> bool {
         self.calls.iter().any(|c| &c.id == id)
+    }
+
+    /// The call `id` with `args`, in the turn's calls and in its message.
+    fn rewrite(&mut self, id: &ToolCallId, args: &crate::provider::Json) {
+        for call in self.calls.iter_mut().filter(|c| &c.id == id) {
+            call.args.clone_from(args);
+        }
+        for content in &mut self.message.content {
+            if let Content::ToolCall(call) = content {
+                if &call.id == id {
+                    call.args.clone_from(args);
+                }
+            }
+        }
     }
 }
 

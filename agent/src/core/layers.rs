@@ -13,7 +13,8 @@ use super::prepare::{Prepared, Upcoming};
 use super::turn::Decision;
 use crate::provider::{ToolCall, ToolResult};
 
-/// `approve`: a `Rewrite` changes the arguments the next layer sees; the first `Deny` ends the chain.
+/// `approve`: a `Rewrite` changes the arguments the next layer sees; the first `Deny` or `Suspend`
+/// ends the chain.
 /// The state is the call as rewritten so far and whether any layer rewrote it.
 pub(crate) fn approve(
     (mut call, rewritten): (ToolCall, bool),
@@ -25,7 +26,7 @@ pub(crate) fn approve(
             call.args = args;
             Continue((call, true))
         }
-        deny @ Approval::Deny { .. } => Break(deny),
+        stop @ (Approval::Deny { .. } | Approval::Suspend) => Break(stop),
     }
 }
 

@@ -59,6 +59,10 @@ fn event_to_json<M: Serialize>(event: &Event<M>) -> Result<Json, serde_json::Err
             vec![("turn", (*turn).into()), ("model", model.as_str().into())],
         ),
         Event::TurnDone { usage } => ("turn_done", vec![("usage", usage_to_json(usage))]),
+        Event::Suspended(checkpoint) => (
+            "suspended",
+            vec![("checkpoint", checkpoint_to_json(checkpoint)?)],
+        ),
         Event::Resumed { turns, usage } => (
             "resumed",
             vec![("turns", (*turns).into()), ("usage", usage_to_json(usage))],
@@ -184,6 +188,7 @@ fn outcome_name(outcome: Outcome) -> &'static str {
         Outcome::MaxTurns => "max_turns",
         Outcome::Aborted => "aborted",
         Outcome::Failed => "failed",
+        Outcome::Suspended => "suspended",
     }
 }
 
@@ -195,6 +200,7 @@ fn outcome_from_name(name: &str) -> Option<Outcome> {
         "max_turns" => Outcome::MaxTurns,
         "aborted" => Outcome::Aborted,
         "failed" => Outcome::Failed,
+        "suspended" => Outcome::Suspended,
         _ => return None,
     })
 }
@@ -240,6 +246,10 @@ fn known_event<M: DeserializeOwned>(v: &Json) -> Result<Option<Event<M>>, String
         Some("warning") => warning_from_json(obj).map(Event::Warning),
         Some("committed") => messages_from_json(obj.get("messages"))?.map(Event::Committed),
         Some("compacted") => messages_from_json(obj.get("messages"))?.map(Event::Compacted),
+        // A checkpoint is state to resume from: one that does not read is an error, not `Raw`.
+        Some("suspended") => Some(Event::Suspended(checkpoint_from_json(
+            obj.get("checkpoint").cloned().unwrap_or(Json::Null),
+        )?)),
         Some("turn_start") => obj
             .get("turn")
             .and_then(Json::as_u64)
@@ -377,6 +387,18 @@ fn result_from_json(v: Option<&Json>) -> Result<ToolResult, String> {
     }
 }
 
+fn ids_to_json<'a>(ids: impl Iterator<Item = &'a ToolCallId>) -> Json {
+    ids.map(|id| Json::from(id.as_str())).collect()
+}
+
+/// An array of call IDs; `None` if `v` is not one.
+fn ids_from_json(v: Option<&Json>) -> Option<Vec<ToolCallId>> {
+    v?.as_array()?
+        .iter()
+        .map(|id| id.as_str().map(ToolCallId::new))
+        .collect()
+}
+
 fn u32_field(obj: &Obj, key: &str) -> Result<u32, String> {
     obj.get(key)
         .and_then(Json::as_u64)
@@ -426,6 +448,7 @@ fn entry_to_json<M: Serialize>(entry: &Entry<M>) -> Result<Json, serde_json::Err
                 ("usage", usage_to_json(usage)),
             ],
         ),
+        Entry::Suspended { calls } => ("suspended", vec![("calls", ids_to_json(calls.iter()))]),
         Entry::Started { id, attempt } => (
             "started",
             vec![("id", id.as_str().into()), ("attempt", (*attempt).into())],
@@ -466,6 +489,9 @@ fn entry_from_json<M: DeserializeOwned>(v: Json) -> Result<Entry<M>, String> {
             calls: calls_from_json(obj.get("calls"))?,
             usage: usage_field(&obj),
         }),
+        Some("suspended") => Ok(Entry::Suspended {
+            calls: ids_from_json(obj.get("calls")).ok_or("`calls` must be an array of IDs")?,
+        }),
         Some("started") => Ok(Entry::Started {
             id: ToolCallId::new(
                 obj.get("id")
@@ -505,12 +531,10 @@ fn checkpoint_to_json<M: Serialize>(c: &Checkpoint<M>) -> Result<Json, serde_jso
         let results: Vec<Json> = open.results.values().map(result_to_json).collect();
         o.insert("results".into(), results.into());
         if !open.terminating.is_empty() {
-            let ids: Vec<Json> = open
-                .terminating
-                .iter()
-                .map(|id| id.as_str().into())
-                .collect();
-            o.insert("terminating".into(), ids.into());
+            o.insert("terminating".into(), ids_to_json(open.terminating.iter()));
+        }
+        if !open.awaiting.is_empty() {
+            o.insert("awaiting".into(), ids_to_json(open.awaiting.iter()));
         }
         obj.insert("open".into(), Json::Object(o));
     }
@@ -555,20 +579,19 @@ fn checkpoint_from_json<M: DeserializeOwned>(v: Json) -> Result<Checkpoint<M>, S
                 let result = result_from_json(Some(item))?;
                 results.insert(result.call_id.clone(), result);
             }
-            let terminating = o
-                .get("terminating")
-                .and_then(Json::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(Json::as_str)
-                .map(ToolCallId::new)
-                .collect();
+            let ids = |key: &str| {
+                ids_from_json(o.get(key))
+                    .unwrap_or_default()
+                    .into_iter()
+                    .collect()
+            };
             Some(OpenTurn {
                 message: message_field(o)?,
                 calls: calls_from_json(o.get("calls"))?,
                 started,
                 results,
-                terminating,
+                terminating: ids("terminating"),
+                awaiting: ids("awaiting"),
             })
         }
         Some(_) => return Err("`open` must be an object".into()),

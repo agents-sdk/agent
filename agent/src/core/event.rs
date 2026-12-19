@@ -2,6 +2,8 @@
 
 use std::time::{Duration, SystemTime};
 
+use super::journal::Checkpoint;
+
 use crate::provider::{
     Content, Json, Message, Meta, ModelId, Reasoning, Role, StopReason, ToolCall, ToolCallId,
     ToolResult, TransportInfo, Unknown, Usage, Warning,
@@ -110,6 +112,14 @@ pub enum Event<M = Message> {
     /// A setting of a model call's request did not take effect as asked (RFC 0010), for example a
     /// seed the protocol cannot send.
     Warning(Warning),
+    /// The run ended waiting for decisions it may not make itself ([`Approval::Suspend`]): the
+    /// checkpoint to continue from, with the turn open. Decide its
+    /// [`awaiting`](super::Checkpoint::awaiting) calls with
+    /// [`Checkpoint::decide`](super::Checkpoint::decide), then
+    /// [`Agent::resume`](super::Agent::resume). Right before `Done`.
+    ///
+    /// [`Approval::Suspend`]: super::Approval::Suspend
+    Suspended(Checkpoint<M>),
     /// The run goes on from a checkpoint ([`Agent::resume`](super::Agent::resume)); always its first
     /// event. The turn the checkpoint left open, if any, follows as its `ToolCall` events (and the
     /// `ToolResult` of each call that finished before), then the calls that run.
@@ -246,6 +256,10 @@ pub enum Outcome {
     Aborted,
     /// The run failed; see the error that ended it.
     Failed,
+    /// The `approve` hook answered [`Approval::Suspend`](super::Approval::Suspend) for a call: the
+    /// turn's other calls ran, and the run ended with its turn open. `Event::Suspended` carries the
+    /// checkpoint to resume from.
+    Suspended,
 }
 
 impl Default for Summary {
@@ -308,7 +322,8 @@ impl RunFold {
             | Event::ToolStart { .. }
             | Event::ToolDone { .. }
             | Event::Committed(_)
-            | Event::Compacted(_) => {}
+            | Event::Compacted(_)
+            | Event::Suspended(_) => {}
         }
         self
     }

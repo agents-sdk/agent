@@ -40,7 +40,7 @@ says *in which order* it gets built.
 | Providers as directories, provider suite | done (#27) |
 | Conformance, cassettes, macros, testing kit, reference apps, G1 package | done (M1, M2) |
 | Core capabilities found missing against pi and the AI SDK | done (M3) |
-| Durable runs: journal and resume mechanism | done (4.1, 4.2); suspend at approval planned (4.3) |
+| Durable runs: journal, resume, suspend at approval | done (4.1–4.3); reference executor planned (4.4) |
 
 ## Target architecture at a glance
 
@@ -557,6 +557,18 @@ OpenAI Agents `RunState` interruptions.
 - A run waiting for approval can end with its checkpoint and be resumed with the decision, hours or
   days later, with no process waiting. Its own RFC; it builds on 4.1 and 4.2.
 
+Done (RFC 0015): `Approval::Suspend` (ends the `approve` layer chain like `Deny`); the turn's other
+calls run, then `TurnDone`, `Event::Suspended(checkpoint)` and `Outcome::Suspended`, with the turn
+uncommitted and queued messages reported `Undelivered::Suspended`; `Entry::Suspended { calls }`
+after `Response`; `Checkpoint::{awaiting, decide}`; `resume` refuses undecided calls. A resumed run
+with a journal records its open turn again before anything runs, which also puts RFC 0014's
+settlements into the journal. A finished call leaves the checkpoint's `started` set (older samples
+still read the same). Tests: table tests (suspension with a running call and a queued steer, all
+suspended, re-journaling); `tests/suspend.rs` (decide `Allow` after storing the checkpoint as JSON,
+`Deny`, `Rewrite` recorded in the history, undecided refused, the journal folds to the event's
+checkpoint and holds the decision after resuming); wire samples for the event, entry and
+checkpoint.
+
 ### 4.4 Reference executor
 
 - `examples/apps/durable.rs`: a file journal, write-ahead, a pi-like policy (interrupted result for
@@ -616,5 +628,5 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 - [ ] Gate G1
 - [x] 4.1 Journal hook and checkpoints (RFC 0014)
 - [x] 4.2 Resume (RFC 0014)
-- [ ] 4.3 Suspend at approval
+- [x] 4.3 Suspend at approval (RFC 0015)
 - [ ] 4.4 Reference executor

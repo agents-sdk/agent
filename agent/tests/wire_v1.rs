@@ -252,7 +252,16 @@ fn every_journal_sample_reads_is_canonical_and_folds_to_its_checkpoint() {
                 .find(|(n, _)| n == "open_turn.json")
                 .unwrap()
                 .1;
-            assert_eq!(serde_json::to_value(&checkpoint).unwrap(), saved);
+            // The sample was written when a finished call stayed in `started`; it still reads, and
+            // it means the same checkpoint: same history, counters and calls in doubt.
+            let saved: agent::core::Checkpoint = serde_json::from_value(saved).unwrap();
+            assert_eq!(saved.history(), checkpoint.history());
+            assert_eq!(
+                (saved.turn(), saved.usage()),
+                (checkpoint.turn(), checkpoint.usage())
+            );
+            assert_eq!(saved.in_doubt(), checkpoint.in_doubt());
+            assert_eq!(saved.awaiting(), checkpoint.awaiting());
         }
     }
 }
