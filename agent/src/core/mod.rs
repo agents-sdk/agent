@@ -20,6 +20,7 @@ mod layers;
 mod message;
 mod observe;
 mod prepare;
+mod resume;
 mod run;
 mod run_stream;
 mod snapshot;

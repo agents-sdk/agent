@@ -110,6 +110,16 @@ pub enum Event<M = Message> {
     /// A setting of a model call's request did not take effect as asked (RFC 0010), for example a
     /// seed the protocol cannot send.
     Warning(Warning),
+    /// The run goes on from a checkpoint ([`Agent::resume`](super::Agent::resume)); always its first
+    /// event. The turn the checkpoint left open, if any, follows as its `ToolCall` events (and the
+    /// `ToolResult` of each call that finished before), then the calls that run.
+    #[non_exhaustive]
+    Resumed {
+        /// The turns that finished before the crash; the summary counts them.
+        turns: u32,
+        /// The usage counted before the crash; the summary counts it.
+        usage: Usage,
+    },
     /// The run finished. Always the last event.
     Done(Summary),
     /// Provider data this version does not recognize. No stability promise: the contents follow the
@@ -283,6 +293,10 @@ impl RunFold {
             Event::Done(summary) => {
                 self.summary = summary.clone();
                 self.done = true;
+            }
+            Event::Resumed { turns, usage } => {
+                self.summary.turns = *turns;
+                self.summary.usage = usage.clone();
             }
             Event::ToolProgress { .. }
             | Event::ToolResult(_)

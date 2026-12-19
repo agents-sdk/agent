@@ -137,7 +137,7 @@ use agent::core::Entry;
 | `Compacted(history)` | right before `Event::Compacted` |
 | `Response { turn, message, calls, usage }` | before the first call of a turn runs: the assistant message and every call of the turn, after `repair` and approval |
 | `Started { id, attempt }` | in the tool's task, before the tool's code runs |
-| `Finished(result)` | in the tool's task, after `after_tool`; for a denied call, right after `Response` |
+| `Finished { result, terminate }` | in the tool's task, after `after_tool`; for a denied call, right after `Response` |
 
 An error on `Started` keeps that call from running: its result is an error result carrying the
 error's message, journaled as `Finished`. An error on any other entry fails the run with that error.

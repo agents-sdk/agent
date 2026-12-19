@@ -14,6 +14,7 @@ use super::history;
 use super::journal::Entry;
 use super::message::AppMessage;
 use super::prepare::{Prepared, Upcoming};
+use super::resume::Resumed;
 use super::tools::ApprovalRule;
 use super::turn::{Decision, Turn};
 use crate::ai::Model;
@@ -126,6 +127,9 @@ pub(crate) enum Input<M> {
     Progress(ToolCallId, Json),
     /// A hook the run cannot go on without failed (the `journal` hook, for a finished call).
     Failed(Error),
+    /// Go on from a checkpoint: take up its open turn (run its unfinished calls, then end it), or
+    /// with none open, call the model.
+    Resume(Option<Resumed>),
     /// A message for before the next model call.
     Steer(Ticket, M),
     /// A steer that also makes the model call in flight again, if it has produced nothing yet.
@@ -155,7 +159,7 @@ pub(crate) enum Effect<M> {
     /// `Input::Repaired`.
     Repair(Vec<(ToolCall, String)>),
     AskApproval(Vec<ToolCall>),
-    RunTools(Vec<ToolCall>),
+    RunTools(Vec<(ToolCall, u32)>),
     /// Run the `finish_turn` hook on this turn, then answer with `Input::Decided`.
     FinishTurn(Turn),
     Emit(Event<M>),
@@ -214,6 +218,8 @@ pub(crate) struct RunState<M> {
     usage: Usage,
     /// The last complete assistant message.
     last: Message,
+    /// The attempt of each call a resumed run runs again; a call not here runs as attempt 1.
+    attempts: BTreeMap<ToolCallId, u32>,
 }
 
 impl<M: AppMessage> RunState<M> {
@@ -245,7 +251,15 @@ impl<M: AppMessage> RunState<M> {
             turns: 0,
             usage: Usage::default(),
             last: Message::new(Role::Assistant, Vec::new()),
+            attempts: BTreeMap::new(),
         }
+    }
+
+    /// The state of a resumed run before its first input: the checkpoint's counters.
+    pub(crate) fn resumed(mut self, turns: u32, usage: Usage) -> Self {
+        self.turns = turns;
+        self.usage = usage;
+        self
     }
 
     #[cfg(test)]
@@ -283,6 +297,7 @@ pub(crate) fn step<M: AppMessage>(
             }
             state.call_model(&mut fx);
         }
+        (Phase::Idle, Input::Resume(resumed)) => state.resume(resumed, &mut fx),
         (Phase::Preparing, Input::Prepared(_)) if state.interrupting => state.restart(&mut fx),
         (Phase::Preparing, Input::Prepared(changes)) => state.request_model(changes, &mut fx),
         (Phase::Calling, Input::Interrupt(ticket, m)) if !state.response.has_output() => {
@@ -558,7 +573,10 @@ impl<M: AppMessage> RunState<M> {
         }));
         for call in &self.calls {
             if let Some(result) = self.results.get(&call.id) {
-                fx.push(Effect::Journal(Entry::Finished(result.clone())));
+                fx.push(Effect::Journal(Entry::Finished {
+                    result: result.clone(),
+                    terminate: false,
+                }));
             }
         }
     }
@@ -566,6 +584,51 @@ impl<M: AppMessage> RunState<M> {
     /// Starts the queued calls that may run now, in order: none while an exclusive call runs; an
     /// exclusive call only when nothing runs; never more than the concurrency limit, when there is
     /// one. A call that cannot start yet holds back the ones after it.
+    /// Takes up a checkpoint's open turn: its decisions were made and its `Response` journaled
+    /// before the crash, so the unfinished calls run at once, and the turn ends as any turn does.
+    fn resume(&mut self, resumed: Option<Resumed>, fx: &mut Vec<Effect<M>>) {
+        // An open turn has not finished: its `TurnDone` comes from this run.
+        let open = u32::from(resumed.is_some());
+        fx.push(Effect::Emit(Event::Resumed {
+            turns: self.turns.saturating_sub(open),
+            usage: self.usage.clone(),
+        }));
+        let Some(Resumed {
+            message,
+            calls,
+            results,
+            terminating,
+            attempts,
+        }) = resumed
+        else {
+            self.call_model(fx);
+            return;
+        };
+        // The turn as a new subscriber needs it: every call, and the results kept from before.
+        for call in &calls {
+            fx.push(Effect::Emit(Event::ToolCall(call.clone())));
+            if let Some(result) = results.get(&call.id) {
+                fx.push(Effect::Emit(Event::ToolResult(result.clone())));
+            }
+        }
+        self.queue = calls
+            .iter()
+            .filter(|c| attempts.contains_key(&c.id))
+            .cloned()
+            .collect();
+        self.last = message;
+        self.calls = calls;
+        self.results = results;
+        self.terminating = terminating;
+        self.attempts = attempts;
+        if self.queue.is_empty() {
+            self.end_of_turn(fx);
+        } else {
+            self.phase = Phase::RunningTools;
+            self.schedule(fx);
+        }
+    }
+
     fn schedule(&mut self, fx: &mut Vec<Effect<M>>) {
         let mut start = Vec::new();
         while let Some(next) = self.queue.front() {
@@ -583,7 +646,8 @@ impl<M: AppMessage> RunState<M> {
             };
             self.running.insert(call.id.clone());
             self.running_exclusive = exclusive;
-            start.push(call);
+            let attempt = self.attempts.remove(&call.id).unwrap_or(1);
+            start.push((call, attempt));
             if exclusive {
                 break;
             }
@@ -1054,7 +1118,7 @@ mod tests {
         inputs.push(Input::Approval("b".into(), Approval::Allow));
         let (s, fx) = run(config(true, Some(5)), inputs);
         assert!(
-            matches!(fx.last(), Some(Effect::RunTools(calls)) if calls.len() == 1 && calls[0].id.as_str() == "b")
+            matches!(fx.last(), Some(Effect::RunTools(calls)) if calls.len() == 1 && calls[0].0.id.as_str() == "b")
         );
         assert_eq!(s.phase(), Phase::RunningTools);
         assert!(fx.iter().any(|e| matches!(e, Effect::Emit(Event::ToolResult(r)) if r.is_error && r.call_id.as_str() == "a")));
@@ -1696,7 +1760,9 @@ mod tests {
     fn ran(fx: &[Effect<Message>]) -> Vec<ToolCall> {
         fx.iter()
             .filter_map(|e| match e {
-                Effect::RunTools(calls) => Some(calls.clone()),
+                Effect::RunTools(calls) => {
+                    Some(calls.iter().map(|(c, _)| c.clone()).collect::<Vec<_>>())
+                }
                 _ => None,
             })
             .flatten()
@@ -1822,9 +1888,12 @@ mod tests {
     fn batches(fx: &[Effect<Message>]) -> Vec<Vec<String>> {
         fx.iter()
             .filter_map(|e| match e {
-                Effect::RunTools(calls) => {
-                    Some(calls.iter().map(|c| c.id.as_str().to_owned()).collect())
-                }
+                Effect::RunTools(calls) => Some(
+                    calls
+                        .iter()
+                        .map(|(c, _)| c.id.as_str().to_owned())
+                        .collect(),
+                ),
                 _ => None,
             })
             .collect()
@@ -2134,7 +2203,7 @@ mod tests {
             .map(|e| match e {
                 Entry::Committed { turn, .. } => format!("committed {turn}"),
                 Entry::Response { turn, calls, .. } => format!("response {turn} {}", calls.len()),
-                Entry::Finished(r) => format!("finished {}", r.call_id.as_str()),
+                Entry::Finished { result, .. } => format!("finished {}", result.call_id.as_str()),
                 other => format!("{other:?}"),
             })
             .collect();
@@ -2207,5 +2276,122 @@ mod tests {
         let (s, fx) = run(journaling(false), inputs);
         assert_eq!(s.phase(), Phase::Done);
         assert!(matches!(fx.last(), Some(Effect::Fail(e)) if e.kind() == ErrorKind::Tool));
+    }
+
+    fn resumed(ids: &[&str], finished: &[&str], attempts: &[(&str, u32)]) -> Input<Message> {
+        let calls: Vec<ToolCall> = ids
+            .iter()
+            .map(|id| ToolCall::new(*id, "t", serde_json::json!({})))
+            .collect();
+        let mut message = Message::assistant("");
+        for c in &calls {
+            message = message.with(Content::ToolCall(c.clone()));
+        }
+        Input::Resume(Some(Resumed {
+            message,
+            calls,
+            results: finished
+                .iter()
+                .map(|id| (ToolCallId::new(*id), ToolResult::text(*id, "before")))
+                .collect(),
+            terminating: BTreeSet::new(),
+            attempts: attempts
+                .iter()
+                .map(|(id, n)| (ToolCallId::new(*id), *n))
+                .collect(),
+        }))
+    }
+
+    fn resume_run(
+        cfg: Arc<Config>,
+        inputs: Vec<Input<Message>>,
+    ) -> (RunState<Message>, Vec<Effect<Message>>) {
+        let start = RunState::new(cfg, vec![Message::user("go")]).resumed(1, Usage::new(7, 3));
+        inputs
+            .into_iter()
+            .fold((start, Vec::new()), |(s, mut all), input| {
+                let (s, fx) = step(s, input);
+                all.extend(fx);
+                (s, all)
+            })
+    }
+
+    #[test]
+    fn a_resumed_turn_runs_its_unfinished_calls_with_their_attempts_then_ends() {
+        let mut inputs = vec![resumed(&["a", "b", "c"], &["a"], &[("b", 2), ("c", 1)])];
+        inputs.push(Input::ToolFinished(
+            "c".into(),
+            ToolResult::text("c", "C").into(),
+        ));
+        inputs.push(Input::ToolFinished(
+            "b".into(),
+            ToolResult::text("b", "B").into(),
+        ));
+        inputs.extend(text_reply("done"));
+        let (_, fx) = resume_run(config(false, Some(5)), inputs);
+
+        let started: Vec<(String, u32)> = fx
+            .iter()
+            .filter_map(|e| match e {
+                Effect::RunTools(calls) => Some(calls.clone()),
+                _ => None,
+            })
+            .flatten()
+            .map(|(c, n)| (c.id.as_str().to_owned(), n))
+            .collect();
+        assert_eq!(started, [("b".to_owned(), 2), ("c".to_owned(), 1)]);
+        assert!(
+            !fx.iter()
+                .any(|e| matches!(e, Effect::Emit(Event::TurnStart { turn: 1, .. }))),
+            "no model call for the resumed turn"
+        );
+        // The turn commits its results in the model's order, the one from before the crash kept.
+        let committed = fx
+            .iter()
+            .find_map(|e| match e {
+                Effect::Emit(Event::Committed(m)) => Some(m.clone()),
+                _ => None,
+            })
+            .unwrap();
+        let texts: Vec<String> = committed[1]
+            .content
+            .iter()
+            .filter_map(|c| match c {
+                Content::ToolResult(r) => Some(r.content_text()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(texts, ["before", "B", "C"]);
+        let summary = finish(&fx);
+        assert_eq!(summary.turns, 2, "the counter goes on from the checkpoint");
+        assert_eq!(
+            summary.usage.input, 17,
+            "the checkpoint's 7, then the last reply's 10"
+        );
+    }
+
+    #[test]
+    fn a_resumed_turn_whose_calls_all_finished_ends_at_once() {
+        let mut inputs = vec![resumed(&["a"], &["a"], &[])];
+        inputs.extend(text_reply("done"));
+        let (_, fx) = resume_run(config(false, Some(5)), inputs);
+        assert!(!fx.iter().any(|e| matches!(e, Effect::RunTools(_))));
+        assert_eq!(finish(&fx).outcome, Outcome::Completed);
+    }
+
+    #[test]
+    fn a_resumed_turn_keeps_the_calls_that_asked_to_end_the_run() {
+        let Input::Resume(Some(mut r)) = resumed(&["a"], &["a"], &[]) else {
+            unreachable!()
+        };
+        r.terminating.insert(ToolCallId::new("a"));
+        let (_, fx) = resume_run(config(false, Some(5)), vec![Input::Resume(Some(r))]);
+        assert_eq!(finish(&fx).outcome, Outcome::Terminated);
+    }
+
+    #[test]
+    fn a_resumed_run_at_its_turn_limit_ends_after_the_turn() {
+        let (_, fx) = resume_run(config(false, Some(1)), vec![resumed(&["a"], &["a"], &[])]);
+        assert_eq!(finish(&fx).outcome, Outcome::MaxTurns);
     }
 }

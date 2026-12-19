@@ -1,10 +1,10 @@
 # RFC 0014: durable runs (journal and resume)
 
 - Start date: 2026-12-18
-- Status: accepted for plan step 4.1 (journal, checkpoints); draft for step 4.2 (resume)
+- Status: accepted (plan 4.1: journal, checkpoints; plan 4.2: resume)
 - Affects: public API (new `Hooks::journal`, `core::Entry`, `core::Checkpoint`, `Agent::resume`,
-  `ToolCx::attempt`; `Tool::replay` is now read by the run), wire format (journal entries and
-  checkpoints, wire v1)
+  `ToolCx::attempt`, `Event::Resumed`; `Tool::replay` is now read by `resume`), wire format
+  (journal entries, checkpoints, the `resumed` event; wire v1)
 - Prior art: pi `packages/durable` (intent committed before `execute()`, `replay: never | safe`,
   `interrupted` result, restart limit); LangGraph checkpointers (resume at task boundaries, in-flight
   tasks run again); AI SDK `WorkflowAgent` (`'use step'` tools retried as workflow steps); Temporal
@@ -63,8 +63,9 @@ pub enum Entry<M = Message> {
     Response { turn: u32, message: Message, calls: Vec<ToolCall>, usage: Usage },
     /// A call's code is about to run.
     Started { id: ToolCallId, attempt: u32 },
-    /// A call's result, after `after_tool`, before the run takes it (denied calls included).
-    Finished(ToolResult),
+    /// A call's result, after `after_tool`, before the run takes it (denied calls included), and
+    /// whether the tool asked to end the run.
+    Finished { result: ToolResult, terminate: bool },
 }
 
 pub trait Hooks<M: AppMessage = Message> {
@@ -141,8 +142,16 @@ never at request time:
 | finished, or settled | its result is kept; not run |
 | in the turn's calls, never started | runs as usual (scheduling, `exclusive`, `tool_concurrency`) |
 | started, not finished, tool is `Replay::Safe` | runs again; `cx.attempt()` is one more than the journaled attempt |
-| started, not finished, tool is `Replay::Never` | `resume` returns `ErrorKind::InvalidRequest` naming the call, unless settled |
-| names a tool the agent no longer has | `resume` returns `ErrorKind::InvalidRequest` |
+| started, not finished, tool is `Replay::Never` or the agent has no such tool | `resume` returns `ErrorKind::InvalidRequest` naming the call, unless settled |
+
+A call that never started and names a tool the agent does not have runs as in any run: it gets the
+unknown-tool result. (The draft refused it; but the model may have called a tool that never existed,
+and the uninterrupted run would have answered it the same way.)
+
+The resumed run's first event is `Event::Resumed { turns, usage }`: the turns finished and the usage
+counted before the crash, which the summary includes. Then come the open turn's `ToolCall` events,
+each followed by its `ToolResult` if it has one, so the stream a new subscriber sees keeps the run
+event rules. The resumed turn's `TurnDone` reports no usage; it was counted before the crash.
 
 Then the turn ends as any turn does: `Committed`, `TurnDone`, `finish_turn`, the next model call. The
 turn counter and usage continue from the checkpoint, so `max_turns` and the summary count the whole
@@ -199,5 +208,3 @@ passes it to the system it calls (an `Idempotency-Key` header, a unique constrai
   resuming with the decision. It uses the same checkpoint; it needs its own RFC (plan step 4.3).
 - **Sub-agents.** A sub-agent call is one tool call (`Replay::Never` unless marked). Journaling the
   sub-run so that resuming the parent resumes the child, as pi does, waits for RFC 0008.
-- **A resume event.** Whether subscribers need an `Event::Resumed { turn }`, or `TurnStart` with a
-  flag, to tell a resumed turn from a new one.

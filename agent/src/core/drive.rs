@@ -123,8 +123,8 @@ pub(crate) async fn drive<M: AppMessage>(
                 }
                 Effect::RunTools(calls) => {
                     let task = Task::new(&env, journal.as_ref(), &progress, &context);
-                    for call in calls {
-                        sources.tasks.push(task.run(call));
+                    for (call, attempt) in calls {
+                        sources.tasks.push(task.run(call, attempt));
                     }
                 }
                 // The run does not go past a durable boundary before it is recorded; while the
@@ -224,16 +224,17 @@ impl<'a, M: AppMessage> Task<'a, M> {
 
     /// One call: `Started` journaled, the tool, `after_tool`, `Finished` journaled, then its result
     /// goes to the machine.
-    fn run(&self, call: ToolCall) -> BoxFuture<Input<M>> {
+    fn run(&self, call: ToolCall, attempt: u32) -> BoxFuture<Input<M>> {
         let tool = self.tools.get(&call.name);
         let after_tool = self.after_tool.clone();
         let journal = self.journal.cloned();
-        let cx = ToolCx::new(call.id.clone(), self.progress.clone(), self.context.clone());
+        let cx = ToolCx::new(call.id.clone(), self.progress.clone(), self.context.clone())
+            .with_attempt(attempt);
         let context = self.context.clone();
         Box::pin(async move {
             let started = Entry::Started {
                 id: call.id.clone(),
-                attempt: 1,
+                attempt,
             };
             let started = record(journal.as_ref(), started).await;
             // Errors are defined away: an unknown tool, a failed call or a failed `Started` is a
@@ -262,7 +263,10 @@ impl<'a, M: AppMessage> Task<'a, M> {
                     }
                 },
             };
-            let finished = Entry::Finished(done.result.clone());
+            let finished = Entry::Finished {
+                result: done.result.clone(),
+                terminate: done.terminate,
+            };
             if let Err(err) = record(journal.as_ref(), finished).await {
                 return Input::Failed(err);
             }

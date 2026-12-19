@@ -66,18 +66,37 @@ decision: check whether the effect happened, then record what the call returned 
 `#[tool(replay = "safe")]` ([Tool options](/agents/tools/#tool-options)). Entries and checkpoints
 serialize (wire format v1), so a store can append the entries or keep the folded value.
 
+Then continue the run with `agent.resume(checkpoint)?`:
+
+```rust
+for (call, _) in checkpoint.in_doubt() {
+    if call.name == "send_email" {
+        let found = mail.find_sent(call.id.as_str()).await; // your reconciliation
+        checkpoint = checkpoint.settle(found.unwrap_or_else(|| interrupted(&call)));
+    }
+}
+let run = agent.resume(checkpoint)?; // the stateless `run`, inside the turn that was open
+```
+
+| A call of the open turn | On resume |
+| --- | --- |
+| finished, or settled | its result is kept; it does not run |
+| never started | runs as usual |
+| started, not finished, tool marked `replay = "safe"` | runs again; `cx.attempt()` is one higher |
+| started, not finished, any other tool | `resume` returns `ErrorKind::InvalidRequest` until you settle it |
+
+The resumed run's first event is `Event::Resumed { turns, usage }`, followed by the open turn's
+`ToolCall` events (and the results kept from before), so a subscriber that joins now sees the whole
+turn. The turn counter and usage go on from the checkpoint. Resume runs that crashed: an aborted run
+leaves its turn open too, and you know from its outcome not to resume it.
+
 <Aside type="caution">
 	The framework promises at-least-once, never exactly-once: between a tool's effect and the entry
 	that records it there is a window no framework can close. Give the system you call an idempotency
-	key built from the run and the call's ID.
+	key built from the run (your own ID for it, in the run context) and `cx.call_id()`, which stays the
+	same across attempts.
 </Aside>
 
-<Aside type="note">
-	Continuing a run from a checkpoint is the next step of
-	[RFC 0014](https://github.com/agents-sdk/agent/blob/main/rfcs/0014-durable-runs.md) and is not in
-	this version yet: until it lands, the checkpoint tells which calls are in doubt, and `settle`
-	records what you found.
-</Aside>
 
 ## The wire format
 

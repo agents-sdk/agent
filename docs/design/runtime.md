@@ -65,6 +65,7 @@ enum Input<M> {
     Approval(ToolCallId, Approval),
     Progress(ToolCallId, Json),        // from a running tool's ToolCx (C5)
     Failed(Error),                     // a hook the run cannot go on without failed (journal)
+    Resume(Option<Resumed>),           // Agent::resume: the checkpoint's open turn, if any
     Steer(M),                          // from the mailbox (C4)
     FollowUp(M),                       // from the mailbox (C4)
     Abort,
@@ -91,6 +92,8 @@ enum Effect<M> {
 | --- | --- | --- | --- |
 | Idle | `Start(ms)` | Preparing, or Calling without `compact` / `prepare` | `Emit(Committed(ms))` unless empty, then `Prepare(upcoming)` or *call* |
 | Preparing | `Prepared(p)` | Calling | *call* with `p` |
+| Idle (counters from the checkpoint) | `Resume(None)` | as after `Start` | `Emit(Resumed { turns, usage })`, then `Prepare(upcoming)` or *call* |
+| Idle (counters from the checkpoint) | `Resume(Some(open))` | RunningTools, or *end of turn* if every call has a result | `Emit(Resumed { turns − 1, usage })`; `Emit(ToolCall)` for each call of the turn, each followed by `Emit(ToolResult)` if it has a result; the others queued with their attempts; *schedule* |
 
 *call* with changes `p`: if `p` replaces the history and the new history keeps the rule (every client
 call answered before the next assistant message, every result answering an earlier call), history =
@@ -162,6 +165,14 @@ fails the run. The commit of what was left in the mailbox at `Finish` is journal
 the summary's turn and usage. Folding the entries (`Checkpoint::apply`) gives the history the events
 give, plus the open turn (RFC 0014).
 
+**Resume.** `Agent::resume(checkpoint)` checks the open turn synchronously (pure,
+`core::resume`): a finished or settled call keeps its result; a call never started runs as attempt
+1; a call started and not finished runs again as the next attempt if its tool is `Replay::Safe`;
+any other such call makes `resume` return `InvalidRequest` naming it. The resumed turn has no model
+call: its decisions were made and its `Response` journaled before the crash. It ends as any turn
+does; its `TurnDone` reports no usage, counted before the crash. `RunTools` carries each call's
+attempt, which reaches the tool as `ToolCx::attempt` and the journal as `Started { attempt }`.
+
 **The history is a fold over the events**: the history a run was given, with every `Committed`
 appended and every `Compacted` replacing it. Persistence, `Agent`'s in-memory history and tests all
 read it this way.
@@ -229,7 +240,7 @@ can fail (`testing::rules` tests a run broken in each way):
 | `run.calls` | a client tool call is made once |
 | `run.results` | each `ToolResult` answers a call made before it, once; a `Completed` or `MaxTurns` run answers every call (an aborted one may not) |
 | `run.progress` | `ToolProgress` only for a call that is running: made, not yet answered |
-| `run.turns` | one `TurnDone` per turn the summary counts |
+| `run.turns` | one `TurnDone` per turn the summary counts, less the `turns` of a `Resumed` (counted before the crash) |
 
 Progress a tool reports is delivered before its result even when the tool reports and returns within
 one poll: the shell holds the finished call back until the progress it sent on the way is out.

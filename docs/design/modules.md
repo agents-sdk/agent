@@ -158,7 +158,7 @@ review.
 | `Tool::{exclusive, is_exclusive, replayable, replay}`, `Replay`; `Output::{error, with_details}`; `ToolResult::{details, content_text}`; `ErrorKind::Tool` | `core`, `provider` | trait methods, data | stable | extension-points § Tool and ToolSet (RFC 0007) |
 | `Tool::{needs_approval, needs_approval_if}` | `core` | trait methods (defaulted) | stable | extension-points § Tool and ToolSet (RFC 0005) |
 | `Snapshot<M = Message>`, `Agent::{snapshot, restore}` | `core` (root: `Snapshot`) | data, methods | stable | runtime § Snapshots; protocol-v1 § wire v1 |
-| `Entry<M = Message>`, `Checkpoint<M = Message>`, `Hooks::journal`, `Agent::journal` | `core` | data, hook, method | unstable until G1 (RFC 0014) | runtime § Journaling; protocol-v1 § Journal entries |
+| `Entry<M = Message>`, `Checkpoint<M = Message>`, `Hooks::journal`, `Agent::{journal, resume}`, `ToolCx::attempt`, `Event::Resumed` | `core` | data, hook, methods | unstable until G1 (RFC 0014) | runtime § Journaling; protocol-v1 § Journal entries |
 | `Serialize` / `Deserialize` for `StreamEvent`, `Usage`, `Event<M>`, `Summary`, `Snapshot<M>`, `Entry<M>`, `Checkpoint<M>` | `provider`, `core` | trait impls | stable | protocol-v1 § wire v1 |
 | `Cassette` (`new`, `from_json`, `to_json`, `replay`, `record`, `unplayed`) | `testing` | test double | stable | protocol-v1 § Cassette format v1 |
 | `Faux` (`new`, `say`, `call`, `calls`, `fail`, `events`, `model`, `requests`, `unplayed`), `Transcript` (`of`, `events`, `error`, `summary`, `text`, `tool_calls`, `tool_results`, `history`, `assert_valid`), `call` | `testing` | test doubles | stable | api § Errors and testing; runtime § Run events |

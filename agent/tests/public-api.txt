@@ -379,7 +379,9 @@ pub agent::core::Entry::Committed::messages: alloc::vec::Vec<M>
 pub agent::core::Entry::Committed::turn: u32
 pub agent::core::Entry::Committed::usage: agent::provider::Usage
 pub agent::core::Entry::Compacted(alloc::vec::Vec<M>)
-pub agent::core::Entry::Finished(agent::provider::ToolResult)
+pub agent::core::Entry::Finished
+pub agent::core::Entry::Finished::result: agent::provider::ToolResult
+pub agent::core::Entry::Finished::terminate: bool
 pub agent::core::Entry::Response
 pub agent::core::Entry::Response::calls: alloc::vec::Vec<agent::provider::ToolCall>
 pub agent::core::Entry::Response::message: agent::Message
@@ -407,6 +409,9 @@ pub agent::core::Event::Compacted(alloc::vec::Vec<M>)
 pub agent::core::Event::Done(agent::Summary)
 pub agent::core::Event::ModelCall(agent::core::ModelCall)
 pub agent::core::Event::Raw(agent::provider::Unknown)
+#[non_exhaustive] pub agent::core::Event::Resumed
+pub agent::core::Event::Resumed::turns: u32
+pub agent::core::Event::Resumed::usage: agent::provider::Usage
 pub agent::core::Event::Text(alloc::string::String)
 pub agent::core::Event::Thinking(alloc::string::String)
 pub agent::core::Event::ToolCall(agent::provider::ToolCall)
@@ -510,6 +515,7 @@ pub fn agent::Agent<M>::prepare<F, Fut>(self, F) -> Self where F: core::ops::fun
 pub fn agent::Agent<M>::prompt(&self, impl core::convert::Into<M>) -> agent::Run<M>
 pub fn agent::Agent<M>::repair<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::provider::ToolCall, alloc::string::String, agent::core::RunContext) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::option::Option<agent::provider::ToolCall>> + core::marker::Send + 'static
 pub fn agent::Agent<M>::restore(self, agent::Snapshot<M>) -> Self
+pub fn agent::Agent<M>::resume(&self, agent::core::Checkpoint<M>) -> core::result::Result<agent::Run<M>, agent::Error>
 pub fn agent::Agent<M>::run(&self, alloc::vec::Vec<M>) -> agent::Run<M>
 pub fn agent::Agent<M>::snapshot(&self) -> agent::Snapshot<M>
 pub fn agent::Agent<M>::steer(&self, impl core::convert::Into<M>) -> agent::core::Steering
@@ -687,6 +693,7 @@ impl<'de> serde_core::de::Deserialize<'de> for agent::Summary
 pub fn agent::Summary::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
 pub struct agent::core::ToolCx
 impl agent::ToolCx
+pub fn agent::ToolCx::attempt(&self) -> u32
 pub fn agent::ToolCx::call_id(&self) -> &agent::provider::ToolCallId
 pub async fn agent::ToolCx::cancelled(&self)
 pub fn agent::ToolCx::context(&self) -> &agent::core::RunContext
@@ -871,6 +878,7 @@ pub fn agent::Agent<M>::prepare<F, Fut>(self, F) -> Self where F: core::ops::fun
 pub fn agent::Agent<M>::prompt(&self, impl core::convert::Into<M>) -> agent::Run<M>
 pub fn agent::Agent<M>::repair<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::provider::ToolCall, alloc::string::String, agent::core::RunContext) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::option::Option<agent::provider::ToolCall>> + core::marker::Send + 'static
 pub fn agent::Agent<M>::restore(self, agent::Snapshot<M>) -> Self
+pub fn agent::Agent<M>::resume(&self, agent::core::Checkpoint<M>) -> core::result::Result<agent::Run<M>, agent::Error>
 pub fn agent::Agent<M>::run(&self, alloc::vec::Vec<M>) -> agent::Run<M>
 pub fn agent::Agent<M>::snapshot(&self) -> agent::Snapshot<M>
 pub fn agent::Agent<M>::steer(&self, impl core::convert::Into<M>) -> agent::core::Steering
@@ -1054,6 +1062,7 @@ impl core::fmt::Debug for agent::TextStream
 pub fn agent::TextStream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct agent::prelude::ToolCx
 impl agent::ToolCx
+pub fn agent::ToolCx::attempt(&self) -> u32
 pub fn agent::ToolCx::call_id(&self) -> &agent::provider::ToolCallId
 pub async fn agent::ToolCx::cancelled(&self)
 pub fn agent::ToolCx::context(&self) -> &agent::core::RunContext
@@ -2009,6 +2018,7 @@ pub fn agent::Agent<M>::prepare<F, Fut>(self, F) -> Self where F: core::ops::fun
 pub fn agent::Agent<M>::prompt(&self, impl core::convert::Into<M>) -> agent::Run<M>
 pub fn agent::Agent<M>::repair<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::provider::ToolCall, alloc::string::String, agent::core::RunContext) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::option::Option<agent::provider::ToolCall>> + core::marker::Send + 'static
 pub fn agent::Agent<M>::restore(self, agent::Snapshot<M>) -> Self
+pub fn agent::Agent<M>::resume(&self, agent::core::Checkpoint<M>) -> core::result::Result<agent::Run<M>, agent::Error>
 pub fn agent::Agent<M>::run(&self, alloc::vec::Vec<M>) -> agent::Run<M>
 pub fn agent::Agent<M>::snapshot(&self) -> agent::Snapshot<M>
 pub fn agent::Agent<M>::steer(&self, impl core::convert::Into<M>) -> agent::core::Steering
@@ -2246,6 +2256,7 @@ impl core::fmt::Debug for agent::TextStream
 pub fn agent::TextStream::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct agent::ToolCx
 impl agent::ToolCx
+pub fn agent::ToolCx::attempt(&self) -> u32
 pub fn agent::ToolCx::call_id(&self) -> &agent::provider::ToolCallId
 pub async fn agent::ToolCx::cancelled(&self)
 pub fn agent::ToolCx::context(&self) -> &agent::core::RunContext

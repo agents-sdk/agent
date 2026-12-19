@@ -76,7 +76,7 @@ impl Observer {
             }
             Effect::RunTools(calls) => calls
                 .iter()
-                .map(|call| {
+                .map(|(call, _)| {
                     self.tools.insert(call.id.clone(), Instant::now());
                     Event::ToolStart {
                         id: call.id.clone(),

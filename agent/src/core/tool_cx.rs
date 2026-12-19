@@ -37,6 +37,7 @@ pub(crate) type Progress = (ToolCallId, Json);
 #[derive(Clone)]
 pub struct ToolCx {
     call_id: ToolCallId,
+    attempt: u32,
     progress: Sender<Progress>,
     context: RunContext,
 }
@@ -49,9 +50,37 @@ impl ToolCx {
     ) -> Self {
         Self {
             call_id,
+            attempt: 1,
             progress,
             context,
         }
+    }
+
+    pub(crate) fn with_attempt(mut self, attempt: u32) -> Self {
+        self.attempt = attempt;
+        self
+    }
+
+    /// Which run of this call this is: 1, unless a resumed run runs it again after it was cut off
+    /// ([`Agent::resume`](super::Agent::resume), for [`Replay::Safe`](super::Replay::Safe) tools).
+    /// A tool can look before acting on a later attempt; with [`call_id`](Self::call_id), which
+    /// stays the same across attempts, it can build an idempotency key.
+    ///
+    /// ```
+    /// use agent::{ToolCx, tool};
+    ///
+    /// /// Store a file
+    /// #[tool(replay = "safe")]
+    /// async fn store(name: String, cx: ToolCx) -> String {
+    ///     if cx.attempt() > 1 {
+    ///         // A run before this one may have stored it already: look first.
+    ///     }
+    ///     format!("stored {name} (key {})", cx.call_id().as_str())
+    /// }
+    /// ```
+    #[must_use]
+    pub fn attempt(&self) -> u32 {
+        self.attempt
     }
 
     /// The run's [`RunContext`]: the application's values for this run, by type.
@@ -185,6 +214,7 @@ impl fmt::Debug for ToolCx {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ToolCx")
             .field("call_id", &self.call_id)
+            .field("attempt", &self.attempt)
             .field("cancelled", &self.is_cancelled())
             .finish_non_exhaustive()
     }
