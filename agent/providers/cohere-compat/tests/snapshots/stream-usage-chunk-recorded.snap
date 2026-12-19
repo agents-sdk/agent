@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("cohere-compat"), model: Some("command-a-03-2025"), response_id: Some("4347a70c-c41f-44f7-9088-286f3818ff57"), request_id: None, state: None } }
+Text[0] ×2: "streamed"
+Usage(Usage { input: 11, cache_read: 0, cache_write: 0, output: 2, reasoning: 0, cost: None })
+BlockDone { index: 0, content: Text(Text { text: "streamed", annotations: [] }) }
+Stop { reason: EndTurn, state: None }
+ended

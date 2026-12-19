@@ -24,9 +24,9 @@ the AI SDK in seven streamed replies (`packages/cohere/src/__fixtures__/cohere-*
 in three cassettes (`crates/rig-cassette/fixtures/cassettes/cohere/native/`) — and where their code
 differs, the recordings and Cohere's API reference decide.
 
-Rig's other twenty recordings of Cohere are of the compatibility route, which speaks OpenAI's wire
-and would be an `openai-chat` profile. None is used here; that profile is the next step of this
-unit, in its own pull request.
+Rig's other recordings of Cohere are of the compatibility route, which speaks OpenAI's wire: they
+are the test data of the `cohere-compat` profile
+([`../cohere-compat/README.md`](../cohere-compat/README.md)).
 
 ## Where the references differ, and what this protocol does
 
@@ -76,8 +76,6 @@ for which failure is this protocol's reading (`error.rs`), for no reference stat
 
 ## Open questions
 
-- **The compatibility route.** `https://api.cohere.ai/compatibility/v1` speaks OpenAI's wire and is
-  what rig's `completion()` uses, with twenty recordings. It is not a profile here yet.
 - **A document in a user turn.** The AI SDK grounds the reply on a file part, as a `documents`
   entry with the file's name as its title; rig sends a text document as a text part and refuses a
   file. Here `Content::Document` is refused, and the message names the `documents` provider option.

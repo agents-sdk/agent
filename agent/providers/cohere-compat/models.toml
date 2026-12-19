@@ -1,0 +1,162 @@
+# What is known about this provider's models, and when that was last checked. Read with the
+# provider's other files; the format is the catalog's (`docs/design/providers.md`). An entry is
+# never deleted: a model that is gone is marked `retired`, and its aliases stay valid.
+
+schema = 1
+
+# The models are those of the `cohere` profile, with the same facts: the AI SDK's matrix
+# (vercel-ai@94bffe07 `packages/cohere/src/cohere-model-catalog.ts`) and rig's catalog
+# (`crates/rig-core/src/catalog/models.json`, `cohere.models`) say of a model what they say
+# whichever of Cohere's APIs reaches it. Which of them this route answers is recorded for
+# `command-a-03-2025` alone; `README.md` says what else is known.
+
+[[model]]
+id                = "command-a-plus-05-2026"
+context_window    = 128000
+max_output_tokens = 64000
+reasoning         = true
+efforts           = ["none", "high"]
+image             = true
+checked           = "2026-12-18"
+
+[[model]]
+id                = "command-a-03-2025"
+context_window    = 256000
+max_output_tokens = 8000
+reasoning         = false
+image             = false
+checked           = "2026-12-18"
+
+[[model]]
+id                = "command-a-reasoning-08-2025"
+context_window    = 256000
+max_output_tokens = 32000
+reasoning         = true
+efforts           = ["none", "high"]
+image             = false
+checked           = "2026-12-18"
+
+[[model]]
+id                = "command-a-vision-07-2025"
+context_window    = 128000
+max_output_tokens = 8000
+reasoning         = false
+image             = true
+checked           = "2026-12-18"
+
+[[model]]
+id                = "command-a-translate-08-2025"
+context_window    = 8000
+max_output_tokens = 8000
+reasoning         = false
+image             = false
+checked           = "2026-12-18"
+
+[[model]]
+id                = "command-r7b-12-2024"
+context_window    = 128000
+max_output_tokens = 4000
+reasoning         = false
+image             = false
+checked           = "2026-12-18"
+
+[[model]]
+id                = "command-r7b-arabic-02-2025"
+context_window    = 128000
+max_output_tokens = 4000
+reasoning         = false
+image             = false
+checked           = "2026-12-18"
+
+[[model]]
+id                = "command-r-plus-08-2024"
+context_window    = 128000
+max_output_tokens = 4000
+reasoning         = false
+image             = false
+checked           = "2026-12-18"
+
+[[model]]
+id                = "command-r-08-2024"
+context_window    = 128000
+max_output_tokens = 4000
+reasoning         = false
+image             = false
+checked           = "2026-12-18"
+
+# The AI SDK alone names it; it states no limit.
+[[model]]
+id       = "command-nightly"
+reasoning = false
+image     = false
+checked  = "2026-12-18"
+
+# rig's catalog lists it under both names, with the dashed one as the canonical; the AI SDK under
+# the dotted one alone.
+[[model]]
+id                = "north-mini-code-1.0"
+aliases           = ["north-mini-code-1-0"]
+context_window    = 256000
+max_output_tokens = 64000
+reasoning         = true
+efforts           = ["none", "high"]
+image             = false
+checked           = "2026-12-18"
+
+# The same, with rig's dated name beside the two.
+[[model]]
+id                = "north-small-translate-1.0"
+aliases           = ["north-small-translate-09-2026", "north-small-translate-1-0"]
+context_window    = 32768
+max_output_tokens = 16000
+reasoning         = false
+image             = false
+checked           = "2026-12-18"
+
+[[model]]
+id                = "c4ai-aya-expanse-32b"
+context_window    = 128000
+max_output_tokens = 4000
+reasoning         = false
+image             = false
+checked           = "2026-12-18"
+
+[[model]]
+id                = "c4ai-aya-vision-32b"
+context_window    = 16000
+max_output_tokens = 4000
+reasoning         = false
+image             = true
+checked           = "2026-12-18"
+
+[[model]]
+id                = "tiny-aya-global"
+context_window    = 8000
+max_output_tokens = 8000
+reasoning         = false
+image             = false
+checked           = "2026-12-18"
+
+[[model]]
+id                = "tiny-aya-earth"
+context_window    = 8000
+max_output_tokens = 8000
+reasoning         = false
+image             = false
+checked           = "2026-12-18"
+
+[[model]]
+id                = "tiny-aya-fire"
+context_window    = 8000
+max_output_tokens = 8000
+reasoning         = false
+image             = false
+checked           = "2026-12-18"
+
+[[model]]
+id                = "tiny-aya-water"
+context_window    = 8000
+max_output_tokens = 8000
+reasoning         = false
+image             = false
+checked           = "2026-12-18"

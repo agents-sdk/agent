@@ -1,0 +1,25 @@
+# Cohere's Compatibility API: Cohere's models on OpenAI's Chat Completions wire, for what already
+# speaks it. rig records it with `max_tokens`, a last chunk with the usage when asked for, and tool
+# calls whose arguments arrive whole; its failures come as `{ message, id }`, with nothing around
+# them. The native Chat API, with citations and the tool plan, is the `cohere` profile.
+schema       = 1
+id           = "cohere-compat"
+protocol     = "openai-chat"
+base_url     = "https://api.cohere.ai/compatibility/v1"
+base_url_env = "COHERE_COMPAT_BASE_URL"
+auth         = { env = "COHERE_COMPAT_API_KEY", scheme = "bearer" }
+
+[quirks]
+# rig's recorded requests name `max_tokens`, and Cohere documents that field alone.
+max_tokens_field  = "max_tokens"
+# rig sends the system prompt as `system`; Cohere's examples send it as `developer`.
+developer_role    = false
+# rig's catalog says North Mini Code interleaves its reasoning in `reasoning_content` on this API.
+# No recording of the route shows reasoning, and nothing is sent back.
+reasoning_field   = "reasoning_content"
+send_reasoning    = "never"
+# rig asks for the usage with `stream_options.include_usage`, and a last chunk brings it.
+usage_in_stream   = "end"
+# Not recorded: Cohere documents `response_format` with the schema beside `type: "json_object"`,
+# and its examples parse through OpenAI's SDK, which sends OpenAI's shape. The protocol's default.
+structured_output = "json_schema"
