@@ -18,9 +18,10 @@ use super::event::Event;
 use super::hooks::{
     AfterToolFn, ApproveFn, CompactFn, FinishTurnFn, HookSet, Hooks, JournalFn, PrepareFn, RepairFn,
 };
-use super::journal::Entry;
+use super::journal::{Checkpoint, Entry};
 use super::message::AppMessage;
 use super::prepare::{Prepared, Upcoming};
+use super::resume;
 use super::run::{ContextSlot, Run};
 use super::run_stream::RunStream;
 use super::snapshot::Snapshot;
@@ -624,8 +625,88 @@ impl<M: AppMessage> Agent<M> {
     pub fn run(&self, history: Vec<M>) -> Run<M> {
         // A mailbox nobody can send to: a stateless run is steered by nobody.
         let (_, mailbox) = pipe::pipe();
-        let (events, context) = self.start(history, Vec::new(), mailbox);
+        let state = self.state(history);
+        let (events, context) = self.start(state, Input::Start(Vec::new()), mailbox);
         Run::new(RunStream::new(events)).with_slot(context)
+    }
+
+    /// Continues a run from `checkpoint`, the fold of its [`journal`](Self::journal) entries: the
+    /// stateless [`run`](Self::run), started inside the turn the checkpoint left open, or on its
+    /// history when no turn is open.
+    ///
+    /// In the open turn, a finished or [settled](Checkpoint::settle) call keeps its result; a call
+    /// that never started runs; a call that started and did not finish runs again, with
+    /// [`ToolCx::attempt`](super::ToolCx::attempt) one higher, if its tool is
+    /// [`Replay::Safe`](super::Replay::Safe). Any other such call is an [`ErrorKind::InvalidRequest`]
+    /// here, before anything runs: its effect may have happened, and only the application can say
+    /// what it returned. The turn counter and usage go on from the checkpoint; the resumed turn's
+    /// `TurnDone` reports no usage, which was counted before the crash. Resume a run that crashed,
+    /// not one that ended: an aborted run leaves its turn open too.
+    ///
+    /// ```
+    /// use std::sync::{Arc, Mutex};
+    /// use agent::core::{Checkpoint, Entry};
+    /// use agent::provider::ToolResult;
+    /// use agent::testing::{Faux, Transcript};
+    /// use agent::{Agent, Message, tool};
+    /// use serde_json::json;
+    ///
+    /// /// Send an email
+    /// #[tool]
+    /// fn send(to: String) -> String {
+    ///     format!("sent to {to}")
+    /// }
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// // A journal from a run that crashed while `send` ran: the call started, its result never came.
+    /// let journal: Arc<Mutex<Vec<Entry>>> = Arc::default();
+    /// let log = Arc::clone(&journal);
+    /// let faux = Faux::new().call("send", json!({ "to": "ada" }));
+    /// let crashing = Agent::new(faux.model()).tool(SendTool).journal(move |entry| {
+    ///     let log = Arc::clone(&log);
+    ///     async move {
+    ///         let started = matches!(entry, Entry::Started { .. });
+    ///         log.lock().unwrap().push(entry);
+    ///         if started {
+    ///             std::future::pending::<()>().await; // the process dies here
+    ///         }
+    ///         Ok(())
+    ///     }
+    /// });
+    /// let mut run = crashing.run(vec![Message::user("Email Ada")]).stream();
+    /// let _ = tokio::time::timeout(std::time::Duration::from_millis(50), run.next()).await;
+    /// drop(run);
+    ///
+    /// let entries = journal.lock().unwrap().clone();
+    /// let checkpoint = entries.into_iter().fold(Checkpoint::default(), Checkpoint::apply);
+    /// let (call, _) = checkpoint.in_doubt()[0];
+    /// // `send` is not replay-safe: the application finds out what happened and says so.
+    /// let settled = ToolResult::error(call.id.clone(), "interrupted; the email may have been sent");
+    ///
+    /// let agent = Agent::new(Faux::new().say("I may have emailed Ada; please check.").model())
+    ///     .tool(SendTool);
+    /// assert!(agent.resume(checkpoint.clone()).is_err(), "unsettled");
+    /// let run = Transcript::of(agent.resume(checkpoint.settle(settled))?).await;
+    /// run.assert_valid();
+    /// assert_eq!(run.text(), "I may have emailed Ada; please check.");
+    /// # Ok(()) }
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::InvalidRequest`] when a call of the open turn started, did not finish, was not
+    /// settled, and its tool is not [`Replay::Safe`](super::Replay::Safe) (or the agent has no
+    /// such tool); the message names the calls.
+    pub fn resume(&self, checkpoint: Checkpoint<M>) -> Result<Run<M>, Error> {
+        let (history, turns, usage, open) = checkpoint.into_parts();
+        let open = open
+            .map(|open| resume::plan(&open, |name| self.settings.tools.replay(name)))
+            .transpose()?;
+        let first = Input::Resume(open);
+        let state = self.state(history).resumed(turns, usage);
+        let (_, mailbox) = pipe::pipe();
+        let (events, context) = self.start(state, first, mailbox);
+        Ok(Run::new(RunStream::new(events)).with_slot(context))
     }
 
     /// Starts a run on the stored conversation with `message` added. Nothing happens until the run
@@ -667,7 +748,8 @@ impl<M: AppMessage> Agent<M> {
             shared.active = Some((id, tx));
             (id, shared.history.clone(), rx)
         };
-        let (mut inner, context) = self.start(history, vec![message], mailbox);
+        let state = self.state(history);
+        let (mut inner, context) = self.start(state, Input::Start(vec![message]), mailbox);
         let shared = Arc::clone(&self.shared);
         let events = pipe::produced(move |tx| async move {
             let _active = ActiveRun {
@@ -818,12 +900,8 @@ impl<M: AppMessage> Agent<M> {
     }
 
     /// The events of a run of this configuration on `history`, beginning with `first` committed.
-    fn start(
-        &self,
-        history: Vec<M>,
-        first: Vec<M>,
-        mailbox: Receiver<Control<M>>,
-    ) -> (Receiver<Result<Event<M>, Error>>, ContextSlot) {
+    /// A new run's state on `history`, with this agent's configuration.
+    fn state(&self, history: Vec<M>) -> RunState<M> {
         let settings = &self.settings;
         let config = Arc::new(Config {
             model: settings.model.id().clone(),
@@ -848,19 +926,28 @@ impl<M: AppMessage> Agent<M> {
             deciding: settings.hooks.finishes_turns(),
             journaling: settings.hooks.journals(),
         });
+        RunState::new(config, history)
+    }
+
+    fn start(
+        &self,
+        state: RunState<M>,
+        first: Input<M>,
+        mailbox: Receiver<Control<M>>,
+    ) -> (Receiver<Result<Event<M>, Error>>, ContextSlot) {
+        let settings = &self.settings;
         let env = Env {
             model: settings.model.clone(),
             tools: settings.tools.clone(),
             hooks: settings.hooks.clone(),
         };
-        let state = RunState::new(config, history);
         // `Run::context` adds to the slot until the run is first polled; the run reads it then.
         let slot: ContextSlot = Arc::new(Mutex::new(settings.context.clone()));
         let read = Arc::clone(&slot);
         let events = pipe::produced(move |tx| async move {
             let context = read.lock().unwrap_or_else(PoisonError::into_inner).clone();
             let state = state.with_context(context.clone());
-            drive(state, Input::Start(first), env, context, tx, mailbox).await;
+            drive(state, first, env, context, tx, mailbox).await;
         });
         (events, slot)
     }

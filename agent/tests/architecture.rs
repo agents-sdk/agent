@@ -36,6 +36,7 @@ const PURE: &[&str] = &[
     "ai/protocols/pipeline.rs",
     "core/snapshot.rs",
     "core/journal.rs",
+    "core/resume.rs",
     "ai/schema.rs",
     "provider/order.rs",
     "conformance/registry.rs",

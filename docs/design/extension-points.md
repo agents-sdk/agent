@@ -152,8 +152,8 @@ where A: DeserializeOwned, F: Fn(A, ToolCx) -> Fut + Send + Sync + 'static,
   every call, as before. A marked call on an agent without an `approve` hook is denied with a
   documented mechanism message. The mark is the application's, not the model's: it is not sent.
 - **How calls run.** `tool.exclusive()` / `#[tool(exclusive)]`: a call runs alone (`is_exclusive()`).
-  `tool.replayable()` / `#[tool(replay = "safe")]`: metadata for durable executors in other crates
-  (`replay()`, `Replay::Never` unless set); the run never reads it. In a `#[tools]` set the same
+  `tool.replayable()` / `#[tool(replay = "safe")]`: whether a call cut off by a crash may run again
+  (`replay()`, `Replay::Never` unless set); a run never reads it, `Agent::resume` does (RFC 0014). In a `#[tools]` set the same
   attributes go on the method: `#[tool(needs_approval)]`, `#[tool(exclusive)]`.
 - **Two audiences for a result.** `Output::with_details(json)` keeps data for the application (UI,
   diffs, structured results): it reaches `Event::ToolResult` and the history as
@@ -210,8 +210,9 @@ needs it reads it; one that does not ignores the argument.
 - Changing tools reaches the model only as the request's tool list; the framework writes no message
   about it. A call to a registered tool that was not offered still runs.
 - `journal` is for durable executors in other crates (RFC 0014): its entries fold into a
-  `Checkpoint` (`Checkpoint::apply`), a pure value with wire v1. The framework stores nothing and
-  retries nothing; the hook decides where entries go and what a failure means.
+  `Checkpoint` (`Checkpoint::apply`), a pure value with wire v1, which `Agent::resume` continues.
+  The framework stores nothing and retries nothing; the hook decides where entries go and what a
+  failure means, and `Checkpoint::settle` is where the executor's recovery policy goes.
 - `Agent::approve(closure)`, `Agent::repair`, `Agent::after_tool`, `Agent::compact`,
   `Agent::prepare`, `Agent::finish_turn` and `Agent::journal` each add a layer with one hook; `Agent::hooks(impl Hooks)`
   adds a layer with all of them. Nothing replaces an earlier layer; layers combine per hook

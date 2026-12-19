@@ -34,7 +34,7 @@ fn describe(entry: &Entry) -> String {
         Entry::Compacted(m) => format!("compacted {}", m.len()),
         Entry::Response { turn, calls, .. } => format!("response {} @{turn}", calls.len()),
         Entry::Started { id, attempt } => format!("started {} #{attempt}", id.as_str()),
-        Entry::Finished(r) => format!("finished {}", r.call_id.as_str()),
+        Entry::Finished { result, .. } => format!("finished {}", result.call_id.as_str()),
         other => format!("{other:?}"),
     }
 }

@@ -1,0 +1,6 @@
+[
+  { "v": 1, "type": "resumed", "turns": 0, "usage": { "input": 120, "cache_read": 0, "cache_write": 0, "output": 30, "reasoning": 0 } },
+  { "v": 1, "type": "tool_call", "call": { "type": "tool_call", "id": "call_1", "name": "send_email", "args": { "to": "ada@example.com" }, "executor": "client" } },
+  { "v": 1, "type": "tool_call", "call": { "type": "tool_call", "id": "call_2", "name": "read_inbox", "args": {}, "executor": "client" } },
+  { "v": 1, "type": "tool_result", "result": { "type": "tool_result", "call_id": "call_2", "content": [{ "type": "text", "text": "2 unread" }], "is_error": false } }
+]

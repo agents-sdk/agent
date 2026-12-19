@@ -75,9 +75,18 @@ pub(crate) fn violations<M>(events: &[Event<M>], failed: bool) -> Vec<String> {
                 _ => None,
             })
             .collect();
-        if usize::try_from(summary.turns).ok() != Some(turns.len()) {
+        // A resumed run's summary also counts the turns finished before the crash.
+        let before = events
+            .iter()
+            .find_map(|e| match e {
+                Event::Resumed { turns, .. } => Some(*turns),
+                _ => None,
+            })
+            .unwrap_or(0);
+        if usize::try_from(summary.turns.saturating_sub(before)).ok() != Some(turns.len()) {
             out.push(format!(
-                "run.turns: the summary counts {} turns, the run emitted {} `TurnDone`",
+                "run.turns: the summary counts {} turns ({before} before a resume), the run \
+                 emitted {} `TurnDone`",
                 summary.turns,
                 turns.len()
             ));

@@ -224,7 +224,8 @@ pub trait Tool: Send + Sync + 'static {
     }
 
     /// Whether a call may run again after a crash interrupted it; [`Replay::Never`] unless set.
-    /// The run never reads it.
+    /// Read only by [`Agent::resume`](super::Agent::resume): a call cut off mid-run runs again if
+    /// `Safe`; otherwise the application settles it.
     ///
     /// ```
     /// use agent::core::{Replay, Tool};
@@ -254,8 +255,8 @@ pub trait Tool: Send + Sync + 'static {
 /// When a marked tool's calls go to the `approve` hook: `true` for the call's arguments if it does.
 pub(crate) type ApprovalRule = Arc<dyn Fn(&Json) -> bool + Send + Sync>;
 
-/// Whether a call of a tool may run again after a crash interrupted it: metadata for durable
-/// executors in other crates. The run itself never reads it.
+/// Whether a call of a tool may run again after a crash interrupted it. A run never reads it;
+/// [`Agent::resume`](super::Agent::resume) does, for calls that started and did not finish.
 ///
 /// ```
 /// use agent::core::{Replay, Tool};
@@ -514,6 +515,7 @@ pub(crate) trait ErasedTool: Send + Sync + 'static {
     fn call(self: Arc<Self>, args: Json, cx: ToolCx) -> BoxFuture<Result<Output, Error>>;
     fn approval_rule(&self) -> Option<ApprovalRule>;
     fn is_exclusive(&self) -> bool;
+    fn replay(&self) -> Replay;
 }
 
 impl<T: Tool> ErasedTool for T {
@@ -531,6 +533,10 @@ impl<T: Tool> ErasedTool for T {
 
     fn is_exclusive(&self) -> bool {
         Tool::is_exclusive(self)
+    }
+
+    fn replay(&self) -> Replay {
+        Tool::replay(self)
     }
 }
 
@@ -670,6 +676,11 @@ impl Tools {
 
     pub(crate) fn get(&self, name: &str) -> Option<Arc<dyn ErasedTool>> {
         self.by_name.get(name).cloned()
+    }
+
+    /// The replay rule of the tool called `name`; `None` if there is none.
+    pub(crate) fn replay(&self, name: &str) -> Option<Replay> {
+        self.by_name.get(name).map(|tool| tool.replay())
     }
 
     /// The names of the tools that run alone.

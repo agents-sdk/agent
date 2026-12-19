@@ -59,6 +59,10 @@ fn event_to_json<M: Serialize>(event: &Event<M>) -> Result<Json, serde_json::Err
             vec![("turn", (*turn).into()), ("model", model.as_str().into())],
         ),
         Event::TurnDone { usage } => ("turn_done", vec![("usage", usage_to_json(usage))]),
+        Event::Resumed { turns, usage } => (
+            "resumed",
+            vec![("turns", (*turns).into()), ("usage", usage_to_json(usage))],
+        ),
         Event::ModelCall(call) => ("model_call", model_call_fields(call)),
         Event::ToolStart { id, at } => (
             "tool_start",
@@ -247,6 +251,17 @@ fn known_event<M: DeserializeOwned>(v: &Json) -> Result<Option<Event<M>>, String
             )
             .map(|(turn, model)| Event::TurnStart { turn, model }),
         Some("model_call") => model_call_from_json(obj).map(Event::ModelCall),
+        Some("resumed") => obj
+            .get("turns")
+            .and_then(Json::as_u64)
+            .and_then(|turns| u32::try_from(turns).ok())
+            .map(|turns| Event::Resumed {
+                turns,
+                usage: obj
+                    .get("usage")
+                    .and_then(usage_from_json)
+                    .unwrap_or_default(),
+            }),
         Some("tool_start") => {
             text("id")
                 .zip(obj.get("at_ms").and_then(Json::as_u64))
@@ -415,7 +430,13 @@ fn entry_to_json<M: Serialize>(entry: &Entry<M>) -> Result<Json, serde_json::Err
             "started",
             vec![("id", id.as_str().into()), ("attempt", (*attempt).into())],
         ),
-        Entry::Finished(result) => ("finished", vec![("result", result_to_json(result))]),
+        Entry::Finished { result, terminate } => {
+            let mut fields = vec![("result", result_to_json(result))];
+            if *terminate {
+                fields.push(("terminate", true.into()));
+            }
+            ("finished", fields)
+        }
     };
     let mut obj = event_head(kind);
     for (key, value) in fields {
@@ -453,7 +474,13 @@ fn entry_from_json<M: DeserializeOwned>(v: Json) -> Result<Entry<M>, String> {
             ),
             attempt: u32_field(&obj, "attempt")?,
         }),
-        Some("finished") => Ok(Entry::Finished(result_from_json(obj.get("result"))?)),
+        Some("finished") => Ok(Entry::Finished {
+            result: result_from_json(obj.get("result"))?,
+            terminate: obj
+                .get("terminate")
+                .and_then(Json::as_bool)
+                .unwrap_or(false),
+        }),
         other => Err(format!("unknown journal entry type {other:?}")),
     }
 }
@@ -477,6 +504,14 @@ fn checkpoint_to_json<M: Serialize>(c: &Checkpoint<M>) -> Result<Json, serde_jso
         o.insert("started".into(), started.into());
         let results: Vec<Json> = open.results.values().map(result_to_json).collect();
         o.insert("results".into(), results.into());
+        if !open.terminating.is_empty() {
+            let ids: Vec<Json> = open
+                .terminating
+                .iter()
+                .map(|id| id.as_str().into())
+                .collect();
+            o.insert("terminating".into(), ids.into());
+        }
         obj.insert("open".into(), Json::Object(o));
     }
     Ok(Json::Object(obj))
@@ -520,11 +555,20 @@ fn checkpoint_from_json<M: DeserializeOwned>(v: Json) -> Result<Checkpoint<M>, S
                 let result = result_from_json(Some(item))?;
                 results.insert(result.call_id.clone(), result);
             }
+            let terminating = o
+                .get("terminating")
+                .and_then(Json::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(Json::as_str)
+                .map(ToolCallId::new)
+                .collect();
             Some(OpenTurn {
                 message: message_field(o)?,
                 calls: calls_from_json(o.get("calls"))?,
                 started,
                 results,
+                terminating,
             })
         }
         Some(_) => return Err("`open` must be an object".into()),
@@ -703,7 +747,10 @@ mod tests {
                 id: ToolCallId::new("c1"),
                 attempt: 1,
             },
-            Entry::Finished(ToolResult::text("c1", "sent")),
+            Entry::Finished {
+                result: ToolResult::text("c1", "sent"),
+                terminate: true,
+            },
         ]
     }
 

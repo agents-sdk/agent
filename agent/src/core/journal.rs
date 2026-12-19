@@ -5,7 +5,7 @@
 //! results are kept. A durable executor stores entries (or the folded checkpoint) and decides
 //! everything else: where, how, and what to do with a call that was cut off (RFC 0014).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::provider::{Message, ToolCall, ToolCallId, ToolResult, Usage};
 
@@ -57,7 +57,12 @@ pub enum Entry<M = Message> {
     },
     /// A call's result, after `after_tool`, before the run takes it; for a denied call, right after
     /// the turn's `Response`.
-    Finished(ToolResult),
+    Finished {
+        /// The result the model will see.
+        result: ToolResult,
+        /// Whether the tool asked to end the run ([`Output::terminate`](super::Output::terminate)).
+        terminate: bool,
+    },
 }
 
 impl<M> Entry<M> {
@@ -126,6 +131,8 @@ pub(crate) struct OpenTurn {
     /// The calls whose code started, with the latest attempt.
     pub(crate) started: BTreeMap<ToolCallId, u32>,
     pub(crate) results: BTreeMap<ToolCallId, ToolResult>,
+    /// The finished calls that asked to end the run.
+    pub(crate) terminating: BTreeSet<ToolCallId>,
 }
 
 impl<M> Default for Checkpoint<M> {
@@ -196,6 +203,7 @@ impl<M> Checkpoint<M> {
                     calls,
                     started: BTreeMap::new(),
                     results: BTreeMap::new(),
+                    terminating: BTreeSet::new(),
                 });
             }
             Entry::Started { id, attempt } => {
@@ -203,8 +211,13 @@ impl<M> Checkpoint<M> {
                     open.started.insert(id, attempt);
                 }
             }
-            Entry::Finished(result) => {
+            Entry::Finished { result, terminate } => {
                 if let Some(open) = self.open.as_mut().filter(|o| o.has(&result.call_id)) {
+                    if terminate {
+                        open.terminating.insert(result.call_id.clone());
+                    } else {
+                        open.terminating.remove(&result.call_id);
+                    }
                     open.results.insert(result.call_id.clone(), result);
                 }
             }
@@ -312,7 +325,14 @@ impl<M> Checkpoint<M> {
     /// ```
     #[must_use]
     pub fn settle(self, result: ToolResult) -> Self {
-        self.apply(Entry::Finished(result))
+        self.apply(Entry::Finished {
+            result,
+            terminate: false,
+        })
+    }
+
+    pub(crate) fn into_parts(self) -> (Vec<M>, u32, Usage, Option<OpenTurn>) {
+        (self.history, self.turn, self.usage, self.open)
     }
 
     pub(crate) fn parts(&self) -> (&[M], u32, &Usage, Option<&OpenTurn>) {
@@ -372,7 +392,10 @@ mod tests {
     }
 
     fn finished(id: &str) -> Entry {
-        Entry::Finished(ToolResult::text(id, "ok"))
+        Entry::Finished {
+            result: ToolResult::text(id, "ok"),
+            terminate: false,
+        }
     }
 
     fn fold(entries: Vec<Entry>) -> Checkpoint {

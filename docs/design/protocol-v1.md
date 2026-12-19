@@ -351,6 +351,7 @@ One object per `Event`; what a UI, a log or a persistence layer receives over a 
 | `committed`, `compacted` | `messages`: `M` as written by its `Serialize` |
 | `turn_start` | `turn`, `model` (a model ID) |
 | `turn_done` | `usage` |
+| `resumed` | `turns`, `usage`: what the run counted before the crash (`Agent::resume`) |
 | `warning` | `setting` (optional), `message` |
 | `done` | `summary`: `{ message, usage, turns, outcome }`, `outcome` one of `completed`, `stopped`, `terminated`, `max_turns`, `aborted`, `failed` |
 
@@ -372,16 +373,17 @@ where the run is awaited.
 { "v": 1, "type": "compacted", "messages": [ <M>, … ] }
 { "v": 1, "type": "response", "turn": 2, "message": <Message>, "calls": [ <tool_call>, … ], "usage": { … } }
 { "v": 1, "type": "started", "id": "call_1", "attempt": 1 }
-{ "v": 1, "type": "finished", "result": <tool_result> }
+{ "v": 1, "type": "finished", "result": <tool_result>, "terminate": true }
 
 { "v": 1, "history": [ <M>, … ], "turn": 2, "usage": { … },
   "open": { "message": <Message>, "calls": [ … ], "started": [ { "id": "call_1", "attempt": 1 } ],
-            "results": [ <tool_result>, … ] } }
+            "results": [ <tool_result>, … ], "terminating": [ "call_2" ] } }
 ```
 
 Unlike events, an entry or checkpoint this version cannot read (an unknown `type`, a missing field) is
 an error, never skipped: dropping it would change the state a resumed run starts from. `open` is
-absent when no turn is open; `turn` and `usage` may be absent (0, empty).
+absent when no turn is open; `turn` and `usage` may be absent (0, empty); `terminate` and
+`terminating` are absent when false or empty.
 
 ### Cassette format v1
 

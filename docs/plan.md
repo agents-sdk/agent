@@ -40,7 +40,7 @@ says *in which order* it gets built.
 | Providers as directories, provider suite | done (#27) |
 | Conformance, cassettes, macros, testing kit, reference apps, G1 package | done (M1, M2) |
 | Core capabilities found missing against pi and the AI SDK | done (M3) |
-| Durable runs: journal and resume mechanism | journal done (4.1); resume planned (4.2) |
+| Durable runs: journal and resume mechanism | done (4.1, 4.2); suspend at approval planned (4.3) |
 
 ## Target architecture at a glance
 
@@ -538,6 +538,17 @@ Acceptance: property test: for a generated run, crash at every journal boundary,
 `Never` calls, resume; no `Never` call's code runs twice, every journaled result is kept, the final
 history equals an uninterrupted run's given the same model answers.
 
+Done: `Agent::resume(checkpoint) -> Result<Run>` (the stateless run, with the checkpoint's counters),
+checked by the pure `core::resume::plan`; `Input::Resume`, `RunTools` with each call's attempt,
+`ToolCx::attempt`, `Started { attempt }`; `Tool::replay` read by resume; `Event::Resumed { turns,
+usage }` first, then the open turn's `ToolCall` / kept `ToolResult` events, so a resumed stream keeps
+the run event rules (`run.turns` discounts `Resumed.turns`). `tests/resume.rs` crashes a two-turn,
+three-call run at each of its journal entries (the hook hangs, the run is dropped), settles in-doubt
+`send` calls by reconciliation, resumes, and checks the three properties. Changed from the RFC
+draft: `Entry::Finished` carries `terminate` (else a resumed turn forgets a tool's request to end the
+run); an unstarted call to an unknown tool runs (unknown-tool result) instead of refusing resume;
+the open question about a resume event is answered with `Event::Resumed`.
+
 ### 4.3 Suspend at approval
 
 Borrowed from: pi parked calls, AI SDK `needsApproval` in `WorkflowAgent`, LangGraph `interrupt`,
@@ -604,6 +615,6 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 - [x] 3.12 Refresh G1
 - [ ] Gate G1
 - [x] 4.1 Journal hook and checkpoints (RFC 0014)
-- [ ] 4.2 Resume (RFC 0014)
+- [x] 4.2 Resume (RFC 0014)
 - [ ] 4.3 Suspend at approval
 - [ ] 4.4 Reference executor
