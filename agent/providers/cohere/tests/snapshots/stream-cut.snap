@@ -1,0 +1,7 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("cohere"), model: None, response_id: Some("321d178c-2c12-44d3-ae42-2f5510f6b1cc"), request_id: None, state: None } }
+Text[0] ×7: "The capital of France is Paris."
+BlockDone { index: 0, content: Text(Text { text: "The capital of France is Paris.", annotations: [] }) }
+failed: Network: the stream ended before the response finished (provider: cohere) (retry after: None)

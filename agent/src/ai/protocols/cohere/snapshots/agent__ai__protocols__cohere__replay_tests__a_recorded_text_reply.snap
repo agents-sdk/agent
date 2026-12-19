@@ -1,0 +1,15 @@
+---
+source: agent/src/ai/protocols/cohere/replay_tests.rs
+expression: "shape(&replay(TEXT.as_bytes()).0).join(\"\\n\")"
+---
+Start { meta: Meta { provider: Some("cohere"), model: None, response_id: Some("321d178c-2c12-44d3-ae42-2f5510f6b1cc"), request_id: None, state: None } }
+text 0 "The"
+text 0 " capital"
+text 0 " of"
+text 0 " France"
+text 0 " is"
+text 0 " Paris"
+text 0 "."
+done 0 Text(Text { text: "The capital of France is Paris.", annotations: [] })
+Usage(Usage { input: 59, cache_read: 448, cache_write: 0, output: 10, reasoning: 0, cost: None })
+Stop { reason: EndTurn, state: None }

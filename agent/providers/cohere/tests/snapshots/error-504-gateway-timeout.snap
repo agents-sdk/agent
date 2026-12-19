@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Timeout: this error is returned when a request to the server times out (provider: cohere) (retry after: None)

@@ -373,6 +373,34 @@ impl core::fmt::Debug for agent::core::Delivery
 pub fn agent::core::Delivery::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for agent::core::Delivery
 impl core::marker::StructuralPartialEq for agent::core::Delivery
+#[non_exhaustive] pub enum agent::core::Entry<M>
+pub agent::core::Entry::Committed
+pub agent::core::Entry::Committed::messages: alloc::vec::Vec<M>
+pub agent::core::Entry::Committed::turn: u32
+pub agent::core::Entry::Committed::usage: agent::provider::Usage
+pub agent::core::Entry::Compacted(alloc::vec::Vec<M>)
+pub agent::core::Entry::Finished(agent::provider::ToolResult)
+pub agent::core::Entry::Response
+pub agent::core::Entry::Response::calls: alloc::vec::Vec<agent::provider::ToolCall>
+pub agent::core::Entry::Response::message: agent::Message
+pub agent::core::Entry::Response::turn: u32
+pub agent::core::Entry::Response::usage: agent::provider::Usage
+pub agent::core::Entry::Started
+pub agent::core::Entry::Started::attempt: u32
+pub agent::core::Entry::Started::id: agent::provider::ToolCallId
+impl<M> agent::core::Entry<M>
+pub fn agent::core::Entry<M>::committed(alloc::vec::Vec<M>) -> Self
+impl<'de, M: serde_core::de::DeserializeOwned> serde_core::de::Deserialize<'de> for agent::core::Entry<M>
+pub fn agent::core::Entry<M>::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
+impl<M: core::clone::Clone> core::clone::Clone for agent::core::Entry<M>
+pub fn agent::core::Entry<M>::clone(&self) -> Self
+impl<M: core::cmp::PartialEq> core::cmp::PartialEq for agent::core::Entry<M>
+pub fn agent::core::Entry<M>::eq(&self, &Self) -> bool
+impl<M: core::cmp::PartialEq> core::marker::StructuralPartialEq for agent::core::Entry<M>
+impl<M: core::fmt::Debug> core::fmt::Debug for agent::core::Entry<M>
+pub fn agent::core::Entry<M>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<M: serde_core::ser::Serialize> serde_core::ser::Serialize for agent::core::Entry<M>
+pub fn agent::core::Entry<M>::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
 #[non_exhaustive] pub enum agent::core::Event<M>
 pub agent::core::Event::Committed(alloc::vec::Vec<M>)
 pub agent::core::Event::Compacted(alloc::vec::Vec<M>)
@@ -476,6 +504,7 @@ pub fn agent::Agent<M>::follow_up(&self, impl core::convert::Into<M>) -> agent::
 pub fn agent::Agent<M>::history(&self) -> alloc::vec::Vec<M>
 pub fn agent::Agent<M>::hooks(self, impl agent::Hooks<M>) -> Self
 pub fn agent::Agent<M>::interrupt(&self, impl core::convert::Into<M>) -> agent::core::Steering
+pub fn agent::Agent<M>::journal<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::core::Entry<M>) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::result::Result<(), agent::Error>> + core::marker::Send + 'static
 pub fn agent::Agent<M>::max_turns(self, u32) -> Self
 pub fn agent::Agent<M>::prepare<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::core::Upcoming<M>) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::option::Option<agent::core::Prepared<M>>> + core::marker::Send + 'static
 pub fn agent::Agent<M>::prompt(&self, impl core::convert::Into<M>) -> agent::Run<M>
@@ -492,6 +521,28 @@ impl<M: agent::core::AppMessage> core::clone::Clone for agent::Agent<M>
 pub fn agent::Agent<M>::clone(&self) -> Self
 impl<M: agent::core::AppMessage> core::fmt::Debug for agent::Agent<M>
 pub fn agent::Agent<M>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+#[non_exhaustive] pub struct agent::core::Checkpoint<M>
+impl<M> agent::core::Checkpoint<M>
+pub fn agent::core::Checkpoint<M>::apply(self, agent::core::Entry<M>) -> Self
+pub fn agent::core::Checkpoint<M>::history(&self) -> &[M]
+pub fn agent::core::Checkpoint<M>::in_doubt(&self) -> alloc::vec::Vec<(&agent::provider::ToolCall, u32)>
+pub fn agent::core::Checkpoint<M>::new(alloc::vec::Vec<M>) -> Self
+pub fn agent::core::Checkpoint<M>::settle(self, agent::provider::ToolResult) -> Self
+pub fn agent::core::Checkpoint<M>::turn(&self) -> u32
+pub fn agent::core::Checkpoint<M>::usage(&self) -> &agent::provider::Usage
+impl<'de, M: serde_core::de::DeserializeOwned> serde_core::de::Deserialize<'de> for agent::core::Checkpoint<M>
+pub fn agent::core::Checkpoint<M>::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
+impl<M: core::clone::Clone> core::clone::Clone for agent::core::Checkpoint<M>
+pub fn agent::core::Checkpoint<M>::clone(&self) -> Self
+impl<M: core::cmp::PartialEq> core::cmp::PartialEq for agent::core::Checkpoint<M>
+pub fn agent::core::Checkpoint<M>::eq(&self, &Self) -> bool
+impl<M: core::cmp::PartialEq> core::marker::StructuralPartialEq for agent::core::Checkpoint<M>
+impl<M: core::fmt::Debug> core::fmt::Debug for agent::core::Checkpoint<M>
+pub fn agent::core::Checkpoint<M>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<M: serde_core::ser::Serialize> serde_core::ser::Serialize for agent::core::Checkpoint<M>
+pub fn agent::core::Checkpoint<M>::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
+impl<M> core::default::Default for agent::core::Checkpoint<M>
+pub fn agent::core::Checkpoint<M>::default() -> Self
 #[non_exhaustive] pub struct agent::core::ModelCall
 pub agent::core::ModelCall::duration: core::time::Duration
 pub agent::core::ModelCall::first_output: core::option::Option<core::time::Duration>
@@ -697,6 +748,7 @@ pub fn agent::core::Hooks::after_tool(&self, agent::provider::ToolCall, agent::p
 pub fn agent::core::Hooks::approve(&self, agent::provider::ToolCall, agent::core::RunContext) -> impl core::future::future::Future<Output = agent::Approval> + core::marker::Send
 pub fn agent::core::Hooks::compact(&self, alloc::vec::Vec<M>) -> impl core::future::future::Future<Output = core::option::Option<alloc::vec::Vec<M>>> + core::marker::Send
 pub fn agent::core::Hooks::finish_turn(&self, agent::core::Turn) -> impl core::future::future::Future<Output = core::option::Option<agent::core::Decision<M>>> + core::marker::Send
+pub fn agent::core::Hooks::journal(&self, agent::core::Entry<M>) -> impl core::future::future::Future<Output = core::result::Result<(), agent::Error>> + core::marker::Send
 pub fn agent::core::Hooks::prepare(&self, agent::core::Upcoming<M>) -> impl core::future::future::Future<Output = core::option::Option<agent::core::Prepared<M>>> + core::marker::Send
 pub fn agent::core::Hooks::repair(&self, agent::provider::ToolCall, alloc::string::String, agent::core::RunContext) -> impl core::future::future::Future<Output = core::option::Option<agent::provider::ToolCall>> + core::marker::Send
 pub trait agent::core::Tool: core::marker::Send + core::marker::Sync + 'static
@@ -813,6 +865,7 @@ pub fn agent::Agent<M>::follow_up(&self, impl core::convert::Into<M>) -> agent::
 pub fn agent::Agent<M>::history(&self) -> alloc::vec::Vec<M>
 pub fn agent::Agent<M>::hooks(self, impl agent::Hooks<M>) -> Self
 pub fn agent::Agent<M>::interrupt(&self, impl core::convert::Into<M>) -> agent::core::Steering
+pub fn agent::Agent<M>::journal<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::core::Entry<M>) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::result::Result<(), agent::Error>> + core::marker::Send + 'static
 pub fn agent::Agent<M>::max_turns(self, u32) -> Self
 pub fn agent::Agent<M>::prepare<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::core::Upcoming<M>) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::option::Option<agent::core::Prepared<M>>> + core::marker::Send + 'static
 pub fn agent::Agent<M>::prompt(&self, impl core::convert::Into<M>) -> agent::Run<M>
@@ -1029,6 +1082,7 @@ pub fn agent::prelude::Hooks::after_tool(&self, agent::provider::ToolCall, agent
 pub fn agent::prelude::Hooks::approve(&self, agent::provider::ToolCall, agent::core::RunContext) -> impl core::future::future::Future<Output = agent::Approval> + core::marker::Send
 pub fn agent::prelude::Hooks::compact(&self, alloc::vec::Vec<M>) -> impl core::future::future::Future<Output = core::option::Option<alloc::vec::Vec<M>>> + core::marker::Send
 pub fn agent::prelude::Hooks::finish_turn(&self, agent::core::Turn) -> impl core::future::future::Future<Output = core::option::Option<agent::core::Decision<M>>> + core::marker::Send
+pub fn agent::prelude::Hooks::journal(&self, agent::core::Entry<M>) -> impl core::future::future::Future<Output = core::result::Result<(), agent::Error>> + core::marker::Send
 pub fn agent::prelude::Hooks::prepare(&self, agent::core::Upcoming<M>) -> impl core::future::future::Future<Output = core::option::Option<agent::core::Prepared<M>>> + core::marker::Send
 pub fn agent::prelude::Hooks::repair(&self, agent::provider::ToolCall, alloc::string::String, agent::core::RunContext) -> impl core::future::future::Future<Output = core::option::Option<agent::provider::ToolCall>> + core::marker::Send
 pub trait agent::prelude::Provider: core::marker::Send + core::marker::Sync + 'static
@@ -1949,6 +2003,7 @@ pub fn agent::Agent<M>::follow_up(&self, impl core::convert::Into<M>) -> agent::
 pub fn agent::Agent<M>::history(&self) -> alloc::vec::Vec<M>
 pub fn agent::Agent<M>::hooks(self, impl agent::Hooks<M>) -> Self
 pub fn agent::Agent<M>::interrupt(&self, impl core::convert::Into<M>) -> agent::core::Steering
+pub fn agent::Agent<M>::journal<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::core::Entry<M>) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::result::Result<(), agent::Error>> + core::marker::Send + 'static
 pub fn agent::Agent<M>::max_turns(self, u32) -> Self
 pub fn agent::Agent<M>::prepare<F, Fut>(self, F) -> Self where F: core::ops::function::Fn(agent::core::Upcoming<M>) -> Fut + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::option::Option<agent::core::Prepared<M>>> + core::marker::Send + 'static
 pub fn agent::Agent<M>::prompt(&self, impl core::convert::Into<M>) -> agent::Run<M>
@@ -2219,6 +2274,7 @@ pub fn agent::Hooks::after_tool(&self, agent::provider::ToolCall, agent::provide
 pub fn agent::Hooks::approve(&self, agent::provider::ToolCall, agent::core::RunContext) -> impl core::future::future::Future<Output = agent::Approval> + core::marker::Send
 pub fn agent::Hooks::compact(&self, alloc::vec::Vec<M>) -> impl core::future::future::Future<Output = core::option::Option<alloc::vec::Vec<M>>> + core::marker::Send
 pub fn agent::Hooks::finish_turn(&self, agent::core::Turn) -> impl core::future::future::Future<Output = core::option::Option<agent::core::Decision<M>>> + core::marker::Send
+pub fn agent::Hooks::journal(&self, agent::core::Entry<M>) -> impl core::future::future::Future<Output = core::result::Result<(), agent::Error>> + core::marker::Send
 pub fn agent::Hooks::prepare(&self, agent::core::Upcoming<M>) -> impl core::future::future::Future<Output = core::option::Option<agent::core::Prepared<M>>> + core::marker::Send
 pub fn agent::Hooks::repair(&self, agent::provider::ToolCall, alloc::string::String, agent::core::RunContext) -> impl core::future::future::Future<Output = core::option::Option<agent::provider::ToolCall>> + core::marker::Send
 pub trait agent::Schema

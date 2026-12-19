@@ -1,0 +1,9 @@
+event: content-start
+data: {"type":"content-start","index":0,"delta":{"message":{"content":{"type":"text","text":""}}}}
+
+event: content-delta
+data: {"type":"content-delta","index":0,"delta":{"message":{"content":{"text":"Late"}}}}
+
+event: message-end
+data: {"type":"message-end","delta":{}}
+

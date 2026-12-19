@@ -1,0 +1,78 @@
+---
+source: agent/src/ai/protocols/cohere/request.rs
+expression: shown(&req)
+---
+{
+  "messages": [
+    {
+      "content": "You are a weather assistant",
+      "role": "system"
+    },
+    {
+      "content": "Weather in Paris?",
+      "role": "user"
+    },
+    {
+      "content": "Let me check.",
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "function": {
+            "arguments": "{\"city\":\"Paris\"}",
+            "name": "weather"
+          },
+          "id": "call_1",
+          "type": "function"
+        },
+        {
+          "function": {
+            "arguments": "{\"city\":\"Lyon\"}",
+            "name": "weather"
+          },
+          "id": "call_2",
+          "type": "function"
+        }
+      ],
+      "tool_plan": "Paris first"
+    },
+    {
+      "content": "15°C",
+      "role": "tool",
+      "tool_call_id": "call_1"
+    },
+    {
+      "content": "error: no result",
+      "role": "tool",
+      "tool_call_id": "call_2"
+    },
+    {
+      "content": "And in Shanghai?",
+      "role": "user"
+    }
+  ],
+  "model": "command-a-03-2025",
+  "stream": true,
+  "thinking": {
+    "type": "enabled"
+  },
+  "tools": [
+    {
+      "function": {
+        "description": "Look up the weather for a city",
+        "name": "weather",
+        "parameters": {
+          "properties": {
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    }
+  ]
+}

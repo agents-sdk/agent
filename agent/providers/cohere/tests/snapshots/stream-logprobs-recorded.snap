@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("cohere"), model: None, response_id: Some("4231c173-7df2-4358-aabe-1666272f58e3"), request_id: None, state: None } }
+Text[0] ×8: "Hello there! It's great to connect"
+BlockDone { index: 0, content: Text(Text { text: "Hello there! It's great to connect", annotations: [] }) }
+Usage(Usage { input: 11, cache_read: 192, cache_write: 0, output: 8, reasoning: 0, cost: None })
+Stop { reason: MaxTokens, state: None }
+ended

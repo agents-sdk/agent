@@ -1,0 +1,8 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("cohere"), model: None, response_id: None, request_id: None, state: None } }
+Text[0] ×1: "Late"
+BlockDone { index: 0, content: Text(Text { text: "Late", annotations: [] }) }
+Stop { reason: EndTurn, state: None }
+ended

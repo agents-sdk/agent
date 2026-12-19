@@ -1,0 +1,14 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+{
+  "max_tokens": 256,
+  "messages": [
+    {
+      "content": "Which is larger, 9.9 or 9.11?",
+      "role": "user"
+    }
+  ],
+  "model": "command-a-03-2025",
+  "stream": true
+}

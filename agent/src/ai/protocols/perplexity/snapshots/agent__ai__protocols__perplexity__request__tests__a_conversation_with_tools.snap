@@ -1,0 +1,66 @@
+---
+source: agent/src/ai/protocols/perplexity/request.rs
+expression: shown(&req)
+---
+{
+  "input": [
+    {
+      "content": "You are a weather assistant",
+      "role": "system",
+      "type": "message"
+    },
+    {
+      "content": "Weather in Paris?",
+      "role": "user",
+      "type": "message"
+    },
+    {
+      "content": "Let me check.",
+      "role": "assistant",
+      "type": "message"
+    },
+    {
+      "arguments": "{\"city\":\"Paris\"}",
+      "call_id": "call_1",
+      "name": "weather",
+      "type": "function_call"
+    },
+    {
+      "call_id": "call_1",
+      "name": "weather",
+      "output": "15°C",
+      "type": "function_call_output"
+    },
+    {
+      "content": "And in Shanghai?",
+      "role": "user",
+      "type": "message"
+    }
+  ],
+  "max_output_tokens": 1024,
+  "preset": "low",
+  "reasoning": {
+    "effort": "high"
+  },
+  "stream": true,
+  "temperature": 0.5,
+  "tools": [
+    {
+      "description": "Look up the weather for a city",
+      "name": "weather",
+      "parameters": {
+        "properties": {
+          "city": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "city"
+        ],
+        "type": "object"
+      },
+      "type": "function"
+    }
+  ],
+  "top_p": 0.9
+}

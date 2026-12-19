@@ -1,0 +1,12 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+base_url: Some("https://api.perplexity.ai")
+base_url_env: Some("PERPLEXITY_BASE_URL")
+auth: Bearer { env: "PERPLEXITY_API_KEY", required: true }
+path: /v1/agent
+endpoint: AgentEndpoint(
+    Quirks {
+        provider: "perplexity",
+    },
+)

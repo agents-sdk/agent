@@ -1,0 +1,18 @@
+---
+source: agent/src/ai/protocols/cohere/request.rs
+expression: shown(&req)
+---
+{
+  "messages": [
+    {
+      "content": "you are a friendly bot!",
+      "role": "system"
+    },
+    {
+      "content": "Hello",
+      "role": "user"
+    }
+  ],
+  "model": "command-a-03-2025",
+  "stream": true
+}

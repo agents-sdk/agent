@@ -8,7 +8,13 @@
 use std::fmt::Debug;
 
 use crate::ai::normalize::Normalizer;
-#[cfg(any(feature = "openai", feature = "anthropic", feature = "google"))]
+#[cfg(any(
+    feature = "openai",
+    feature = "anthropic",
+    feature = "google",
+    feature = "perplexity",
+    feature = "cohere"
+))]
 use crate::ai::sse::{SseDecoder, SseEvent};
 use crate::provider::{Error, ErrorKind, StreamEvent};
 
@@ -199,7 +205,13 @@ where
     }
 }
 
-#[cfg(any(feature = "openai", feature = "anthropic", feature = "google"))]
+#[cfg(any(
+    feature = "openai",
+    feature = "anthropic",
+    feature = "google",
+    feature = "perplexity",
+    feature = "cohere"
+))]
 impl Framing for SseDecoder {
     type Frame = SseEvent;
 

@@ -1,0 +1,23 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+{
+  "input": [
+    {
+      "content": [
+        {
+          "text": "What is in this picture?",
+          "type": "input_text"
+        },
+        {
+          "image_url": "https://example.com/a.png",
+          "type": "input_image"
+        }
+      ],
+      "role": "user",
+      "type": "message"
+    }
+  ],
+  "preset": "low",
+  "stream": true
+}

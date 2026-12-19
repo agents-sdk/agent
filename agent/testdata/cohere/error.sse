@@ -1,0 +1,6 @@
+event: message-start
+data: {"id":"3f0c5c2a-1f2c-4d1e-9c8a-7b6d5e4f3a21","type":"message-start","delta":{"message":{"role":"assistant","content":[],"tool_plan":"","tool_calls":[],"citations":[]}}}
+
+event: message-end
+data: {"type":"message-end","delta":{"finish_reason":"ERROR","usage":{"tokens":{"input_tokens":3,"output_tokens":0}},"error":"overloaded"}}
+

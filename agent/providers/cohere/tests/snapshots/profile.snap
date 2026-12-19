@@ -1,0 +1,12 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+base_url: Some("https://api.cohere.com/v2")
+base_url_env: Some("COHERE_BASE_URL")
+auth: Bearer { env: "COHERE_API_KEY", required: true }
+path: /chat
+endpoint: ChatEndpoint(
+    Quirks {
+        provider: "cohere",
+    },
+)

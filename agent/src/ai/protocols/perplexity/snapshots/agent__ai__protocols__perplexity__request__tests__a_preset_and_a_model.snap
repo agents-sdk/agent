@@ -1,0 +1,15 @@
+---
+source: agent/src/ai/protocols/perplexity/request.rs
+expression: shown(&req)
+---
+{
+  "input": [
+    {
+      "content": "Hello",
+      "role": "user",
+      "type": "message"
+    }
+  ],
+  "preset": "low",
+  "stream": true
+}

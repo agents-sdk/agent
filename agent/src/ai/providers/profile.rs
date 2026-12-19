@@ -334,9 +334,10 @@ structured_output   = "json_object"       # json_schema | json_object | none
                 "schema = 1\nid = \"x\"\n",
                 "invalid profile `x`: `protocol` is missing (provider: x)",
             ),
+            // The protocols it lists are those of the table, feature by feature.
             (
                 "schema = 1\nid = \"x\"\nprotocol = \"carrier-pigeon\"\n",
-                "invalid profile `x`: protocol `carrier-pigeon`: this version reads `openai-chat`, `anthropic-messages` (provider: x)",
+                "invalid profile `x`: protocol `carrier-pigeon`: this version reads `",
             ),
             (
                 "schema = \"1\"\nid = \"x\"\n",
@@ -370,6 +371,17 @@ structured_output   = "json_object"       # json_schema | json_object | none
                 "{text:?}: {err} != {message}"
             );
         }
+        let read: Vec<String> = protocols::FEATURES
+            .iter()
+            .map(|(id, _)| format!("`{id}`"))
+            .collect();
+        assert_eq!(
+            refusal("schema = 1\nid = \"x\"\nprotocol = \"carrier-pigeon\"\n").to_string(),
+            format!(
+                "invalid profile `x`: protocol `carrier-pigeon`: this version reads {} (provider: x)",
+                read.join(", ")
+            )
+        );
     }
 
     #[test]

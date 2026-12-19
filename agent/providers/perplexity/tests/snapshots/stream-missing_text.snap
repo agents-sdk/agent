@@ -1,0 +1,11 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: None, model: None, response_id: None, request_id: None, state: None } }
+Text[0] ×2: "Hello world."
+BlockDone { index: 0, content: Text(Text { text: "Hello world.", annotations: [] }) }
+Text[1] ×2: "Second part."
+BlockDone { index: 1, content: Text(Text { text: "Second part.", annotations: [] }) }
+Usage(Usage { input: 90, cache_read: 20, cache_write: 10, output: 45, reasoning: 5, cost: Some(0.006) })
+Stop { reason: EndTurn, state: None }
+ended

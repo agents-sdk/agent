@@ -1,0 +1,104 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+{
+  "citation_options": {
+    "mode": "FAST"
+  },
+  "documents": [
+    {
+      "data": {
+        "text": "The capital of Zephyria is Zephyrion."
+      },
+      "id": "zephyria.txt"
+    }
+  ],
+  "max_tokens": 1024,
+  "messages": [
+    {
+      "content": "You are a weather assistant",
+      "role": "system"
+    },
+    {
+      "content": "Weather in Paris?",
+      "role": "user"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "function": {
+            "arguments": "{\"city\":\"Paris\"}",
+            "name": "weather"
+          },
+          "id": "call_Paris",
+          "type": "function"
+        }
+      ],
+      "tool_plan": "Paris first"
+    },
+    {
+      "content": "15°C",
+      "role": "tool",
+      "tool_call_id": "call_Paris"
+    },
+    {
+      "content": "And in Shanghai?",
+      "role": "user"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "function": {
+            "arguments": "{\"city\":\"Shanghai\"}",
+            "name": "weather"
+          },
+          "id": "call_Shanghai",
+          "type": "function"
+        }
+      ],
+      "tool_plan": "look up Shanghai"
+    },
+    {
+      "content": "22°C",
+      "role": "tool",
+      "tool_call_id": "call_Shanghai"
+    },
+    {
+      "content": [
+        {
+          "thinking": "the answer is in hand",
+          "type": "thinking"
+        },
+        {
+          "text": "Shanghai is at 22°C.",
+          "type": "text"
+        }
+      ],
+      "role": "assistant"
+    }
+  ],
+  "model": "command-a-03-2025",
+  "stream": true,
+  "tools": [
+    {
+      "function": {
+        "description": "Look up the weather for a city",
+        "name": "weather",
+        "parameters": {
+          "properties": {
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    }
+  ]
+}

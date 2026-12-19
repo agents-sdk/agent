@@ -26,9 +26,15 @@ pub(crate) mod google;
 #[cfg(all(feature = "anthropic", feature = "google"))]
 pub(crate) mod google_vertex;
 
-// The protocols that providers can speak through a profile (`cfg(profiles)`: `openai` or
-// `anthropic`). Without `reqwest` nothing resolves a model ID yet, so the table is read by the tests
-// alone.
+#[cfg(feature = "perplexity")]
+pub(crate) mod perplexity;
+
+#[cfg(feature = "cohere")]
+pub(crate) mod cohere;
+
+// The protocols that providers can speak through a profile (`cfg(profiles)`: `openai`, `anthropic`
+// `perplexity` or `cohere`). Without `reqwest` nothing resolves a model ID yet, so the table is read
+// by the tests alone.
 #[cfg(profiles)]
 #[cfg_attr(
     not(all(feature = "openai", feature = "reqwest")),
@@ -54,7 +60,9 @@ pub(crate) use endpoint::{Endpoint, FEATURES, PROTOCOLS, find};
     feature = "openai",
     feature = "anthropic",
     feature = "google",
-    feature = "bedrock"
+    feature = "bedrock",
+    feature = "perplexity",
+    feature = "cohere"
 ))]
 #[cfg_attr(
     not(all(profiles, any(feature = "reqwest", feature = "testing"))),

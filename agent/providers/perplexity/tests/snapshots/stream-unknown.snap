@@ -1,0 +1,13 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("perplexity"), model: Some("openai/gpt-5.1"), response_id: Some("resp-123"), request_id: None, state: None } }
+BlockDone { index: 0, content: Unknown(Unknown { provider: Some("perplexity"), kind: "finance_results", raw: Object {"categories": Array [String("quote")], "results": Array [Object {"category": String("quote"), "content": String("AAPL: $230.00"), "sources": Array [String("https://example.com/quote")], "tickers": Array [String("AAPL")]}], "tickers": Array [String("AAPL")], "type": String("finance_results")} }) }
+Reasoning[1] ×1: "Searching the web..."
+BlockDone { index: 1, content: Reasoning(Reasoning { text: "Searching the web...", signature: None, encrypted: None }) }
+Text[2] ×1: "Done."
+BlockDone { index: 2, content: Text(Text { text: "Done.", annotations: [] }) }
+Unknown(Unknown { provider: Some("perplexity"), kind: "response.web_hook.ping", raw: Object {"payload": Object {"kept": Bool(true)}, "sequence_number": Number(8), "type": String("response.web_hook.ping")} })
+Usage(Usage { input: 90, cache_read: 20, cache_write: 10, output: 45, reasoning: 5, cost: Some(0.006) })
+Stop { reason: EndTurn, state: None }
+ended

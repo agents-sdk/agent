@@ -22,6 +22,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo::rustc-check-cfg=cfg(profiles)");
     if env::var_os("CARGO_FEATURE_OPENAI").is_some()
         || env::var_os("CARGO_FEATURE_ANTHROPIC").is_some()
+        || env::var_os("CARGO_FEATURE_PERPLEXITY").is_some()
+        || env::var_os("CARGO_FEATURE_COHERE").is_some()
     {
         println!("cargo::rustc-cfg=profiles");
     }
@@ -89,6 +91,8 @@ fn main() -> Result<(), Box<dyn Error>> {
 const PROTOCOL_FEATURES: &[(&str, &str)] = &[
     ("openai-chat", "openai"),
     ("anthropic-messages", "anthropic"),
+    ("perplexity-agent", "perplexity"),
+    ("cohere-chat", "cohere"),
 ];
 
 /// A path as a string literal.

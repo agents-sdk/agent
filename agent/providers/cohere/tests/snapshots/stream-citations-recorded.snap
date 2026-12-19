@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("cohere"), model: None, response_id: Some("e9b428fc-e0e0-4978-a2b2-3f225df4a90d"), request_id: None, state: None } }
+Text[0] ×15: "The capital of the fictional country Zephyria is Marrowdale."
+BlockDone { index: 0, content: Text(Text { text: "The capital of the fictional country Zephyria is Marrowdale.", annotations: [Citation { url: None, title: Some("zephyria.txt"), quote: Some("Marrowdale.") }] }) }
+Usage(Usage { input: 1586, cache_read: 112, cache_write: 0, output: 27, reasoning: 0, cost: None })
+Stop { reason: EndTurn, state: None }
+ended

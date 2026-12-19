@@ -1,0 +1,12 @@
+---
+source: agent/src/ai/protocols/cohere/replay_tests.rs
+expression: "shape(&replay(UNKNOWN.as_bytes()).0).join(\"\\n\")"
+---
+Start { meta: Meta { provider: Some("cohere"), model: None, response_id: Some("3f0c5c2a-1f2c-4d1e-9c8a-7b6d5e4f3a21"), request_id: None, state: None } }
+unknown debug {"event_type":"stream-start","type":"debug"}
+text 0 "ok"
+unknown x-new-event {"payload":1,"type":"x-new-event"}
+unknown content-start {"delta":{"message":{"content":{"type":"x-new-part","x":"kept"}}},"index":1,"type":"content-start"}
+unknown content-end {"index":1,"type":"content-end"}
+done 0 Text(Text { text: "ok", annotations: [] })
+Stop { reason: Unknown("TIMEOUT"), state: None }

@@ -1,0 +1,11 @@
+# Inputs of the standard requests the provider suite sends through this profile
+# (`src/ai/providers/suite_tests.rs`): the model each one names and the `provider_options` it carries.
+
+[full]
+# The documents the answer is to cite, and how their citations are drawn, are the API's own options:
+# they go into the body as they are written here.
+model   = "command-a-03-2025"
+options = { documents = [{ id = "zephyria.txt", data = { text = "The capital of Zephyria is Zephyrion." } }], citation_options = { mode = "FAST" } }
+
+[plain]
+model   = "command-a-03-2025"

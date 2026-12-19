@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("cohere"), model: None, response_id: Some("3f0c5c2a-1f2c-4d1e-9c8a-7b6d5e4f3a21"), request_id: None, state: None } }
+Text[0] ×1: "sunny"
+BlockDone { index: 0, content: Text(Text { text: "sunny", annotations: [Citation { url: None, title: Some("test.txt"), quote: Some("sunn") }, Citation { url: None, title: Some("test.txt"), quote: Some("sunn") }, Citation { url: None, title: Some("Document"), quote: None }] }) }
+Usage(Usage { input: 5, cache_read: 0, cache_write: 0, output: 2, reasoning: 0, cost: None })
+Stop { reason: EndTurn, state: None }
+ended

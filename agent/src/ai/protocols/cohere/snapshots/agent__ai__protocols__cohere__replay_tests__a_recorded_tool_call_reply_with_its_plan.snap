@@ -1,0 +1,55 @@
+---
+source: agent/src/ai/protocols/cohere/replay_tests.rs
+expression: "shape(&replay(TOOL_CALL.as_bytes()).0).join(\"\\n\")"
+---
+Start { meta: Meta { provider: Some("cohere"), model: None, response_id: Some("2941521a-b87a-45f6-9b0d-235fd66c3025"), request_id: None, state: None } }
+thinking 0 "I"
+thinking 0 " will"
+thinking 0 " use"
+thinking 0 " the"
+thinking 0 " weather"
+thinking 0 " tool"
+thinking 0 " to"
+thinking 0 " find"
+thinking 0 " the"
+thinking 0 " weather"
+thinking 0 " in"
+thinking 0 " San"
+thinking 0 " Francisco"
+thinking 0 " and"
+thinking 0 " the"
+thinking 0 " city"
+thinking 0 "At"
+thinking 0 "tract"
+thinking 0 "ions"
+thinking 0 " tool"
+thinking 0 " to"
+thinking 0 " find"
+thinking 0 " attractions"
+thinking 0 " in"
+thinking 0 " San"
+thinking 0 " Francisco"
+thinking 0 "."
+done 0 Reasoning(Reasoning { text: "I will use the weather tool to find the weather in San Francisco and the cityAttractions tool to find attractions in San Francisco.", signature: None, encrypted: None })
+call-start 1 weather
+call-delta 1 "{\""
+call-delta 1 "location"
+call-delta 1 "\":"
+call-delta 1 " \""
+call-delta 1 "San"
+call-delta 1 " Francisco"
+call-delta 1 "\"}"
+call-end 1
+done 1 ToolCall(ToolCall { id: ToolCallId("weather_e8p4pn45zt0t"), name: "weather", args: Object {"location": String("San Francisco")}, executor: Client })
+call-start 2 cityAttractions
+call-delta 2 "{\""
+call-delta 2 "city"
+call-delta 2 "\":"
+call-delta 2 " \""
+call-delta 2 "San"
+call-delta 2 " Francisco"
+call-delta 2 "\"}"
+call-end 2
+done 2 ToolCall(ToolCall { id: ToolCallId("cityAttractions_pyxssbwnq9fq"), name: "cityAttractions", args: Object {"city": String("San Francisco")}, executor: Client })
+Usage(Usage { input: 45, cache_read: 1504, cache_write: 0, output: 95, reasoning: 0, cost: None })
+Stop { reason: ToolUse, state: None }

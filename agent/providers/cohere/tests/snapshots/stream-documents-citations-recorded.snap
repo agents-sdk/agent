@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("cohere"), model: None, response_id: Some("6f0073cc-024b-4df8-866e-2d4712519fca"), request_id: None, state: None } }
+Text[0] ×18: "Dock Seven has beacon amber-73, and it closes for repairs every Tuesday."
+BlockDone { index: 0, content: Text(Text { text: "Dock Seven has beacon amber-73, and it closes for repairs every Tuesday.", annotations: [Citation { url: None, title: Some("Document"), quote: Some("Dock Seven") }, Citation { url: None, title: Some("Document"), quote: Some("closes for repairs every Tuesday.") }] }) }
+Usage(Usage { input: 1584, cache_read: 112, cache_write: 0, output: 41, reasoning: 0, cost: None })
+Stop { reason: EndTurn, state: None }
+ended

@@ -1,0 +1,18 @@
+event: message-start
+data: {"id":"3f0c5c2a-1f2c-4d1e-9c8a-7b6d5e4f3a21","type":"message-start","delta":{"message":{"role":"assistant","content":[],"tool_plan":"","tool_calls":[],"citations":[]}}}
+
+event: tool-plan-delta
+data: {"type":"tool-plan-delta","delta":{"message":{"tool_plan":"Call the tool."}}}
+
+event: tool-call-start
+data: {"type":"tool-call-start","index":0,"delta":{"message":{"tool_calls":{"id":"c1","type":"function","function":{"name":"clock","arguments":""}}}}}
+
+event: tool-call-end
+data: {"type":"tool-call-end","index":0}
+
+event: tool-plan-delta
+data: {"type":"tool-plan-delta","delta":{"message":{"tool_plan":" Then report."}}}
+
+event: message-end
+data: {"type":"message-end","delta":{"finish_reason":"TOOL_CALL","usage":null}}
+

@@ -1,0 +1,24 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+{
+  "input": [
+    {
+      "content": "hi",
+      "role": "user",
+      "type": "message"
+    }
+  ],
+  "preset": "low",
+  "response_format": {
+    "json_schema": {
+      "name": "output",
+      "schema": {
+        "type": "object"
+      },
+      "strict": true
+    },
+    "type": "json_schema"
+  },
+  "stream": true
+}

@@ -1,0 +1,11 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("cohere"), model: None, response_id: Some("7f73daf8-9217-4d06-b553-fd3dc71054fd"), request_id: None, state: None } }
+Reasoning[0] ×29: "The user asks: \"What is 2 + 2? Answer with the number only.\" So we should respond with \"4\". No extra text."
+BlockDone { index: 0, content: Reasoning(Reasoning { text: "The user asks: \"What is 2 + 2? Answer with the number only.\" So we should respond with \"4\". No extra text.", signature: None, encrypted: None }) }
+Text[1] ×1: "4"
+BlockDone { index: 1, content: Text(Text { text: "4", annotations: [] }) }
+Usage(Usage { input: 39, cache_read: 0, cache_write: 0, output: 36, reasoning: 31, cost: None })
+Stop { reason: EndTurn, state: None }
+ended

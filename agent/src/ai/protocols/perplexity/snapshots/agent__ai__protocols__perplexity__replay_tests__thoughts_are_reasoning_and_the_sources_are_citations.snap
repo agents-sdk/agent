@@ -1,0 +1,16 @@
+---
+source: agent/src/ai/protocols/perplexity/replay_tests.rs
+expression: "shape(&replay(REASONING.as_bytes()).0).join(\"\\n\")"
+---
+Start(None, None)
+Reasoning(0) "Planning. "
+Reasoning(0) "Searching. "
+Reasoning(0) "Reviewing results. "
+Reasoning(0) "Fetching details. "
+Reasoning(0) "Checking details. "
+Reasoning(0) "Done."
+Done(0, Reasoning, 81 chars)
+Text(1) "Hello from Perplexity."
+Done(1, Text, 22 chars, 1 annotations: [Citation { url: Some("https://example.com/source"), title: Some("Example source"), quote: Some("An example search result.") }])
+Usage(Usage { input: 90, cache_read: 20, cache_write: 10, output: 45, reasoning: 5, cost: Some(0.006) })
+Stop(EndTurn, state )
