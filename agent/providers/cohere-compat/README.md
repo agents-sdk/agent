@@ -9,8 +9,10 @@ with citations and the tool plan, is the [`cohere`](../cohere/README.md) profile
 ## The wire, and who speaks it
 
 Cohere documents the Compatibility API as the way "to use Cohere's models through OpenAI's SDK"
-(`docs.cohere.com/v2/docs/compatibility-api`, read on 2026-12-19). The wire is OpenAI's; what a
-profile says of it is four quirks, each from a recording or from the documentation.
+(`docs.cohere.com/v2/docs/compatibility-api`, read on 2026-12-19). The wire is OpenAI's, and the
+profile differs from the protocol's neutral quirks in two: `max_tokens` for the output limit
+(rig's recorded requests), and `reasoning_content` named as the field that carries reasoning
+(rig's catalog). Its `[quirks]` table states the protocol's other defaults too, each with why.
 
 - **Rig** speaks it in `completion()`, as its `COHERE` dialect — OpenAI's quirks and a policy of
   which options go through (`crates/rig-core/src/providers/openai/wire/dialects.rs`,
