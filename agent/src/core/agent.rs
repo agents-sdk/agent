@@ -74,6 +74,17 @@ impl Agent {
     /// An agent with no tools and an empty conversation.
     ///
     /// The history holds [`Message`]s; for application message types use [`Agent::app`].
+    ///
+    /// ```
+    /// use agent::Agent;
+    /// use agent::testing::Faux;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let agent = Agent::new(Faux::new().say("Hello!").model());
+    /// let summary = agent.prompt("Hi").await?;
+    /// assert_eq!(summary.text(), "Hello!");
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn new(model: Model) -> Self {
         Self::app(model)
@@ -111,6 +122,18 @@ impl<M: AppMessage> Agent<M> {
     }
 
     /// The system prompt.
+    ///
+    /// ```
+    /// use agent::Agent;
+    /// use agent::testing::Faux;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let faux = Faux::new().say("Bonjour");
+    /// let agent = Agent::new(faux.model()).system("Answer in French");
+    /// agent.prompt("Hello").await?;
+    /// assert_eq!(faux.requests()[0].system.as_deref(), Some("Answer in French"));
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn system(mut self, system: impl Into<String>) -> Self {
         Arc::make_mut(&mut self.settings).system = Some(system.into());
@@ -118,6 +141,25 @@ impl<M: AppMessage> Agent<M> {
     }
 
     /// Adds a tool. A tool with the same name replaces the earlier one.
+    ///
+    /// ```
+    /// /// Look up the weather for a city
+    /// #[tool]
+    /// fn weather(city: String) -> String {
+    ///     format!("Sunny in {city}")
+    /// }
+    ///
+    /// use agent::testing::Faux;
+    /// use agent::{Agent, tool};
+    /// use serde_json::json;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let faux = Faux::new().call("weather", json!({ "city": "Oslo" })).say("Sunny.");
+    /// let agent = Agent::new(faux.model()).tool(WeatherTool);
+    /// agent.prompt("Weather in Oslo?").await?;
+    /// assert_eq!(faux.requests()[0].tools[0].name, "weather");
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn tool(mut self, tool: impl Tool) -> Self {
         let settings = Arc::make_mut(&mut self.settings);
@@ -126,6 +168,27 @@ impl<M: AppMessage> Agent<M> {
     }
 
     /// Adds a set of tools: a `#[tools] impl`, a [`Tools`] value, or any [`ToolSet`].
+    ///
+    /// ```
+    /// use agent::{Agent, tools};
+    ///
+    /// struct Notes;
+    ///
+    /// #[tools]
+    /// impl Notes {
+    ///     /// Add a note
+    ///     fn add(&self, text: String) -> String {
+    ///         format!("saved: {text}")
+    ///     }
+    ///     /// Count the notes
+    ///     fn count(&self) -> u32 {
+    ///         0
+    ///     }
+    /// }
+    ///
+    /// let agent = Agent::new(agent::testing::Faux::new().model()).tools(Notes);
+    /// # let _ = agent;
+    /// ```
     #[must_use]
     pub fn tools(mut self, set: impl ToolSet) -> Self {
         let settings = Arc::make_mut(&mut self.settings);
@@ -138,6 +201,31 @@ impl<M: AppMessage> Agent<M> {
     ///
     /// There is no limit by default: a run ends when the model stops calling tools. How many turns
     /// are acceptable is the application's decision, not the framework's.
+    ///
+    /// ```
+    /// use agent::core::Outcome;
+    /// use agent::testing::Faux;
+    /// use agent::{Agent, tool};
+    /// use serde_json::json;
+    ///
+    /// /// Look up the weather for a city
+    /// #[tool]
+    /// fn weather(city: String) -> String {
+    ///     format!("Sunny in {city}")
+    /// }
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// // A model that never stops calling tools is cut off after the limit.
+    /// let faux = Faux::new()
+    ///     .call("weather", json!({ "city": "Oslo" }))
+    ///     .call("weather", json!({ "city": "Oslo" }))
+    ///     .call("weather", json!({ "city": "Oslo" }));
+    /// let agent = Agent::new(faux.model()).tool(WeatherTool).max_turns(2);
+    /// let summary = agent.prompt("Weather?").await?;
+    /// assert_eq!(summary.outcome, Outcome::MaxTurns);
+    /// assert_eq!(summary.turns, 2);
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn max_turns(mut self, max_turns: u32) -> Self {
         Arc::make_mut(&mut self.settings).max_turns = Some(max_turns.max(1));
@@ -230,6 +318,34 @@ impl<M: AppMessage> Agent<M> {
     }
 
     /// Adds a [`Hooks::approve`] layer (see [`hooks`](Self::hooks) for how layers combine): whether each client tool call may run.
+    ///
+    /// ```
+    /// use agent::core::Approval;
+    /// use agent::testing::{Faux, Transcript};
+    /// use agent::{Agent, tool};
+    /// use serde_json::json;
+    ///
+    /// /// Delete a file
+    /// #[tool]
+    /// fn delete(path: String) -> String {
+    ///     format!("deleted {path}")
+    /// }
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() {
+    /// let faux = Faux::new().call("delete", json!({ "path": "/etc/hosts" })).say("I could not.");
+    /// let agent = Agent::new(faux.model())
+    ///     .tool(DeleteTool)
+    ///     .approve(|call, _context| async move {
+    ///         if call.args["path"].as_str().is_some_and(|p| p.starts_with("/tmp/")) {
+    ///             Approval::Allow
+    ///         } else {
+    ///             Approval::deny("only files under /tmp may be deleted")
+    ///         }
+    ///     });
+    /// let run = Transcript::of(agent.prompt("Delete /etc/hosts")).await;
+    /// assert!(run.tool_results()[0].is_error);
+    /// # }
+    /// ```
     #[must_use]
     pub fn approve<F, Fut>(mut self, approve: F) -> Self
     where
@@ -244,6 +360,24 @@ impl<M: AppMessage> Agent<M> {
     }
 
     /// Adds a [`Hooks::compact`] layer (see [`hooks`](Self::hooks) for how layers combine): the history to continue with, before every model call.
+    ///
+    /// ```
+    /// use agent::testing::Faux;
+    /// use agent::{Agent, Message};
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// // Keep the first message and the last four; whole turns only in real code (see the guide).
+    /// let model = Faux::new().say("ok").model();
+    /// let agent = Agent::new(model).compact(|history: Vec<Message>| async move {
+    ///     (history.len() > 20).then(|| {
+    ///         let mut kept = vec![history[0].clone()];
+    ///         kept.extend_from_slice(&history[history.len() - 4..]);
+    ///         kept
+    ///     })
+    /// });
+    /// agent.prompt("hi").await?;
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn compact<F, Fut>(mut self, compact: F) -> Self
     where
@@ -500,6 +634,18 @@ impl<M: AppMessage> Agent<M> {
     /// One prompt per agent at a time: while one is active, a new one fails with
     /// [`ErrorKind::InvalidRequest`]; talk to the active one with [`steer`](Self::steer) and
     /// [`follow_up`](Self::follow_up) instead.
+    ///
+    /// ```
+    /// use agent::Agent;
+    /// use agent::testing::Faux;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let agent = Agent::new(Faux::new().say("4").say("8").model());
+    /// assert_eq!(agent.prompt("2 + 2?").await?.text(), "4");
+    /// assert_eq!(agent.prompt("And doubled?").await?.text(), "8"); // the conversation continues
+    /// assert_eq!(agent.history().len(), 4);
+    /// # Ok(()) }
+    /// ```
     pub fn prompt(&self, message: impl Into<M>) -> Run<M> {
         let message = message.into();
         let (id, history, mailbox) = {
@@ -572,6 +718,18 @@ impl<M: AppMessage> Agent<M> {
     /// that call is dropped and made again with `message`. Once output has started, or while tools
     /// or hooks run, it is an ordinary steer: running tools are never interrupted. Usage the
     /// dropped call already reported still counts.
+    ///
+    /// ```
+    /// use agent::core::Delivery;
+    /// use agent::testing::Faux;
+    /// use agent::Agent;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() {
+    /// // No prompt is running: like `steer`, the message is appended to the conversation.
+    /// let agent = Agent::new(Faux::new().model());
+    /// assert_eq!(agent.interrupt("stop, use Celsius").await, Delivery::Appended);
+    /// # }
+    /// ```
     pub fn interrupt(&self, message: impl Into<M>) -> Steering {
         self.send(Kind::Interrupt, message.into())
     }
@@ -579,11 +737,37 @@ impl<M: AppMessage> Agent<M> {
     /// Queues `message` for when the active prompt would complete; the run then continues with it.
     /// With no active prompt, or when the prompt ends another way (stopped, terminated, at its
     /// turn limit), it is appended to the conversation. See [`Steering`].
+    ///
+    /// ```
+    /// use agent::core::Delivery;
+    /// use agent::testing::Faux;
+    /// use agent::{Agent, Message};
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() {
+    /// // No prompt is running, so the message is appended to the conversation.
+    /// let agent = Agent::new(Faux::new().model());
+    /// let delivery = agent.follow_up(Message::user("Then summarize it")).await;
+    /// assert_eq!(delivery, Delivery::Appended);
+    /// assert_eq!(agent.history()[0].text(), "Then summarize it");
+    /// # }
+    /// ```
     pub fn follow_up(&self, message: impl Into<M>) -> Steering {
         self.send(Kind::FollowUp, message.into())
     }
 
     /// The conversation so far: whole turns only.
+    ///
+    /// ```
+    /// use agent::testing::Faux;
+    /// use agent::{Agent, Message};
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let agent = Agent::new(Faux::new().say("Hello").model());
+    /// agent.prompt("Hi").await?;
+    /// let texts: Vec<String> = agent.history().iter().map(Message::text).collect();
+    /// assert_eq!(texts, ["Hi", "Hello"]);
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn history(&self) -> Vec<M> {
         lock(&self.shared).history.clone()
@@ -618,6 +802,15 @@ impl<M: AppMessage> Agent<M> {
     /// Replaces the conversation with `snapshot`'s: its history, then its queued messages, as
     /// steering an idle agent appends them. Restore before prompting: a prompt already running
     /// keeps the history it started with and appends its turns after the restored ones.
+    ///
+    /// ```
+    /// use agent::testing::Faux;
+    /// use agent::{Agent, Message, Snapshot};
+    ///
+    /// let snapshot = Snapshot::new(vec![Message::user("hi"), Message::assistant("hello")]);
+    /// let agent = Agent::new(Faux::new().model()).restore(snapshot);
+    /// assert_eq!(agent.history().len(), 2);
+    /// ```
     #[must_use]
     pub fn restore(self, snapshot: Snapshot<M>) -> Self {
         lock(&self.shared).history = snapshot.into_history();

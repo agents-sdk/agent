@@ -43,6 +43,17 @@ pub use core::{
 };
 
 /// `Result` with this crate's [`Error`].
+///
+/// ```
+/// fn first_word(model: &str) -> agent::Result<&str> {
+///     model
+///         .split('/')
+///         .next()
+///         .ok_or_else(|| agent::Error::new(agent::ErrorKind::InvalidRequest, "empty"))
+/// }
+/// assert_eq!(first_word("openai/gpt-5")?, "openai");
+/// # Ok::<(), agent::Error>(())
+/// ```
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
 /// Turns a function into a tool. The function stays as written; the macro adds one public item, a

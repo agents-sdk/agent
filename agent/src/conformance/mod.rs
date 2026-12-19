@@ -29,6 +29,14 @@ pub use report::{Entry, Report, Verdict};
 pub use run::run;
 
 /// Every invariant this version of the suite checks, by level.
+///
+/// ```
+/// use agent::provider::Level;
+///
+/// let l1 = agent::conformance::invariants().iter().filter(|i| i.level == Level::Text).count();
+/// assert!(l1 > 0);
+/// assert!(agent::conformance::invariants().iter().any(|i| i.id == "stream.start"));
+/// ```
 #[must_use]
 pub fn invariants() -> &'static [Invariant] {
     registry::INVARIANTS

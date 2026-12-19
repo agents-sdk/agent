@@ -66,6 +66,19 @@ impl Profile {
     /// profile of this version: not TOML, another `schema`, a missing `id` or `protocol`, a
     /// protocol this version does not speak, a value of the wrong shape, or an unknown quirk marked
     /// `required`.
+    ///
+    /// ```
+    /// let profile = agent::Profile::from_toml(r#"
+    ///     schema   = 1
+    ///     id       = "local"
+    ///     protocol = "openai-chat"
+    ///     base_url = "http://localhost:11434/v1"
+    ///     auth     = { scheme = "none" }
+    /// "#)?;
+    /// assert_eq!(profile.id(), "local");
+    /// assert!(agent::Profile::from_toml("schema = 1").is_err()); // no id, no protocol
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     pub fn from_toml(text: &str) -> Result<Self, Error> {
         let parsed = providers::parse_profile(text)?;
         Ok(Self {
@@ -104,18 +117,58 @@ impl Profile {
     }
 
     /// The profile's `id`: the provider segment of its model IDs.
+    ///
+    /// ```
+    /// let profile = agent::Profile::from_toml(
+    ///     r#"schema = 1
+    /// id = "gateway"
+    /// protocol = "openai-chat"
+    /// base_url = "https://llm.example/v1"
+    /// auth = { scheme = "none" }"#,
+    /// )?;
+    /// assert_eq!(profile.id(), "gateway");
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     #[must_use]
     pub fn id(&self) -> &str {
         &self.id
     }
 
     /// One line for each key of the text this version does not know. Each was left out.
+    ///
+    /// ```
+    /// // A key from a newer version of the format is reported, not fatal.
+    /// let profile = agent::Profile::from_toml(
+    ///     r#"schema = 1
+    /// id = "gateway"
+    /// protocol = "openai-chat"
+    /// base_url = "https://llm.example/v1"
+    /// auth = { scheme = "none" }
+    /// from_the_future = true"#,
+    /// )?;
+    /// assert_eq!(profile.warnings().len(), 1);
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     #[must_use]
     pub fn warnings(&self) -> &[String] {
         &self.warnings
     }
 
     /// Sends `key` instead of reading the variable the profile names.
+    ///
+    /// ```
+    /// let profile = agent::Profile::from_toml(
+    ///     r#"schema = 1
+    /// id = "gateway"
+    /// protocol = "openai-chat"
+    /// base_url = "https://llm.example/v1"
+    /// auth = { scheme = "bearer", env = "GATEWAY_KEY" }"#,
+    /// )?
+    /// .key("sk-from-a-vault"); // instead of reading GATEWAY_KEY
+    /// let model = profile.model("qwen3")?;
+    /// # let _ = model;
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     #[must_use]
     pub fn key(mut self, key: impl Into<String>) -> Self {
         self.overrides.key = Some(Credential::Fixed(ApiKey::new(key)));
@@ -154,6 +207,19 @@ impl Profile {
     }
 
     /// Sends requests to `url` instead of the profile's base URL or its variable.
+    ///
+    /// ```
+    /// let profile = agent::Profile::from_toml(
+    ///     r#"schema = 1
+    /// id = "gateway"
+    /// protocol = "openai-chat"
+    /// base_url = "https://llm.example/v1"
+    /// auth = { scheme = "none" }"#,
+    /// )?
+    /// .base_url("https://llm.staging.example/v1");
+    /// assert_eq!(profile.model("qwen3")?.id().as_str(), "gateway/qwen3");
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     #[must_use]
     pub fn base_url(mut self, url: impl Into<String>) -> Self {
         self.overrides.base_url = Some(url.into());
@@ -169,6 +235,19 @@ impl Profile {
     ///   base URL is set;
     /// - [`ErrorKind::Auth`](crate::ErrorKind::Auth): the profile needs a key and none is set;
     /// - [`ErrorKind::Network`](crate::ErrorKind::Network): the HTTP client could not be created.
+    ///
+    /// ```
+    /// let profile = agent::Profile::from_toml(
+    ///     r#"schema = 1
+    /// id = "gateway"
+    /// protocol = "openai-chat"
+    /// base_url = "https://llm.example/v1"
+    /// auth = { scheme = "none" }"#,
+    /// )?;
+    /// let model = profile.model("qwen3-coder")?;
+    /// assert_eq!(model.id().model(), "qwen3-coder");
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     pub fn model(&self, name: &str) -> Result<Model, Error> {
         let id = ModelId::parse(&format!("{}/{name}", self.id))?;
         let env = |name: &str| std::env::var(name).ok();

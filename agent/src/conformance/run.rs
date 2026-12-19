@@ -16,6 +16,18 @@ use crate::ai::Model;
 /// suite sets no timeout: wrap the model with one if the provider can hang.
 ///
 /// Cancellation safe: dropping the future drops the scenario in flight.
+///
+/// ```
+/// use agent::testing::Cassette;
+///
+/// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+/// let json = include_str!("../../testdata/conformance/v1/openai_chat.json");
+/// let cassette = Cassette::from_json(json)?;
+/// let report = agent::conformance::run(&cassette.replay("deepseek/deepseek-chat")?).await;
+/// println!("{report}");
+/// assert_eq!(cassette.unplayed(), 0); // every scenario was sent
+/// # Ok(()) }
+/// ```
 pub async fn run(model: &Model) -> Report {
     let mut observations = BTreeMap::new();
     for scenario in SCENARIOS {

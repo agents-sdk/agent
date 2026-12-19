@@ -30,12 +30,30 @@ pub struct Timeout {
 
 impl Timeout {
     /// No limit yet: add them with the methods below.
+    ///
+    /// ```
+    /// use std::time::Duration;
+    /// use agent::ai::middleware::Timeout;
+    ///
+    /// let model = agent::testing::Faux::new()
+    ///     .model()
+    ///     .timeout(Timeout::new().total(Duration::from_secs(120)));
+    /// # let _ = model;
+    /// ```
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// The longest wait for the call's first event.
+    ///
+    /// ```
+    /// use std::time::Duration;
+    ///
+    /// // A provider that has not started answering after 30 s is not going to.
+    /// let timeout = agent::ai::middleware::Timeout::new().first_event(Duration::from_secs(30));
+    /// # let _ = timeout;
+    /// ```
     #[must_use]
     pub fn first_event(mut self, limit: Duration) -> Self {
         self.first_event = Some(limit);
@@ -43,6 +61,14 @@ impl Timeout {
     }
 
     /// The longest silence between two events.
+    ///
+    /// ```
+    /// use std::time::Duration;
+    ///
+    /// // Long answers are fine; a stalled stream is not.
+    /// let timeout = agent::ai::middleware::Timeout::new().idle(Duration::from_secs(20));
+    /// # let _ = timeout;
+    /// ```
     #[must_use]
     pub fn idle(mut self, limit: Duration) -> Self {
         self.idle = Some(limit);
@@ -50,6 +76,20 @@ impl Timeout {
     }
 
     /// The longest a call may take in all.
+    ///
+    /// ```
+    /// use std::time::Duration;
+    /// use agent::ai::middleware::Timeout;
+    /// use agent::testing::Faux;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let model = Faux::new()
+    ///     .say("in time")
+    ///     .model()
+    ///     .timeout(Timeout::new().total(Duration::from_secs(10)));
+    /// assert_eq!(model.prompt("hi").await?.text(), "in time");
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn total(mut self, limit: Duration) -> Self {
         self.total = Some(limit);

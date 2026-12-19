@@ -6,6 +6,24 @@ use super::registry::{INVARIANTS, Invariant, SEALED};
 use crate::provider::{Level, SPEC_VERSION};
 
 /// What the suite concluded about one invariant.
+///
+/// ```
+/// use agent::testing::Cassette;
+/// use agent::conformance::Verdict;
+///
+/// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+/// let json = include_str!("../../testdata/conformance/v1/openai_chat.json");
+/// let cassette = Cassette::from_json(json)?;
+/// let report = agent::conformance::run(&cassette.replay("deepseek/deepseek-chat")?).await;
+/// let failed: Vec<&str> = report
+///     .entries()
+///     .iter()
+///     .filter(|e| matches!(e.verdict, Verdict::Fail(_)))
+///     .map(|e| e.invariant.id)
+///     .collect();
+/// println!("failed: {failed:?}");
+/// # Ok(()) }
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Verdict {
@@ -16,6 +34,19 @@ pub enum Verdict {
 }
 
 /// One invariant and its verdict.
+///
+/// ```
+/// use agent::testing::Cassette;
+///
+/// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+/// let json = include_str!("../../testdata/conformance/v1/openai_chat.json");
+/// let cassette = Cassette::from_json(json)?;
+/// let report = agent::conformance::run(&cassette.replay("deepseek/deepseek-chat")?).await;
+/// for entry in report.entries() {
+///     println!("{} {:?}", entry.invariant.id, entry.verdict);
+/// }
+/// # Ok(()) }
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Entry {
@@ -56,6 +87,17 @@ impl Report {
     }
 
     /// Every invariant of the suite with its verdict, by level.
+    ///
+    /// ```
+    /// use agent::testing::Cassette;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let json = include_str!("../../testdata/conformance/v1/openai_chat.json");
+    /// let cassette = Cassette::from_json(json)?;
+    /// let report = agent::conformance::run(&cassette.replay("deepseek/deepseek-chat")?).await;
+    /// assert_eq!(report.entries().len(), agent::conformance::invariants().len());
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn entries(&self) -> &[Entry] {
         &self.entries
@@ -63,6 +105,18 @@ impl Report {
 
     /// The highest sealed level whose invariants, and those of every level below, all pass. `None`
     /// when an L1 invariant fails.
+    ///
+    /// ```
+    /// use agent::testing::Cassette;
+    /// use agent::provider::Level;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let json = include_str!("../../testdata/conformance/v1/openai_chat.json");
+    /// let cassette = Cassette::from_json(json)?;
+    /// let report = agent::conformance::run(&cassette.replay("deepseek/deepseek-chat")?).await;
+    /// assert!(report.level() >= Some(Level::Tools));
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn level(&self) -> Option<Level> {
         SEALED
@@ -78,6 +132,19 @@ impl Report {
     }
 
     /// The invariants that failed.
+    ///
+    /// ```
+    /// use agent::testing::Cassette;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let json = include_str!("../../testdata/conformance/v1/openai_chat.json");
+    /// let cassette = Cassette::from_json(json)?;
+    /// let report = agent::conformance::run(&cassette.replay("deepseek/deepseek-chat")?).await;
+    /// for entry in report.failures() {
+    ///     eprintln!("{}: {:?}", entry.invariant.id, entry.verdict);
+    /// }
+    /// # Ok(()) }
+    /// ```
     pub fn failures(&self) -> impl Iterator<Item = &Entry> {
         self.entries
             .iter()
@@ -89,6 +156,18 @@ impl Report {
     /// # Panics
     ///
     /// When [`level`](Self::level) is below `level`.
+    ///
+    /// ```
+    /// use agent::testing::Cassette;
+    /// use agent::provider::Level;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let json = include_str!("../../testdata/conformance/v1/openai_chat.json");
+    /// let cassette = Cassette::from_json(json)?;
+    /// let report = agent::conformance::run(&cassette.replay("deepseek/deepseek-chat")?).await;
+    /// report.assert_level(Level::Tools); // panics with the report if not
+    /// # Ok(()) }
+    /// ```
     #[track_caller]
     pub fn assert_level(&self, level: Level) {
         assert!(

@@ -34,6 +34,22 @@ pub struct Retry {
 
 impl Retry {
     /// At most `attempts` calls in all, the first one included (at least one).
+    ///
+    /// ```
+    /// use agent::ai::middleware::Retry;
+    /// use agent::testing::Faux;
+    /// use agent::{Error, ErrorKind};
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let model = Faux::new()
+    ///     .fail(Error::new(ErrorKind::RateLimited, "slow down"))
+    ///     .fail(Error::new(ErrorKind::Overloaded, "busy"))
+    ///     .say("third time lucky")
+    ///     .model()
+    ///     .retry(Retry::attempts(3));
+    /// assert_eq!(model.prompt("hi").await?.text(), "third time lucky");
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn attempts(attempts: u32) -> Self {
         Self {
@@ -52,6 +68,21 @@ impl Retry {
     }
 
     /// Retries only failures of these kinds.
+    ///
+    /// ```
+    /// use agent::ai::middleware::Retry;
+    /// use agent::testing::Faux;
+    /// use agent::{Error, ErrorKind};
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// // Only rate limits are retried: an auth failure comes back at once.
+    /// let model = Faux::new()
+    ///     .fail(Error::new(ErrorKind::Auth, "bad key"))
+    ///     .model()
+    ///     .retry(Retry::attempts(3).on(&[ErrorKind::RateLimited]));
+    /// assert_eq!(model.prompt("hi").await.unwrap_err().kind(), ErrorKind::Auth);
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn on(mut self, kinds: &[ErrorKind]) -> Self {
         self.on = Arc::from(kinds);
@@ -59,6 +90,15 @@ impl Retry {
     }
 
     /// Waits `wait` before each new attempt.
+    ///
+    /// ```
+    /// use std::time::Duration;
+    /// use agent::ai::middleware::Retry;
+    ///
+    /// let retry = Retry::attempts(4).backoff(Duration::from_millis(500));
+    /// let model = agent::testing::Faux::new().model().retry(retry);
+    /// # let _ = model;
+    /// ```
     #[cfg(feature = "tokio")]
     #[must_use]
     pub fn backoff(mut self, wait: Duration) -> Self {
@@ -67,6 +107,16 @@ impl Retry {
     }
 
     /// Waits as long as the provider's `retry-after` says, when it says, instead of the backoff.
+    ///
+    /// ```
+    /// use std::time::Duration;
+    /// use agent::ai::middleware::Retry;
+    ///
+    /// // Wait what the provider asks for; 1 s when it does not say.
+    /// let retry = Retry::attempts(5).backoff(Duration::from_secs(1)).honor_retry_after();
+    /// let model = agent::testing::Faux::new().model().retry(retry);
+    /// # let _ = model;
+    /// ```
     #[cfg(feature = "tokio")]
     #[must_use]
     pub fn honor_retry_after(mut self) -> Self {

@@ -38,8 +38,20 @@ pub use settings::{Effort, ToolChoice};
 pub use stream::{EventSender, EventStream, StreamClosed};
 
 /// A JSON value. The only JSON type that appears in public signatures.
+///
+/// ```
+/// use agent::provider::Json;
+///
+/// let args: Json = serde_json::json!({ "city": "Paris" });
+/// assert_eq!(args["city"], "Paris");
+/// ```
 pub type Json = serde_json::Value;
 
 /// Version of the protocol spec implemented by this module.
 /// The conformance suite is released under the same number.
+///
+/// ```
+/// // Written into wire data so readers know which spec it follows.
+/// assert_eq!(agent::provider::SPEC_VERSION, 1);
+/// ```
 pub const SPEC_VERSION: u32 = 1;

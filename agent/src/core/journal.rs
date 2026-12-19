@@ -62,6 +62,14 @@ pub enum Entry<M = Message> {
 
 impl<M> Entry<M> {
     /// A `Committed` entry at turn 0 with no usage: the first messages of a run.
+    ///
+    /// ```
+    /// use agent::core::Entry;
+    /// use agent::Message;
+    ///
+    /// let entry = Entry::committed(vec![Message::user("hi")]);
+    /// assert!(matches!(entry, Entry::Committed { turn: 0, .. }));
+    /// ```
     #[must_use]
     pub fn committed(messages: Vec<M>) -> Self {
         Self::Committed {
@@ -128,6 +136,14 @@ impl<M> Default for Checkpoint<M> {
 
 impl<M> Checkpoint<M> {
     /// A checkpoint of `history` before any turn of the run.
+    ///
+    /// ```
+    /// use agent::core::Checkpoint;
+    /// use agent::Message;
+    ///
+    /// let checkpoint = Checkpoint::new(vec![Message::user("hi")]);
+    /// assert_eq!(checkpoint.turn(), 0);
+    /// ```
     #[must_use]
     pub fn new(history: Vec<M>) -> Self {
         Self {
@@ -140,6 +156,19 @@ impl<M> Checkpoint<M> {
 
     /// The checkpoint after `entry`. Never fails: an entry about a call the open turn does not
     /// have changes nothing.
+    ///
+    /// ```
+    /// use agent::core::{Checkpoint, Entry};
+    /// use agent::Message;
+    ///
+    /// // What a store does on resume: fold the entries it kept.
+    /// let entries = vec![
+    ///     Entry::committed(vec![Message::user("hi")]),
+    ///     Entry::Started { id: "nobody".into(), attempt: 1 }, // no open turn: ignored
+    /// ];
+    /// let checkpoint = entries.into_iter().fold(Checkpoint::default(), Checkpoint::apply);
+    /// assert_eq!(checkpoint.history().len(), 1);
+    /// ```
     #[must_use]
     pub fn apply(mut self, entry: Entry<M>) -> Self {
         match entry {
@@ -184,18 +213,52 @@ impl<M> Checkpoint<M> {
     }
 
     /// The committed history: whole turns.
+    ///
+    /// ```
+    /// use agent::core::{Checkpoint, Entry};
+    /// use agent::Message;
+    ///
+    /// let checkpoint = Checkpoint::default().apply(Entry::committed(vec![Message::user("hi")]));
+    /// assert_eq!(checkpoint.history()[0].text(), "hi");
+    /// ```
     #[must_use]
     pub fn history(&self) -> &[M] {
         &self.history
     }
 
     /// The number of the run's latest turn.
+    ///
+    /// ```
+    /// use agent::core::{Checkpoint, Entry};
+    /// use agent::provider::Usage;
+    /// use agent::Message;
+    ///
+    /// let entry = Entry::Committed {
+    ///     messages: vec![Message::assistant("done")],
+    ///     turn: 3,
+    ///     usage: Usage::new(40, 10),
+    /// };
+    /// assert_eq!(Checkpoint::default().apply(entry).turn(), 3);
+    /// ```
     #[must_use]
     pub fn turn(&self) -> u32 {
         self.turn
     }
 
     /// The run's usage so far. A model call cut off before its response ended is not counted.
+    ///
+    /// ```
+    /// use agent::core::{Checkpoint, Entry};
+    /// use agent::provider::Usage;
+    /// use agent::Message;
+    ///
+    /// let entry = Entry::Committed {
+    ///     messages: vec![Message::assistant("done")],
+    ///     turn: 1,
+    ///     usage: Usage::new(40, 10),
+    /// };
+    /// assert_eq!(Checkpoint::default().apply(entry).usage(), &Usage::new(40, 10));
+    /// ```
     #[must_use]
     pub fn usage(&self) -> &Usage {
         &self.usage
@@ -203,6 +266,25 @@ impl<M> Checkpoint<M> {
 
     /// The calls of the open turn that started and did not finish, with their latest attempt: their
     /// effect may or may not have happened.
+    ///
+    /// ```
+    /// use agent::core::{Checkpoint, Entry};
+    /// use agent::provider::{Content, ToolCall, Usage};
+    /// use agent::Message;
+    /// use serde_json::json;
+    ///
+    /// let call = ToolCall::new("c1", "charge", json!({ "cents": 500 }));
+    /// let checkpoint: Checkpoint = Checkpoint::default()
+    ///     .apply(Entry::Response {
+    ///         turn: 1,
+    ///         message: Message::assistant("").with(Content::ToolCall(call.clone())),
+    ///         calls: vec![call],
+    ///         usage: Usage::default(),
+    ///     })
+    ///     .apply(Entry::Started { id: "c1".into(), attempt: 1 });
+    /// let (call, attempt) = checkpoint.in_doubt()[0];
+    /// assert_eq!((call.name.as_str(), attempt), ("charge", 1));
+    /// ```
     #[must_use]
     pub fn in_doubt(&self) -> Vec<(&ToolCall, u32)> {
         self.open.as_ref().map_or_else(Vec::new, |open| {
@@ -217,6 +299,17 @@ impl<M> Checkpoint<M> {
     /// The checkpoint with `result` as the result of the open turn's call with its ID: the
     /// application's answer for a call that will not run again. Changes nothing if the open turn
     /// has no such call.
+    ///
+    /// ```
+    /// use agent::core::Checkpoint;
+    /// use agent::provider::ToolResult;
+    /// use agent::Message;
+    ///
+    /// // With no open turn there is nothing to settle.
+    /// let checkpoint = Checkpoint::new(vec![Message::user("hi")]);
+    /// let same = checkpoint.clone().settle(ToolResult::error("c1", "interrupted"));
+    /// assert_eq!(same, checkpoint);
+    /// ```
     #[must_use]
     pub fn settle(self, result: ToolResult) -> Self {
         self.apply(Entry::Finished(result))

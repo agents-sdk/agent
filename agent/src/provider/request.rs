@@ -56,6 +56,14 @@ pub struct Request {
 
 impl Request {
     /// A request for `model` with nothing else set.
+    ///
+    /// ```
+    /// use agent::provider::{ModelId, Request};
+    ///
+    /// let request = Request::new(ModelId::parse("openai/gpt-5")?);
+    /// assert!(request.messages.is_empty() && request.tools.is_empty());
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     #[must_use]
     pub fn new(model: ModelId) -> Self {
         Self {
@@ -77,6 +85,14 @@ impl Request {
     }
 
     /// Sets the system prompt.
+    ///
+    /// ```
+    /// use agent::provider::{ModelId, Request};
+    ///
+    /// let request = Request::new(ModelId::parse("openai/gpt-5")?).with_system("Be brief");
+    /// assert_eq!(request.system.as_deref(), Some("Be brief"));
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     #[must_use]
     pub fn with_system(mut self, system: impl Into<String>) -> Self {
         self.system = Some(system.into());
@@ -84,6 +100,15 @@ impl Request {
     }
 
     /// Appends a message.
+    ///
+    /// ```
+    /// use agent::provider::{Message, ModelId, Request};
+    ///
+    /// let request =
+    ///     Request::new(ModelId::parse("openai/gpt-5")?).with_message(Message::user("hi"));
+    /// assert_eq!(request.messages.len(), 1);
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     #[must_use]
     pub fn with_message(mut self, message: Message) -> Self {
         self.messages.push(message);
@@ -91,6 +116,15 @@ impl Request {
     }
 
     /// Replaces the conversation.
+    ///
+    /// ```
+    /// use agent::provider::{Message, ModelId, Request};
+    ///
+    /// let history = vec![Message::user("hi"), Message::assistant("hello"), Message::user("bye")];
+    /// let request = Request::new(ModelId::parse("openai/gpt-5")?).with_messages(history);
+    /// assert_eq!(request.messages.len(), 3);
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     #[must_use]
     pub fn with_messages(mut self, messages: Vec<Message>) -> Self {
         self.messages = messages;
@@ -98,6 +132,22 @@ impl Request {
     }
 
     /// Appends a tool.
+    ///
+    /// ```
+    /// use agent::provider::{JsonSchema, ModelId, Request, ToolSpec};
+    /// use serde_json::json;
+    ///
+    /// let weather = ToolSpec::new(
+    ///     "weather",
+    ///     "Look up the weather for a city",
+    ///     JsonSchema::new(
+    ///         json!({ "type": "object", "properties": { "city": { "type": "string" } } }),
+    ///     ),
+    /// );
+    /// let request = Request::new(ModelId::parse("openai/gpt-5")?).with_tool(weather);
+    /// assert_eq!(request.tools[0].name, "weather");
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     #[must_use]
     pub fn with_tool(mut self, tool: ToolSpec) -> Self {
         self.tools.push(tool);
@@ -105,6 +155,14 @@ impl Request {
     }
 
     /// Sets the maximum output tokens.
+    ///
+    /// ```
+    /// use agent::provider::{ModelId, Request};
+    ///
+    /// let request = Request::new(ModelId::parse("openai/gpt-5")?).with_max_output_tokens(1024);
+    /// assert_eq!(request.max_output_tokens, Some(1024));
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     #[must_use]
     pub fn with_max_output_tokens(mut self, max: u32) -> Self {
         self.max_output_tokens = Some(max);
@@ -112,6 +170,14 @@ impl Request {
     }
 
     /// Sets the sampling temperature.
+    ///
+    /// ```
+    /// use agent::provider::{ModelId, Request};
+    ///
+    /// let request = Request::new(ModelId::parse("openai/gpt-5")?).with_temperature(0.2);
+    /// assert_eq!(request.temperature, Some(0.2));
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     #[must_use]
     pub fn with_temperature(mut self, temperature: f32) -> Self {
         self.temperature = Some(temperature);
@@ -199,6 +265,16 @@ impl Request {
         self
     }
     /// Appends a stop sequence.
+    ///
+    /// ```
+    /// use agent::provider::{ModelId, Request};
+    ///
+    /// let request = Request::new(ModelId::parse("openai/gpt-5")?)
+    ///     .with_stop("END")
+    ///     .with_stop("STOP");
+    /// assert_eq!(request.stop, ["END", "STOP"]);
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     #[must_use]
     pub fn with_stop(mut self, stop: impl Into<String>) -> Self {
         self.stop.push(stop.into());
@@ -206,6 +282,18 @@ impl Request {
     }
 
     /// Requires the output to follow a JSON Schema.
+    ///
+    /// ```
+    /// use agent::provider::{JsonSchema, ModelId, Request};
+    /// use serde_json::json;
+    ///
+    /// let schema = JsonSchema::new(
+    ///     json!({ "type": "object", "properties": { "answer": { "type": "integer" } } }),
+    /// );
+    /// let request = Request::new(ModelId::parse("openai/gpt-5")?).with_output_schema(schema);
+    /// assert!(request.output_schema.is_some());
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     #[must_use]
     pub fn with_output_schema(mut self, schema: JsonSchema) -> Self {
         self.output_schema = Some(schema);
@@ -213,6 +301,17 @@ impl Request {
     }
 
     /// Sets the options for one provider, replacing any earlier options for it.
+    ///
+    /// ```
+    /// use agent::provider::{ModelId, Request};
+    /// use serde_json::json;
+    ///
+    /// // Only the `openai` protocol reads the `openai` entry; others ignore it.
+    /// let request = Request::new(ModelId::parse("openai/gpt-5")?)
+    ///     .with_provider_options("openai", json!({ "reasoning_effort": "low" }));
+    /// assert_eq!(request.provider_options["openai"]["reasoning_effort"], "low");
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     #[must_use]
     pub fn with_provider_options(mut self, provider: impl Into<String>, options: Json) -> Self {
         if !self.provider_options.is_object() {
@@ -255,6 +354,17 @@ pub struct ToolSpec {
 
 impl ToolSpec {
     /// A tool declaration.
+    ///
+    /// ```
+    /// use agent::provider::{JsonSchema, ToolSpec};
+    ///
+    /// let spec = ToolSpec::new(
+    ///     "now",
+    ///     "The current time",
+    ///     JsonSchema::new(serde_json::json!({ "type": "object" })),
+    /// );
+    /// assert_eq!(spec.description, "The current time");
+    /// ```
     #[must_use]
     pub fn new(
         name: impl Into<String>,
@@ -272,23 +382,45 @@ impl ToolSpec {
 /// A JSON Schema document.
 ///
 /// Our own type, so no schema library ever appears in a public signature.
+///
+/// ```
+/// use agent::provider::JsonSchema;
+///
+/// let schema = JsonSchema::new(serde_json::json!({ "type": "string" }));
+/// assert_eq!(schema.as_json()["type"], "string");
+/// ```
 #[derive(Clone, Debug, PartialEq)]
 pub struct JsonSchema(Json);
 
 impl JsonSchema {
     /// Wraps a JSON Schema document.
+    ///
+    /// ```
+    /// let schema = agent::provider::JsonSchema::new(serde_json::json!({ "type": "object" }));
+    /// assert!(schema.as_json().is_object());
+    /// ```
     #[must_use]
     pub fn new(schema: Json) -> Self {
         Self(schema)
     }
 
     /// The schema as JSON.
+    ///
+    /// ```
+    /// let schema = agent::provider::JsonSchema::new(serde_json::json!({ "type": "integer" }));
+    /// assert_eq!(schema.as_json()["type"], "integer");
+    /// ```
     #[must_use]
     pub fn as_json(&self) -> &Json {
         &self.0
     }
 
     /// Consumes the schema, returning its JSON.
+    ///
+    /// ```
+    /// let schema = agent::provider::JsonSchema::new(serde_json::json!({ "type": "integer" }));
+    /// assert_eq!(schema.into_json(), serde_json::json!({ "type": "integer" }));
+    /// ```
     #[must_use]
     pub fn into_json(self) -> Json {
         self.0

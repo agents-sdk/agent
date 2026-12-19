@@ -43,18 +43,48 @@ impl Prompt {
     }
 
     /// Sets the system prompt.
+    ///
+    /// ```
+    /// use agent::testing::Faux;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let faux = Faux::new().say("Bonjour");
+    /// faux.model().prompt("Greet me").system("Answer in French").await?;
+    /// assert_eq!(faux.requests()[0].system.as_deref(), Some("Answer in French"));
+    /// # Ok(()) }
+    /// ```
     pub fn system(mut self, system: impl Into<String>) -> Self {
         self.request.system = Some(system.into());
         self
     }
 
     /// Limits the output tokens.
+    ///
+    /// ```
+    /// use agent::testing::Faux;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let faux = Faux::new().say("Short");
+    /// faux.model().prompt("Summarize").max_output_tokens(256).await?;
+    /// assert_eq!(faux.requests()[0].max_output_tokens, Some(256));
+    /// # Ok(()) }
+    /// ```
     pub fn max_output_tokens(mut self, max: u32) -> Self {
         self.request.max_output_tokens = Some(max);
         self
     }
 
     /// Sets the sampling temperature. When not set, the provider's default applies.
+    ///
+    /// ```
+    /// use agent::testing::Faux;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let faux = Faux::new().say("Deterministic");
+    /// faux.model().prompt("Classify").temperature(0.0).await?;
+    /// assert_eq!(faux.requests()[0].temperature, Some(0.0));
+    /// # Ok(()) }
+    /// ```
     pub fn temperature(mut self, temperature: f32) -> Self {
         self.request.temperature = Some(temperature);
         self
@@ -144,11 +174,36 @@ impl Prompt {
     }
 
     /// Sends the call and returns its events as they arrive.
+    ///
+    /// ```
+    /// use agent::testing::Faux;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let mut stream = Faux::new().say("Hi").model().prompt("hi").stream();
+    /// let mut events = 0;
+    /// while let Some(event) = stream.next().await {
+    ///     event?;
+    ///     events += 1;
+    /// }
+    /// assert!(events >= 3); // Start, the text, Stop
+    /// # Ok(()) }
+    /// ```
     pub fn stream(self) -> ResponseStream {
         self.model.send(self.request)
     }
 
     /// Sends the call and returns only its text as it arrives.
+    ///
+    /// ```
+    /// use agent::testing::Faux;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let mut text = Faux::new().say("Hi").model().prompt("hi").text_stream();
+    /// while let Some(piece) = text.next().await {
+    ///     print!("{}", piece?);
+    /// }
+    /// # Ok(()) }
+    /// ```
     pub fn text_stream(self) -> TextStream {
         TextStream::new(self.stream())
     }
@@ -216,6 +271,16 @@ impl fmt::Debug for Prompt {
 }
 
 /// The future of an awaited [`Prompt`]. Dropping it cancels the call.
+///
+/// ```
+/// use std::future::IntoFuture;
+///
+/// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+/// // `.await` on a `Prompt` goes through `PromptFuture`; it can be stored and awaited later.
+/// let pending = agent::testing::Faux::new().say("later").model().prompt("hi").into_future();
+/// assert_eq!(pending.await?.text(), "later");
+/// # Ok(()) }
+/// ```
 #[must_use = "futures do nothing unless awaited"]
 pub struct PromptFuture(Pin<Box<dyn Future<Output = Result<Response, Error>> + Send>>);
 

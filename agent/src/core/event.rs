@@ -18,6 +18,25 @@ use crate::provider::{
 /// Every change a run makes to the history is an event: the history after a run is the history it
 /// was given, with every `Committed` appended and every `Compacted` replacing it. Persistence
 /// subscribes to these like any other consumer.
+///
+/// ```
+/// use agent::testing::Faux;
+/// use agent::{Agent, Event};
+///
+/// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+/// let agent = Agent::new(Faux::new().say("Hi").model());
+/// let mut run = agent.prompt("hello").stream();
+/// while let Some(event) = run.next().await {
+///     match event? {
+///         Event::Text(text) => print!("{text}"),
+///         Event::ToolCall(call) => println!("\n→ {}", call.name),
+///         Event::Committed(messages) => { /* persist */ let _ = messages; }
+///         Event::Done(summary) => println!("\n({} turns)", summary.turns),
+///         _ => {} // non-exhaustive: new events may be added
+///     }
+/// }
+/// # Ok(()) }
+/// ```
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub enum Event<M = Message> {
@@ -168,6 +187,16 @@ pub struct Summary {
 
 impl Summary {
     /// The last assistant message's text.
+    ///
+    /// ```
+    /// use agent::Agent;
+    /// use agent::testing::Faux;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let summary = Agent::new(Faux::new().say("Done").model()).prompt("go").await?;
+    /// assert_eq!(summary.text(), "Done");
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn text(&self) -> String {
         self.message.text()
@@ -175,6 +204,21 @@ impl Summary {
 }
 
 /// How a run ended.
+///
+/// ```
+/// use agent::Agent;
+/// use agent::core::Outcome;
+/// use agent::testing::Faux;
+///
+/// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+/// let summary = Agent::new(Faux::new().say("ok").model()).prompt("go").await?;
+/// match summary.outcome {
+///     Outcome::Completed => {}
+///     Outcome::MaxTurns => eprintln!("stopped by the turn limit"),
+///     _ => eprintln!("did not complete"),
+/// }
+/// # Ok(()) }
+/// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Outcome {

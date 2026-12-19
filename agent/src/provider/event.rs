@@ -12,6 +12,19 @@ use super::{Content, Executor, Meta, ProviderState, ToolCallId, Unknown};
 ///
 /// Providers only emit these; accumulating them into a [`Message`](super::Message) is the library's
 /// job.
+///
+/// ```
+/// use agent::provider::{Content, Meta, StopReason, StreamEvent};
+///
+/// // The smallest valid response: one text block.
+/// let events = [
+///     StreamEvent::Start { meta: Meta::default() },
+///     StreamEvent::TextDelta { index: 0, text: "Hi".into() },
+///     StreamEvent::BlockDone { index: 0, content: Content::text("Hi") },
+///     StreamEvent::Stop { reason: StopReason::EndTurn, state: None },
+/// ];
+/// assert!(matches!(events.last(), Some(StreamEvent::Stop { .. })));
+/// ```
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub enum StreamEvent {
@@ -87,6 +100,16 @@ pub enum StreamEvent {
 }
 
 /// Why a response ended.
+///
+/// ```
+/// use agent::provider::StopReason;
+///
+/// fn finished(reason: &StopReason) -> bool {
+///     matches!(reason, StopReason::EndTurn | StopReason::StopSequence)
+/// }
+/// assert!(finished(&StopReason::EndTurn));
+/// assert!(!finished(&StopReason::MaxTokens));
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum StopReason {
@@ -146,6 +169,11 @@ pub struct Usage {
 
 impl Usage {
     /// Usage with the given input and output tokens.
+    ///
+    /// ```
+    /// let usage = agent::provider::Usage::new(1200, 300);
+    /// assert_eq!((usage.input, usage.output, usage.cost), (1200, 300, None));
+    /// ```
     #[must_use]
     pub fn new(input: u64, output: u64) -> Self {
         Self {
@@ -156,6 +184,11 @@ impl Usage {
     }
 
     /// Sets cache reads and writes.
+    ///
+    /// ```
+    /// let usage = agent::provider::Usage::new(200, 50).with_cache(1000, 0);
+    /// assert_eq!(usage.cache_read, 1000);
+    /// ```
     #[must_use]
     pub fn with_cache(mut self, read: u64, write: u64) -> Self {
         self.cache_read = read;
@@ -164,6 +197,11 @@ impl Usage {
     }
 
     /// Sets the reasoning part of the output.
+    ///
+    /// ```
+    /// let usage = agent::provider::Usage::new(100, 500).with_reasoning(400);
+    /// assert!(usage.reasoning <= usage.output); // output includes reasoning
+    /// ```
     #[must_use]
     pub fn with_reasoning(mut self, reasoning: u64) -> Self {
         self.reasoning = reasoning;
@@ -171,6 +209,11 @@ impl Usage {
     }
 
     /// Sets the cost in US dollars.
+    ///
+    /// ```
+    /// let usage = agent::provider::Usage::new(100, 50).with_cost(0.0012);
+    /// assert_eq!(usage.cost, Some(0.0012));
+    /// ```
     #[must_use]
     pub fn with_cost(mut self, usd: f64) -> Self {
         self.cost = Some(usd);
@@ -178,6 +221,11 @@ impl Usage {
     }
 
     /// `input + cache_read + cache_write`.
+    ///
+    /// ```
+    /// let usage = agent::provider::Usage::new(200, 50).with_cache(1000, 30);
+    /// assert_eq!(usage.total_input(), 1230);
+    /// ```
     #[must_use]
     pub fn total_input(&self) -> u64 {
         self.input + self.cache_read + self.cache_write

@@ -47,6 +47,11 @@ struct State {
 
 impl Cassette {
     /// An empty cassette, to record into.
+    ///
+    /// ```
+    /// let cassette = agent::testing::Cassette::new();
+    /// assert_eq!(cassette.unplayed(), 0);
+    /// ```
     #[must_use]
     pub fn new() -> Self {
         Self::default()
@@ -58,6 +63,17 @@ impl Cassette {
     ///
     /// [`ErrorKind::InvalidRequest`](crate::ErrorKind::InvalidRequest) when the text is not a
     /// cassette of format v1.
+    ///
+    /// ```
+    /// use agent::testing::Cassette;
+    ///
+    /// let cassette = Cassette::from_json(include_str!(
+    ///     "../../testdata/cassette/v1/deepseek_text.json"
+    /// ))?;
+    /// assert_eq!(cassette.unplayed(), 1);
+    /// assert!(Cassette::from_json("{}").is_err());
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     pub fn from_json(text: &str) -> Result<Self, Error> {
         let tape = tape::parse(text)?;
         Ok(Self {
@@ -66,12 +82,34 @@ impl Cassette {
     }
 
     /// The cassette as JSON text, secrets redacted.
+    ///
+    /// ```
+    /// use agent::testing::Cassette;
+    ///
+    /// let cassette = Cassette::from_json(include_str!(
+    ///     "../../testdata/cassette/v1/deepseek_text.json"
+    /// ))?;
+    /// let again = Cassette::from_json(&cassette.to_json())?; // round-trips
+    /// assert_eq!(again.unplayed(), cassette.unplayed());
+    /// # Ok::<(), agent::Error>(())
+    /// ```
     #[must_use]
     pub fn to_json(&self) -> String {
         tape::write(&self.lock().tape)
     }
 
     /// How many recorded interactions no replay has taken yet.
+    ///
+    /// ```
+    /// use agent::testing::Cassette;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let json = include_str!("../../testdata/cassette/v1/deepseek_text.json");
+    /// let cassette = Cassette::from_json(json)?;
+    /// cassette.replay("deepseek/deepseek-chat")?.prompt("Say hello.").await?;
+    /// assert_eq!(cassette.unplayed(), 0);
+    /// # Ok(()) }
+    /// ```
     #[must_use]
     pub fn unplayed(&self) -> usize {
         let state = self.lock();
@@ -86,6 +124,17 @@ impl Cassette {
     ///
     /// [`ErrorKind::InvalidRequest`](crate::ErrorKind::InvalidRequest) for a malformed model ID or
     /// an unknown provider.
+    ///
+    /// ```
+    /// use agent::testing::Cassette;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let json = include_str!("../../testdata/cassette/v1/deepseek_text.json");
+    /// let cassette = Cassette::from_json(json)?;
+    /// let model = cassette.replay("deepseek/deepseek-chat")?;
+    /// assert_eq!(model.prompt("Say hello.").await?.text(), "Hello!");
+    /// # Ok(()) }
+    /// ```
     pub fn replay(&self, id: &str) -> Result<Model, Error> {
         let overrides = Overrides {
             base_url: Some("http://cassette.invalid".into()),
@@ -101,6 +150,17 @@ impl Cassette {
     /// # Errors
     ///
     /// As [`agent::model`](crate::model).
+    ///
+    /// ```no_run
+    /// use agent::testing::Cassette;
+    ///
+    /// # #[tokio::main(flavor = "current_thread")] async fn main() -> agent::Result<()> {
+    /// let cassette = Cassette::new();
+    /// let model = cassette.record("deepseek/deepseek-chat")?; // needs DEEPSEEK_API_KEY
+    /// model.prompt("Say hello.").await?;
+    /// std::fs::write("tests/cassettes/hello.json", cassette.to_json()).expect("writable");
+    /// # Ok(()) }
+    /// ```
     #[cfg(feature = "reqwest")]
     pub fn record(&self, id: &str) -> Result<Model, Error> {
         let real = crate::ai::http::reqwest_transport::ReqwestTransport::shared()?;

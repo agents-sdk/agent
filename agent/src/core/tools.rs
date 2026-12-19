@@ -355,6 +355,18 @@ pub struct Output {
 
 impl Output {
     /// Output made of content blocks.
+    ///
+    /// ```
+    /// use agent::Output;
+    /// use agent::provider::{Content, Media};
+    ///
+    /// // A chart and its caption.
+    /// let out = Output::new(vec![
+    ///     Content::Image(Media::base64("image/png", "iVBORw0KGgo=")),
+    ///     Content::text("Revenue by month"),
+    /// ]);
+    /// assert_eq!(out.content.len(), 2);
+    /// ```
     #[must_use]
     pub fn new(content: Vec<Content>) -> Self {
         Self {
@@ -443,12 +455,21 @@ impl Output {
     }
 
     /// A text result.
+    ///
+    /// ```
+    /// assert_eq!(agent::Output::text("done").content, [agent::provider::Content::text("done")]);
+    /// ```
     #[must_use]
     pub fn text(text: impl Into<String>) -> Self {
         Self::new(vec![Content::text(text)])
     }
 
     /// A JSON result, sent to the model as text.
+    ///
+    /// ```
+    /// let out = agent::Output::json(serde_json::json!({ "temp": 22 }));
+    /// assert_eq!(out, agent::Output::text(r#"{"temp":22}"#));
+    /// ```
     #[must_use]
     #[expect(
         clippy::needless_pass_by_value,
@@ -542,6 +563,28 @@ pub trait ToolSet {
 
 /// The tools of an agent or a run. A cheap `Clone`; a tool added under a name already present
 /// replaces the earlier one.
+///
+/// ```
+/// /// Look up the weather for a city
+/// #[tool]
+/// fn weather(city: String) -> String {
+///     format!("Sunny in {city}")
+/// }
+///
+/// /// Look up the time in a city
+/// #[tool]
+/// fn time(city: String) -> String {
+///     format!("Noon in {city}")
+/// }
+///
+/// use agent::{Agent, Tools, tool};
+///
+/// // A group defined once and given to several agents.
+/// let travel = Tools::new().tool(WeatherTool).tool(TimeTool);
+/// assert_eq!(travel.names(), ["time", "weather"]);
+/// let agent = Agent::new(agent::testing::Faux::new().model()).tools(travel.clone());
+/// # let _ = agent;
+/// ```
 #[derive(Clone, Default)]
 pub struct Tools {
     by_name: std::collections::BTreeMap<String, Arc<dyn ErasedTool>>,
@@ -549,12 +592,30 @@ pub struct Tools {
 
 impl Tools {
     /// No tools.
+    ///
+    /// ```
+    /// assert!(agent::Tools::new().names().is_empty());
+    /// ```
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Adds one tool.
+    ///
+    /// ```
+    /// /// Look up the weather for a city
+    /// #[tool]
+    /// fn weather(city: String) -> String {
+    ///     format!("Sunny in {city}")
+    /// }
+    ///
+    /// use agent::{Tools, tool};
+    ///
+    /// // The second replaces the first.
+    /// let tools = Tools::new().tool(WeatherTool).tool(WeatherTool);
+    /// assert_eq!(tools.names(), ["weather"]);
+    /// ```
     #[must_use]
     pub fn tool(mut self, tool: impl Tool) -> Self {
         self.by_name.insert(Tool::spec(&tool).name, Arc::new(tool));
@@ -562,12 +623,42 @@ impl Tools {
     }
 
     /// Adds a set of tools.
+    ///
+    /// ```
+    /// use agent::{Tools, tools};
+    ///
+    /// struct Math;
+    ///
+    /// #[tools]
+    /// impl Math {
+    ///     /// Add two numbers
+    ///     fn add(&self, a: i64, b: i64) -> i64 {
+    ///         a + b
+    ///     }
+    /// }
+    ///
+    /// let tools = Tools::new().tools(Math);
+    /// assert_eq!(tools.names(), ["add"]);
+    /// ```
     #[must_use]
     pub fn tools(self, set: impl ToolSet) -> Self {
         set.add_to(self)
     }
 
     /// The names of the tools, in order.
+    ///
+    /// ```
+    /// use agent::tool;
+    ///
+    /// /// Look up the weather for a city
+    /// #[tool]
+    /// fn weather(city: String) -> String {
+    ///     format!("Sunny in {city}")
+    /// }
+    ///
+    /// let tools = agent::Tools::new().tool(WeatherTool);
+    /// assert_eq!(tools.names(), ["weather"]);
+    /// ```
     #[must_use]
     pub fn names(&self) -> Vec<&str> {
         self.by_name.keys().map(String::as_str).collect()

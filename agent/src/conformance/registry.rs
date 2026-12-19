@@ -5,6 +5,12 @@ use crate::provider::Level;
 use crate::provider::order;
 
 /// One rule of the spec, as the suite checks it.
+///
+/// ```
+/// for invariant in agent::conformance::invariants() {
+///     println!("{:<24} L{}  {}", invariant.id, invariant.level.number(), invariant.rule);
+/// }
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Invariant {
