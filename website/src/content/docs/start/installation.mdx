@@ -66,6 +66,8 @@ and Anthropic protocols (which also serve every OpenAI-compatible provider) and 
 | `macros` | yes | `#[tool]`, `#[tools]`, `#[derive(Schema)]` |
 | `openai` | yes | the OpenAI Chat Completions protocol: OpenAI and every OpenAI-compatible provider |
 | `anthropic` | yes | Anthropic Messages |
+| `perplexity` | no | Perplexity's Agent API (the `perplexity` provider) |
+| `cohere` | no | Cohere's Chat API (the `cohere` provider) |
 | `reqwest` | yes | the HTTP client, `agent::model(..)`, `Profile` (brings `tokio`) |
 | `testing` | no | `Faux`, `Transcript`, `Cassette`, `testing::call` |
 | `conformance` | no | the provider conformance suite |

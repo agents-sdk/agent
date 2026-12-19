@@ -1,6 +1,6 @@
 ---
 title: Hooks
-description: Change each model call, repair tool calls, edit results, compact history, and decide when a run ends.
+description: Change each model call, repair tool calls, edit results, compact history, decide when a run ends, and record what a durable run needs.
 ---
 
 import Program from '../../../components/Program.astro';
@@ -21,9 +21,12 @@ optional: an agent without hooks just runs its loop.
 | [`approve`](/control/approval/) | for each tool call that needs approval | `Allow`, `deny(reason)` or `rewrite(args)` |
 | [`after_tool`](#after_tool) | after each tool call ran | `None`, or a replacement result |
 | [`finish_turn`](#finish_turn) | after each turn | `None`, `Stop`, or `Continue(messages)` |
+| [`journal`](#journal) | at every durable boundary: a commit, a compaction, a response whose calls will run, a call starting, a call's result | `Ok(())`, or an error |
 
 The hooks on calls (`repair`, `approve`, `after_tool`) run for the calls of a turn at the same time;
-the others run one at a time, and the run waits for them.
+the others run one at a time, and the run waits for them. `journal` is awaited as well: its entries
+for commits, compactions and responses come one at a time, those for a call's start and result per
+call.
 
 ## `prepare`
 
@@ -111,6 +114,34 @@ use agent::core::{Decision, Turn};
 })
 ```
 
+## `journal`
+
+A run reaches **durable boundaries**: a turn committed to the history, a compaction, a response
+whose tool calls are about to run, a call about to start, a call's result. `journal` is awaited at
+each one, and the run goes no further until it returns `Ok`. Write the entries to storage that
+survives the process, and a crashed run loses nothing it had finished; see
+[Durable runs](/production/persistence/#durable-runs).
+
+```rust
+use agent::core::Entry;
+
+.journal(|entry: Entry| async move {
+    store.append(&entry).await?; // your storage
+    Ok(())
+})
+```
+
+| Entry | Written |
+| --- | --- |
+| `Committed { messages, turn, usage }` | right before `Event::Committed` |
+| `Compacted(history)` | right before `Event::Compacted` |
+| `Response { turn, message, calls, usage }` | before the first call of a turn runs: the assistant message and every call of the turn, after `repair` and approval |
+| `Started { id, attempt }` | in the tool's task, before the tool's code runs |
+| `Finished(result)` | in the tool's task, after `after_tool`; for a denied call, right after `Response` |
+
+An error on `Started` keeps that call from running: its result is an error result carrying the
+error's message, journaled as `Finished`. An error on any other entry fails the run with that error.
+
 ## Layers
 
 Every hook you add is a **layer**; adding one never removes another. Layers run in the order they
@@ -123,6 +154,7 @@ were added, and each hook has a fixed rule for combining them:
 | `after_tool` | each sees the result the previous one left |
 | `compact`, then `prepare` | each sees what the previous one left; for each setting, the last one set wins |
 | `finish_turn` | any `Stop` stops; the messages of every `Continue` are added, in order |
+| `journal` | in order; the first `Err` ends the chain |
 
 So a library can ship behavior as a plain function that adds its hooks, and several such libraries
 compose:

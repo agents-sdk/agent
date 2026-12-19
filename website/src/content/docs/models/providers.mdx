@@ -38,7 +38,7 @@ simply knows less about them (see [What a model knows](#what-a-model-knows)).
 | `deepseek/` | DeepSeek | `DEEPSEEK_API_KEY` |
 | `qwen/` | Alibaba Qwen (DashScope) | `DASHSCOPE_API_KEY` |
 | `openrouter/` | OpenRouter | `OPENROUTER_API_KEY` |
-| `groq/`, `mistral/`, `xai/`, `together/`, … | | see [Built-in providers](/reference/providers/) |
+| `groq/`, `mistral/`, `xai/`, `together/`, `cohere/`, `perplexity/`, … | | see [Built-in providers](/reference/providers/) |
 </TabItem>
 <TabItem label="Local">
 | ID prefix | Server | Default address |
@@ -55,6 +55,8 @@ Local servers need no key. Point one somewhere else with its base-URL variable, 
 </Tabs>
 
 The full list, with every variable, is on the [Built-in providers](/reference/providers/) page.
+`perplexity` and `cohere` are not default features: enable the one you use
+([Installation](/start/installation/#features)).
 
 ## Any OpenAI-compatible endpoint
 
