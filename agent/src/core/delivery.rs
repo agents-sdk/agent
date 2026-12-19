@@ -55,6 +55,9 @@ pub enum Undelivered {
     Aborted,
     /// The run failed first.
     Failed,
+    /// The run suspended first ([`Outcome::Suspended`](super::Outcome::Suspended)): its turn is
+    /// open, so nothing may be added to the history before it ends. Send it again after resuming.
+    Suspended,
 }
 
 impl Delivery {

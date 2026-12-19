@@ -11,7 +11,7 @@ use super::context::RunContext;
 use super::delivery::{Delivery, Ticket, Undelivered};
 use super::event::{Event, Outcome, Summary};
 use super::history;
-use super::journal::Entry;
+use super::journal::{Checkpoint, Entry, OpenTurn};
 use super::message::AppMessage;
 use super::prepare::{Prepared, Upcoming};
 use super::resume::Resumed;
@@ -220,6 +220,8 @@ pub(crate) struct RunState<M> {
     last: Message,
     /// The attempt of each call a resumed run runs again; a call not here runs as attempt 1.
     attempts: BTreeMap<ToolCallId, u32>,
+    /// The calls of the turn the `approve` hook suspended: they wait for a decision outside the run.
+    suspended: BTreeSet<ToolCallId>,
 }
 
 impl<M: AppMessage> RunState<M> {
@@ -252,6 +254,7 @@ impl<M: AppMessage> RunState<M> {
             usage: Usage::default(),
             last: Message::new(Role::Assistant, Vec::new()),
             attempts: BTreeMap::new(),
+            suspended: BTreeSet::new(),
         }
     }
 
@@ -550,16 +553,51 @@ impl<M: AppMessage> RunState<M> {
             .filter(|c| matches!(self.decided.get(&c.id), Some(Approval::Allow)))
             .cloned()
             .collect();
-        if allowed.is_empty() {
+        self.suspended = self
+            .calls
+            .iter()
+            .filter(|c| matches!(self.decided.get(&c.id), Some(Approval::Suspend)))
+            .map(|c| c.id.clone())
+            .collect();
+        if allowed.is_empty() && self.suspended.is_empty() {
             self.end_of_turn(fx);
+            return;
+        }
+        if self.config.journaling {
+            self.journal_response(fx);
+        }
+        if allowed.is_empty() {
+            self.suspend(fx);
         } else {
-            if self.config.journaling {
-                self.journal_response(fx);
-            }
             self.phase = Phase::RunningTools;
             self.queue = allowed.into();
             self.schedule(fx);
         }
+    }
+
+    /// Ends the run with its turn open: the calls the `approve` hook suspended wait for decisions
+    /// made outside it. The turn's model call is done, so its usage counts and `TurnDone` comes now;
+    /// the checkpoint is what `Agent::resume` continues from.
+    fn suspend(&mut self, fx: &mut Vec<Effect<M>>) {
+        let turn_usage = self.response.usage().clone();
+        self.usage = std::mem::take(&mut self.usage) + turn_usage.clone();
+        fx.push(Effect::Emit(Event::TurnDone { usage: turn_usage }));
+        let open = OpenTurn {
+            message: self.last.clone(),
+            calls: self.calls.clone(),
+            started: BTreeMap::new(),
+            results: self.results.clone(),
+            terminating: self.terminating.clone(),
+            awaiting: self.suspended.clone(),
+        };
+        let checkpoint = Checkpoint::from_parts(
+            self.history.clone(),
+            self.turns,
+            self.usage.clone(),
+            Some(open),
+        );
+        fx.push(Effect::Emit(Event::Suspended(checkpoint)));
+        self.finish(Outcome::Suspended, fx);
     }
 
     /// The turn's `Response` entry, then the results of its denied calls: everything a resumed run
@@ -571,6 +609,15 @@ impl<M: AppMessage> RunState<M> {
             calls: self.calls.clone(),
             usage: self.usage.clone() + self.response.usage().clone(),
         }));
+        if !self.suspended.is_empty() {
+            let calls = self
+                .calls
+                .iter()
+                .filter(|c| self.suspended.contains(&c.id))
+                .map(|c| c.id.clone())
+                .collect();
+            fx.push(Effect::Journal(Entry::Suspended { calls }));
+        }
         for call in &self.calls {
             if let Some(result) = self.results.get(&call.id) {
                 fx.push(Effect::Journal(Entry::Finished {
@@ -604,6 +651,24 @@ impl<M: AppMessage> RunState<M> {
             self.call_model(fx);
             return;
         };
+        // Decisions and settlements made outside the run are recorded before anything runs: the
+        // open turn again, with every result it keeps.
+        if self.config.journaling {
+            fx.push(Effect::Journal(Entry::Response {
+                turn: self.turns,
+                message: message.clone(),
+                calls: calls.clone(),
+                usage: self.usage.clone(),
+            }));
+            for call in &calls {
+                if let Some(result) = results.get(&call.id) {
+                    fx.push(Effect::Journal(Entry::Finished {
+                        result: result.clone(),
+                        terminate: terminating.contains(&call.id),
+                    }));
+                }
+            }
+        }
         // The turn as a new subscriber needs it: every call, and the results kept from before.
         for call in &calls {
             fx.push(Effect::Emit(Event::ToolCall(call.clone())));
@@ -669,8 +734,12 @@ impl<M: AppMessage> RunState<M> {
             self.running_exclusive = false;
         }
         self.results.insert(id, done.result);
-        if self.results.len() == self.calls.len() {
-            self.end_of_turn(fx);
+        if self.results.len() + self.suspended.len() == self.calls.len() {
+            if self.suspended.is_empty() {
+                self.end_of_turn(fx);
+            } else {
+                self.suspend(fx);
+            }
         } else {
             self.schedule(fx);
         }
@@ -887,8 +956,13 @@ impl<M: AppMessage> RunState<M> {
         let left = self.take_queued();
         if !left.is_empty() {
             let (tickets, messages): (Vec<Ticket>, Vec<M>) = left.into_iter().unzip();
-            self.commit(messages, fx);
-            report(tickets, Delivery::Appended, fx);
+            if outcome == Outcome::Suspended {
+                // The turn is open: nothing may come between its calls and their results.
+                report(tickets, Delivery::not_delivered(Undelivered::Suspended), fx);
+            } else {
+                self.commit(messages, fx);
+                report(tickets, Delivery::Appended, fx);
+            }
         }
         fx.push(Effect::Finish(summary));
     }
@@ -2393,5 +2467,98 @@ mod tests {
     fn a_resumed_run_at_its_turn_limit_ends_after_the_turn() {
         let (_, fx) = resume_run(config(false, Some(1)), vec![resumed(&["a"], &["a"], &[])]);
         assert_eq!(finish(&fx).outcome, Outcome::MaxTurns);
+    }
+
+    #[test]
+    fn a_suspended_call_waits_while_the_others_run_then_the_run_ends_with_its_turn_open() {
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.extend(tool_reply(&["a", "b"]));
+        inputs.push(Input::Approval("a".into(), Approval::Allow));
+        inputs.push(Input::Approval("b".into(), Approval::Suspend));
+        inputs.push(Input::Steer(Ticket(7), Message::user("hurry")));
+        inputs.push(Input::ToolFinished(
+            "a".into(),
+            ToolResult::text("a", "A").into(),
+        ));
+        let (s, fx) = run(journaling(true), inputs);
+        assert_eq!(s.phase(), Phase::Done);
+
+        let ran: Vec<String> = batches(&fx).concat();
+        assert_eq!(ran, ["a"], "only the allowed call runs");
+        let shapes: Vec<String> = entries(&fx)
+            .iter()
+            .map(|e| match e {
+                Entry::Committed { turn, .. } => format!("committed {turn}"),
+                Entry::Response { calls, .. } => format!("response {}", calls.len()),
+                Entry::Suspended { calls } => format!("suspended {}", calls[0].as_str()),
+                other => format!("{other:?}"),
+            })
+            .collect();
+        assert_eq!(shapes, ["committed 0", "response 2", "suspended b"]);
+        assert!(
+            !fx.iter()
+                .skip_while(|e| !matches!(e, Effect::Journal(Entry::Response { .. })))
+                .any(|e| matches!(e, Effect::Emit(Event::Committed(_)))),
+            "the open turn is not committed"
+        );
+
+        let checkpoint = fx
+            .iter()
+            .find_map(|e| match e {
+                Effect::Emit(Event::Suspended(c)) => Some(c.clone()),
+                _ => None,
+            })
+            .unwrap();
+        let waiting: Vec<&str> = checkpoint
+            .awaiting()
+            .iter()
+            .map(|c| c.id.as_str())
+            .collect();
+        assert_eq!(waiting, ["b"]);
+        assert_eq!(checkpoint.history(), [Message::user("go")]);
+        assert!(checkpoint.in_doubt().is_empty());
+
+        assert_eq!(finish(&fx).outcome, Outcome::Suspended);
+        assert_eq!(finish(&fx).turns, 1);
+        assert_eq!(
+            reports(&fx),
+            [(vec![7], Delivery::not_delivered(Undelivered::Suspended))],
+            "a steer cannot enter an open turn"
+        );
+        let turn_done = fx
+            .iter()
+            .filter(|e| matches!(e, Effect::Emit(Event::TurnDone { .. })))
+            .count();
+        assert_eq!(turn_done, 1, "the turn's model call is done");
+    }
+
+    #[test]
+    fn a_turn_whose_calls_are_all_suspended_ends_at_once() {
+        let mut inputs = vec![Input::Start(vec![Message::user("go")])];
+        inputs.extend(tool_reply(&["a"]));
+        inputs.push(Input::Approval("a".into(), Approval::Suspend));
+        let (_, fx) = run(config(true, Some(5)), inputs);
+        assert!(batches(&fx).is_empty());
+        assert_eq!(finish(&fx).outcome, Outcome::Suspended);
+    }
+
+    #[test]
+    fn resuming_journals_the_open_turn_again_with_its_kept_results() {
+        let (_, fx) = resume_run(
+            journaling(false),
+            vec![resumed(&["a", "b"], &["a"], &[("b", 1)])],
+        );
+        let shapes: Vec<String> = entries(&fx)
+            .iter()
+            .map(|e| match e {
+                Entry::Response { calls, .. } => format!("response {}", calls.len()),
+                Entry::Finished { result, .. } => format!("finished {}", result.call_id.as_str()),
+                other => format!("{other:?}"),
+            })
+            .collect();
+        assert_eq!(shapes, ["response 2", "finished a"]);
+        let first_journal = fx.iter().position(|e| matches!(e, Effect::Journal(_)));
+        let tools = fx.iter().position(|e| matches!(e, Effect::RunTools(_)));
+        assert!(first_journal < tools, "recorded before anything runs");
     }
 }

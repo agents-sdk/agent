@@ -1,0 +1,90 @@
+[
+  {
+    "calls": [
+      {
+        "args": {
+          "order": "42"
+        },
+        "executor": "client",
+        "id": "call_1",
+        "name": "lookup",
+        "type": "tool_call"
+      },
+      {
+        "args": {
+          "cents": 90000
+        },
+        "executor": "client",
+        "id": "call_2",
+        "name": "refund",
+        "type": "tool_call"
+      }
+    ],
+    "message": {
+      "content": [
+        {
+          "text": "",
+          "type": "text"
+        },
+        {
+          "args": {
+            "order": "42"
+          },
+          "executor": "client",
+          "id": "call_1",
+          "name": "lookup",
+          "type": "tool_call"
+        },
+        {
+          "args": {
+            "cents": 90000
+          },
+          "executor": "client",
+          "id": "call_2",
+          "name": "refund",
+          "type": "tool_call"
+        }
+      ],
+      "role": "assistant",
+      "v": 1
+    },
+    "turn": 1,
+    "type": "response",
+    "usage": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 80,
+      "output": 20,
+      "reasoning": 0
+    },
+    "v": 1
+  },
+  {
+    "calls": [
+      "call_2"
+    ],
+    "type": "suspended",
+    "v": 1
+  },
+  {
+    "attempt": 1,
+    "id": "call_1",
+    "type": "started",
+    "v": 1
+  },
+  {
+    "result": {
+      "call_id": "call_1",
+      "content": [
+        {
+          "text": "order 42: paid",
+          "type": "text"
+        }
+      ],
+      "is_error": false,
+      "type": "tool_result"
+    },
+    "type": "finished",
+    "v": 1
+  }
+]

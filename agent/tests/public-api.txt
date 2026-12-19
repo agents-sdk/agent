@@ -336,6 +336,7 @@ pub agent::core::Approval::Allow
 pub agent::core::Approval::Deny::reason: alloc::string::String
 #[non_exhaustive] pub agent::core::Approval::Rewrite
 pub agent::core::Approval::Rewrite::args: agent::provider::Json
+pub agent::core::Approval::Suspend
 impl agent::Approval
 pub fn agent::Approval::deny(impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Approval::rewrite(agent::provider::Json) -> Self
@@ -390,6 +391,8 @@ pub agent::core::Entry::Response::usage: agent::provider::Usage
 pub agent::core::Entry::Started
 pub agent::core::Entry::Started::attempt: u32
 pub agent::core::Entry::Started::id: agent::provider::ToolCallId
+pub agent::core::Entry::Suspended
+pub agent::core::Entry::Suspended::calls: alloc::vec::Vec<agent::provider::ToolCallId>
 impl<M> agent::core::Entry<M>
 pub fn agent::core::Entry<M>::committed(alloc::vec::Vec<M>) -> Self
 impl<'de, M: serde_core::de::DeserializeOwned> serde_core::de::Deserialize<'de> for agent::core::Entry<M>
@@ -412,6 +415,7 @@ pub agent::core::Event::Raw(agent::provider::Unknown)
 #[non_exhaustive] pub agent::core::Event::Resumed
 pub agent::core::Event::Resumed::turns: u32
 pub agent::core::Event::Resumed::usage: agent::provider::Usage
+pub agent::core::Event::Suspended(agent::core::Checkpoint<M>)
 pub agent::core::Event::Text(alloc::string::String)
 pub agent::core::Event::Thinking(alloc::string::String)
 pub agent::core::Event::ToolCall(agent::provider::ToolCall)
@@ -451,6 +455,7 @@ pub agent::core::Outcome::Completed
 pub agent::core::Outcome::Failed
 pub agent::core::Outcome::MaxTurns
 pub agent::core::Outcome::Stopped
+pub agent::core::Outcome::Suspended
 pub agent::core::Outcome::Terminated
 impl core::clone::Clone for agent::core::Outcome
 pub fn agent::core::Outcome::clone(&self) -> Self
@@ -484,6 +489,7 @@ impl core::marker::StructuralPartialEq for agent::core::Replay
 #[non_exhaustive] pub enum agent::core::Undelivered
 pub agent::core::Undelivered::Aborted
 pub agent::core::Undelivered::Failed
+pub agent::core::Undelivered::Suspended
 impl core::clone::Clone for agent::core::Undelivered
 pub fn agent::core::Undelivered::clone(&self) -> Self
 impl core::cmp::Eq for agent::core::Undelivered
@@ -530,6 +536,8 @@ pub fn agent::Agent<M>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::
 #[non_exhaustive] pub struct agent::core::Checkpoint<M>
 impl<M> agent::core::Checkpoint<M>
 pub fn agent::core::Checkpoint<M>::apply(self, agent::core::Entry<M>) -> Self
+pub fn agent::core::Checkpoint<M>::awaiting(&self) -> alloc::vec::Vec<&agent::provider::ToolCall>
+pub fn agent::core::Checkpoint<M>::decide(self, impl core::convert::Into<agent::provider::ToolCallId>, agent::core::Approval) -> Self
 pub fn agent::core::Checkpoint<M>::history(&self) -> &[M]
 pub fn agent::core::Checkpoint<M>::in_doubt(&self) -> alloc::vec::Vec<(&agent::provider::ToolCall, u32)>
 pub fn agent::core::Checkpoint<M>::new(alloc::vec::Vec<M>) -> Self
@@ -783,6 +791,7 @@ pub agent::prelude::Approval::Allow
 pub agent::prelude::Approval::Deny::reason: alloc::string::String
 #[non_exhaustive] pub agent::prelude::Approval::Rewrite
 pub agent::prelude::Approval::Rewrite::args: agent::provider::Json
+pub agent::prelude::Approval::Suspend
 impl agent::Approval
 pub fn agent::Approval::deny(impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Approval::rewrite(agent::provider::Json) -> Self
@@ -1923,6 +1932,7 @@ pub agent::Approval::Allow
 pub agent::Approval::Deny::reason: alloc::string::String
 #[non_exhaustive] pub agent::Approval::Rewrite
 pub agent::Approval::Rewrite::args: agent::provider::Json
+pub agent::Approval::Suspend
 impl agent::Approval
 pub fn agent::Approval::deny(impl core::convert::Into<alloc::string::String>) -> Self
 pub fn agent::Approval::rewrite(agent::provider::Json) -> Self

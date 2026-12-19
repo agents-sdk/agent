@@ -117,7 +117,9 @@ prompt and tools, and `p`'s system prompt, tool subset, reasoning, tool choice a
 | Calling | `ModelFailed(e)` | Done | `Fail(e)` |
 | Approving | `Approval(id, Allow)` | Approving | — |
 | Approving | `Approval(id, Deny)` | Approving | `Emit(ToolResult)` (an error result whose text is the application's reason, verbatim) |
-| Approving | last decision arrives | RunningTools, or *end of turn* if none allowed | the allowed calls are queued; *schedule* |
+| Approving | `Approval(id, Suspend)` | Approving | — (the call waits for a decision outside the run) |
+| Approving | last decision arrives | RunningTools; *end of turn* if none allowed and none suspended; *suspend* if none allowed and some suspended | the allowed calls are queued; *schedule* |
+| RunningTools | last result arrives, some calls suspended | Done | *suspend* |
 | RunningTools | `ToolFinished(id, r)` | RunningTools | `Emit(ToolResult)`; remember whether `r` asked to end the run; *schedule* |
 | RunningTools | `Progress(id, data)` of a call still running | RunningTools | `Emit(ToolProgress)` |
 | RunningTools | last result arrives | *end of turn* | |
@@ -164,6 +166,15 @@ comes back as `Failed(e)`. The shell runs `Journal` to completion before the nex
 fails the run. The commit of what was left in the mailbox at `Finish` is journaled by the shell, with
 the summary's turn and usage. Folding the entries (`Checkpoint::apply`) gives the history the events
 give, plus the open turn (RFC 0014).
+
+**Suspend** (RFC 0015, a rule, not a phase): `Emit(TurnDone { usage })` with the turn's usage,
+`Emit(Suspended(checkpoint))` with the history, counters and the open turn (its results, its
+waiting calls), then `Finish` (`Suspended`). The turn is not committed, `finish_turn` is not called,
+and queued messages are reported `NotDelivered { Suspended }` instead of committed. With a journal,
+`Journal(Suspended { calls })` follows the turn's `Response`. `Checkpoint::decide` applies a decision
+outside the run; `resume` refuses a checkpoint with an undecided call, and a resumed run with a
+journal records its open turn again (`Response`, a `Finished` per kept result) before anything runs,
+so decisions and settlements made outside the run are in the journal.
 
 **Resume.** `Agent::resume(checkpoint)` checks the open turn synchronously (pure,
 `core::resume`): a finished or settled call keeps its result; a call never started runs as attempt
@@ -331,7 +342,7 @@ The combination rules are pure steps (`core::layers`) covered by table tests:
 
 | Hook | How layers combine |
 | --- | --- |
-| `approve` | in order; each layer sees the call as rewritten so far; the first `Deny` ends the chain; otherwise `Rewrite` with the last arguments if any layer rewrote, else `Allow` |
+| `approve` | in order; each layer sees the call as rewritten so far; the first `Deny` or `Suspend` ends the chain; otherwise `Rewrite` with the last arguments if any layer rewrote, else `Allow` |
 | `repair` | in order; the first layer that repairs the call ends the chain |
 | `after_tool` | in order; each layer sees the result the ones before it left (the call's ID is kept) |
 | `compact` | every layer in order, each on the history the ones before it left |

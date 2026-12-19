@@ -276,7 +276,7 @@ impl<M: AppMessage> Agent<M> {
     ///
     /// | Hook | Rule |
     /// | --- | --- |
-    /// | `approve` | each layer sees the call as rewritten so far; the first `Deny` ends the chain |
+    /// | `approve` | each layer sees the call as rewritten so far; the first `Deny` or `Suspend` ends the chain |
     /// | `repair` | the first layer that repairs the call ends the chain |
     /// | `after_tool` | each layer sees the result the ones before it left |
     /// | `compact`, then `prepare` | each layer sees what the ones before it left; per setting, the last wins |

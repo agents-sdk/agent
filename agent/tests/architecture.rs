@@ -212,6 +212,25 @@ fn every_file_is_classified() {
     );
 }
 
+/// Whether `code` contains `effect` not followed by more of an identifier: `.await` matches
+/// `x.await` and `x.await?`, not a field called `awaiting`.
+fn contains_token(code: &str, effect: &str) -> bool {
+    code.match_indices(effect).any(|(at, _)| {
+        let ends_in_ident = effect.ends_with(|c: char| c.is_alphanumeric() || c == '_');
+        let next = code[at + effect.len()..].chars().next();
+        !ends_in_ident || !next.is_some_and(|c| c.is_alphanumeric() || c == '_')
+    })
+}
+
+#[test]
+fn the_effect_check_matches_whole_tokens() {
+    assert!(contains_token("let x = f().await;", ".await"));
+    assert!(contains_token("f().await?", ".await"));
+    assert!(!contains_token("open.awaiting.remove(&id)", ".await"));
+    assert!(contains_token("Mutex<u8>", "Mutex"));
+    assert!(contains_token("use tokio::sync", "tokio::"));
+}
+
 #[test]
 fn pure_files_have_no_effects() {
     let mut all = Vec::new();
@@ -224,7 +243,7 @@ fn pure_files_have_no_effects() {
         }
         let code = production_code(path);
         for effect in EFFECTS {
-            if code.contains(effect) {
+            if contains_token(&code, effect) {
                 violations.push(format!("{file}: `{effect}`"));
             }
         }
