@@ -55,7 +55,9 @@ fn classify(err: &Json, codes: &BTreeMap<String, ErrorKind>) -> (ErrorKind, Stri
 
 /// Classifies a non-success HTTP response. The body's error object refines the status when present
 /// (a 400 can be a context overflow). OpenAI wraps it in an `error` field; Mistral sends the
-/// object itself, and says so in `object`.
+/// object itself, and says so in `object`; an endpoint may send it without a word for it, as
+/// Cohere's Compatibility API does (`{ message, id }`). A body that says it is of another kind is
+/// read by its status alone.
 pub(crate) fn status_error(
     status: u16,
     body: &str,
@@ -69,6 +71,12 @@ pub(crate) fn status_error(
             j.get("error")
                 .filter(|e| e.is_object())
                 .or_else(|| (j["object"] == "error").then_some(j))
+                // No `error`, nothing that says the body is of another kind, and a `message`: the
+                // body is the error's.
+                .or_else(|| {
+                    (j.get("object").is_none_or(Json::is_null) && j["message"].is_string())
+                        .then_some(j)
+                })
         })
         .map(|e| classify(e, &quirks.error_codes));
     let by_status = kind_of_status(status);
@@ -213,6 +221,56 @@ mod tests {
             &Quirks::neutral("mistral"),
         );
         assert_eq!(err.to_string(), "http status 400 (provider: mistral)");
+    }
+
+    #[test]
+    fn an_error_object_sent_without_saying_so_keeps_its_message() {
+        // Cohere's Compatibility API, as rig recorded it: the object itself, and no `object`.
+        let body = r#"{"id":"a9a94239-15e6-469e-93de-b3557cb3b5b2","message":"model 'command-does-not-exist' not found, make sure the correct model ID was used and that you have access to the model."}"#;
+        let quirks = Quirks::neutral("cohere-compat");
+        let err = status_error(404, body, None, &quirks);
+        assert_eq!(err.kind(), ErrorKind::InvalidRequest);
+        assert_eq!(
+            err.to_string(),
+            "model 'command-does-not-exist' not found, make sure the correct model ID was used and \
+             that you have access to the model (provider: cohere-compat)"
+        );
+        // What such a body states is read as anywhere else: a type, and a code the profile names.
+        let err = status_error(
+            400,
+            r#"{"message":"too long","type":"invalid_request_error"}"#,
+            None,
+            &quirks,
+        );
+        assert_eq!(err.kind(), ErrorKind::InvalidRequest);
+        let mut quirks = Quirks::neutral("x");
+        quirks
+            .error_codes
+            .insert("1261".into(), ErrorKind::ContextOverflow);
+        let err = status_error(
+            400,
+            r#"{"message":"Prompt too long","code":"1261"}"#,
+            None,
+            &quirks,
+        );
+        assert_eq!(err.kind(), ErrorKind::ContextOverflow);
+        assert_eq!(err.to_string(), "prompt too long (provider: x)");
+        // The status still decides an authentication failure and a rate limit.
+        let err = status_error(
+            401,
+            r#"{"message":"No API key provided."}"#,
+            None,
+            &Quirks::neutral("x"),
+        );
+        assert_eq!(err.kind(), ErrorKind::Auth);
+        assert_eq!(err.to_string(), "no API key provided (provider: x)");
+        let err = status_error(
+            429,
+            r#"{"message":"slow down","type":"invalid_request_error"}"#,
+            None,
+            &Quirks::neutral("x"),
+        );
+        assert_eq!(err.kind(), ErrorKind::RateLimited);
     }
 
     #[test]

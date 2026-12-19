@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("cohere-compat"), model: Some("command-a-03-2025"), response_id: Some("43da33bd-da34-4183-b6b0-4f39c3f6d3b7"), request_id: None, state: None } }
+Text[0] ×63: "A solar eclipse occurs when the Moon passes between the Sun and the Earth, casting a shadow on the Earth and fully or partially blocking the Sun's light in certain areas. This celestial event can only happen during a new moon, when the Moon is positioned between the Sun and Earth, and the three bodies are aligned in"
+Usage(Usage { input: 24, cache_read: 0, cache_write: 0, output: 63, reasoning: 0, cost: None })
+BlockDone { index: 0, content: Text(Text { text: "A solar eclipse occurs when the Moon passes between the Sun and the Earth, casting a shadow on the Earth and fully or partially blocking the Sun's light in certain areas. This celestial event can only happen during a new moon, when the Moon is positioned between the Sun and Earth, and the three bodies are aligned in", annotations: [] }) }
+Stop { reason: MaxTokens, state: None }
+ended

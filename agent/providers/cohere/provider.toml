@@ -1,7 +1,7 @@
 # Cohere's Chat API (`POST /v2/chat`): a reply is server-sent events named by their type — the
 # message, each content and tool-call part started, grown and ended, the citations of a text, the
 # message's end with its usage. The API reads no quirk today. rig also speaks OpenAI's wire to
-# Cohere, at `/compatibility/v1`; that route is no profile here yet.
+# Cohere, at `/compatibility/v1`; that route is the `cohere-compat` profile.
 schema       = 1
 id           = "cohere"
 protocol     = "cohere-chat"

@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("cohere-compat"), model: Some("command-a-03-2025"), response_id: Some("28556a08-7b5b-44d5-b840-74975eb4f984"), request_id: None, state: None } }
+Text[0] ×1: "5"
+Usage(Usage { input: 70, cache_read: 0, cache_write: 0, output: 1, reasoning: 0, cost: None })
+BlockDone { index: 0, content: Text(Text { text: "5", annotations: [] }) }
+Stop { reason: EndTurn, state: None }
+ended

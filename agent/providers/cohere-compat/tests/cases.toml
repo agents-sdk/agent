@@ -1,0 +1,10 @@
+# Inputs of the standard requests the provider suite sends through this profile
+# (`src/ai/providers/suite_tests.rs`): the model each one names and the `provider_options` it carries.
+
+[full]
+# The penalties are the API's own; rig's recorded request carries `frequency_penalty`.
+model   = "command-a-03-2025"
+options = { frequency_penalty = 0.1 }
+
+[plain]
+model   = "command-a-03-2025"
