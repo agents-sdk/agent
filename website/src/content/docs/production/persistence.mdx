@@ -1,6 +1,6 @@
 ---
 title: Persistence
-description: Save conversations as snapshots, store histories turn by turn, and serialize events.
+description: Save conversations as snapshots, store histories turn by turn, serialize events, and journal a run so a crash loses no finished tool call.
 ---
 
 import Program from '../../../components/Program.astro';
@@ -37,6 +37,47 @@ With `agent.run(history)`, store every `Event::Committed(messages)` as it arrive
 replaces the history, an `Event::Compacted(history)` arrives instead and replaces it in your store.
 These are the only two ways a history changes, so the database is always exactly what the next
 run needs. See [Conversations and history](/agents/history/#a-stateless-run).
+
+## Durable runs
+
+Turn-by-turn commits keep the *history* safe, but a crash inside a turn loses the turn's finished
+tool results, and running the same history again runs every tool of that turn again. For a tool
+that sent an email or charged a card, that is a second email or a second charge.
+
+The [`journal` hook](/control/hooks/#journal) closes that gap: the run awaits it at every durable
+boundary, so a call's intent is written before its code runs and its result before the loop takes
+it. A `Checkpoint` is the fold over those entries, and it is what a run needs to continue:
+
+```rust
+use agent::core::{Checkpoint, Entry};
+
+let checkpoint = entries
+    .into_iter()
+    .fold(Checkpoint::new(history), Checkpoint::apply);
+
+for (call, attempts) in checkpoint.in_doubt() {
+    // Started, never Finished: the tool may or may not have acted.
+}
+```
+
+A call **in doubt** is one that started and did not finish. What to do with it is the application's
+decision: check whether the effect happened, then record what the call returned with
+`checkpoint.settle(result)`. A tool that may simply run again is marked
+`#[tool(replay = "safe")]` ([Tool options](/agents/tools/#tool-options)). Entries and checkpoints
+serialize (wire format v1), so a store can append the entries or keep the folded value.
+
+<Aside type="caution">
+	The framework promises at-least-once, never exactly-once: between a tool's effect and the entry
+	that records it there is a window no framework can close. Give the system you call an idempotency
+	key built from the run and the call's ID.
+</Aside>
+
+<Aside type="note">
+	Continuing a run from a checkpoint is the next step of
+	[RFC 0014](https://github.com/agents-sdk/agent/blob/main/rfcs/0014-durable-runs.md) and is not in
+	this version yet: until it lands, the checkpoint tells which calls are in doubt, and `settle`
+	records what you found.
+</Aside>
 
 ## The wire format
 
