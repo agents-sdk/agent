@@ -21,32 +21,32 @@ One line per unit, top to bottom is the priority. Edit only the line of the unit
 - [x] google — Google Gemini generateContent — #11, pure core, verified by recordings only, 2026-12-13
 - [x] azure-openai — OpenAI Chat Completions and Responses on Azure (api-version, deployments) — #12, pure core, verified by recordings only, 2026-12-13
 - [x] amazon-bedrock — Converse API, and Anthropic and Gemini hosted on Bedrock — #13, pure core (Converse), verified by recordings only, 2026-12-13
-- [~] google-vertex — Gemini and Anthropic on Vertex AI — hourly-provider, PR #16, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-14
+- [x] google-vertex — Gemini and Anthropic on Vertex AI — #16, 2026-12-19; merged before its checks ran; main's checks pass at 54d0b06
 
 ## Stage 2 — compatible endpoints (profiles)
 
-- [~] profile-infra — profile TOML (`schema = 1`) -> `Quirks`, generic profile for unknown models, catalog skeleton — hourly-provider, PR #17, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-14
-- [ ] deepseek — DeepSeek
-- [~] qwen — Qwen (DashScope) — hourly-provider, PR #18, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-14
-- [~] moonshot — Kimi (Moonshot) — hourly-provider, PR #19, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-14
-- [~] zhipu — Zhipu GLM — hourly-provider, PR #20, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-14
-- [~] minimax — MiniMax — hourly-provider, PR #21, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-14
-- [~] doubao — Doubao (Volcano Ark) — hourly-provider, PR #22, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-14
-- [~] qianfan — Baidu Qianfan — hourly-provider, PR #23, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-14
-- [~] hunyuan — Tencent Hunyuan — hourly-provider, PR #24, implemented; the pull request conflicts with main since #20 merged (catalog test, catalog, two READMEs), so GitHub runs no checks on it and the merge of main was aborted as the rule asks; next step is the merge of main with those four files resolved, 2026-12-14
-- [~] mistral — Mistral — hourly-provider, PR #25, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-15
+- [x] profile-infra — profile TOML (`schema = 1`) -> `Quirks`, generic profile for unknown models, catalog skeleton — #17, 2026-12-19; merged before its checks ran; main's checks pass at 54d0b06
+- [x] deepseek — DeepSeek — its profile has been on main since #27 moved the profiles into directories (8ae31f1, `agent/providers/deepseek/`), 2026-12-19; main's checks pass at 54d0b06
+- [x] qwen — Qwen (DashScope) — #18, 2026-12-19; merged before its checks ran; main's checks pass at 54d0b06
+- [x] moonshot — Kimi (Moonshot) — #19, 2026-12-19; merged before its checks ran; main's checks pass at 54d0b06
+- [x] zhipu — Zhipu GLM — #20, 2026-12-19; merged before its checks ran; main's checks pass at 54d0b06
+- [x] minimax — MiniMax — #21, 2026-12-19; merged before its checks ran; main's checks pass at 54d0b06
+- [x] doubao — Doubao (Volcano Ark) — #22, 2026-12-19; merged before its checks ran; main's checks pass at 54d0b06
+- [x] qianfan — Baidu Qianfan — #23, 2026-12-19; merged before its checks ran; main's checks pass at 54d0b06
+- [x] hunyuan — Tencent Hunyuan — #24, 2026-12-19; merged before its checks ran; main's checks pass at 54d0b06
+- [x] mistral — Mistral — #25, 2026-12-19; merged before its checks ran; main's checks pass at 54d0b06
 - [x] xai — xAI — #26 (the profile) and #66 (the catalog), an openai-chat profile, verified by recordings only, 2026-12-18
-- [~] groq — Groq — hourly-provider, PR #32, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-15; `cargo clippy` fails on `main` since #27 and #28, in five lines a provider's pull request does not touch
-- [~] cerebras — Cerebras — hourly-provider, PR #35, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-15; `cargo clippy` fails on `main` since #27 and #28, in five lines a provider's pull request does not touch
-- [~] ollama — Ollama — hourly-provider, PR #38, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-15; `cargo clippy` fails on `main` since #27 and #28, in five lines a provider's pull request does not touch; the profile is the OpenAI-compatible API, the native `/api/chat` is not covered
-- [ ] openrouter — OpenRouter 
-- [~] fireworks — Fireworks — hourly-provider, PR #37, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-15; `cargo clippy` fails on `main` since #27 and #28, in five lines a provider's pull request does not touch
-- [~] together — Together — hourly-provider, PR #36, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-15; `cargo clippy` fails on `main` since #27 and #28, in five lines a provider's pull request does not touch; no reply of the endpoint is recorded, the test data is written
-- [ ] ollama — Ollama
-- [~] vllm — vLLM — hourly-provider, PR #39, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-15; `cargo clippy` fails on `main` since #27 and #28, in five lines a provider's pull request does not touch; the profile is the OpenAI-compatible Chat Completions API, verified against the source of vLLM v0.35.0 and not against recordings, for none is in the references
-- [~] sglang — SGLang — hourly-provider, PR #45, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-16; `cargo clippy` fails on `main` in eight lines a provider's pull request does not touch (five since #27 and #28, three more since #40 to #43); the profile is the OpenAI-compatible Chat Completions API, verified against the source of SGLang v1.0.0 and not against recordings, for none is in the references
-- [~] lm-studio — LM Studio — hourly-provider, PR #50, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-17; `cargo clippy` fails on `main` in eight lines a provider's pull request does not touch (five since #27 and #28, three more since #40 to #43); the profile is the OpenAI-compatible Chat Completions API, verified against LM Studio's documentation and not against recordings or the wire, for no reply is recorded anywhere
-- [~] llama-cpp — llama.cpp server — hourly-provider, PR #60, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-17; `cargo clippy` fails on `main` in fifteen lines a provider's pull request does not touch (eight since #27, #28 and #40 to #43, seven more since #49 to #59); the profile is the OpenAI-compatible Chat Completions API of `llama-server`, verified against rig's recordings of llama.cpp v0.4.1 and against the source of v0.4.1 and v1.2.0
+- [x] groq — Groq — #32, 2026-12-19; merged before its checks ran; main's checks pass at 54d0b06
+- [x] cerebras — Cerebras — #35, 2026-12-19; merged before its checks ran; main's checks pass at 54d0b06
+- [x] ollama — Ollama — #38, 2026-12-19; merged before its checks ran; main's checks pass at 54d0b06; the profile is the OpenAI-compatible API, the native `/api/chat` is not covered
+- [x] openrouter — OpenRouter — its profile has been on main since #27 moved the profiles into directories (8ae31f1, `agent/providers/openrouter/`), 2026-12-19; main's checks pass at 54d0b06
+- [x] fireworks — Fireworks — #37, 2026-12-19; merged before its checks ran; main's checks pass at 54d0b06
+- [x] together — Together — #36, 2026-12-19; merged before its checks ran; main's checks pass at 54d0b06; no reply of the endpoint is recorded, the test data is written
+- [-] ollama — Ollama — a second line for the unit of Stage 2 above it, which #38 completed, 2026-12-19
+- [x] vllm — vLLM — #39, 2026-12-19; merged before its checks ran; main's checks pass at 54d0b06; the profile is the OpenAI-compatible Chat Completions API, verified against the source of vLLM v0.35.0 and not against recordings, for none is in the references
+- [x] sglang — SGLang — #45, 2026-12-19; merged before its checks ran; main's checks pass at 54d0b06; the profile is the OpenAI-compatible Chat Completions API, verified against the source of SGLang v1.0.0 and not against recordings, for none is in the references
+- [x] lm-studio — LM Studio — #50, 2026-12-19; merged before its checks ran; main's checks pass at 54d0b06; the profile is the OpenAI-compatible Chat Completions API, verified against LM Studio's documentation and not against recordings or the wire, for no reply is recorded anywhere
+- [x] llama-cpp — llama.cpp server — #60, 2026-12-19; merged before its checks ran; main's checks pass at 54d0b06
 
 ## Stage 3 — long tail
 
@@ -60,7 +60,7 @@ route, as Moonshot's, Alibaba's, MiniMax's and SiliconFlow's China endpoints, Mo
 Zhipu's coding plans, Qwen's and Xiaomi's token plans, OpenCode's Go plan and Bedrock's
 OpenAI-compatible route — is that provider at another base URL and is not a line of its own.
 
-- [~] long-tail-inventory — the lines below, one per provider of the six references that Stage 1 and Stage 2 do not name, and one per provider of them without a language-model API — hourly-provider, PR #62, CI failing: GitHub Actions did not start the jobs (account billing or spending limit), 2026-12-17; `cargo clippy` fails on `main` in fifteen lines a provider's pull request does not touch; 86 lines: 64 to do, 22 without a language-model API
+- [x] long-tail-inventory — the lines below, one per provider of the six references that Stage 1 and Stage 2 do not name, and one per provider of them without a language-model API — #62, 2026-12-19; merged before its checks ran; main's checks pass at 54d0b06; 86 lines in Stage 3
 - [x] perplexity — Perplexity — #71, the Agent API as a protocol (`perplexity-agent`), its OpenAI-compatible chat endpoint having been retired on 2026-09-27, verified by recordings only, 2026-12-18; the references: OpenAI-compatible Chat Completions at `https://api.perplexity.ai` to rig; vercel-ai's language model calls the Agent API there (`POST /v1/agent`, recorded under `src/__fixtures__/`), beside embeddings and a decision model; rig (`crates/rig-core/src/providers/perplexity.rs`, 8 cassettes), vercel-ai (`packages/perplexity`)
 - [~] cohere — Cohere — hourly-provider, PR #72, CI pending, 2026-12-18; the native Chat v2 API as a protocol (`cohere-chat`) and a profile, verified by recordings only; next: the OpenAI-compatible route `https://api.cohere.ai/compatibility/v1` as an `openai-chat` profile; two APIs: its own Chat v2 (`https://api.cohere.com/v2` to vercel-ai, `/v2/chat` in rig's recordings) and that route; rig (`crates/rig-core/src/providers/cohere`, 23 cassettes: 3 of the native API, 20 of the route), vercel-ai (`packages/cohere`, recorded replies of the native API under `src/__fixtures__/`)
 - [ ] openai-codex — OpenAI Codex — OpenAI's Responses API on the ChatGPT backend (`https://chatgpt.com/backend-api/codex/responses`), reached with a ChatGPT login; rig names the dialect ChatGPT; rig (`crates/rig-core/src/providers/chatgpt`, 10 cassettes), pi (`providers/openai-codex.ts`, `api/openai-codex-responses.ts`)
