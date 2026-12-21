@@ -16,16 +16,17 @@ to Doubleword; its recordings are what this directory is built on. The same API 
   (`crates/rig-core/src/providers/doubleword.rs`, and `DOUBLEWORD` in
   `crates/rig-core/src/providers/openai/wire/dialects.rs`): the base URL `https://api.doubleword.ai/v1`,
   or `DOUBLEWORD_BASE_URL`; the key of `DOUBLEWORD_API_KEY`; `Accept: text/event-stream` on a call
-  that streams and `*/*` on one that does not. `reasoning_effort` goes out as rig's
-  `Reasoning::none` and `::low` write it. Every pass-through option is refused on this dialect
+  that streams and `*/*` on one that does not. `reasoning_effort` was recorded as `"none"` and
+  `"low"`. Every pass-through option is refused on this dialect
   ("unverified"); rig's own `seed`, `stop`, `top_p` and `response_format` go out as the protocol's
   fields. It marks the reasoning count of the dialect as one not to trust
   (`reliable_reasoning_count: false`: "Qwen3.5 replies report more reasoning tokens than
   completion tokens, while `total_tokens` counts only the completion"). Forty-one cassettes under
   `crates/rig-cassette/fixtures/cassettes/doubleword/` hold seventy recorded exchanges: sixty-three
   on `/v1/chat/completions` — fifty-nine answered `200` (thirty-nine as JSON, twenty as a stream), a
-  `403`, two `400`s and a `404` — four on `/v1/embeddings` and three on `/v1/responses`. Both
-  recorded models are Qwen3.5 served by vLLM (`Qwen/Qwen3.5-9B`, `Qwen/Qwen3.5-397B-A17B-FP8`).
+  `403`, two `400`s and a `404` — four on `/v1/embeddings` and three on `/v1/responses`. The two
+  recorded models are `Qwen/Qwen3.5-9B`, whose replies name their server
+  (`system_fingerprint: vllm-0.23.0-ed3ef83f`), and `Qwen/Qwen3.5-397B-A17B-FP8`.
 - **The Vercel AI SDK**, **pi-mono**, **aisdk**, **adk-rust** and **async-openai** have nothing of it.
 
 rig@ead37ab1, read on 2026-12-21.
@@ -100,8 +101,8 @@ protocol builds for the same conversation (the first table).
 - **Which route serves the other ten models.** `models.toml` lists them by name only.
 - **The Responses route.** rig recorded three unary replies of `openai/gpt-oss-20b` on
   `/v1/responses`: `service_tier: "flex"` (a call waits for the tier) and `"priority"`, `store:
-  false`, and no ciphertext in the reasoning items. That route waits for the `openai-responses`
-  protocol to be nameable by a profile.
+  false`, and no ciphertext in the reasoning items by rig's word. That route waits for the
+  `openai-responses` protocol to be nameable by a profile.
 - **Embeddings.** Four recorded exchanges of `Qwen/Qwen3-Embedding-8B`; not a profile's.
 - **The feature's level.** Verified by recordings only: the conformance suite has not run against
   the route.
