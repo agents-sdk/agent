@@ -11,8 +11,8 @@
 	--sl-color-accent-high: #4a1c08;
 }
 
-/* The logo is the mark; the title beside it stays text. */
+/* The logo is the tile; the title beside it stays text. */
 .site-title img {
-	height: 1.6rem;
+	height: 1.75rem;
 	width: auto;
 }

@@ -32,10 +32,9 @@ English is at the site root (`src/content/docs/`), Simplified Chinese under `/zh
 
 ## Brand
 
-The logo is a lowercase `a` whose bowl is a loop arrow running back into the stem: the agent loop.
-`src/assets/logo-light.svg` (#F05A23) and `logo-dark.svg` (#F7824F) are the mark beside the title;
-`public/favicon.svg` is the white mark on an #F05A23 tile. The accent colors are in
-`src/styles/custom.css`.
+The logo is a spark between code braces, `{✦}`: AI built in code. It is one file, a white mark on an
+#F05A23 rounded tile, used beside the title (`src/assets/logo.svg`, the same on light and dark
+themes) and as the favicon (`public/favicon.svg`). The accent colors are in `src/styles/custom.css`.
 
 ## Deploying
 

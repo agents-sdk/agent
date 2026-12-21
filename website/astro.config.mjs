@@ -14,11 +14,7 @@ export default defineConfig({
 		starlight({
 			title: 'agent',
 			description: 'Build AI agents in Rust: models, tools, agents, and everything around them.',
-			logo: {
-				light: './src/assets/logo-light.svg',
-				dark: './src/assets/logo-dark.svg',
-				alt: 'agent',
-			},
+			logo: { src: './src/assets/logo.svg', alt: 'agent' },
 			// English at the site root, Simplified Chinese under /zh-cn/. A page not yet translated
 			// falls back to English, with a notice.
 			defaultLocale: 'root',
