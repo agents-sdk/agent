@@ -537,7 +537,7 @@ pub fn agent::Agent<M>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::
 impl<M> agent::core::Checkpoint<M>
 pub fn agent::core::Checkpoint<M>::apply(self, agent::core::Entry<M>) -> Self
 pub fn agent::core::Checkpoint<M>::awaiting(&self) -> alloc::vec::Vec<&agent::provider::ToolCall>
-pub fn agent::core::Checkpoint<M>::decide(self, impl core::convert::Into<agent::provider::ToolCallId>, agent::core::Approval) -> Self
+pub fn agent::core::Checkpoint<M>::decide(self, impl core::convert::Into<agent::provider::ToolCallId>, agent::Approval) -> Self
 pub fn agent::core::Checkpoint<M>::history(&self) -> &[M]
 pub fn agent::core::Checkpoint<M>::in_doubt(&self) -> alloc::vec::Vec<(&agent::provider::ToolCall, u32)>
 pub fn agent::core::Checkpoint<M>::new(alloc::vec::Vec<M>) -> Self
@@ -832,6 +832,10 @@ pub agent::prelude::Event::Compacted(alloc::vec::Vec<M>)
 pub agent::prelude::Event::Done(agent::Summary)
 pub agent::prelude::Event::ModelCall(agent::core::ModelCall)
 pub agent::prelude::Event::Raw(agent::provider::Unknown)
+#[non_exhaustive] pub agent::prelude::Event::Resumed
+pub agent::prelude::Event::Resumed::turns: u32
+pub agent::prelude::Event::Resumed::usage: agent::provider::Usage
+pub agent::prelude::Event::Suspended(agent::core::Checkpoint<M>)
 pub agent::prelude::Event::Text(alloc::string::String)
 pub agent::prelude::Event::Thinking(alloc::string::String)
 pub agent::prelude::Event::ToolCall(agent::provider::ToolCall)
@@ -1973,6 +1977,10 @@ pub agent::Event::Compacted(alloc::vec::Vec<M>)
 pub agent::Event::Done(agent::Summary)
 pub agent::Event::ModelCall(agent::core::ModelCall)
 pub agent::Event::Raw(agent::provider::Unknown)
+#[non_exhaustive] pub agent::Event::Resumed
+pub agent::Event::Resumed::turns: u32
+pub agent::Event::Resumed::usage: agent::provider::Usage
+pub agent::Event::Suspended(agent::core::Checkpoint<M>)
 pub agent::Event::Text(alloc::string::String)
 pub agent::Event::Thinking(alloc::string::String)
 pub agent::Event::ToolCall(agent::provider::ToolCall)
