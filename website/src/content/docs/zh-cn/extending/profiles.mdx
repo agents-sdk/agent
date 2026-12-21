@@ -57,8 +57,12 @@ let model = gateway.model("llama-4-70b")?; // ID: gateway/llama-4-70b
 | `think_starts_inside` | 响应一开始就处在推理内部时为 `true`（需要 `think_tags`） |
 | `finish_reasons` | 一张表，把额外的结束原因映射到 `end_turn`、`tool_use`、`max_tokens` 等 |
 | `error_codes` | 一张表，把额外的错误码映射到 `rate_limited`、`overloaded`、`auth` 等 |
+| `request_headers` | 一张表，列出每个请求都要发送的请求头，用于需要了解调用方身份的端点 |
+| `initiator_header` | 说明请求由谁发起的请求头：最后一条消息是用户的消息时为 `user`，轮到模型继续时为 `agent` |
+| `headers_with_image` | 一张表，列出请求带有图片时才发送的请求头 |
 
-`anthropic-messages` 端点有 `api_version`，即要发送的 `anthropic-version` 请求头。`perplexity-agent` 和 `cohere-chat` 端点目前不读取任何 quirk：前者是 Perplexity 自己的 API，后者是 Cohere 的，目前没有已知的端点使用它们又和原厂有差异。
+`anthropic-messages` 端点有 `api_version`，即要发送的 `anthropic-version` 请求头，并且同样读取上面三个
+请求头 quirk。发送这些请求头的内置 profile 是 `github-copilot`。`perplexity-agent` 和 `cohere-chat` 端点目前不读取任何 quirk：前者是 Perplexity 自己的 API，后者是 Cohere 的，目前没有已知的端点使用它们又和原厂有差异。
 
 ## 贡献一个内置提供方
 

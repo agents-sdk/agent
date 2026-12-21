@@ -19,6 +19,7 @@ be changed with its base-URL variable, or in code with `Profile::built_in(id)?.b
 | `doubao` | Volcengine Doubao (Ark) | `ARK_API_KEY` | `ARK_BASE_URL` | yes |
 | `fireworks` | Fireworks AI | `FIREWORKS_API_KEY` | `FIREWORKS_BASE_URL` | yes |
 | `groq` | Groq | `GROQ_API_KEY` | `GROQ_BASE_URL` | yes |
+| `github-copilot` | GitHub Copilot (Chat Completions) | `GITHUB_COPILOT_API_KEY` | `GITHUB_COPILOT_BASE_URL` | yes |
 | `hunyuan` | Tencent Hunyuan | `TENCENT_TOKENHUB_API_KEY` | `HUNYUAN_BASE_URL` | yes |
 | `minimax` | MiniMax | `MINIMAX_API_KEY` | `MINIMAX_BASE_URL` | yes |
 | `mistral` | Mistral AI | `MISTRAL_API_KEY` | `MISTRAL_BASE_URL` | yes |
@@ -35,6 +36,15 @@ be changed with its base-URL variable, or in code with `Profile::built_in(id)?.b
 `perplexity` or the `cohere` feature to use them ([Feature flags](/reference/features/)).
 `cohere-compat` takes the same key as `cohere` (in `COHERE_COMPAT_API_KEY`) and needs nothing beyond
 the default features.
+
+`github-copilot` reaches OpenAI's Chat Completions on a Copilot subscription. Its key variable holds
+the session token, which a GitHub token is exchanged for
+(`GET https://api.github.com/copilot_internal/v2/token`) and which expires within the hour: fetch it
+for every request with `Profile::built_in("github-copilot")?.key_from(..)`. The profile sends the
+headers the route expects of its caller, among them `X-Initiator` (`user` or `agent`, by who spoke
+last) and `Copilot-Vision-Request` when a request carries an image
+([Profiles](/extending/profiles/)). The `codex` models are served on `/responses` only and are not
+part of it.
 
 ## Local and self-hosted
 
