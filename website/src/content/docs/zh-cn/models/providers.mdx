@@ -1,0 +1,94 @@
+---
+title: 模型与提供方
+description: 模型 ID、内置提供方、本地模型、网关，以及 Model 对自身的了解。
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+每次调用都经过一个 `Model`。你通过模型 ID 得到它，无论背后是哪家提供方，用法都一样。
+
+## 模型 ID
+
+模型 ID 的格式是 `provider/model`。**第一个** `/` 之后的部分都是模型名，原样传给提供方，所以名字里带斜杠也没问题：
+
+```rust
+let claude = agent::model("anthropic/claude-sonnet-5-5")?;
+let gpt = agent::model("openai/gpt-5")?;
+let deepseek = agent::model("deepseek/deepseek-chat")?;
+let llama = agent::model("openrouter/meta-llama/llama-4-maverick")?; // model: "meta-llama/llama-4-maverick"
+```
+
+`agent::model` 返回前检查三件事：ID 格式正确、提供方是内置的、密钥已设置（不需要密钥的提供方除外）。三者都在**启动时**检查，错误信息会告诉你该修什么。
+
+库不认识的模型名也没关系：新模型发布当天就能用，只是库对它们了解得少一些（见[模型知道什么](#模型知道什么)）。
+
+## 内置提供方
+
+<Tabs>
+<TabItem label="云端">
+| ID 前缀 | 提供方 | 密钥变量 |
+| --- | --- | --- |
+| `anthropic/` | Anthropic | `ANTHROPIC_API_KEY` |
+| `openai/` | OpenAI | `OPENAI_API_KEY` |
+| `deepseek/` | DeepSeek | `DEEPSEEK_API_KEY` |
+| `qwen/` | 阿里通义千问（DashScope） | `DASHSCOPE_API_KEY` |
+| `openrouter/` | OpenRouter | `OPENROUTER_API_KEY` |
+| `groq/`、`mistral/`、`xai/`、`together/`、`cohere/`、`perplexity/` 等 | | 见[内置提供方](/zh-cn/reference/providers/) |
+</TabItem>
+<TabItem label="本地">
+| ID 前缀 | 服务 | 默认地址 |
+| --- | --- | --- |
+| `ollama/` | Ollama | `http://localhost:11434/v1` |
+| `lm-studio/` | LM Studio | `http://localhost:1234/v1` |
+| `llama-cpp/` | llama.cpp server | `http://localhost:8080/v1` |
+| `vllm/` | vLLM | `http://localhost:8000/v1` |
+| `sglang/` | SGLang | `http://localhost:30000/v1` |
+
+本地服务不需要密钥。用对应的 base URL 变量指向别的地址，例如 `OLLAMA_BASE_URL=http://gpu-box:11434/v1`。
+</TabItem>
+</Tabs>
+
+完整列表和所有变量见[内置提供方](/zh-cn/reference/providers/)页面。`perplexity` 和 `cohere` 不是默认特性，用哪个就开启哪个（见[安装](/zh-cn/start/installation/#特性)）。
+
+## 任意兼容 OpenAI 的端点
+
+如果某个服务说的是 OpenAI Chat Completions API，但没有内置提供方，就用 `openai-chat/` 并给它一个 base URL：
+
+```sh
+export OPENAI_CHAT_BASE_URL=https://llm.internal.example/v1
+export OPENAI_CHAT_API_KEY=...   # 如果需要的话
+```
+
+```rust
+let model = agent::model("openai-chat/my-model")?;
+```
+
+如果你经常使用同一个端点，或者它需要特殊处理，就在[提供方配置](/zh-cn/extending/profiles/)里描述一次。
+
+## 模型知道什么
+
+对于收录在目录里的模型，`Model` 知道它的限制：
+
+```rust
+let model = agent::model("anthropic/claude-sonnet-5-5")?;
+if let Some(info) = model.info() {
+    println!("context window: {:?}", info.context_window);
+    println!("max output:     {:?}", info.max_output_tokens);
+}
+```
+
+不在目录里的模型，`info()` 返回 `None`；调用照常可用，使用协议的默认值。
+
+## 模型是轻量句柄
+
+`Model` 是对共享连接的一个句柄：可以随意克隆、传给任务、存进应用状态。中间件（重试、超时等）包装一个模型后返回的仍然是 `Model`，类型不会变：
+
+```rust
+use agent::ai::middleware::Retry;
+
+let model = agent::model("openai/gpt-5")?.retry(Retry::attempts(3));
+```
+
+<Aside>
+	在代码里提供密钥、会过期的密钥、每次请求单独的密钥，见[密钥与凭据](/zh-cn/production/credentials/)。
+</Aside>

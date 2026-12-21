@@ -1,0 +1,57 @@
+---
+title: 自定义消息类型
+description: 把应用自己的消息（备注、界面事件、元数据）和模型消息一起放在 agent 的历史里。
+---
+
+agent 的历史默认是一个 `Message` 列表。平台类应用往往需要在同一份历史里放更多东西：一条"文件已上传"的备注、一个只给界面用的事件、一条带数据库 ID 的消息。给 agent 一个你自己的消息类型，它会按顺序保存这些内容，只把模型消息发给模型。
+
+## `AppMessage` trait
+
+```rust
+use agent::Message;
+use agent::core::AppMessage;
+
+#[derive(Clone, Debug)]
+enum Entry {
+    /// 模型看到的和说的。
+    Chat(Message),
+    /// 在界面里展示，从不发给模型。
+    Notice { text: String },
+}
+
+impl From<Message> for Entry {
+    fn from(message: Message) -> Self {
+        Entry::Chat(message)
+    }
+}
+
+impl AppMessage for Entry {
+    fn to_llm(&self) -> Option<&Message> {
+        match self {
+            Entry::Chat(message) => Some(message),
+            Entry::Notice { .. } => None,
+        }
+    }
+}
+```
+
+- `From<Message>` 让 agent 能把模型的回答和工具结果加进你的历史。
+- `to_llm` 决定哪些条目对模型可见；返回 `None` 的条目不会出现在任何请求里。
+
+## 使用
+
+用 `Agent::app` 创建 agent，它就是针对你的类型的 `Agent::new`：
+
+```rust
+use agent::Agent;
+
+let agent: Agent<Entry> = Agent::app(model).tool(SearchTool);
+
+let history = vec![
+    Entry::Notice { text: "Ada joined the conversation".into() },
+    Entry::Chat(Message::user("Find the Q3 report")),
+];
+let done = agent.run(history).await?;
+```
+
+其他一切照旧：事件携带你的类型（`Event<Entry>::Committed(Vec<Entry>)`），hooks 收到的是你的类型的历史，`steer` 接受它，快照也保存它（你的类型实现了 `Serialize` 和 `Deserialize` 时就会被序列化）。

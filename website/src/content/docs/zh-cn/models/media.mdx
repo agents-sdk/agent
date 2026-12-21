@@ -1,0 +1,49 @@
+---
+title: 图片与文档
+description: 通过构建 Message 发送图片、PDF 和整段对话。
+---
+
+普通字符串就是一条用户消息。其他情况（图片、文档、带之前轮次的对话），需要你自己构建 `Message`。
+
+## 图片与文档
+
+用 `.with(..)` 往消息里添加内容。媒体可以是 base64 数据，也可以是由提供方去拉取的 URL：
+
+```rust
+use agent::Message;
+use agent::provider::{Content, Media};
+
+let photo = std::fs::read("receipt.jpg")?;
+let encoded = base64_encode(&photo); // with the base64 crate of your choice
+
+let message = Message::user("What is the total on this receipt?")
+    .with(Content::Image(Media::base64("image/jpeg", encoded)));
+
+let reply = model.prompt(message).await?;
+```
+
+```rust
+let message = Message::user("Summarize this paper in five bullet points.")
+    .with(Content::Document(Media::url("application/pdf", "https://arxiv.org/pdf/2401.00001")));
+```
+
+模型是否接受图片或文档、接受哪些格式，由提供方决定。如果被拒绝，你会收到提供方返回的 `InvalidRequest` 错误；库不做猜测。
+
+## 一段对话
+
+要发送之前的轮次，可以把历史交给 agent（见[对话与历史](/zh-cn/agents/history/)），或者用 agent 的无状态 `run` 直接发送消息：
+
+```rust
+use agent::{Agent, Message};
+
+let history = vec![
+    Message::user("I'm planning a trip to Japan in April."),
+    Message::assistant("April is cherry blossom season. Which cities?"),
+    Message::user("Kyoto and Osaka. What should I book first?"),
+];
+let done = Agent::new(model).run(history).await?;
+```
+
+## 读取返回内容
+
+`Message` 包含一组 `Content` 块：`Text`、`Reasoning`、`ToolCall`、`Image` 等。`message.text()` 把文本块拼接起来；`message.tool_calls()` 遍历工具调用。其他内容直接对 `message.content` 做 match。

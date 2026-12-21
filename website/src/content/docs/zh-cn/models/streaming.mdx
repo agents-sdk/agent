@@ -1,0 +1,67 @@
+---
+title: 流式输出
+description: 边生成边展示回答，读取每一个事件，提前停止也不丢失已收到的内容。
+---
+
+import Program from '../../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+`.await` 会等待完整回答。想在生成的同时展示出来，就改用流式。一个 prompt 提供两种流：
+
+- **`.text_stream()`**：只有文本，逐段给出；实时打印回答最简单的方式；
+- **`.stream()`**：所有事件：文本、推理、工具调用、用量和结束原因。
+
+<Program name="streaming" />
+
+## 流事件
+
+`.stream()` 产出 `StreamEvent`（来自 `agent::provider`）。通常需要处理的有：
+
+| 事件 | 含义 |
+| --- | --- |
+| `TextDelta { index, text }` | 第 `index` 块又多了一段文本 |
+| `ReasoningDelta { index, text }` | 模型推理的新内容（如果它公开推理） |
+| `ToolCallStart` / `ToolCallDelta` / `ToolCallEnd` | 一个正在生成的工具调用 |
+| `BlockDone { index, content }` | 第 `index` 块完成；`content` 是完整的块 |
+| `Usage(usage)` | 目前为止的 token 计数；最后一个是最终值 |
+| `Stop { reason, .. }` | 结束，以及结束原因 |
+
+无论哪家提供方，事件顺序都是一致的：`Start` 最先，最后恰好一个 `Stop`，同一块的增量连续出现并以它的 `BlockDone` 结束。你可以依赖这一点。
+
+<Aside>
+	事件枚举都是 `#[non_exhaustive]`，以后可能新增种类。`match` 结尾始终加上 `_ => {}`。
+</Aside>
+
+## 随时读取当前状态
+
+流式读取过程中，流会保存已经收到的内容：
+
+```rust
+let mut stream = model.prompt("Tell me a long story.").stream();
+while let Some(event) = stream.next().await {
+    event?;
+    if stream.usage().output > 500 {
+        break;
+    }
+}
+```
+
+## 提前停止
+
+丢弃一个流会取消请求。想要停止**并保留**已经写出的内容，调用 `abort()`：它返回一个 `Response`，带着部分消息和 `stop: StopReason::Aborted`。
+
+```rust
+let mut stream = model.prompt("List every prime.").stream();
+let mut seen = 0;
+while let Some(event) = stream.next().await {
+    event?;
+    seen += 1;
+    if seen == 100 {
+        break;
+    }
+}
+let partial = stream.abort();
+println!("kept {} characters", partial.text().len());
+```
+
+agent 的运行也一样：`RunStream::abort()` 返回这次运行到目前为止的 `Summary`。见[运行事件](/zh-cn/agents/events/)。

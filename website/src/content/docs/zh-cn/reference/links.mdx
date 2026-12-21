@@ -1,0 +1,35 @@
+---
+title: API 文档与设计
+description: API 参考、设计文档在哪里，以及项目如何运作。
+---
+
+import { LinkCard, CardGrid } from '@astrojs/starlight/components';
+
+<CardGrid>
+	<LinkCard title="API 参考" description="每个类型和方法，都带有示例。在 crate 发布到 docs.rs 之前，用 cargo doc --open 在本地构建。" href="https://github.com/agents-sdk/agent/tree/main/agent/src" />
+	<LinkCard title="设计文档" description="代码行为的权威依据：运行时、协议、提供方、稳定性。" href="https://github.com/agents-sdk/agent/tree/main/docs/design" />
+	<LinkCard title="参考应用" description="一个结构化抽取命令行工具、一个编程 agent、一个多 agent 研究团队、策略库、一个追踪订阅者、一个持久运行执行器。" href="https://github.com/agents-sdk/agent/tree/main/examples" />
+	<LinkCard title="RFC" description="对公开 API 和提供方规范的变更提案，以及已接受的变更。" href="https://github.com/agents-sdk/agent/tree/main/rfcs" />
+</CardGrid>
+
+## 构建 API 文档
+
+```sh
+git clone https://github.com/agents-sdk/agent
+cd agent
+cargo doc -p agent --all-features --open
+```
+
+## 运行指南中的程序
+
+指南里的每个完整程序都在 [`examples/guide/`](https://github.com/agents-sdk/agent/tree/main/examples/guide) 中，并且和 crate 一起编译。这样运行其中一个：
+
+```sh
+ANTHROPIC_API_KEY=... cargo run -p examples --example first_call
+```
+
+`testing` 和 `custom_provider` 不需要密钥。
+
+## 稳定性
+
+1.0 之前，API 可能在 API 评审后调整。从 1.0 开始，crate 遵循 semver，应用所依赖的那些签名之外的东西也一样：事件顺序、消息/事件/快照的数据格式、请求体、配置文件，以及上面列出的默认值。

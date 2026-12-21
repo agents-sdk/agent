@@ -4,6 +4,8 @@
 
 #[path = "../apps/coding.rs"]
 mod coding;
+#[path = "../apps/durable.rs"]
+mod durable;
 #[path = "../apps/extract.rs"]
 mod extract;
 #[path = "../apps/policies.rs"]
@@ -242,4 +244,272 @@ async fn run_events_are_enough_for_telemetry_spans() {
         .map(|s| s.error)
         .collect();
     assert_eq!(tool_errors.iter().filter(|e| **e).count(), 1);
+}
+
+// ---------- durable: the reference executor ----------
+
+mod durable_tests {
+    use std::path::{Path, PathBuf};
+    use std::sync::{Arc, Mutex};
+    use std::time::Duration;
+
+    use agent::core::{Checkpoint, Entry};
+    use agent::provider::{
+        Content, Executor, Meta, StopReason, StreamEvent, ToolCall, ToolCallId, Usage,
+    };
+    use agent::testing::Faux;
+    use agent::{Agent, Event, Message};
+    use serde_json::{Value, json};
+
+    use super::durable::tools::{Desk, PayTool, SendTool};
+    use super::durable::{self, FileJournal, Recovery, RunId};
+
+    /// A fresh directory for one test case.
+    fn desk(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("agent-durable-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    enum Answer {
+        Calls(Vec<(&'static str, &'static str, Value)>),
+        Text(&'static str),
+    }
+
+    fn script() -> Vec<Answer> {
+        vec![
+            Answer::Calls(vec![
+                (
+                    "s1",
+                    "send",
+                    json!({ "to": "ada", "text": "paying you now" }),
+                ),
+                ("p1", "pay", json!({ "to": "ada", "cents": 500 })),
+            ]),
+            Answer::Calls(vec![(
+                "s2",
+                "send",
+                json!({ "to": "grace", "text": "ada is paid" }),
+            )]),
+            Answer::Text("Done."),
+        ]
+    }
+
+    /// A scripted model with the calls' IDs fixed, as a real model's are unique across a run.
+    fn faux(answers: &[Answer]) -> Faux {
+        answers
+            .iter()
+            .fold(Faux::new(), |faux, answer| match answer {
+                Answer::Text(text) => faux.say(*text),
+                Answer::Calls(calls) => {
+                    let mut events = vec![StreamEvent::Start {
+                        meta: Meta::default(),
+                    }];
+                    for (at, (id, name, args)) in calls.iter().enumerate() {
+                        let index = u32::try_from(at).unwrap();
+                        events.extend([
+                            StreamEvent::ToolCallStart {
+                                index,
+                                id: ToolCallId::new(*id),
+                                name: (*name).into(),
+                                executor: Executor::Client,
+                            },
+                            StreamEvent::ToolCallDelta {
+                                index,
+                                json: args.to_string(),
+                            },
+                            StreamEvent::ToolCallEnd { index },
+                            StreamEvent::BlockDone {
+                                index,
+                                content: Content::ToolCall(ToolCall::new(*id, *name, args.clone())),
+                            },
+                        ]);
+                    }
+                    events.extend([
+                        StreamEvent::Usage(Usage::default()),
+                        StreamEvent::Stop {
+                            reason: StopReason::ToolUse,
+                            state: None,
+                        },
+                    ]);
+                    faux.events(events)
+                }
+            })
+    }
+
+    async fn drain(run: agent::Run) -> Vec<Event> {
+        let mut stream = run.stream();
+        let mut events = Vec::new();
+        while let Some(event) = stream.next().await {
+            events.push(event.unwrap());
+        }
+        events
+    }
+
+    fn files(dir: PathBuf) -> Vec<String> {
+        std::fs::read_dir(dir)
+            .map(|d| {
+                d.map(|e| std::fs::read_to_string(e.unwrap().path()).unwrap())
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// The first run: the process dies at journal entry `crash` (the entry is never written and
+    /// the run is dropped). Returns whether it died before finishing.
+    async fn first_run(desk: &Path, crash: usize) -> bool {
+        let path = desk.join("journal.jsonl");
+        let history = vec![Message::user(
+            "Pay Ada 500 cents, tell her, then tell Grace",
+        )];
+        let journal = Arc::new(FileJournal::create(&path, history.clone()).await.unwrap());
+        let seen = Arc::new(Mutex::new(0usize));
+        // The kill switch is a layer before the file journal, so entry `crash` never reaches disk.
+        let agent = Agent::new(faux(&script()).model())
+            .tool(SendTool)
+            .tool(PayTool)
+            .journal(move |_| {
+                let seen = Arc::clone(&seen);
+                async move {
+                    let at = {
+                        let mut seen = seen.lock().unwrap();
+                        *seen += 1;
+                        *seen - 1
+                    };
+                    if at >= crash {
+                        std::future::pending::<()>().await;
+                    }
+                    Ok(())
+                }
+            });
+        let agent = durable::install(agent, journal);
+        let run = agent
+            .run(history)
+            .context(RunId("run-1".into()))
+            .context(Desk(desk.to_path_buf()));
+        tokio::time::timeout(Duration::from_millis(100), drain(run))
+            .await
+            .is_err()
+    }
+
+    #[tokio::test]
+    async fn a_run_killed_at_any_boundary_resumes_from_its_file_with_each_effect_once() {
+        let mut crash = 0;
+        loop {
+            let desk = desk(&format!("crash-{crash}"));
+            if !first_run(&desk, crash).await {
+                break; // past the last entry: the run finished
+            }
+            let path = desk.join("journal.jsonl");
+            let checkpoint = durable::load(&path).await.unwrap();
+            let rest = &script()[checkpoint.turn() as usize..];
+            let journal = Arc::new(FileJournal::open(&path).await.unwrap());
+            let (agent, recovery) = durable::agent(faux(rest).model(), journal);
+            let run = agent
+                .resume(recovery.apply(checkpoint))
+                .unwrap_or_else(|e| panic!("crash {crash}: {e}"))
+                .context(RunId("run-1".into()))
+                .context(Desk(desk.clone()));
+            let events = drain(run).await;
+            assert!(
+                matches!(events.last(), Some(Event::Done(_))),
+                "crash {crash}: the resumed run finishes"
+            );
+
+            let outbox = files(desk.join("outbox"));
+            assert_eq!(
+                outbox.len(),
+                2,
+                "crash {crash}: one message each to Ada and Grace: {outbox:?}"
+            );
+            let ledger = std::fs::read_to_string(desk.join("ledger.txt")).unwrap_or_default();
+            assert_eq!(
+                ledger.lines().count(),
+                1,
+                "crash {crash}: Ada was paid once: {ledger:?}"
+            );
+
+            // The journal now holds the whole run: no turn open, the model's last words at the end.
+            let done = durable::load(&path).await.unwrap();
+            assert!(done.in_doubt().is_empty() && done.awaiting().is_empty());
+            assert_eq!(
+                done.history().last().unwrap().text(),
+                "Done.",
+                "crash {crash}"
+            );
+            let _ = std::fs::remove_dir_all(&desk);
+            crash += 1;
+        }
+        assert!(crash >= 8, "the script has {crash} journal entries");
+    }
+
+    #[tokio::test]
+    async fn a_line_cut_off_by_the_crash_is_dropped_and_any_other_bad_line_is_an_error() {
+        let desk = desk("torn");
+        let path = desk.join("journal.jsonl");
+        let journal = FileJournal::create(&path, vec![Message::user("hi")])
+            .await
+            .unwrap();
+        journal
+            .append(&Entry::committed(vec![Message::assistant("hello")]))
+            .await
+            .unwrap();
+        let whole = std::fs::read_to_string(&path).unwrap();
+
+        std::fs::write(&path, format!("{whole}{{\"v\":1,\"type\":\"comm")).unwrap();
+        let checkpoint = durable::load(&path).await.unwrap();
+        assert_eq!(checkpoint.history().len(), 2, "the torn tail is ignored");
+
+        std::fs::write(&path, format!("{whole}not json\n")).unwrap();
+        assert!(
+            durable::load(&path).await.is_err(),
+            "a whole bad line is corruption"
+        );
+        let _ = std::fs::remove_dir_all(&desk);
+    }
+
+    #[tokio::test]
+    async fn recovery_settles_unsafe_calls_and_safe_calls_past_the_restart_limit() {
+        let send = ToolCall::new("s1", "send", json!({ "to": "ada", "text": "hi" }));
+        let pay = ToolCall::new("p1", "pay", json!({ "to": "ada", "cents": 5 }));
+        let open = |send_attempt: u32| {
+            Checkpoint::new(vec![Message::user("go")])
+                .apply(Entry::Response {
+                    turn: 1,
+                    message: Message::assistant("")
+                        .with(Content::ToolCall(send.clone()))
+                        .with(Content::ToolCall(pay.clone())),
+                    calls: vec![send.clone(), pay.clone()],
+                    usage: Usage::default(),
+                })
+                .apply(Entry::Started {
+                    id: "s1".into(),
+                    attempt: send_attempt,
+                })
+                .apply(Entry::Started {
+                    id: "p1".into(),
+                    attempt: 1,
+                })
+        };
+        let recovery = Recovery {
+            restart_limit: 3,
+            safe: vec!["send".into()],
+        };
+
+        let early = recovery.apply(open(1));
+        let left: Vec<&str> = early
+            .in_doubt()
+            .iter()
+            .map(|(c, _)| c.name.as_str())
+            .collect();
+        assert_eq!(
+            left,
+            ["send"],
+            "the payment is settled; the message will run again"
+        );
+
+        let late = recovery.apply(open(3));
+        assert!(late.in_doubt().is_empty(), "three attempts: given up");
+    }
 }

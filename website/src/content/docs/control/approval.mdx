@@ -44,6 +44,7 @@ returns an `Approval`:
 | `Approval::Allow` | the tool runs |
 | `Approval::deny(reason)` | the tool does not run; the model receives `reason` as an error result and can adjust |
 | `Approval::rewrite(args)` | the tool runs with these arguments instead |
+| `Approval::Suspend` | decide later, outside the run; see [Asking later](#asking-later) |
 
 ```rust
 use agent::Approval;
@@ -121,7 +122,7 @@ let run = agent.resume(checkpoint.decide(id, Approval::Allow))?;
 arguments), `Deny` (the model sees your reason), or `Suspend` to keep waiting. `resume` refuses a
 checkpoint with a call nobody decided. While a run is suspended its turn is open, so a steer sent to
 it is not added to the history: it comes back as `Delivery::NotDelivered`, to send again after
-resuming. See [Durable runs](/production/persistence/#durable-runs) for `resume`.
+resuming. See [Durable runs](/production/durable/) for `resume`.
 
 ## Layers
 

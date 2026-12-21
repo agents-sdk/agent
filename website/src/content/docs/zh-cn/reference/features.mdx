@@ -1,0 +1,38 @@
+---
+title: 特性开关
+description: agent 的每个 Cargo 特性及其作用。
+---
+
+特性是叠加式的：开启一个特性永远不会移除任何东西，任何组合都能编译。特性也从不重命名或删除。
+
+| 特性 | 默认 | 启用 | 依赖 |
+| --- | --- | --- | --- |
+| `core` | 是 | `Agent`、工具、hooks、事件、快照 | `ai` |
+| `macros` | 是 | `#[tool]`、`#[tools]`、`#[derive(Schema)]` | `core` |
+| `openai` | 是 | OpenAI Chat Completions 协议，OpenAI 及所有兼容 OpenAI 的提供方都使用它 | `ai` |
+| `anthropic` | 是 | Anthropic Messages 协议 | `ai` |
+| `reqwest` | 是 | HTTP 客户端：`agent::model`、`Profile`、`ApiKey` | `tokio` |
+| `tokio` | 经由 `reqwest` | `Retry::backoff` 和 `Model::timeout` 背后的计时器 | `ai` |
+| `ai` | 经由上述特性 | `Model`、prompt、流式输出、类型化输出、中间件 | |
+| `testing` | 否 | `Faux`、`Transcript`、`Cassette`、`testing::call`、`testing::call_with` | `ai` |
+| `conformance` | 否 | `agent::conformance!` 和提供方一致性测试套件 | `testing`、`tokio` |
+| `perplexity` | 否 | Perplexity Agent API 协议，供 `perplexity` 使用 | `ai` |
+| `cohere` | 否 | Cohere Chat API 协议，供 `cohere` 使用 | `ai` |
+| `google`、`bedrock` | 否 | 开发中的协议；暂时还不能通过提供方使用 | `ai` |
+
+以 `unstable-` 开头的特性还在孵化中，任何版本都可能变化。
+
+## 常见组合
+
+```toml
+# 一个应用（默认特性）：
+agent = { git = "https://github.com/agents-sdk/agent" }
+
+# 只用 Anthropic，不要 OpenAI 协议：
+agent = { git = "https://github.com/agents-sdk/agent", default-features = false, features = ["core", "macros", "anthropic", "reqwest"] }
+
+# 一个只实现 Provider 的库：
+agent = { git = "https://github.com/agents-sdk/agent", default-features = false }
+```
+
+不开启任何特性时，你得到的是 `agent::provider`：类型和 `Provider` trait，几乎没有依赖。它能在 `wasm32` 上编译，`ai` 也可以。

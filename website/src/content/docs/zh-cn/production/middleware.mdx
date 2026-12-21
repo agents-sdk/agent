@@ -1,0 +1,121 @@
+---
+title: 中间件
+description: 重试、回退、超时、预算、缓存、默认参数、内联推理，以及自己写中间件。
+---
+
+import Program from '../../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+中间件包装一个 `Model`，返回的还是 `Model`：所有使用这个模型的地方（包括 agent）都会获得这个行为，而类型不变。默认什么都不开启，也没有哪个中间件会替你选一个数字。
+
+<Program name="middleware" />
+
+每个方法都包装到目前为止构建好的模型，所以**第一个是最内层**。在上面的程序里，每次尝试都有自己的超时，重试发生在回退之内，预算统计所有调用。
+
+## 重试
+
+```rust
+use agent::ai::middleware::Retry;
+
+let model = model.retry(Retry::attempts(3).backoff(Duration::from_millis(500)).honor_retry_after());
+```
+
+- `attempts(n)`：总共最多调用 `n` 次，包括第一次。
+- `backoff(d)`：两次尝试之间的等待（不设置就不等待）。
+- `honor_retry_after()`：提供方要求等待时，按它要求的时长等待。
+- `on(&[kinds])`：重试哪些失败；默认是临时性失败：`RateLimited`、`Overloaded`、`Network`、`Timeout`。
+
+只有**在收到任何内容之前**失败的调用才会重试。一旦已经流式收到文本，第二次调用就无法和第一次拼接起来，所以错误会直接返回，并带上部分内容。
+
+## 回退
+
+```rust
+let model = primary.fallback(secondary).fallback(last_resort);
+```
+
+当一次调用在收到任何内容之前失败时，就尝试下一个模型。回退模型可以来自其他提供方。
+
+## 超时
+
+```rust
+use agent::ai::middleware::Timeout;
+
+let model = model.timeout(
+    Timeout::new()
+        .first_event(Duration::from_secs(20)) // 直到收到任何内容
+        .idle(Duration::from_secs(30))        // 两个事件之间
+        .total(Duration::from_secs(300)),     // 整个调用
+);
+```
+
+可以任意组合；每个时限不设置就不生效。超过时限的调用以 `ErrorKind::Timeout` 失败，并保留已收到的内容。超时需要计时器，默认特性已经包含（`tokio`）。
+
+## 预算
+
+```rust
+use agent::ai::middleware::Budget;
+
+let budget = Budget::tokens(1_000_000);
+let model = model.budget(budget.clone());
+// … 之后
+println!("spent {} tokens", budget.spent_tokens());
+```
+
+预算统计经过这个模型及其克隆的每一次调用，用完后拒绝新的调用（`ErrorKind::BudgetExceeded`）。`Budget::usd(x)` 统计费用，而费用只有在提供方报告、或者某个定价中间件设置了的时候才存在：库本身不保存任何价格。
+
+## 缓存
+
+```rust
+use agent::ai::middleware::MemoryCache;
+
+let model = model.cache(MemoryCache::new());
+```
+
+之前见过的请求直接从缓存返回。只有正常结束的调用才会被缓存。`MemoryCache` 会一直保留所有内容，直到你丢弃它；要用自己的存储，就实现 `Cache` trait（`get` 和 `put`）。
+
+## 默认参数
+
+每次调用都会得到的参数，除非调用自己设置了：
+
+```rust
+use agent::ai::middleware;
+use agent::provider::Request;
+
+let house = Request::new(model.id().clone())
+    .with_temperature(0.2)
+    .with_max_output_tokens(4_000)
+    .with_header("x-team", "support");
+let model = model.with(middleware::defaults(house));
+```
+
+调用自己的设置总是优先。请求头按名称补全，提供方选项按键逐个补全。
+
+## 以文本形式写出的推理
+
+一些开源模型（DeepSeek R1，以及由 vLLM、SGLang 或 Ollama 部署的 Qwen3）会把推理写在回答里的 `<think>` 和 `</think>` 之间。`think_tags` 把它转成真正的推理，这样 `text()` 只有回答，推理则进入 `Event::Thinking`：
+
+```rust
+let model = agent::model("vllm/Qwen/Qwen3-32B")?.with(middleware::think_tags("think"));
+// 如果聊天模板已经把开始标签写进了 prompt：
+let model = agent::model("vllm/deepseek-r1")?.with(middleware::think_tags("think").starts_inside());
+```
+
+## 自己写中间件
+
+`middleware::from_fn` 把一个闭包变成中间件。它接收请求和 `next`；调用 `next.run(request)` 继续：
+
+```rust
+use agent::ai::middleware;
+
+let model = model.with(middleware::from_fn(|mut request, next| {
+    request.headers.push(("x-request-source".into(), "batch-job".into()));
+    tracing::info!(model = %request.model, messages = request.messages.len(), "model call");
+    next.run(request)
+}));
+```
+
+需要状态或配置的中间件，就实现 `Middleware` trait，它唯一的方法形状相同：`fn call(&self, request: Request, next: Next) -> EventStream`。
+
+<Aside>
+	只是想*观察*调用（耗时、用量、ID），不需要中间件：从运行事件里读取 `Event::ModelCall` 即可。见[可观测性](/zh-cn/production/observability/)。
+</Aside>

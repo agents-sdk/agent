@@ -1,0 +1,90 @@
+---
+title: 错误与失败
+description: 错误类别、部分结果，以及工具和运行内部的失败如何报告。
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+每个可能失败的操作都返回 `agent::Result<T>`，错误只有一种类型：`agent::Error`。你根据它的**类别**决定怎么处理，模型在失败之前产出的内容都不会丢失。
+
+## 错误类别
+
+```rust
+use agent::ErrorKind;
+
+match model.prompt(question).await {
+    Ok(reply) => println!("{}", reply.text()),
+    Err(e) => match e.kind() {
+        ErrorKind::RateLimited | ErrorKind::Overloaded => retry_later(e.retry_after()),
+        ErrorKind::Auth => refresh_credentials(),
+        ErrorKind::ContextOverflow => shorten_and_retry(),
+        _ => return Err(e),
+    },
+}
+```
+
+| 类别 | 含义 |
+| --- | --- |
+| `RateLimited` | 请求太多；提供方给出时，`retry_after()` 告诉你要等多久 |
+| `Overloaded` | 提供方暂时过载 |
+| `Auth` | 密钥缺失、错误或已过期 |
+| `InvalidRequest` | 请求因不合法被拒绝（参数错误、不支持的输入），或者用法错误，比如一个 prompt 运行时又启动第二个 |
+| `ContextOverflow` | 输入超出了模型的上下文窗口 |
+| `ContentFilter` | 提供方的内容过滤拦截了请求或回答 |
+| `Network` | 连接失败或中断 |
+| `Timeout` | 超过了[超时中间件](/zh-cn/production/middleware/#超时)设置的时限 |
+| `Decode` | 无法读取回答，例如不是 `parse::<T>()` 要求的类型 |
+| `Provider` | 提供方报告的其他失败 |
+| `BudgetExceeded` | [预算中间件](/zh-cn/production/middleware/#预算)拒绝了这次调用 |
+| `Tool` | 工具失败（在工具代码和测试中看到；模型收到的工具失败是以结果形式出现的） |
+
+`ErrorKind` 是 non-exhaustive 的：始终保留一个 `_` 分支。
+
+## 错误携带的信息
+
+| 方法 | 返回 |
+| --- | --- |
+| `e.kind()` | 类别 |
+| `e.partial()` | 失败前产出的消息（如果有） |
+| `e.retry_after()` | 提供方要求等待的时长 |
+| `e.provider()`、`e.model()` | 发生在哪里 |
+| `e.request_id()` | 提供方的请求 ID，联系对方客服时可以提供 |
+
+`Display` 给出包含细节的小写消息；`Debug` 包含全部信息。
+
+## 部分结果
+
+中途失败的调用，仍然保留失败前已经流式收到的内容：
+
+```rust
+match model.prompt("Write a long report.").await {
+    Err(e) if e.kind() == ErrorKind::Network => {
+        if let Some(partial) = e.partial() {
+            save_draft(partial.text());
+        }
+    }
+    other => { other?; }
+}
+```
+
+失败的 agent 运行会保留截至最后一个完整轮次的历史；失败的那一轮不会加入。
+
+## 不算错误的失败
+
+有些问题不会让运行失败，因为模型可以自行恢复：
+
+- **工具返回 `Err` 或 `Output::error(..)`**：模型收到错误结果，然后继续。
+- **模型发来无法解码的参数**：模型收到解码错误。
+- **模型调用了不存在的工具**：模型会被告知（或者由 [`repair` hook](/zh-cn/control/hooks/#repair) 修复这次调用）。
+- **调用被拒绝**：模型收到拒绝理由。
+- **回答在工具调用中途达到了输出上限**：这个调用不会运行，模型会被告知原因。
+
+这些你都会在事件里看到（带 `is_error` 的 `ToolResult`），而不会是一个 `Err`。
+
+## 停止不是失败
+
+丢弃或中止一个流，会以 `StopReason::Aborted` / `Outcome::Aborted` 结束调用或运行，并返回已产出的内容，而不是错误。见[流式输出](/zh-cn/models/streaming/#提前停止)。
+
+<Aside>
+	在发送任何请求之前就能发现的错误（未知的提供方、缺失的密钥、不合法的配置），会在创建模型时、也就是启动时返回。
+</Aside>

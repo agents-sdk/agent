@@ -1,0 +1,50 @@
+---
+title: 持久化
+description: 用快照保存对话、按轮存储历史、序列化事件。
+---
+
+import Program from '../../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+跨重启保留对话有两种方式。按你的应用结构选择：
+
+| | 快照 | 无状态运行 |
+| --- | --- | --- |
+| 状态保存在 | 内存中的 `Agent`，时不时保存一下 | 你的数据库，始终如此 |
+| 保存方式 | `agent.snapshot()` | 每次运行的 `Committed` 事件 |
+| 加载方式 | `Agent::new(model).restore(snapshot)` | `agent.run(history)` |
+| 适合 | 桌面应用、命令行工具、每个会话一个 agent | 服务大量用户的服务端 |
+
+<Program name="persistence" />
+
+## 快照
+
+`agent.snapshot()` 返回一个 `Snapshot`：对话（完整的轮次），以及发给正在运行的 prompt、但它还没取用的消息。它可以用 serde 序列化：
+
+```json
+{ "v": 1, "history": [ … ], "queued": [ … ] }
+```
+
+恢复时，排队中的消息会加进历史，就像它们是发给一个空闲的 agent 一样。
+
+快照只包含**数据**。模型、工具、hooks 和上下文都是代码：用同样的方式构建 agent，然后再恢复。
+
+## 按轮存储
+
+使用 `agent.run(history)` 时，每收到一个 `Event::Committed(messages)` 就存下来；当压缩替换了历史时，收到的是 `Event::Compacted(history)`，在你的存储里替换掉即可。历史只会以这两种方式变化，所以数据库里永远正好是下一次运行需要的内容。见[对话与历史](/zh-cn/agents/history/#无状态运行)。
+
+## 持久运行
+
+按轮提交能保证历史安全，但如果崩溃发生在一轮*之内*，这一轮已经完成的工具结果会丢失，重新运行历史又会把这些工具再执行一遍。[持久运行](/zh-cn/production/durable/)会记录运行的每个边界，崩溃后恢复时保留每个已完成的调用，还能在没有任何进程运行的情况下等待人的审批好几天。
+
+## 数据格式
+
+消息、事件和快照都序列化为带版本号的 JSON 格式（`"v": 1`）。保证存储数据长期可用的规则：
+
+- **宽松读取**：未知的字段和种类会被保留或跳过，从不报错，所以新版本写入的数据仍然能被加载。
+- **严格写入**：库只写出文档规定的格式。
+- 格式版本只在大版本发布时改变。
+
+<Aside>
+	不要存储 `ToolCx`、运行上下文或 API 密钥：它们都不是数据，也都不会被序列化。
+</Aside>

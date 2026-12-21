@@ -30,6 +30,8 @@ shows up here.
 | `Compacted(history)` | the conversation was replaced by a compaction |
 | `Warning(warning)` | a setting did not apply as asked |
 | `TurnDone { usage }` | the turn finished |
+| `Suspended(checkpoint)` | the run ended waiting for a person's decision; see [Approval](/control/approval/#asking-later) |
+| `Resumed { turns, usage }` | the run goes on from a checkpoint; see [Durable runs](/production/durable/) |
 | `Done(summary)` | the run ended; always the last event |
 
 ## Order

@@ -1,0 +1,63 @@
+---
+title: 运行上下文
+description: 把每次请求的值（比如当前登录用户、数据库连接池）交给工具和 hooks，而不让模型看到。
+---
+
+import Program from '../../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+工具经常需要一些不能由模型来选的东西：用户是谁、属于哪个租户、一个数据库连接。这些放在**运行上下文**里：由你的代码放进去、由你的工具和 hooks 读取的值，按类型索引。
+
+<Program name="context" />
+
+## 放入值
+
+| 位置 | 生命周期 |
+| --- | --- |
+| `Agent::context(value)` | 这个 agent 的每一次运行：连接池、HTTP 客户端这类共享的东西 |
+| `run.context(value)`（在 `agent.prompt(..)` 或 `agent.run(..)` 上） | 只在这次运行：用户、请求 ID、一个事务 |
+
+运行上设置的值会替换 agent 上同类型的值。值按类型查找，所以每种值都给它一个自己的类型（`struct User { … }`，而不是一个光秃秃的 `u64`）。
+
+## 读取值
+
+```rust
+// 在工具里：
+let user = cx.context().require::<User>()?;  // 缺失时是一个模型能看到的错误
+let pool = cx.context().get::<Pool>();        // Option<&Pool>
+
+// 在 approve、repair 和 after_tool 里：上下文是一个参数。
+.approve(|call, cx| async move { decide(&call, cx.get::<User>()) })
+
+// 在 prepare 和 finish_turn 里：是一个字段。
+.prepare(|upcoming| async move { plan_for(upcoming.context.get::<User>()) })
+```
+
+值缺失时，`require` 返回 `ErrorKind::Tool` 错误。在工具里配合 `?` 使用，它会变成模型能读到的错误结果，不会 panic。
+
+## 并发运行
+
+一个 agent 可以用 `agent.run(history)` 同时服务很多请求。每次运行都有自己的上下文，所以每个工具调用看到的都是正确的用户：
+
+```rust
+let a = agent.run(history_a).context(User { id: 1, .. });
+let b = agent.run(history_b).context(User { id: 2, .. });
+let (a, b) = tokio::join!(a, b);
+```
+
+## 子 agent
+
+作为工具被调用的[子 agent](/zh-cn/control/sub-agents/) 会拿到调用方运行的上下文，所以用户身份会一路传给为他工作的每个 agent。
+
+<Aside>
+	上下文永远不会发给模型，不会出现在事件里，也不会保存进快照。恢复对话后，要为新的运行重新设置上下文。
+</Aside>
+
+## 测试读取上下文的工具
+
+```rust
+use agent::core::RunContext;
+
+let context = RunContext::new().with(User { id: 7, can_refund: true });
+let output = agent::testing::call_with(&RecentOrdersTool, json!({}), context).await?;
+```

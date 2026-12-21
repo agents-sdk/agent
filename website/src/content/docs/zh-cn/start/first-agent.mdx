@@ -1,0 +1,65 @@
+---
+title: 第一个 agent
+description: 给模型一个工具，让它按需多次调用，并保留对话。
+---
+
+import Program from '../../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+模型本身只能写文字。**agent** 能行动：你给它工具，它会一直调用，直到拿到回答所需的信息。
+
+<Program name="first_agent" />
+
+## 工具
+
+`#[tool]` 把函数变成模型可以调用的东西：
+
+- 文档注释（`/// Look up the current weather for a city`）就是模型用来判断何时使用它的描述；没有描述的工具无法编译；
+- 每个参数成为一个参数项，参数的文档注释就是它的说明；
+- 宏不改动 `weather` 这个普通函数，而是额外生成一个以它命名的类型 `WeatherTool`，用 `.tool(WeatherTool)` 注册。
+
+## 循环
+
+`agent.prompt(..)` 启动一次**运行**（run）。agent 把你的消息发给模型；如果模型要求调用工具，agent 就执行工具、把结果发回去，再次调用模型。当模型不再要求工具、直接回答时，这次运行就结束了。
+
+```text
+你 ─▶ 模型 ─▶ 想要 weather("Shanghai") ─▶ 执行工具 ─▶ 模型 ─▶ "是的，带把伞。"
+```
+
+对一次运行 `.await` 会得到一个 `Summary`：
+
+| 字段 | 含义 |
+| --- | --- |
+| `message` | 最后一条助手消息；`done.text()` 是它的文本 |
+| `turns` | 这次运行调用了几次模型 |
+| `usage` | 所有调用的 token 用量之和 |
+| `outcome` | 结束方式：`Completed`、`MaxTurns`、`Stopped` 等 |
+
+<Aside>
+	轮数没有内置上限：模型不再调用工具，运行才会结束。如果想要一道保险，用 `.max_turns(20)` 设置一个上限，到达后运行以 `Outcome::MaxTurns` 结束。
+</Aside>
+
+## 对话
+
+`Agent` 会保存对话。上面程序里的第二次 `prompt` 能看到第一次的问题、工具调用和回答，所以"那我该穿什么？"才说得通。`agent.history()` 返回目前为止的对话。
+
+`Agent` 是一个轻量句柄：克隆它就能在多个任务里使用同一个 agent。如果要用同一份配置服务很多用户、又不想把状态放在内存里，见[对话与历史](/zh-cn/agents/history/)。
+
+## 观察它工作
+
+把 `.await` 换成 `.stream()`，就能实时看到每一步：
+
+```rust
+use agent::Event;
+
+let mut run = agent.prompt("Weather in Tokyo?").stream();
+while let Some(event) = run.next().await {
+    match event? {
+        Event::Text(delta) => print!("{delta}"),
+        Event::ToolCall(call) => println!("\n[calling {}]", call.name),
+        _ => {}
+    }
+}
+```
+
+这就是 `agent` 的全部模型。指南的其余部分会逐一深入，从[模型与提供方](/zh-cn/models/providers/)开始。
