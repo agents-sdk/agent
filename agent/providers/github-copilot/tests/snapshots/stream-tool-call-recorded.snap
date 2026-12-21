@@ -1,0 +1,11 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("github-copilot"), model: Some("gpt-4o-2024-11-20"), response_id: Some("chatcmpl-REDACTED_1"), request_id: None, state: None } }
+ToolCallStart { index: 0, id: ToolCallId("call_REDACTED_1"), name: "subtract", executor: Client }
+ToolCallArgs[0] ×9: "{\"x\":2,\"y\":5}"
+Usage(Usage { input: 136, cache_read: 0, cache_write: 0, output: 18, reasoning: 0, cost: None })
+ToolCallEnd { index: 0 }
+BlockDone { index: 0, content: ToolCall(ToolCall { id: ToolCallId("call_REDACTED_1"), name: "subtract", args: Object {"x": Number(2), "y": Number(5)}, executor: Client }) }
+Stop { reason: ToolUse, state: None }
+ended

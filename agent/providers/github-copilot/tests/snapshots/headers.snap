@@ -1,0 +1,6 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+the last message is the user's: [("Copilot-Integration-Id", "vscode-chat"), ("Editor-Plugin-Version", "copilot-chat/0.35.0"), ("Editor-Version", "vscode/1.107.0"), ("Openai-Intent", "conversation-panel"), ("User-Agent", "GitHubCopilotChat/0.35.0"), ("X-GitHub-Api-Version", "2025-04-01"), ("X-Vscode-User-Agent-Library-Version", "electron-fetch"), ("X-Initiator", "user")]
+the model's turn goes on: [("Copilot-Integration-Id", "vscode-chat"), ("Editor-Plugin-Version", "copilot-chat/0.35.0"), ("Editor-Version", "vscode/1.107.0"), ("Openai-Intent", "conversation-panel"), ("User-Agent", "GitHubCopilotChat/0.35.0"), ("X-GitHub-Api-Version", "2025-04-01"), ("X-Vscode-User-Agent-Library-Version", "electron-fetch"), ("X-Initiator", "agent")]
+the request carries an image: [("Copilot-Integration-Id", "vscode-chat"), ("Editor-Plugin-Version", "copilot-chat/0.35.0"), ("Editor-Version", "vscode/1.107.0"), ("Openai-Intent", "conversation-panel"), ("User-Agent", "GitHubCopilotChat/0.35.0"), ("X-GitHub-Api-Version", "2025-04-01"), ("X-Vscode-User-Agent-Library-Version", "electron-fetch"), ("X-Initiator", "user"), ("Copilot-Vision-Request", "true")]
