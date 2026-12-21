@@ -1,0 +1,17 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("doubleword"), model: Some("Qwen/Qwen3.5-397B-A17B-FP8"), response_id: Some("gen-1790976554-Of88HQmmbG7U473Z99RD"), request_id: None, state: None } }
+ToolCallStart { index: 0, id: ToolCallId("call_b8af4aea21ab49569494d889"), name: "lookup_harbor_label", executor: Client }
+ToolCallArgs[0] ×2: "{}"
+ToolCallEnd { index: 0 }
+BlockDone { index: 0, content: ToolCall(ToolCall { id: ToolCallId("call_b8af4aea21ab49569494d889"), name: "lookup_harbor_label", args: Object {}, executor: Client }) }
+Text[1] ×1: "\n"
+BlockDone { index: 1, content: Text(Text { text: "\n", annotations: [] }) }
+ToolCallStart { index: 2, id: ToolCallId("call_7b14d7f72fb9413487c756a7"), name: "lookup_orchard_label", executor: Client }
+ToolCallArgs[2] ×2: "{}"
+Usage(Usage { input: 46, cache_read: 384, cache_write: 0, output: 36, reasoning: 0, cost: None })
+ToolCallEnd { index: 2 }
+BlockDone { index: 2, content: ToolCall(ToolCall { id: ToolCallId("call_7b14d7f72fb9413487c756a7"), name: "lookup_orchard_label", args: Object {}, executor: Client }) }
+Stop { reason: ToolUse, state: None }
+ended

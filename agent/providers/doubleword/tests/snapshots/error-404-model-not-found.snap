@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+InvalidRequest: the model `rig/definitely-not-a-doubleword-model` does not exist or you do not have access to it (provider: doubleword) (retry after: None)

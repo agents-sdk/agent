@@ -1,0 +1,13 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("doubleword"), model: Some("Qwen/Qwen3.5-397B-A17B-FP8"), response_id: Some("gen-1790975884-UkITDmkdtnLCr2ye7Qqi"), request_id: None, state: None } }
+Reasoning[0] ×43: "Great, the add function returned 42, which is correct (19 + 23 = 42). Now I need to call final_result with answer=42 and a short explanation.\n"
+BlockDone { index: 0, content: Reasoning(Reasoning { text: "Great, the add function returned 42, which is correct (19 + 23 = 42). Now I need to call final_result with answer=42 and a short explanation.\n", signature: None, encrypted: None }) }
+ToolCallStart { index: 1, id: ToolCallId("call_38d83e315f034009bb6928b0"), name: "final_result", executor: Client }
+ToolCallArgs[1] ×1: "{\"answer\": 42, \"explanation\": \"19 + 23 = 42\"}"
+Usage(Usage { input: 647, cache_read: 0, cache_write: 0, output: 95, reasoning: 37, cost: None })
+ToolCallEnd { index: 1 }
+BlockDone { index: 1, content: ToolCall(ToolCall { id: ToolCallId("call_38d83e315f034009bb6928b0"), name: "final_result", args: Object {"answer": Number(42), "explanation": String("19 + 23 = 42")}, executor: Client }) }
+Stop { reason: ToolUse, state: None }
+ended

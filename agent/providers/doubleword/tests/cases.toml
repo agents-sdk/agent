@@ -1,0 +1,8 @@
+# Inputs of the standard requests the provider suite sends through this profile
+# (`src/ai/providers/suite_tests.rs`): the model each one names. The recordings carry no
+# `provider_options`: what they ask, the request sends as it is.
+[full]
+model = "Qwen/Qwen3.5-397B-A17B-FP8"
+
+[plain]
+model = "Qwen/Qwen3.5-9B"
