@@ -50,7 +50,7 @@ let model = gateway.model("llama-4-70b")?; // ID: gateway/llama-4-70b
 | `max_tokens_field` | `max_completion_tokens`（OpenAI）或 `max_tokens`（大多数其他端点） |
 | `developer_role` | 端点要求系统提示词以 `developer` 消息发送时为 `true` |
 | `reasoning_field` | 携带推理文本的字段，比如 `reasoning_content` |
-| `send_reasoning` | `never`、`current_turn` 或 `always`：下一次请求时把推理内容一并发回 |
+| `send_reasoning` | `never`、`current_turn`（当前轮次的 assistant 消息）或 `always`（每条 assistant 消息，包括已结束的轮次）：下一次请求时把推理内容一并发回；`doubleword` 录制的请求用的是 `always` |
 | `usage_in_stream` | 请求时用量在最后一个分块里返回则为 `end`，从不返回则为 `none` |
 | `structured_output` | `json_schema`、`json_object` 或 `none` |
 | `think_tags` | 一个标签名，用于该端点的模型把推理以 `<think>…</think>` 写在文本里的情况 |
