@@ -38,9 +38,7 @@ pub(crate) fn chat_quirks() -> ChatQuirks {
 /// The Responses API on Azure. Today only its name differs: the namespace of the provider options
 /// and the provider in message metadata.
 pub(crate) fn responses_quirks() -> ResponsesQuirks {
-    ResponsesQuirks {
-        provider: PROVIDER.into(),
-    }
+    ResponsesQuirks::neutral(PROVIDER)
 }
 
 /// The two APIs of the service.
