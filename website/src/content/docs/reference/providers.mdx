@@ -12,6 +12,7 @@ be changed with its base-URL variable, or in code with `Profile::built_in(id)?.b
 | --- | --- | --- | --- | --- |
 | `anthropic` | Anthropic | `ANTHROPIC_API_KEY` | `ANTHROPIC_BASE_URL` | yes |
 | `openai` | OpenAI | `OPENAI_API_KEY` | `OPENAI_BASE_URL` | |
+| `openai-codex` | OpenAI Codex (the ChatGPT backend) | `OPENAI_CODEX_API_KEY` | `OPENAI_CODEX_BASE_URL` | yes |
 | `cerebras` | Cerebras | `CEREBRAS_API_KEY` | `CEREBRAS_BASE_URL` | yes |
 | `cohere` | Cohere (Chat API) | `COHERE_API_KEY` | `COHERE_BASE_URL` | yes |
 | `cohere-compat` | Cohere (Compatibility API: OpenAI's wire) | `COHERE_COMPAT_API_KEY` | `COHERE_COMPAT_BASE_URL` | yes |
@@ -35,6 +36,12 @@ be changed with its base-URL variable, or in code with `Profile::built_in(id)?.b
 `perplexity` or the `cohere` feature to use them ([Feature flags](/reference/features/)).
 `cohere-compat` takes the same key as `cohere` (in `COHERE_COMPAT_API_KEY`) and needs nothing beyond
 the default features.
+
+`openai-codex` is OpenAI's Responses API on the ChatGPT backend, on a ChatGPT subscription or an API
+key. Put the API key, or the access token of a ChatGPT login, in `OPENAI_CODEX_API_KEY`. A login's
+token expires: fetch it for every request with `Profile::built_in("openai-codex")?.key_from(..)`,
+and add its account to every request with `Request::with_header("chatgpt-account-id", ..)`, from
+a middleware.
 
 ## Local and self-hosted
 
