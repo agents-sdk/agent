@@ -1,9 +1,11 @@
 //! How a compatible endpoint differs from OpenAI's own Chat Completions: the [`Quirks`], and how a
 //! profile's `[quirks]` table is read into them. The vocabulary of quirks is this protocol's own;
-//! how one is written is the shared rule of [`crate::ai::protocols::quirk`]. Pure.
+//! how one is written is the shared rule of [`crate::ai::protocols::quirk`], and the headers of a
+//! request are the shared [`Envelope`](crate::ai::protocols::Envelope)'s. Pure.
 
 use std::collections::BTreeMap;
 
+use crate::ai::protocols::Envelope;
 use crate::ai::protocols::quirk::{self, invalid};
 use crate::provider::{Error, ErrorKind, StopReason};
 
@@ -35,6 +37,8 @@ pub(crate) struct Quirks {
     pub(crate) think_tags: Option<String>,
     /// The response starts inside the reasoning: the chat template wrote the opening tag.
     pub(crate) think_starts_inside: bool,
+    /// The headers the profile asks for: with every request, by who initiated it, with an image.
+    pub(crate) envelope: Envelope,
 }
 
 impl Quirks {
@@ -61,6 +65,7 @@ impl Quirks {
             error_codes: BTreeMap::new(),
             think_tags: None,
             think_starts_inside: false,
+            envelope: Envelope::default(),
         }
     }
 }
@@ -103,14 +108,17 @@ pub(crate) enum StructuredOutput {
 /// Reads a profile's `[quirks]` table (`None` when it has none) into the protocol's quirks.
 ///
 /// A quirk this protocol does not know is left out and reported in `warnings`, unless it is marked
-/// `required`, which refuses the profile: what it asks for would not be done.
+/// `required`, which refuses the profile: what it asks for would not be done. The three quirks of
+/// the request's headers are every protocol's to read the same way ([`Envelope::read`]).
 pub(crate) fn read(
     id: &str,
     table: Option<toml::Table>,
     warnings: &mut Vec<String>,
 ) -> Result<Quirks, Error> {
     let mut quirks = Quirks::neutral(id);
-    for (key, value) in table.unwrap_or_default() {
+    let mut table = table.unwrap_or_default();
+    quirks.envelope = Envelope::read(id, &mut table)?;
+    for (key, value) in table {
         match key.as_str() {
             "max_tokens_field" => {
                 quirks.max_tokens_field = quirk::one_of(
@@ -344,6 +352,31 @@ structured_output   = "json_object"
             ["profile `x`: unknown quirk `price_per_token` left out"]
         );
         assert_eq!(quirks.max_tokens_field, MaxTokensField::MaxTokens);
+    }
+
+    #[test]
+    fn the_headers_a_profile_asks_for_are_read_with_its_quirks() {
+        let (quirks, warnings) = read_as(
+            "gateway",
+            r#"
+max_tokens_field = "max_tokens"
+initiator_header = "X-Initiator"
+
+[request_headers]
+"X-Title" = "agent"
+"#,
+        )
+        .unwrap();
+        assert!(warnings.is_empty(), "{warnings:?}");
+        assert_eq!(quirks.max_tokens_field, MaxTokensField::MaxTokens);
+        assert_eq!(quirks.envelope.initiator.as_deref(), Some("X-Initiator"));
+        assert_eq!(
+            quirks.envelope.every,
+            [("X-Title".to_owned(), "agent".to_owned())]
+        );
+        assert!(quirks.envelope.with_image.is_empty());
+        // A profile that asks for none sends none.
+        assert_eq!(quirks_of("").envelope, Envelope::default());
     }
 
     #[test]

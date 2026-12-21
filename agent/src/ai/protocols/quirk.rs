@@ -112,6 +112,38 @@ pub(crate) fn one_of<T: Clone>(
         })
 }
 
+/// A quirk that is a table, in the plain form or as the `value` of one marked `required`: `{ value
+/// = { .. }, required = true }`.
+pub(crate) fn table_of(value: toml::Value, key: &str, id: &str) -> Result<toml::Table, Error> {
+    let table = match value {
+        toml::Value::Table(table)
+            if table.contains_key("value") || table.contains_key("required") =>
+        {
+            value_of(toml::Value::Table(table), key, id)?
+        }
+        table @ toml::Value::Table(_) => table,
+        _ => return Err(invalid(id, format!("quirk `{key}` must be a table"))),
+    };
+    table
+        .as_table()
+        .cloned()
+        .ok_or_else(|| invalid(id, format!("quirk `{key}` must be a table")))
+}
+
+/// An HTTP header name (RFC 9110 token), and not one the shell sets itself.
+pub(crate) fn is_header_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b))
+        && !name.eq_ignore_ascii_case("content-type")
+}
+
+/// What may go in an HTTP header's value: not empty, and no line break.
+pub(crate) fn is_header_value(value: &str) -> bool {
+    !value.trim().is_empty() && !value.contains(['\r', '\n'])
+}
+
 /// A quirk that is a table of what the endpoint writes to what it means here: `{ sensitive =
 /// "content_filter" }`, in the plain form or as the `value` of a quirk marked `required`. A word
 /// the protocol already reads (`shared`) is refused: it would be written for nothing.
@@ -122,18 +154,7 @@ pub(crate) fn vocabulary<T: Clone>(
     choices: &[(&str, T)],
     shared: &[&str],
 ) -> Result<BTreeMap<String, T>, Error> {
-    let table = match value {
-        toml::Value::Table(table)
-            if table.contains_key("value") || table.contains_key("required") =>
-        {
-            value_of(toml::Value::Table(table), key, id)?
-        }
-        table @ toml::Value::Table(_) => table,
-        _ => return Err(invalid(id, format!("quirk `{key}` must be a table"))),
-    };
-    let Some(table) = table.as_table() else {
-        return Err(invalid(id, format!("quirk `{key}` must be a table")));
-    };
+    let table = table_of(value, key, id)?;
     table
         .iter()
         .map(|(written, meaning)| {

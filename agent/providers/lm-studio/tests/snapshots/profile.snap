@@ -22,5 +22,10 @@ endpoint: ChatEndpoint(
         error_codes: {},
         think_tags: None,
         think_starts_inside: false,
+        envelope: Envelope {
+            every: [],
+            with_image: [],
+            initiator: None,
+        },
     },
 )
