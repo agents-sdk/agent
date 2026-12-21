@@ -54,7 +54,7 @@ The format is the one `docs/design/providers.md` describes. What this version re
 | --- | --- |
 | `schema` | `1`. A file written for another version is refused whole. |
 | `id` | The provider segment of the model IDs the profile serves: `a-z`, `0-9` and `-`. It is also the `provider_options` namespace and the name on events and errors. |
-| `protocol` | The protocol the provider speaks, from the table in `src/ai/protocols/endpoint.rs`: `openai-chat`, `anthropic-messages`, `perplexity-agent` or `cohere-chat` in this version. |
+| `protocol` | The protocol the provider speaks, from the table in `src/ai/protocols/endpoint.rs`: `openai-chat`, `openai-responses`, `anthropic-messages`, `perplexity-agent` or `cohere-chat` in this version. |
 | `base_url` | Where the requests go. Optional when `base_url_env` can stand in for it. |
 | `base_url_env` | A variable that overrides `base_url` when set, and that is the only source of the URL when there is none. |
 | `auth` | `{ scheme = "bearer", env = "VARIABLE", required = true }` sends `Authorization: Bearer <the variable>`; `required = false` makes the key optional; `{ scheme = "header", header = "x-api-key", env = "VARIABLE" }` sends `x-api-key: <the variable>`; `{ scheme = "none" }` sends no credential. No `auth` table means `none`. |
@@ -78,6 +78,14 @@ value.
 | `structured_output` | `json_schema`, `json_object` or `none` |
 | `finish_reasons` | A table of the finish reasons the endpoint sends beyond the protocol's own (`stop`, `tool_calls`, `length`, `content_filter`) to what each means here: `end_turn`, `tool_use`, `max_tokens`, `stop_sequence` or `content_filter`. A reason not named is kept as written. |
 | `error_codes` | A table of the error codes the endpoint sends beyond the protocol's own to what each means here: `rate_limited`, `overloaded`, `auth`, `invalid_request`, `context_overflow`, `content_filter` or `timeout`. A code not named is read from the HTTP status. |
+
+### Quirks (`openai-responses`)
+
+`src/ai/protocols/openai_responses/quirks.rs` reads them. A quirk that is not in the table has OpenAI's value. The requests go to `POST {base_url}/responses`, stateless (`store: false`) and with the encrypted reasoning asked for.
+
+| Quirk | Values |
+| --- | --- |
+| `originator` | A string: the value of the `originator` header every request carries, for an endpoint that expects its callers to name themselves. OpenAI's own endpoint sends none. |
 
 ### Quirks (`anthropic-messages`)
 

@@ -9,7 +9,7 @@ description: agent 的每个 Cargo 特性及其作用。
 | --- | --- | --- | --- |
 | `core` | 是 | `Agent`、工具、hooks、事件、快照 | `ai` |
 | `macros` | 是 | `#[tool]`、`#[tools]`、`#[derive(Schema)]` | `core` |
-| `openai` | 是 | OpenAI Chat Completions 协议，OpenAI 及所有兼容 OpenAI 的提供方都使用它 | `ai` |
+| `openai` | 是 | OpenAI Chat Completions 和 Responses 协议，OpenAI 及所有兼容 OpenAI 的提供方都使用它 | `ai` |
 | `anthropic` | 是 | Anthropic Messages 协议 | `ai` |
 | `reqwest` | 是 | HTTP 客户端：`agent::model`、`Profile`、`ApiKey` | `tokio` |
 | `tokio` | 经由 `reqwest` | `Retry::backoff` 和 `Model::timeout` 背后的计时器 | `ai` |

@@ -72,6 +72,11 @@ pub(crate) const PROTOCOLS: &[Protocol] = &[
         id: "openai-chat",
         configure: super::openai_chat::configure,
     },
+    #[cfg(feature = "openai")]
+    Protocol {
+        id: "openai-responses",
+        configure: super::openai_responses::configure,
+    },
     #[cfg(feature = "anthropic")]
     Protocol {
         id: "anthropic-messages",
@@ -94,6 +99,7 @@ pub(crate) const PROTOCOLS: &[Protocol] = &[
 /// the same list, to compile each provider's suite only with its protocol.
 pub(crate) const FEATURES: &[(&str, &str)] = &[
     ("openai-chat", "openai"),
+    ("openai-responses", "openai"),
     ("anthropic-messages", "anthropic"),
     ("perplexity-agent", "perplexity"),
     ("cohere-chat", "cohere"),
