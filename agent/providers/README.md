@@ -78,6 +78,13 @@ value.
 | `structured_output` | `json_schema`, `json_object` or `none` |
 | `finish_reasons` | A table of the finish reasons the endpoint sends beyond the protocol's own (`stop`, `tool_calls`, `length`, `content_filter`) to what each means here: `end_turn`, `tool_use`, `max_tokens`, `stop_sequence` or `content_filter`. A reason not named is kept as written. |
 | `error_codes` | A table of the error codes the endpoint sends beyond the protocol's own to what each means here: `rate_limited`, `overloaded`, `auth`, `invalid_request`, `context_overflow`, `content_filter` or `timeout`. A code not named is read from the HTTP status. |
+| `request_headers` | A table of headers sent with every request, `{ "X-Title" = "agent" }`: what a provider expects to know of its caller. A name that is not a header name, or `content-type`, is refused. |
+| `initiator_header` | The header that says who initiated the request: `user` while the last message is the user's, `agent` once the model's turn goes on (an assistant message, or the result of a tool the model called). |
+| `headers_with_image` | A table of headers sent with a request that carries an image, in a message or in a tool result. |
+
+The last three are the request's envelope. Every protocol that knows them reads them the same way
+(`src/ai/protocols/endpoint.rs`); a profile that sends none of them sends no header of its own. The
+key's header and a request's own headers replace one of the same name.
 
 ### Quirks (`openai-responses`)
 
@@ -94,6 +101,7 @@ value.
 | Quirk | Values |
 | --- | --- |
 | `api_version` | The `anthropic-version` header every request carries; Anthropic's is `2023-06-01`. A compatible endpoint that expects another names it here. |
+| `request_headers`, `initiator_header`, `headers_with_image` | The request's envelope, as [`openai-chat`](#quirks-openai-chat) reads it; sent after `anthropic-version`. |
 
 ### Quirks (`perplexity-agent`)
 

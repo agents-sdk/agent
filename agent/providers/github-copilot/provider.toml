@@ -1,0 +1,35 @@
+# GitHub Copilot: OpenAI's Chat Completions as GitHub's Copilot API serves it, on a Copilot
+# subscription. The base URL is where rig and aisdk reach it (rig,
+# `crates/rig-core/src/providers/copilot/mod.rs`; aisdk, `src/providers/github-copilot/mod.rs`); pi
+# takes the endpoint from the session token instead, which names
+# `https://api.individual.githubcopilot.com` for an individual account (`catalog/providers/
+# github-copilot.ts`, `auth/oauth/github-copilot.ts`). The `codex` models are served on `/responses`
+# only, which this profile does not speak.
+schema       = 1
+id           = "github-copilot"
+protocol     = "openai-chat"
+base_url     = "https://api.githubcopilot.com"
+base_url_env = "GITHUB_COPILOT_BASE_URL"
+# The session token, which a GitHub token is exchanged for (`GET
+# https://api.github.com/copilot_internal/v2/token`, sent as `Authorization: Bearer <GitHub token>`):
+# a string of `;`-separated fields, `tid=…;exp=…;proxy-ep=…`. It expires within the hour, so fetch it
+# for every request (`Profile::key_from`).
+auth         = { env = "GITHUB_COPILOT_API_KEY", scheme = "bearer" }
+
+[quirks]
+# What the route expects to know of its caller (rig, `copilot/mod.rs`; pi,
+# `catalog/providers/github-copilot.ts` and `api/github-copilot-headers.ts`): the editor identity on
+# every request, who initiated it, and whether it carries an image.
+initiator_header = "X-Initiator"
+
+[quirks.request_headers]
+"Copilot-Integration-Id"               = "vscode-chat"
+"Editor-Version"                       = "vscode/1.107.0"
+"Editor-Plugin-Version"                = "copilot-chat/0.35.0"
+"Openai-Intent"                        = "conversation-panel"
+"User-Agent"                           = "GitHubCopilotChat/0.35.0"
+"X-GitHub-Api-Version"                 = "2025-04-01"
+"X-Vscode-User-Agent-Library-Version"  = "electron-fetch"
+
+[quirks.headers_with_image]
+"Copilot-Vision-Request" = "true"

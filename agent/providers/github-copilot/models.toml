@@ -1,0 +1,193 @@
+schema = 1
+
+# What the account's catalogue said when rig recorded it (`crates/rig-cassette/fixtures/cassettes/
+# copilot/models/list_models_smoke.yaml`): every chat model the route serves, with the limits
+# the catalogue states (`capabilities.limits`). Whether a model reasons and takes images is what aisdk
+# states of it (`src/providers/github-copilot/capabilities.rs`); where aisdk does not list the model,
+# nothing is said. Copilot bills a subscription, not tokens: there is no price, so `Usage.cost` stays
+# `None`. The `codex` models are served on `/responses` only and are not listed here.
+
+[[model]]
+id                = "claude-opus-4.7"
+context_window    = 264000
+max_output_tokens = 64000
+checked           = "2026-12-21"
+
+[[model]]
+id                = "claude-opus-4.8"
+context_window    = 264000
+max_output_tokens = 64000
+reasoning         = true
+image             = true
+checked           = "2026-12-21"
+
+[[model]]
+id                = "claude-sonnet-4.6"
+context_window    = 264000
+max_output_tokens = 64000
+reasoning         = true
+image             = true
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gemini-3.1-pro-preview"
+context_window    = 264000
+max_output_tokens = 64000
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gemini-3.5-flash"
+context_window    = 264000
+max_output_tokens = 64000
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gpt-5.4"
+context_window    = 400000
+max_output_tokens = 128000
+checked           = "2026-12-21"
+
+[[model]]
+id                = "trajectory-compaction"
+context_window    = 262144
+max_output_tokens = 16384
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gpt-5-mini"
+context_window    = 264000
+max_output_tokens = 64000
+reasoning         = true
+image             = true
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gpt-4o-mini-2024-07-18"
+context_window    = 128000
+max_output_tokens = 4096
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gpt-4o-2024-11-20"
+context_window    = 128000
+max_output_tokens = 16384
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gpt-4o-2024-08-06"
+context_window    = 128000
+max_output_tokens = 16384
+checked           = "2026-12-21"
+
+[[model]]
+id                = "claude-sonnet-4.5"
+context_window    = 200000
+max_output_tokens = 32000
+reasoning         = true
+image             = true
+checked           = "2026-12-21"
+
+[[model]]
+id                = "claude-opus-4.5"
+context_window    = 200000
+max_output_tokens = 32000
+reasoning         = true
+image             = true
+checked           = "2026-12-21"
+
+[[model]]
+id                = "claude-haiku-4.5"
+context_window    = 200000
+max_output_tokens = 32000
+reasoning         = true
+image             = true
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gemini-3-flash-preview"
+context_window    = 128000
+max_output_tokens = 64000
+reasoning         = true
+image             = true
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gemini-2.5-pro"
+context_window    = 128000
+max_output_tokens = 64000
+image             = true
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gpt-4.1-2025-04-14"
+context_window    = 128000
+max_output_tokens = 16384
+checked           = "2026-12-21"
+
+[[model]]
+id                = "oswe-vscode-prime"
+context_window    = 264000
+max_output_tokens = 64000
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gpt-3.5-turbo-0613"
+context_window    = 16384
+max_output_tokens = 4096
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gpt-4"
+context_window    = 32768
+max_output_tokens = 4096
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gpt-4-0613"
+context_window    = 32768
+max_output_tokens = 4096
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gpt-4-0125-preview"
+context_window    = 128000
+max_output_tokens = 4096
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gpt-4o-2024-05-13"
+context_window    = 128000
+max_output_tokens = 4096
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gpt-4-o-preview"
+context_window    = 128000
+max_output_tokens = 4096
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gpt-4.1"
+context_window    = 128000
+max_output_tokens = 16384
+image             = true
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gpt-3.5-turbo"
+context_window    = 16384
+max_output_tokens = 4096
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gpt-4o-mini"
+context_window    = 128000
+max_output_tokens = 4096
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gpt-4o"
+context_window    = 128000
+max_output_tokens = 4096
+image             = true
+checked           = "2026-12-21"

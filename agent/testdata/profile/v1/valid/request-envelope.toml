@@ -1,0 +1,15 @@
+# The request's envelope: headers of every request, the one that says who initiated it, and those
+# of a request that carries an image.
+schema   = 1
+id       = "request-envelope"
+protocol = "openai-chat"
+base_url = "http://localhost:8000/v1"
+
+[quirks]
+initiator_header = { value = "X-Initiator", required = true }
+
+[quirks.request_headers]
+"X-Title" = "agent"
+
+[quirks.headers_with_image]
+"X-Image" = "true"

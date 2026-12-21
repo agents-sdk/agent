@@ -89,11 +89,11 @@ impl Endpoint for ResponsesEndpoint {
         request_body(req, &self.0)
     }
 
-    fn headers(&self) -> Vec<(&'static str, String)> {
+    fn headers(&self, _req: &Request) -> Vec<(String, String)> {
         self.0
             .originator
             .iter()
-            .map(|value| ("originator", value.clone()))
+            .map(|value| ("originator".to_owned(), value.clone()))
             .collect()
     }
 
@@ -116,7 +116,7 @@ impl Endpoint for ResponsesEndpoint {
 mod tests {
     use super::*;
     use crate::ai::protocols::{FEATURES, PROTOCOLS};
-    use crate::provider::{Content, ErrorKind, ModelId, StopReason};
+    use crate::provider::{Content, ErrorKind, Message, ModelId, StopReason};
 
     /// One whole reply as the `ChatGPT` backend sends it: created, an item done, then a terminal
     /// event whose response lists no output.
@@ -148,13 +148,18 @@ mod tests {
             .collect()
     }
 
+    /// A request of the provider's whose last message is the user's.
+    fn asked() -> Request {
+        Request::new(ModelId::parse("x/m").unwrap()).with_message(Message::user("hi"))
+    }
+
     #[test]
     fn a_profile_without_quirks_is_the_protocol_under_its_name() {
         let (endpoint, warnings) = configure_with("");
         assert!(warnings.is_empty(), "{warnings:?}");
         assert_eq!(endpoint.provider(), "codex");
         assert_eq!(endpoint.path(), "/responses");
-        assert_eq!(endpoint.headers(), Vec::new());
+        assert_eq!(endpoint.headers(&asked()), Vec::new());
         assert_eq!(endpoint.request_id_header(), Some("x-request-id"));
     }
 
@@ -162,7 +167,10 @@ mod tests {
     fn the_originator_is_a_header_of_every_request() {
         let (endpoint, warnings) = configure_with("originator = \"agent\"\n");
         assert!(warnings.is_empty(), "{warnings:?}");
-        assert_eq!(endpoint.headers(), vec![("originator", "agent".to_owned())]);
+        assert_eq!(
+            endpoint.headers(&asked()),
+            vec![("originator".to_owned(), "agent".to_owned())]
+        );
     }
 
     #[test]

@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("github-copilot"), model: Some("gpt-4o-2024-11-20"), response_id: Some("chatcmpl-REDACTED_2"), request_id: None, state: None } }
+Text[0] ×11: "The harbor label is \"crimson-harbor.\""
+Usage(Usage { input: 67, cache_read: 0, cache_write: 0, output: 12, reasoning: 0, cost: None })
+BlockDone { index: 0, content: Text(Text { text: "The harbor label is \"crimson-harbor.\"", annotations: [] }) }
+Stop { reason: EndTurn, state: None }
+ended

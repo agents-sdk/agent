@@ -82,6 +82,10 @@ impl Endpoint for ChatEndpoint {
         request::warnings(req, body, &self.0)
     }
 
+    fn headers(&self, req: &Request) -> Vec<(String, String)> {
+        self.0.envelope.headers(req)
+    }
+
     fn decoder(&self) -> Box<dyn Decoder> {
         let decoder: Box<dyn Decoder> = Box::new(Some(StreamDecoder::new(&self.0)));
         match &self.0.think_tags {
