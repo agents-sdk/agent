@@ -1,0 +1,33 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+{
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "input": [
+    {
+      "content": [
+        {
+          "text": "hi",
+          "type": "input_text"
+        }
+      ],
+      "role": "user",
+      "type": "message"
+    }
+  ],
+  "model": "gpt-5.4",
+  "store": false,
+  "stream": true,
+  "text": {
+    "format": {
+      "name": "output",
+      "schema": {
+        "type": "object"
+      },
+      "strict": true,
+      "type": "json_schema"
+    }
+  }
+}

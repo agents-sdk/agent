@@ -1,0 +1,85 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+{
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "input": [
+    {
+      "content": [
+        {
+          "text": "Weather in Paris?",
+          "type": "input_text"
+        }
+      ],
+      "role": "user",
+      "type": "message"
+    },
+    {
+      "arguments": "{\"city\":\"Paris\"}",
+      "call_id": "call_Paris",
+      "name": "weather",
+      "type": "function_call"
+    },
+    {
+      "call_id": "call_Paris",
+      "output": "15°C",
+      "type": "function_call_output"
+    },
+    {
+      "content": [
+        {
+          "text": "And in Shanghai?",
+          "type": "input_text"
+        }
+      ],
+      "role": "user",
+      "type": "message"
+    },
+    {
+      "arguments": "{\"city\":\"Shanghai\"}",
+      "call_id": "call_Shanghai",
+      "name": "weather",
+      "type": "function_call"
+    },
+    {
+      "call_id": "call_Shanghai",
+      "output": "22°C",
+      "type": "function_call_output"
+    },
+    {
+      "content": "Shanghai is at 22°C.",
+      "role": "assistant",
+      "type": "message"
+    }
+  ],
+  "instructions": "You are a weather assistant",
+  "max_output_tokens": 1024,
+  "model": "gpt-6-astra",
+  "parallel_tool_calls": true,
+  "reasoning": {
+    "effort": "high",
+    "summary": "auto"
+  },
+  "store": false,
+  "stream": true,
+  "tools": [
+    {
+      "description": "Look up the weather for a city",
+      "name": "weather",
+      "parameters": {
+        "properties": {
+          "city": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "city"
+        ],
+        "type": "object"
+      },
+      "type": "function"
+    }
+  ]
+}

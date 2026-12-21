@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("openai-codex"), model: Some("gpt-5.4"), response_id: Some("resp_REDACTED_2"), request_id: None, state: None } }
+Text[0] ×16: "Your favorite color is teal, and the harbor label was crimson-harbor."
+BlockDone { index: 0, content: Text(Text { text: "Your favorite color is teal, and the harbor label was crimson-harbor.", annotations: [] }) }
+Usage(Usage { input: 171, cache_read: 0, cache_write: 0, output: 20, reasoning: 0, cost: None })
+Stop { reason: EndTurn, state: None }
+ended

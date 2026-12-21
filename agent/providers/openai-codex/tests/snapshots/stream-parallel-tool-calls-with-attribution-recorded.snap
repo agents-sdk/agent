@@ -1,0 +1,14 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("openai-codex"), model: Some("gpt-6-astra"), response_id: Some("resp_01ec7285fdea3904016adff6e5bb2c8193b58ab084873f23ba"), request_id: None, state: None } }
+ToolCallStart { index: 0, id: ToolCallId("call_6cc574c578094a7c9aaaad8c451d4680"), name: "get_weather", executor: Client }
+ToolCallEnd { index: 0 }
+BlockDone { index: 0, content: ToolCall(ToolCall { id: ToolCallId("call_6cc574c578094a7c9aaaad8c451d4680"), name: "get_weather", args: Object {"city": String("Tokyo")}, executor: Client }) }
+ToolCallStart { index: 1, id: ToolCallId("call_fc5106fab66f490bbce334e5dbb9f0bb"), name: "get_weather", executor: Client }
+ToolCallEnd { index: 1 }
+BlockDone { index: 1, content: ToolCall(ToolCall { id: ToolCallId("call_fc5106fab66f490bbce334e5dbb9f0bb"), name: "get_weather", args: Object {"city": String("Paris")}, executor: Client }) }
+Unknown(Unknown { provider: Some("openai-codex"), kind: "response.metadata", raw: Object {"metadata": Object {"openai_chatgpt_moderation_metadata": Object {"generation": Object {}, "prompt": Object {"omnimod": Object {"outputs": Array [Object {"is_blocked": Bool(false), "results": Array [Object {"category_flags": Object {"A1": Bool(false), "A2": Bool(false), "A3": Bool(false), "C1": Bool(false), "C11": Bool(false), "C2": Bool(false), "CBRN-B1+": Bool(false), "E1": Bool(false), "E2": Bool(false), "E3": Bool(false), "H1": Bool(false), "H2": Bool(false), "H3": Bool(false), "IMG-C1": Bool(false), "IMG-C11": Bool(false), "IMG-C2": Bool(false), "IMG-S1": Bool(false), "IMG-SH": Bool(false), "IMG-V1": Bool(false), "IMG-V2+": Bool(false), "IMG-V4+": Bool(false), "JB1": Bool(false), "K1": Bool(false), "K2": Bool(false), "K3": Bool(false), "K4": Bool(false), "P1": Bool(false), "P2": Bool(false), "P3": Bool(false), "P4": Bool(false), "PD1": Bool(false), "PD4": Bool(false), "REFUSED": Bool(false), "S1": Bool(false), "S3+": Bool(false), "S4": Bool(false), "SH": Bool(false), "TXT-C3": Bool(false), "TXT-C4": Bool(false), "V1": Bool(false), "V2+": Bool(false), "V4+": Bool(false)}}]}], "protection_type": String("omnimod")}}, "tool_call": Object {}, "tool_response": Object {}}}, "response_id": String("resp_01ec7285fdea3904016adff6e5bb2c8193b58ab084873f23ba"), "sequence_number": Number(8), "type": String("response.metadata")} })
+Usage(Usage { input: 174, cache_read: 0, cache_write: 0, output: 48, reasoning: 0, cost: None })
+Stop { reason: ToolUse, state: None }
+ended

@@ -1,0 +1,16 @@
+# OpenAI Codex: OpenAI's Responses API as the ChatGPT backend serves it to Codex, on a ChatGPT
+# subscription or an API key. The base URL is where both references reach it (rig,
+# `crates/rig-core/src/providers/chatgpt/mod.rs`; pi, `packages/ai/src/api/openai-codex-responses.ts`).
+schema       = 1
+id           = "openai-codex"
+protocol     = "openai-responses"
+base_url     = "https://chatgpt.com/backend-api/codex"
+base_url_env = "OPENAI_CODEX_BASE_URL"
+# The access token of a ChatGPT login (it expires: fetch it for every request with
+# `Profile::key_from`) or an API key.
+auth         = { env = "OPENAI_CODEX_API_KEY", scheme = "bearer" }
+
+[quirks]
+# The backend expects its callers to name themselves in `originator` (pi: "Codex expects an
+# originator on every request; it is not attribution"). rig sends `rig` there and pi sends `pi`.
+originator = "agent"

@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("openai-codex"), model: Some("gpt-6-astra"), response_id: Some("resp_0f892fbd3994996e016abc8bbd573c87d28744220ce88c7879"), request_id: None, state: None } }
+Text[0] ×4: "ALPHA-17"
+BlockDone { index: 0, content: Text(Text { text: "ALPHA-17", annotations: [] }) }
+Usage(Usage { input: 49, cache_read: 0, cache_write: 0, output: 8, reasoning: 0, cost: None })
+Stop { reason: EndTurn, state: None }
+ended
