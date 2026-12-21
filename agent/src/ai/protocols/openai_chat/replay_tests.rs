@@ -11,7 +11,7 @@ use super::{
 };
 use crate::ai::accumulate::Accumulator;
 use crate::ai::normalize::check_order;
-use crate::ai::protocols::Envelope;
+use crate::ai::protocols::endpoint::Envelope;
 use crate::provider::{Error, ErrorKind, Executor, StopReason, StreamEvent};
 
 const TEXT: &str = include_str!("../../../../testdata/openai_chat/text.sse");
