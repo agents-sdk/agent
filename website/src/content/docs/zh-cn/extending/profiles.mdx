@@ -1,0 +1,69 @@
+---
+title: 提供方配置
+description: 用几行 TOML 描述一个说 OpenAI、Anthropic、Perplexity 或 Cohere API 的端点，以及它的特殊之处（quirks）。
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+大多数模型服务都使用某个现有协议，只是各有一些小差异。**配置**（profile）用 TOML 描述这样一个端点：它在哪里、如何认证、和协议有什么不同。每个内置提供方都是一份配置；你也可以写自己的。
+
+```rust
+use agent::Profile;
+
+const GATEWAY: &str = r#"
+schema   = 1
+id       = "gateway"
+protocol = "openai-chat"
+base_url = "https://llm.internal.example/v1"
+auth     = { scheme = "bearer", env = "GATEWAY_KEY" }
+
+[quirks]
+max_tokens_field  = "max_tokens"
+structured_output = "json_object"
+"#;
+
+let gateway = Profile::from_toml(GATEWAY)?;
+for warning in gateway.warnings() {
+    eprintln!("profile: {warning}"); // 未知的键会被报告，但不会导致失败
+}
+let model = gateway.model("llama-4-70b")?; // ID: gateway/llama-4-70b
+```
+
+## 字段
+
+| 字段 | 含义 |
+| --- | --- |
+| `schema` | `1` |
+| `id` | 模型 ID 中的提供方部分（`a-z`、`0-9`、`-`） |
+| `protocol` | `openai-chat`、`anthropic-messages`、`perplexity-agent` 或 `cohere-chat` |
+| `base_url` | 请求发往哪里 |
+| `base_url_env` | 设置后覆盖 `base_url` 的环境变量 |
+| `auth` | `{ scheme = "bearer", env = "VAR" }`（`Authorization: Bearer` 请求头）、`{ scheme = "header", header = "x-api-key", env = "VAR" }`，或 `{ scheme = "none" }`；密钥可选时加上 `required = false` |
+| `[quirks]` | 端点和协议的差异；见下文 |
+
+密钥和 base URL 也可以在代码里设置，覆盖配置中的值：`.key(..)`、`.key_from(..)`、`.base_url(..)`（见[密钥与凭据](/zh-cn/production/credentials/)）。
+
+## `openai-chat` 端点的 quirks
+
+| Quirk | 取值 |
+| --- | --- |
+| `max_tokens_field` | `max_completion_tokens`（OpenAI）或 `max_tokens`（大多数其他端点） |
+| `developer_role` | 端点要求系统提示词以 `developer` 消息发送时为 `true` |
+| `reasoning_field` | 携带推理文本的字段，比如 `reasoning_content` |
+| `send_reasoning` | `never`、`current_turn` 或 `always`：下一次请求时把推理内容一并发回 |
+| `usage_in_stream` | 请求时用量在最后一个分块里返回则为 `end`，从不返回则为 `none` |
+| `structured_output` | `json_schema`、`json_object` 或 `none` |
+| `think_tags` | 一个标签名，用于该端点的模型把推理以 `<think>…</think>` 写在文本里的情况 |
+| `think_starts_inside` | 响应一开始就处在推理内部时为 `true`（需要 `think_tags`） |
+| `finish_reasons` | 一张表，把额外的结束原因映射到 `end_turn`、`tool_use`、`max_tokens` 等 |
+| `error_codes` | 一张表，把额外的错误码映射到 `rate_limited`、`overloaded`、`auth` 等 |
+
+`anthropic-messages` 端点有 `api_version`，即要发送的 `anthropic-version` 请求头。`perplexity-agent` 和 `cohere-chat` 端点目前不读取任何 quirk：前者是 Perplexity 自己的 API，后者是 Cohere 的，目前没有已知的端点使用它们又和原厂有差异。
+
+## 贡献一个内置提供方
+
+一个内置提供方就是 [`agent/providers/`](https://github.com/agents-sdk/agent/tree/main/agent/providers) 下的一个目录：`provider.toml`（配置）、可选的 `models.toml`（模型目录：上下文窗口、输出上限、推理强度）以及测试数据。新增一个提供方的 pull request 只改动这一个目录。目录里的 README 说明了完整格式。
+
+<Aside>
+	当某个端点的行为无法用任何 quirk 描述时，那就是这个协议的一个新 quirk，用单独的 pull request 添加。配置里永远不包含代码。
+</Aside>

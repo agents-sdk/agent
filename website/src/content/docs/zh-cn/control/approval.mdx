@@ -1,0 +1,135 @@
+---
+title: 审批
+description: 在工具运行之前，让人（或策略）来决定：允许、拒绝或修改这次调用。
+---
+
+import Program from '../../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+有些工具会改变外部状态：写文件、发邮件、花钱。审批让人（或者规则）在这类调用运行前做决定。
+
+审批分两部分：
+
+1. 注册工具时，**标记**需要审批的工具。
+2. 在一个 `approve` hook 里**决定**，它会收到每一个被标记的调用。
+
+<Program name="approval" />
+
+## 标记工具
+
+```rust
+use agent::Tool; // 引入 `needs_approval`
+
+let agent = Agent::new(model)
+    .tool(ReadFileTool)                        // 从不询问
+    .tool(DeleteFileTool.needs_approval())     // 总是询问
+    .tool(PayTool.needs_approval_if(|args| {   // 只对大额询问
+        args["amount"].as_u64().is_none_or(|amount| amount > 100)
+    }));
+```
+
+在 `#[tools]` 块里，用 `#[tool(needs_approval)]` 标记方法。
+
+如果没有标记任何工具，但设置了 `approve` hook，那么 hook 会看到**每一个**调用。只要至少标记了一个工具，就只有被标记的调用会送到 hook。
+
+## 做决定
+
+hook 收到这次调用（它的 `name` 和 JSON 格式的 `args`）以及这次运行的[上下文](/zh-cn/control/context/)，返回一个 `Approval`：
+
+| 回答 | 效果 |
+| --- | --- |
+| `Approval::Allow` | 工具运行 |
+| `Approval::deny(reason)` | 工具不运行；模型收到 `reason` 作为错误结果，可以据此调整 |
+| `Approval::rewrite(args)` | 工具用这组参数运行 |
+| `Approval::Suspend` | 稍后在运行之外决定；见[稍后决定](#稍后决定) |
+
+```rust
+use agent::Approval;
+use serde_json::json;
+
+let agent = agent.approve(|call, _cx| async move {
+    match call.name.as_str() {
+        // 不管模型要求什么，写操作都限制在沙箱目录内。
+        "write_file" => {
+            let path = call.args["path"].as_str().unwrap_or_default();
+            Approval::rewrite(json!({ "path": format!("sandbox/{path}"), "content": call.args["content"] }))
+        }
+        "delete_file" => Approval::deny("deleting files is disabled in this workspace"),
+        _ => Approval::Allow,
+    }
+});
+```
+
+## 等人来决定
+
+hook 是 `async` 的：它可以等待任意长的时间，等终端里的确认、网页上的按钮，或一条聊天消息。典型的 Web 方案是把调用发给浏览器，然后在一个 channel 上等待：
+
+```rust
+use tokio::sync::{mpsc, oneshot};
+
+let (to_ui, mut requests) = mpsc::channel::<(ToolCall, oneshot::Sender<Approval>)>(16);
+let agent = agent.approve(move |call, _cx| {
+    let to_ui = to_ui.clone();
+    async move {
+        let (answer, wait) = oneshot::channel();
+        if to_ui.send((call, answer)).await.is_err() {
+            return Approval::deny("no one is there to approve");
+        }
+        wait.await.unwrap_or_else(|_| Approval::deny("the request was abandoned"))
+    }
+});
+// 在别处：从 `requests` 接收，展示这次调用，把人的回答发回去。
+```
+
+一轮中有多个调用需要审批时，hook 会同时为每个调用被调用，界面可以把它们放在一起展示。
+
+## 稍后决定
+
+在 hook 里等待，会让这次运行和整个进程一直存活，直到人做出回答。如果回答可能明天才来，就改为返回 `Approval::Suspend`：这一轮的其他调用照常运行，然后运行以 `Outcome::Suspended` 结束，并发出 `Event::Suspended(checkpoint)`。期间没有任何东西在等待。
+
+```rust
+let agent = Agent::new(model)
+    .tool(RefundTool.needs_approval())
+    .approve(|call, _| async move {
+        if call.args["cents"].as_u64().unwrap_or(0) > 10_000 {
+            Approval::Suspend // 由主管决定，他什么时候有空都行
+        } else {
+            Approval::Allow
+        }
+    });
+
+// 运行结束；把挂起时的 checkpoint 存起来（它可以序列化）。
+while let Some(event) = run.next().await {
+    if let Event::Suspended(checkpoint) = event? {
+        store.save(&checkpoint).await?;
+    }
+}
+
+// 第二天：应用主管的回答，继续运行。
+let checkpoint = store.load().await?;
+let id = checkpoint.awaiting()[0].id.clone();
+let run = agent.resume(checkpoint.decide(id, Approval::Allow))?;
+```
+
+`decide` 接受和 hook 一样的回答：`Allow`、`Rewrite`（历史会记录新参数）、`Deny`（模型会看到你的理由），或者 `Suspend` 继续等待。还有调用没人决定时，`resume` 会拒绝这个 checkpoint。运行挂起期间它的轮次是打开的，所以发给它的 steer 不会加进历史，而是以 `Delivery::NotDelivered` 返回，恢复后再重发。`resume` 的用法见[持久运行](/zh-cn/production/durable/)。
+
+## 分层
+
+再次调用 `.approve(..)` 会新增一层审批，而不是替换第一层。各层按添加顺序运行；第一个 `Deny` 或 `Suspend` 结束整条链，前一层的改写就是下一层看到的参数。这样策略库可以加上自己的规则，而不需要了解你的规则：
+
+```rust
+let agent = Agent::new(model)
+    .tool(WriteFileTool.needs_approval())
+    .approve(|call, _| async move {                    // 策略：先运行
+        if call.args["path"].as_str() == Some(".env") {
+            Approval::deny(".env is protected")
+        } else {
+            Approval::Allow
+        }
+    })
+    .approve(|call, _| ask_the_user(call));            // 然后是人
+```
+
+<Aside>
+	顺序很重要：把廉价的自动规则放在人工审批之前，可以免去那些反正会被拒绝的问题。各种 hook 如何叠加，见 [Hooks](/zh-cn/control/hooks/#分层)。
+</Aside>

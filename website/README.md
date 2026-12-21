@@ -17,6 +17,25 @@ npm run build    # static site in dist/
   follows.
 - Short fragments are written in the pages; keep them in step with the API.
 
+## Languages
+
+English is at the site root (`src/content/docs/`), Simplified Chinese under `/zh-cn/`
+(`src/content/docs/zh-cn/`, the same file names). The language switcher is Starlight's.
+
+- A page changed in English is changed in Chinese in the same pull request. A page missing from
+  `zh-cn/` falls back to English with a notice, so a new page can land before its translation.
+- Links inside a Chinese page point to Chinese pages (`/zh-cn/...`), and anchors use the Chinese
+  headings (`/zh-cn/control/approval/#稍后决定`).
+- Code stays as it is; comments in short fragments may be translated, the programs from
+  `examples/guide/` are shown unchanged.
+- Sidebar labels have a `translations: { 'zh-CN': '…' }` entry in `astro.config.mjs`.
+
+## Brand
+
+The logo is a spark between code braces, `{✦}`: AI built in code. It is one file, a white mark on an
+#F05A23 rounded tile, used beside the title (`src/assets/logo.svg`, the same on light and dark
+themes) and as the favicon (`public/favicon.svg`). The accent colors are in `src/styles/custom.css`.
+
 ## Deploying
 
 The Vercel project's **Root Directory** is `website`; `vercel.json` sets the rest. Vercel builds the

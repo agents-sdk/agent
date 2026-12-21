@@ -1,0 +1,52 @@
+---
+title: 可观测性
+description: 用运行事件记录、度量和追踪每一次模型调用和工具调用。
+---
+
+import Program from '../../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+观察者需要的一切都在运行事件里：记录日志、度量、追踪 agent，都不需要 hooks 或中间件。有三个事件带有时间信息：
+
+| 事件 | 字段 |
+| --- | --- |
+| `ModelCall(call)` | `turn`、`model`（请求的模型）、`meta`（**实际回答**的模型、`response_id`、`request_id`）、`usage`、`stop`、`started`、`duration`、`first_output`（首 token 时间）、`transport`（HTTP 状态和响应头） |
+| `ToolStart { id, at }` | 工具调用开始运行的时间（在审批之后） |
+| `ToolDone { id, duration }` | 运行了多久，包括 `after_tool`；随后是它的 `ToolResult` |
+
+<Program name="observability" />
+
+## 各字段的用途
+
+- **`meta.model`**：提供方会解析别名（`gpt-5` → 某个带日期的版本）。记录实际回答的模型，才能确切知道回答是谁产出的。
+- **`meta.request_id`**：提供方客服会要的 ID。错误里也带着它（`e.request_id()`）。
+- **`first_output`**：首 token 时间，也就是用户感受到的延迟。
+- **`stop: None`**：调用失败或被丢弃（[打断](/zh-cn/control/steering/)会重新发起调用；两次都会报告）。
+- **`transport.headers`**：原始响应头，包括提供方的限流响应头（`x-ratelimit-remaining-tokens`、`anthropic-ratelimit-requests-remaining` 等）。库不解读它们，你按自己的提供方去读。
+
+```rust
+if let Event::ModelCall(call) = &event {
+    if let Some(remaining) = call.transport.as_ref().and_then(|t| t.header("x-ratelimit-remaining-requests")) {
+        metrics::gauge!("llm_requests_remaining").set(remaining.parse::<f64>().unwrap_or(0.0));
+    }
+}
+```
+
+## OpenTelemetry
+
+span 需要开始和结束时间；`ModelCall` 有 `started` 和 `duration`，工具事件有 `at` 和 `duration`，所以订阅者可以事后为每次调用构建 span，并遵循 [GenAI 语义约定](https://opentelemetry.io/docs/specs/semconv/gen-ai/)：
+
+| 事件 | Span | 属性 |
+| --- | --- | --- |
+| `ModelCall` | `chat {model}` | `gen_ai.request.model`、`gen_ai.response.model`、`gen_ai.response.id`、`gen_ai.usage.input_tokens`、`gen_ai.usage.output_tokens` |
+| `ToolStart` + `ToolDone` | `execute_tool {name}` | `gen_ai.tool.name`、`gen_ai.tool.call.id` |
+
+仓库里有一个完整的示例：[`examples/apps/spans.rs`](https://github.com/agents-sdk/agent/blob/main/examples/apps/spans.rs)。因为它只读取事件，所以无论是运行中的实时事件，还是从存储中读回的事件，它都能处理。
+
+<Aside>
+	为什么用事件而不是回调：回调里一个慢的导出器会拖慢 agent。事件在循环之外消费，订阅者能处理多快就多快。
+</Aside>
+
+## 单次模型调用
+
+在 agent 之外，单次调用的 `Response` 也携带同样的信息：`usage`、`message.meta`（模型、响应 ID 和请求 ID）、`warnings` 和 `transport`。

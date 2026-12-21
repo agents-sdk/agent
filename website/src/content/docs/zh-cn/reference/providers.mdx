@@ -1,0 +1,52 @@
+---
+title: 内置提供方
+description: agent 内置的每个提供方：ID、密钥变量和默认地址。
+---
+
+每个提供方的用法都是 `id/model`，例如 `deepseek/deepseek-chat`。提供方的地址可以用它的 base URL 变量修改，或者在代码里用 `Profile::built_in(id)?.base_url(..)` 修改。
+
+## 云端
+
+| ID | 提供方 | 密钥变量 | Base URL 变量 | 模型目录 |
+| --- | --- | --- | --- | --- |
+| `anthropic` | Anthropic | `ANTHROPIC_API_KEY` | `ANTHROPIC_BASE_URL` | 有 |
+| `openai` | OpenAI | `OPENAI_API_KEY` | `OPENAI_BASE_URL` | |
+| `cerebras` | Cerebras | `CEREBRAS_API_KEY` | `CEREBRAS_BASE_URL` | 有 |
+| `cohere` | Cohere（Chat API） | `COHERE_API_KEY` | `COHERE_BASE_URL` | 有 |
+| `cohere-compat` | Cohere（兼容 API：OpenAI 格式） | `COHERE_COMPAT_API_KEY` | `COHERE_COMPAT_BASE_URL` | 有 |
+| `deepseek` | DeepSeek | `DEEPSEEK_API_KEY` | `DEEPSEEK_BASE_URL` | 有 |
+| `doubao` | 火山引擎豆包（方舟） | `ARK_API_KEY` | `ARK_BASE_URL` | 有 |
+| `fireworks` | Fireworks AI | `FIREWORKS_API_KEY` | `FIREWORKS_BASE_URL` | 有 |
+| `groq` | Groq | `GROQ_API_KEY` | `GROQ_BASE_URL` | 有 |
+| `hunyuan` | 腾讯混元 | `TENCENT_TOKENHUB_API_KEY` | `HUNYUAN_BASE_URL` | 有 |
+| `minimax` | MiniMax | `MINIMAX_API_KEY` | `MINIMAX_BASE_URL` | 有 |
+| `mistral` | Mistral AI | `MISTRAL_API_KEY` | `MISTRAL_BASE_URL` | 有 |
+| `moonshot` | 月之暗面（Kimi） | `MOONSHOT_API_KEY` | `MOONSHOT_BASE_URL` | 有 |
+| `openrouter` | OpenRouter | `OPENROUTER_API_KEY` | `OPENROUTER_BASE_URL` | |
+| `perplexity` | Perplexity（Agent API） | `PERPLEXITY_API_KEY` | `PERPLEXITY_BASE_URL` | 有 |
+| `qianfan` | 百度千帆 | `QIANFAN_API_KEY` | `QIANFAN_BASE_URL` | 有 |
+| `qwen` | 阿里通义千问（DashScope） | `DASHSCOPE_API_KEY` | `DASHSCOPE_BASE_URL` | 有 |
+| `together` | Together AI | `TOGETHER_API_KEY` | `TOGETHER_BASE_URL` | 有 |
+| `xai` | xAI | `XAI_API_KEY` | `XAI_BASE_URL` | 有 |
+| `zhipu` | 智谱 AI（GLM） | `ZHIPU_API_KEY` | `ZHIPU_BASE_URL` | 有 |
+
+`perplexity` 和 `cohere` 使用各自的协议，它们不是默认特性：要使用，就开启 `perplexity` 或 `cohere` 特性（见[特性开关](/zh-cn/reference/features/)）。`cohere-compat` 使用和 `cohere` 相同的密钥（放在 `COHERE_COMPAT_API_KEY` 中），默认特性就够用。
+
+## 本地与自托管
+
+这些不需要密钥（如果你的服务需要，就设置对应变量）。
+
+| ID | 服务 | 默认地址（变量） | 可选的密钥变量 |
+| --- | --- | --- | --- |
+| `ollama` | Ollama | `http://localhost:11434/v1`（`OLLAMA_BASE_URL`） | `OLLAMA_API_KEY` |
+| `lm-studio` | LM Studio | `http://localhost:1234/v1`（`LMSTUDIO_BASE_URL`） | `LMSTUDIO_API_KEY` |
+| `llama-cpp` | llama.cpp server | `http://localhost:8080/v1`（`LLAMACPP_BASE_URL`） | `LLAMACPP_API_KEY` |
+| `vllm` | vLLM | `http://localhost:8000/v1`（`VLLM_BASE_URL`） | `VLLM_API_KEY` |
+| `sglang` | SGLang | `http://localhost:30000/v1`（`SGLANG_BASE_URL`） | `SGLANG_API_KEY` |
+| `openai-chat` | 任意 Chat Completions 端点 | 设置 `OPENAI_CHAT_BASE_URL` | `OPENAI_CHAT_API_KEY` |
+
+## 模型目录
+
+有模型目录的提供方知道它的模型的上下文窗口、输出上限和推理强度（`model.info()`）。不在目录里的模型照样能用，使用协议的默认值。
+
+权威列表是 [`agent/providers/`](https://github.com/agents-sdk/agent/tree/main/agent/providers) 目录：每个提供方一个目录，包含它的配置和模型目录。

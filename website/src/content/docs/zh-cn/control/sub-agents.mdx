@@ -1,0 +1,40 @@
+---
+title: 子 agent
+description: 让 agent 把工作委派给其他 agent，并跟踪它们在做什么。
+---
+
+import Program from '../../../../components/Program.astro';
+
+一个 agent 可以作为另一个 agent 的工具。主 agent 决定委派什么；每个子 agent 用自己的模型、系统提示词和工具工作，并把最终回答作为工具结果返回。
+
+<Program name="sub_agents" />
+
+## `as_tool`
+
+```rust
+let tool = researcher.as_tool("research", "Researches one focused question");
+```
+
+这个工具只有一个参数 `task`（字符串），它就是子 agent 的 prompt。工具结果是子 agent 的最终回答。每次调用都从子 agent 的配置开始，使用全新的对话：要给它什么上下文，由主 agent 写在 task 里。
+
+子 agent 也可以有自己的子 agent，还可以使用不同的提供方：搜索用便宜快速的模型，写作用能力强的模型。
+
+## 跟踪子 agent 在做什么
+
+子 agent 工作期间，它的每个事件都会作为运行它的那个调用的 `Event::ToolProgress` 送到主 agent 的运行中。进度的 `data` 就是子 agent 事件的 JSON，界面用 serde 解码即可：
+
+```rust
+if let Event::ToolProgress { id, data, .. } = event {
+    if let Ok(inner) = serde_json::from_value::<Event>(data) {
+        // `inner` 是子 agent 的事件；`id` 是主 agent 中运行它的那个工具调用。
+    }
+}
+```
+
+主 agent 的 `ToolCall` 事件（带着相同的 `id`）会告诉你这是哪个子 agent。
+
+## 上下文、取消与用量
+
+- 子 agent 的运行会拿到主 agent 运行的[上下文](/zh-cn/control/context/)。
+- 丢弃主 agent 的运行，会取消它正在等待的子 agent。
+- 子 agent 的模型调用出现在它自己的事件里（`ModelCall`，嵌套在进度中）；主 agent 的 summary 只统计主 agent 自己的调用。

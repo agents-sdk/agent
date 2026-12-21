@@ -1,0 +1,73 @@
+---
+title: Agent 与循环
+description: agent 如何运行、如何结束，以及如何配置。
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+`Agent` 把模型、系统提示词、工具和 hooks 组合在一起，运行一个循环：
+
+1. 把对话发给模型；
+2. 如果回答要求调用工具，就执行它们（需要审批的先审批）；
+3. 把回答和工具结果加入对话，回到第 1 步；
+4. 当模型不再要求工具、直接回答时，运行完成。
+
+## 构建 agent
+
+```rust
+use agent::Agent;
+
+let agent = Agent::new(model)
+    .system("You are a support assistant for Acme. Be brief and friendly.")
+    .tool(LookupOrderTool)
+    .tools(KnowledgeBase::new())
+    .max_turns(25); // 可选的保险
+```
+
+构建方法都返回 agent 本身，配置从上往下读就行，没有 `build()` 这一步。
+
+| 方法 | 设置什么 |
+| --- | --- |
+| `.system(text)` | 每次模型调用的系统提示词 |
+| `.tool(t)` / `.tools(set)` | 工具 |
+| `.max_turns(n)` | 调用模型 `n` 次后结束运行（`Outcome::MaxTurns`） |
+| `.tool_concurrency(n)` | 一轮中最多同时运行 `n` 个工具调用 |
+| `.context(value)` | 每次运行的工具和 hooks 都能读取的值；见[运行上下文](/zh-cn/control/context/) |
+| `.approve(..)`、`.prepare(..)`、`.finish_turn(..)` 等 | hooks；见 [Hooks](/zh-cn/control/hooks/) |
+
+## 运行
+
+`agent.prompt(message)` 启动一次运行并返回一个 `Run`。和 prompt 一样，它有两种消费方式：
+
+```rust
+let summary = agent.prompt("Where is my order #1042?").await?;   // 结果
+let mut events = agent.prompt("And #1043?").stream();             // 事件
+```
+
+`Summary` 包含最后一条消息（`summary.text()`）、轮数 `turns`、总用量 `usage`，以及结束方式 `outcome`。
+
+## 运行如何结束
+
+| `Outcome` | 原因 |
+| --- | --- |
+| `Completed` | 模型不再要求工具，直接回答了 |
+| `MaxTurns` | 达到了你设置的 `max_turns` 上限 |
+| `Terminated` | 最后一轮的每个工具调用都要求结束运行（`Output::terminate`） |
+| `Stopped` | 某个 `finish_turn` hook 决定停止 |
+| `Suspended` | 某个调用在等待运行之外的决定；见[审批](/zh-cn/control/approval/#稍后决定) |
+| `Aborted` | 运行被丢弃或中止 |
+| `Failed` | 模型调用失败；`.await` 返回这个错误 |
+
+只有 `Failed` 时 `.await` 才返回 `Err`。其他结束方式都是正常结束，记录在 summary 里；失败运行的错误也会带上失败前已经产出的内容（见[错误与失败](/zh-cn/production/errors/)）。
+
+<Aside type="caution">
+	**没有默认的轮数上限。** 如果 agent 的工具总是引出下一次调用，它可能会循环很久。在需要的地方设置 `max_turns`，或者用 [`finish_turn` hook](/zh-cn/control/hooks/#finish_turn) 自己决定。
+</Aside>
+
+## 同一时间只运行一个
+
+一个 `Agent` 保存一段对话，所以同一时间只运行一个 prompt。在一个 prompt 运行时再启动第二个，会得到 `InvalidRequest` 错误；想往正在运行的 prompt 里加内容，用 [`steer` 或 `follow_up`](/zh-cn/control/steering/)。要服务很多用户，就每段对话一个 agent，或者使用[对话与历史](/zh-cn/agents/history/)里介绍的无状态 `run(history)`。
+
+## Agent 是句柄
+
+`Agent` 克隆成本很低，每个克隆都指向同一个 agent：同一段对话、同一个正在运行的 prompt。把它克隆进一个任务，就能在那里引导它；克隆进一个 Web 处理函数，就能读取它的历史。

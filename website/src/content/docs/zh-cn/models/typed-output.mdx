@@ -1,0 +1,71 @@
+---
+title: 类型化输出
+description: 用 parse::<T>() 和 #[derive(Schema)] 让模型直接返回一个 Rust 结构体。
+---
+
+import Program from '../../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+想要数据而不是一段文字时，就要求一个类型。`parse::<T>()` 会把这个类型的 JSON Schema 随请求一起发送（提供方有结构化输出模式的就用它），并把回答反序列化成 `T`。
+
+<Program name="typed_output" />
+
+## `Schema` 派生
+
+要解析成的类型需要两个派生：serde 的 `Deserialize` 和 `agent::Schema`。
+
+- 类型和字段上的文档注释会成为 schema 里的描述：它们告诉模型每个字段的含义，所以要写给模型看。
+- 支持的类型：字符串、数字、`bool`、`Vec<T>`、`Option<T>`（非必填）、键为字符串的 `HashMap` 和 `BTreeMap`、嵌套结构体、枚举、`Box`、`Arc`，以及 `serde_json::Value`（任意值）。
+- schema 必须遵守的 serde 属性会被遵守：类型上的 `rename_all` 和 `deny_unknown_fields`，字段上的 `rename`、`default` 和 `skip`。
+- 会让 schema 与实际不符的 serde 属性（`flatten`、`tag`、`untagged`、`with` 等）会直接**编译报错**，而不是悄悄地不一致。
+
+```rust
+#[derive(Deserialize, Schema)]
+#[serde(rename_all = "snake_case")]
+enum Priority { Low, Normal, Urgent }
+
+#[derive(Deserialize, Schema)]
+struct Ticket {
+    /// One line, no more than 80 characters
+    title: String,
+    priority: Priority,
+    /// Labels from the team's taxonomy, if any apply
+    #[serde(default)]
+    labels: Vec<String>,
+}
+```
+
+## 回答不符合类型时
+
+`parse` 是严格的：既不修复也不重试。如果回答不是一个合法的 `T`，你会得到 `ErrorKind::Decode` 错误，模型的原始回答仍然保留在里面：
+
+```rust
+use agent::ErrorKind;
+
+match model.prompt(text).parse::<Ticket>().await {
+    Ok(ticket) => file(ticket),
+    Err(e) if e.kind() == ErrorKind::Decode => {
+        let raw = e.partial().map(agent::Message::text).unwrap_or_default();
+        eprintln!("not a ticket: {raw}");
+    }
+    Err(e) => return Err(e),
+}
+```
+
+<Aside>
+	没有原生结构化输出模式的模型，有时会把 JSON 包在 Markdown 代码块里，这会导致 `Decode` 错误。做信息抽取时，优先选择支持结构化输出的提供方和模型，或者在[中间件](/zh-cn/production/middleware/#自己写中间件)里去掉代码块标记。
+</Aside>
+
+## 同时处理很多文档
+
+并发运行多个抽取任务就是普通的异步 Rust。库不设并发上限，按你的限流额度自己选一个：
+
+```rust
+use futures::stream::{self, StreamExt}; // the `futures` crate
+
+let tickets: Vec<_> = stream::iter(emails)
+    .map(|email| { let model = model.clone(); async move { model.prompt(email).parse::<Ticket>().await } })
+    .buffered(8) // at most 8 calls in flight, results in input order
+    .collect()
+    .await;
+```

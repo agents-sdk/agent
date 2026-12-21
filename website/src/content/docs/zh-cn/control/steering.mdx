@@ -1,0 +1,53 @@
+---
+title: 引导与打断
+description: 向运行中的 agent 发送消息、打断它、排队追加任务，并知道每条消息的去向。
+---
+
+import Program from '../../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+一次运行可能要花些时间。用户会改主意、补充细节，或者想换个方向。有三个方法可以从任意任务向 agent 正在运行的 prompt 发送消息：
+
+| 方法 | 消息何时被看到 |
+| --- | --- |
+| `agent.steer(msg)` | 下一次调用模型之前，在当前轮的工具执行完之后 |
+| `agent.interrupt(msg)` | 和 `steer` 一样，但如果当前这次模型调用还没产出任何内容，就丢弃它，带上这条消息重新调用 |
+| `agent.follow_up(msg)` | 在 prompt 原本要结束的时候；运行会带着它继续 |
+
+如果没有正在运行的 prompt，消息就直接加入对话，留给下一次。
+
+<Program name="steering" />
+
+## 消息的去向
+
+每个方法都返回一个 `Steering`。你可以忽略它，也可以 `.await` 它，拿到结果 `Delivery`：
+
+| `Delivery` | 含义 |
+| --- | --- |
+| `Delivered { turn }` | 第 `turn` 轮的模型调用看到了它 |
+| `Appended` | 没有正在运行的 prompt，或者 prompt 先结束了：它已加入对话，留给下一次 prompt |
+| `NotDelivered { reason: Aborted }` | 消息被用到之前，运行就被丢弃了 |
+| `NotDelivered { reason: Failed }` | 消息被用到之前，运行就失败了 |
+| `NotDelivered { reason: Suspended }` | 运行先挂起了（见[稍后决定](/zh-cn/control/approval/#稍后决定)）；恢复后重发 |
+
+```rust
+use agent::core::Delivery;
+
+match agent.steer("Use metric units").await {
+    Delivery::Delivered { turn } => show(format!("applied from step {turn}")),
+    Delivery::Appended => show("saved for your next message"),
+    _ => show("not applied"),
+}
+```
+
+## 安全地打断
+
+`interrupt` 从不停止正在运行的工具，也从不丢弃已经开始生成的回答：一旦模型写出了任何内容，或者工具和 hooks 正在运行，它的行为就和 `steer` 完全一样。当它确实重新发起调用时，新的调用属于同一轮，提供方已经为被丢弃的那次调用报告的 token 仍然计入运行的用量。
+
+## 改为停止
+
+要停止一次运行，丢弃它的流，或者对它调用 `abort()`（见[运行事件](/zh-cn/agents/events/#停止运行)）。等待这次运行的消息会报告为 `NotDelivered { reason: Aborted }`。
+
+<Aside>
+	无状态的 `agent.run(history)` 没有自己的对话，所以没什么可引导的：上面这些方法作用于用 `agent.prompt(..)` 启动的 prompt。
+</Aside>

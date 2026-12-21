@@ -1,0 +1,60 @@
+---
+title: 自定义提供方
+description: 为内部模型服务、网关或测试替身实现 Provider trait。
+---
+
+import Program from '../../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+如果你的模型服务使用 OpenAI Chat Completions 或 Anthropic Messages API，就不需要写代码：写一个[提供方配置](/zh-cn/extending/profiles/)即可。当它使用其他协议时，才需要实现 `Provider`：内部协议、本地推理库、有自己 API 的网关。
+
+<Program name="custom_provider" />
+
+## 这个 trait
+
+```rust
+pub trait Provider: Send + Sync + 'static {
+    fn stream(&self, request: Request) -> EventStream;
+}
+```
+
+只有一个方法。它接收一个 `Request`（模型、系统提示词、消息、工具、参数），返回一个 `StreamEvent` 流。取消就是丢弃这个流，不需要你来实现。
+
+用 `Model::new(provider, ModelId::parse("myprovider/model")?)` 把它包装成模型，所有功能都能用：prompt、类型化输出、中间件、agent。
+
+## 提供方只做映射，其余交给库
+
+提供方只负责把线上格式转成事件。库负责累积文本、把分段的 JSON 拼成工具调用参数、汇总用量、处理取消，并保证事件顺序。你需要发送：
+
+1. 最先发送 `Start { meta }`；
+2. 以增量形式发送内容：`TextDelta`、`ReasoningDelta`、`ToolCallStart` / `ToolCallDelta` / `ToolCallEnd`，每个块用它的 `index` 标识；
+3. 一旦知道用量就发送 `Usage`；
+4. 最后发送 `Stop { reason }`。
+
+`EventStream::new(|tx| async move { … })` 在流被轮询时运行你的异步代码，不会创建新任务，任何执行器都能用。`EventStream::from_events(..)` 用于你已经拿到完整响应的情况。
+
+错误通过流的发送端以 `agent::Error` 发送，并带上正确的 `ErrorKind`，这样重试和回退对待你的提供方就和其他提供方一样。
+
+## 用一致性测试套件检查
+
+测试套件按级别（文本、工具、agent 使用、推理）检查提供方是否符合库依赖的每条规则：
+
+```toml title="Cargo.toml"
+[dev-dependencies]
+agent = { git = "https://github.com/agents-sdk/agent", features = ["conformance"] }
+```
+
+```rust title="tests/conformance.rs"
+use agent::provider::{Level, ModelId};
+
+agent::conformance!(
+    agent::Model::new(MyProvider::from_env(), ModelId::parse("mine/large")?),
+    Level::Tools,
+);
+```
+
+测试会打印每一项检查的报告，提供方达不到该级别就失败。
+
+<Aside>
+	在 `agent` 里，"支持"总是指一个明确的一致性级别：通过 `Tools` 级别的提供方，无论是谁写的，都能用于调用工具的 agent。
+</Aside>

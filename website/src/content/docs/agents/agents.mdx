@@ -56,6 +56,7 @@ let mut events = agent.prompt("And #1043?").stream();             // the events
 | `MaxTurns` | the `max_turns` limit you set was reached |
 | `Terminated` | every tool call of the last turn asked to end the run (`Output::terminate`) |
 | `Stopped` | a `finish_turn` hook decided to stop |
+| `Suspended` | a call waits for a decision made outside the run; see [Approval](/control/approval/#asking-later) |
 | `Aborted` | the run was dropped or aborted |
 | `Failed` | the model call failed; `.await` returns the error |
 

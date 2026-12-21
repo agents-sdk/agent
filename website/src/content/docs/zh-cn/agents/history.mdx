@@ -1,0 +1,61 @@
+---
+title: 对话与历史
+description: agent 如何保存对话、如何读取，以及如何无状态地服务大量用户。
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## 有状态的 agent
+
+`Agent::new(model)` 把对话保存在内存里。每完成一轮就加进去，所以下一次 prompt 会从上一次停下的地方接着来。
+
+```rust
+let agent = Agent::new(model);
+agent.prompt("My favourite language is Rust.").await?;
+agent.prompt("What did I say my favourite language was?").await?; // 它记得
+
+for message in agent.history() {
+    println!("{:?}: {}", message.role, message.text());
+}
+```
+
+历史里永远是**完整的轮次**：调用了工具的助手消息后面，一定跟着这些调用的结果。被中止或失败的轮次不会加进去。
+
+## 无状态运行
+
+服务端通常不会在内存里为每个用户保留一个 agent，而是从数据库加载对话、运行、再把新增的内容存回去。`agent.run(history)` 做的正是这件事：它在你给的历史上运行，自己什么都不保存。
+
+```rust
+let agent = Agent::new(model).tool(SearchTool); // 一个，所有请求共享
+
+async fn handle(agent: &Agent, user_message: String, db: &Db) -> agent::Result<String> {
+    let mut history = db.load().await;
+    history.push(Message::user(user_message));
+    db.append(history.last().cloned()).await;
+
+    let mut run = agent.run(history).stream();
+    let mut answer = String::new();
+    while let Some(event) = run.next().await {
+        match event? {
+            Event::Committed(messages) => db.append_all(messages).await, // 每次变化，一次一整轮
+            Event::Text(delta) => answer.push_str(&delta),
+            _ => {}
+        }
+    }
+    Ok(answer)
+}
+```
+
+历史的每次变化都是一个 `Event::Committed`（或者在[压缩](/zh-cn/control/hooks/#compact)替换它时是 `Event::Compacted`），所以只要存下这些事件，数据库就和历史完全同步。
+
+<Aside>
+	用 `run` 时，同一个 agent 可以同时进行很多次运行，每次都有自己的历史。每次请求的值，比如当前登录用户，放进[运行上下文](/zh-cn/control/context/)。
+</Aside>
+
+## 保存与恢复
+
+要保存一个有状态 agent 的对话并在之后恢复，就做一个快照；见[持久化](/zh-cn/production/persistence/)。
+
+## 长对话
+
+当对话超出上下文窗口时，用 [`compact` hook](/zh-cn/control/hooks/#compact) 把较早的轮次替换成摘要。

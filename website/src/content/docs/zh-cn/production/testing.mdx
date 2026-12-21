@@ -1,0 +1,80 @@
+---
+title: 测试
+description: 用脚本化模型、事件断言、录制的 cassette 和一致性测试套件来测试 agent 和工具。
+---
+
+import Program from '../../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Agent 也是代码，应该有运行快、可离线、每次结果都一样的测试。在测试中开启 `testing` 特性：
+
+```toml title="Cargo.toml"
+[dev-dependencies]
+agent = { git = "https://github.com/agents-sdk/agent", features = ["testing"] }
+```
+
+<Program name="testing" />
+
+## `Faux`：脚本化的模型
+
+`Faux` 按脚本回放，每次模型调用给出一个响应：
+
+| 方法 | 下一个响应 |
+| --- | --- |
+| `.say(text)` | 用文本回答 |
+| `.call(tool, args)` | 调用一个工具 |
+| `.calls([(tool, args), …])` | 在一个响应里调用多个工具 |
+| `.fail(error)` | 调用以这个错误失败 |
+| `.events([…])` | 原样给出这些流事件 |
+
+`faux.model()` 和其他 `Model` 没有区别，所以被测代码不需要改：在一个接收 `Model` 的函数里构建 agent，生产环境传真实模型，测试里传 `faux.model()`。`faux.requests()` 返回模型收到的每一个请求，用来检查你的 agent 发出了什么。
+
+## `Transcript`：对一次运行做断言
+
+`Transcript::of(run).await` 收集一次运行的所有事件：
+
+| 方法 | 返回 |
+| --- | --- |
+| `assert_valid()` | 事件不符合所有规则时 panic：顺序、只有一个 `Done`、每个调用都有回应 |
+| `text()` | 最终回答 |
+| `tool_calls()` | 被调用工具的名称，按顺序 |
+| `tool_results()` | 工具结果 |
+| `events()` | 所有事件 |
+| `summary()` / `error()` | 运行如何结束 |
+
+## 单独测试一个工具
+
+`agent::testing::call(&tool, args)` 不经过模型，直接运行一次工具调用。`call_with(&tool, args, context)` 额外加上一个[运行上下文](/zh-cn/control/context/)。
+
+## Cassette：录制真实响应，反复回放
+
+要针对真实提供方实际发送的内容做测试，就录制一次，之后一直回放：
+
+```rust
+use agent::testing::Cassette;
+
+// 录制（需要密钥；手动运行一次）：
+let cassette = Cassette::new();
+let model = cassette.record("anthropic/claude-sonnet-5-5")?;
+my_agent(model).prompt("…").await?;
+std::fs::write("tests/cassettes/refund.json", cassette.to_json())?;
+
+// 回放（在 CI 中，不需要密钥，也不需要网络）：
+let cassette = Cassette::from_json(include_str!("cassettes/refund.json"))?;
+let model = cassette.replay("anthropic/claude-sonnet-5-5")?;
+```
+
+录制会去掉认证请求头。回放时如果请求和录制的不一致，或者比录制的多出一个，就会以 `InvalidRequest` 失败，所以你的 agent 发送内容的变化一定会被发现。
+
+## 一致性测试套件
+
+如果你写了一个[提供方](/zh-cn/extending/providers/)，一个宏就能对照库所依赖的每条规则检查它：
+
+```rust
+// tests/conformance.rs（需要 `conformance` 特性）
+agent::conformance!(my_provider_model()?, agent::provider::Level::Tools);
+```
+
+<Aside>
+	用 `Faux` 的测试检查的是你的代码，而不是模型的判断力。要评估 agent 在真实任务上表现如何，需要在一组用例上运行真实模型；那是评测（evaluation），不在这个 crate 的范围内。
+</Aside>
