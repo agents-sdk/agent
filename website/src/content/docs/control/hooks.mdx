@@ -120,7 +120,7 @@ A run reaches **durable boundaries**: a turn committed to the history, a compact
 whose tool calls are about to run, a call about to start, a call's result. `journal` is awaited at
 each one, and the run goes no further until it returns `Ok`. Write the entries to storage that
 survives the process, and a crashed run loses nothing it had finished; see
-[Durable runs](/production/persistence/#durable-runs).
+[Durable runs](/production/durable/).
 
 ```rust
 use agent::core::Entry;

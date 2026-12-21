@@ -93,7 +93,7 @@ Attributes on a tool, or methods when you register it:
 | `#[tool(needs_approval)]` | `.needs_approval()` | ask before running it; see [Approval](/control/approval/) |
 | | `.needs_approval_if(rule)` | ask only for some arguments |
 | `#[tool(exclusive)]` | `.exclusive()` | never runs at the same time as another tool call |
-| `#[tool(replay = "safe")]` | `.replayable()` | safe to run again after a crash ([`agent.resume`](/production/persistence/#durable-runs)); `cx.attempt()` tells which run it is |
+| `#[tool(replay = "safe")]` | `.replayable()` | safe to run again after a crash ([`agent.resume`](/production/durable/)); `cx.attempt()` tells which run it is |
 | `#[tool(description = "…")]` | `.describe("…")` | replace the description |
 
 ```rust
