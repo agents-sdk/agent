@@ -42,6 +42,7 @@ fn check(id: &str) {
     settings.set_omit_expression(true);
     settings.bind(|| {
         insta::assert_snapshot!("profile", describe(&profile));
+        following_headers(&profile);
         requests(&dir, &profile);
         streams(&dir, &profile);
         errors(&dir, &profile);
@@ -137,7 +138,7 @@ fn describe(profile: &Profile) -> String {
             sent_as: KeyHeader::Named(header),
         } => format!("Header {{ header: {header:?}, env: {env:?}, required: {required} }}"),
     };
-    let headers = profile.endpoint.headers();
+    let headers = profile.endpoint.headers(&asked());
     let headers = if headers.is_empty() {
         String::new()
     } else {
@@ -150,6 +151,48 @@ fn describe(profile: &Profile) -> String {
         profile.endpoint.path(),
         profile.endpoint
     )
+}
+
+// ----- headers that follow the request ------------------------------------------------------
+
+/// A request of the provider's whose last message is the user's.
+fn asked() -> Request {
+    Request::new(ModelId::parse("x/test-model").unwrap()).with_message(Message::user("hi"))
+}
+
+/// The headers of a profile whose endpoint sends ones that follow the request — by who initiated
+/// it, or by whether it carries an image — for the three requests that differ; snapshot `headers`.
+/// A profile whose endpoint sends the same ones whatever the request has no such snapshot.
+fn following_headers(profile: &Profile) {
+    let user = asked();
+    let agent = user.clone().with_message(Message::new(
+        Role::Tool,
+        vec![Content::ToolResult(ToolResult::text("call_1", "15°C"))],
+    ));
+    let image =
+        user.clone().with_message(
+            Message::user("What is in this picture?").with(Content::Image(Media::url(
+                "image/png",
+                "https://example.com/a.png",
+            ))),
+        );
+    let headers = [
+        profile.endpoint.headers(&user),
+        profile.endpoint.headers(&agent),
+        profile.endpoint.headers(&image),
+    ];
+    if headers[0] == headers[1] && headers[0] == headers[2] {
+        return;
+    }
+    let mut shown = String::new();
+    for (case, headers) in [
+        ("the last message is the user's", &headers[0]),
+        ("the model's turn goes on", &headers[1]),
+        ("the request carries an image", &headers[2]),
+    ] {
+        writeln!(shown, "{case}: {headers:?}").unwrap();
+    }
+    insta::assert_snapshot!("headers", shown);
 }
 
 // ----- requests -----------------------------------------------------------------------------

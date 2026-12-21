@@ -10,5 +10,10 @@ endpoint: MessagesEndpoint(
     Quirks {
         provider: "anthropic",
         api_version: "2023-06-01",
+        envelope: Envelope {
+            every: [],
+            with_image: [],
+            initiator: None,
+        },
     },
 )

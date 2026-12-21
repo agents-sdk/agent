@@ -60,8 +60,12 @@ Keys and the base URL can also be set from code, overriding the profile: `.key(.
 | `think_starts_inside` | `true` when responses start inside the reasoning (needs `think_tags`) |
 | `finish_reasons` | a table mapping extra finish reasons to `end_turn`, `tool_use`, `max_tokens`, … |
 | `error_codes` | a table mapping extra error codes to `rate_limited`, `overloaded`, `auth`, … |
+| `request_headers` | a table of headers to send with every request, for an endpoint that expects to know its caller |
+| `initiator_header` | the header that says who initiated the request: `user` while the last message is the user's, `agent` once the model's turn goes on |
+| `headers_with_image` | a table of headers to send with a request that carries an image |
 
-`anthropic-messages` endpoints have `api_version`, the `anthropic-version` header to send.
+`anthropic-messages` endpoints have `api_version`, the `anthropic-version` header to send, and read
+the same three header quirks. `github-copilot` is the built-in profile that sends them.
 `openai-responses` endpoints have `originator`, the value of the `originator` header, for an
 endpoint that expects its callers to name themselves; OpenAI's own needs none.
 `perplexity-agent` and `cohere-chat` endpoints read no quirk today: the former is Perplexity's own

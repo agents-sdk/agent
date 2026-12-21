@@ -7,6 +7,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::ai::protocols::endpoint::Envelope;
 use crate::ai::protocols::openai_chat::{
     MaxTokensField, Quirks as ChatQuirks, SendReasoning, StructuredOutput, UsageInStream,
 };
@@ -32,6 +33,7 @@ pub(crate) fn chat_quirks() -> ChatQuirks {
         error_codes: BTreeMap::new(),
         think_tags: None,
         think_starts_inside: false,
+        envelope: Envelope::default(),
     }
 }
 

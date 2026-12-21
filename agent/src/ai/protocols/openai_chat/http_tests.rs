@@ -256,6 +256,90 @@ async fn request_headers_go_last_and_warnings_follow_start() {
     );
 }
 
+/// A provider behind a profile with the given quirks, its key `sk-test`.
+fn enveloped(base_url: &str, quirks: &str) -> Arc<dyn crate::provider::Provider> {
+    let resolved = Resolved {
+        base_url: base_url.to_owned(),
+        key: Some("sk-test".into()),
+        key_header: KeyHeader::Bearer,
+        endpoint: configure("gateway", Some(quirks.parse().unwrap()), &mut Vec::new()).unwrap(),
+        info: None,
+    };
+    shell::connect(resolved, Arc::new(ReqwestTransport::shared().unwrap()))
+}
+
+#[tokio::test]
+async fn the_headers_a_profile_asks_for_reach_the_wire_as_the_request_has_it() {
+    use crate::provider::{Content, Media, Message, Request, Role, ToolCall, ToolResult};
+
+    const QUIRKS: &str = r#"
+initiator_header = "X-Initiator"
+
+[request_headers]
+"X-Title" = "agent"
+"Authorization" = "Bearer sk-of-the-profile"
+
+[headers_with_image]
+"X-Image" = "yes"
+"#;
+
+    /// Sends `req` through a profile with `QUIRKS`; the captured request's head, lowercased.
+    async fn sent(req: Request) -> String {
+        let (url, request) = serve(Reply::Body {
+            status: "200 OK",
+            headers: "",
+            body: TEXT.to_owned(),
+            piece: 64,
+        })
+        .await;
+        let mut stream = enveloped(&url, QUIRKS).stream(req);
+        while let Some(event) = stream.next().await {
+            event.unwrap();
+        }
+        request.await.unwrap().head
+    }
+
+    let id = ModelId::parse("gateway/gpt-5").unwrap();
+
+    // A request of the user's.
+    let head = sent(Request::new(id.clone()).with_message(Message::user("hi"))).await;
+    assert!(head.contains("x-title: agent"), "{head}");
+    assert!(head.contains("x-initiator: user"), "{head}");
+    assert!(!head.contains("x-image:"), "{head}");
+    assert!(
+        head.contains("authorization: bearer sk-test") && !head.contains("sk-of-the-profile"),
+        "the key replaces the profile's header of its name: {head}"
+    );
+    assert_eq!(head.matches("authorization:").count(), 1, "{head}");
+
+    // The model's turn goes on, and a tool result carries an image.
+    let head = sent(
+        Request::new(id)
+            .with_message(Message::user("what is it?"))
+            .with_message(Message::new(
+                Role::Assistant,
+                vec![Content::ToolCall(ToolCall::new(
+                    "call_1",
+                    "look",
+                    serde_json::json!({}),
+                ))],
+            ))
+            .with_message(Message::new(
+                Role::Tool,
+                vec![Content::ToolResult(ToolResult::new(
+                    "call_1",
+                    vec![Content::Image(Media::url(
+                        "image/png",
+                        "https://example.com/a.png",
+                    ))],
+                ))],
+            )),
+    )
+    .await;
+    assert!(head.contains("x-initiator: agent"), "{head}");
+    assert!(head.contains("x-image: yes"), "{head}");
+}
+
 #[tokio::test]
 async fn the_response_reports_its_request_id_and_headers() {
     let (url, _) = serve(Reply::Body {

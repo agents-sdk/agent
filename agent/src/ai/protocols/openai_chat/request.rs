@@ -362,6 +362,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use super::*;
+    use crate::ai::protocols::endpoint::Envelope;
     use crate::provider::{JsonSchema, ModelId, Reasoning, ToolSpec, Unknown};
 
     fn pretty(json: &Json) -> String {
@@ -430,6 +431,7 @@ mod tests {
             error_codes: BTreeMap::new(),
             think_tags: None,
             think_starts_inside: false,
+            envelope: Envelope::default(),
         };
         let req = Request::new(ModelId::parse("deepseek/deepseek-chat").unwrap())
             .with_system("be brief")

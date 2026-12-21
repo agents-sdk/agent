@@ -19,6 +19,7 @@ description: agent 内置的每个提供方：ID、密钥变量和默认地址�
 | `doubao` | 火山引擎豆包（方舟） | `ARK_API_KEY` | `ARK_BASE_URL` | 有 |
 | `fireworks` | Fireworks AI | `FIREWORKS_API_KEY` | `FIREWORKS_BASE_URL` | 有 |
 | `groq` | Groq | `GROQ_API_KEY` | `GROQ_BASE_URL` | 有 |
+| `github-copilot` | GitHub Copilot（Chat Completions） | `GITHUB_COPILOT_API_KEY` | `GITHUB_COPILOT_BASE_URL` | 有 |
 | `hunyuan` | 腾讯混元 | `TENCENT_TOKENHUB_API_KEY` | `HUNYUAN_BASE_URL` | 有 |
 | `minimax` | MiniMax | `MINIMAX_API_KEY` | `MINIMAX_BASE_URL` | 有 |
 | `mistral` | Mistral AI | `MISTRAL_API_KEY` | `MISTRAL_BASE_URL` | 有 |
@@ -34,6 +35,13 @@ description: agent 内置的每个提供方：ID、密钥变量和默认地址�
 `perplexity` 和 `cohere` 使用各自的协议，它们不是默认特性：要使用，就开启 `perplexity` 或 `cohere` 特性（见[特性开关](/zh-cn/reference/features/)）。`cohere-compat` 使用和 `cohere` 相同的密钥（放在 `COHERE_COMPAT_API_KEY` 中），默认特性就够用。
 
 `openai-codex` 是 ChatGPT 后端上的 OpenAI Responses API，按 ChatGPT 订阅或 API 密钥计费。把 API 密钥，或者 ChatGPT 登录的访问令牌，放进 `OPENAI_CODEX_API_KEY`。登录令牌会过期：用 `Profile::built_in("openai-codex")?.key_from(..)` 为每个请求重新获取，并用中间件通过 `Request::with_header("chatgpt-account-id", ..)` 给每个请求加上它所属的账号。
+
+`github-copilot` 通过 Copilot 订阅使用 OpenAI 的 Chat Completions。它的密钥变量存放会话令牌（session
+token）：会话令牌由 GitHub 令牌换取（`GET https://api.github.com/copilot_internal/v2/token`），一小时内
+就会过期，请用 `Profile::built_in("github-copilot")?.key_from(..)` 为每个请求重新获取。该 profile
+会发送这条线路要求调用方提供的请求头，其中包括 `X-Initiator`（`user` 或 `agent`，取决于最后发言的
+是谁），以及请求带图片时的 `Copilot-Vision-Request`（见 [Profile](/zh-cn/extending/profiles/)）。`codex`
+系列模型只在 `/responses` 上提供，不在其中。
 
 ## 本地与自托管
 
