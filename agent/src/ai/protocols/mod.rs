@@ -53,7 +53,7 @@ pub(crate) mod quirk;
 mod endpoint;
 
 #[cfg(profiles)]
-pub(crate) use endpoint::{Endpoint, FEATURES, PROTOCOLS, find};
+pub(crate) use endpoint::{Endpoint, Envelope, FEATURES, PROTOCOLS, find};
 
 // The decoder every protocol shares; a protocol writes only its `Mapper`.
 #[cfg(any(

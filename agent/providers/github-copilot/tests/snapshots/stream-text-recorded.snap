@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("github-copilot"), model: Some("gpt-4o-2024-11-20"), response_id: Some("chatcmpl-REDACTED_1"), request_id: None, state: None } }
+Text[0] ×48: "The next solar eclipse is an **annular solar eclipse** on **October 14, 2023**. It will be visible across parts of the **Western Hemisphere**, including the western United States, Central America, and South America."
+Usage(Usage { input: 28, cache_read: 0, cache_write: 0, output: 49, reasoning: 0, cost: None })
+BlockDone { index: 0, content: Text(Text { text: "The next solar eclipse is an **annular solar eclipse** on **October 14, 2023**. It will be visible across parts of the **Western Hemisphere**, including the western United States, Central America, and South America.", annotations: [] }) }
+Stop { reason: EndTurn, state: None }
+ended

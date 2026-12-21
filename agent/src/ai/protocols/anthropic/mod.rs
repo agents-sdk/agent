@@ -28,7 +28,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::pipeline::{Mapper, Pipeline};
-use super::{Decoder, Endpoint, quirk};
+use super::{Decoder, Endpoint, Envelope, quirk};
 use crate::ai::sse::{SseDecoder, SseEvent};
 use crate::provider::{Error, Json, ModelInfo, Request, StreamEvent, Warning};
 use response::ResponseMapper;
@@ -54,6 +54,8 @@ pub(crate) struct Quirks {
     pub(crate) provider: String,
     /// The `anthropic-version` header every request carries.
     pub(crate) api_version: String,
+    /// The headers the profile asks for: with every request, by who initiated it, with an image.
+    pub(crate) envelope: Envelope,
 }
 
 impl Quirks {
@@ -74,19 +76,24 @@ impl Quirks {
         Self {
             provider: provider.into(),
             api_version: API_VERSION.into(),
+            envelope: Envelope::default(),
         }
     }
 }
 
 /// This protocol as a provider's profile configures it (`super::PROTOCOLS`): reads its `[quirks]`.
-/// A key this version does not know is left out with a warning or, marked `required`, refused.
+/// A key this version does not know is left out with a warning or, marked `required`, refused. The
+/// three quirks of the request's headers are every protocol's to read the same way
+/// ([`Envelope::read`]).
 pub(crate) fn configure(
     id: &str,
     table: Option<toml::Table>,
     warnings: &mut Vec<String>,
 ) -> Result<Arc<dyn Endpoint>, Error> {
     let mut quirks = Quirks::neutral(id);
-    for (key, value) in table.unwrap_or_default() {
+    let mut table = table.unwrap_or_default();
+    quirks.envelope = Envelope::read(id, &mut table)?;
+    for (key, value) in table {
         match key.as_str() {
             "api_version" => {
                 let version = quirk::text(&quirk::value_of(value, &key, id)?, &key, id)?;
@@ -125,8 +132,11 @@ impl Endpoint for MessagesEndpoint {
         request::warnings(req, body)
     }
 
-    fn headers(&self) -> Vec<(&'static str, String)> {
-        vec![("anthropic-version", self.0.api_version.clone())]
+    fn headers(&self, req: &Request) -> Vec<(String, String)> {
+        // The API version first, then what the profile asks for.
+        let mut headers = vec![("anthropic-version".to_owned(), self.0.api_version.clone())];
+        headers.extend(self.0.envelope.headers(req));
+        headers
     }
 
     fn request_id_header(&self) -> Option<&'static str> {
@@ -169,6 +179,7 @@ impl Mapper for ResponseMapper {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::provider::{Message, ModelId};
 
     fn configured(quirks: &str) -> Result<(Arc<dyn Endpoint>, Vec<String>), Error> {
         let table: toml::Table = quirks.parse().map_err(|e| quirk::invalid("x", e))?;
@@ -177,11 +188,16 @@ mod tests {
         Ok((endpoint, warnings))
     }
 
+    /// A request whose last message is the user's.
+    fn user_request() -> Request {
+        Request::new(ModelId::parse("x/m").unwrap()).with_message(Message::user("hi"))
+    }
+
     fn version(endpoint: &Arc<dyn Endpoint>) -> String {
         endpoint
-            .headers()
+            .headers(&user_request())
             .into_iter()
-            .find(|(name, _)| *name == "anthropic-version")
+            .find(|(name, _)| name == "anthropic-version")
             .map(|(_, value)| value)
             .unwrap_or_default()
     }
@@ -198,6 +214,34 @@ mod tests {
         assert_eq!(version(&endpoint), "2025-01-01");
         assert!(configured("api_version = 2025").is_err());
         assert!(configured("api_version = \"a\\nb\"").is_err());
+    }
+
+    #[test]
+    fn the_headers_a_profile_asks_for_come_after_the_api_version() {
+        let (endpoint, warnings) = configured(
+            r#"
+api_version = "2025-01-01"
+initiator_header = "X-Initiator"
+
+[request_headers]
+"X-Title" = "agent"
+"#,
+        )
+        .unwrap();
+        assert!(warnings.is_empty(), "{warnings:?}");
+        let headers = endpoint.headers(&user_request());
+        let headers: Vec<(&str, &str)> = headers
+            .iter()
+            .map(|(name, value)| (name.as_str(), value.as_str()))
+            .collect();
+        assert_eq!(
+            headers,
+            [
+                ("anthropic-version", "2025-01-01"),
+                ("X-Title", "agent"),
+                ("X-Initiator", "user"),
+            ]
+        );
     }
 
     #[test]

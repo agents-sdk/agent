@@ -116,15 +116,17 @@ async fn run(
     )];
     headers.extend(
         endpoint
-            .headers()
+            .headers(req)
             .into_iter()
-            .map(|(name, value)| (name.to_owned(), Header::Plain(value))),
+            .map(|(name, value)| (name, Header::Plain(value))),
     );
     if let Some(auth) = &sent.key {
         let (name, key) = auth
             .header()
             .await
             .map_err(|e| e.with_provider(endpoint.provider()))?;
+        // The key is the credential, whoever among the endpoint's headers claims its name.
+        headers.retain(|(earlier, _)| !earlier.eq_ignore_ascii_case(&name));
         headers.push((name, Header::Secret(key)));
     }
     // The request's own headers come last and replace any earlier header of the same name.

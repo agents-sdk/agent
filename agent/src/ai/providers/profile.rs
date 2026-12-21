@@ -7,7 +7,8 @@
 use std::fmt::Display;
 use std::sync::Arc;
 
-use crate::ai::protocols::{self, Endpoint, quirk::invalid};
+use crate::ai::protocols::quirk::invalid;
+use crate::ai::protocols::{self, Endpoint, quirk};
 use crate::provider::{Error, ErrorKind};
 
 /// The profile format this version reads. A file written for another version is refused whole.
@@ -167,7 +168,7 @@ fn read_auth(root: &mut toml::Table, id: &str, warnings: &mut Vec<String>) -> Re
             };
         }
         ("bearer", None) => KeyHeader::Bearer,
-        ("header", Some(name)) if is_header_name(&name) => {
+        ("header", Some(name)) if quirk::is_header_name(&name) => {
             KeyHeader::Named(name.to_ascii_lowercase())
         }
         ("header", Some(name)) => {
@@ -206,15 +207,6 @@ fn read_auth(root: &mut toml::Table, id: &str, warnings: &mut Vec<String>) -> Re
         required,
         sent_as,
     })
-}
-
-/// An HTTP header name (RFC 9110 token), and not one the shell sets itself.
-fn is_header_name(name: &str) -> bool {
-    !name.is_empty()
-        && name
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b))
-        && !name.eq_ignore_ascii_case("content-type")
 }
 
 /// The provider segment of a model ID: lowercase ASCII letters, digits and `-`.
