@@ -27,8 +27,9 @@ pub(crate) use request::request_body_for;
 use std::sync::Arc;
 use std::time::Duration;
 
+use super::endpoint::Envelope;
 use super::pipeline::{Mapper, Pipeline};
-use super::{Decoder, Endpoint, Envelope, quirk};
+use super::{Decoder, Endpoint, quirk};
 use crate::ai::sse::{SseDecoder, SseEvent};
 use crate::provider::{Error, Json, ModelInfo, Request, StreamEvent, Warning};
 use response::ResponseMapper;
