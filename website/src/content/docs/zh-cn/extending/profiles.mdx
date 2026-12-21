@@ -35,7 +35,7 @@ let model = gateway.model("llama-4-70b")?; // ID: gateway/llama-4-70b
 | --- | --- |
 | `schema` | `1` |
 | `id` | 模型 ID 中的提供方部分（`a-z`、`0-9`、`-`） |
-| `protocol` | `openai-chat`、`anthropic-messages`、`perplexity-agent` 或 `cohere-chat` |
+| `protocol` | `openai-chat`、`openai-responses`、`anthropic-messages`、`perplexity-agent` 或 `cohere-chat` |
 | `base_url` | 请求发往哪里 |
 | `base_url_env` | 设置后覆盖 `base_url` 的环境变量 |
 | `auth` | `{ scheme = "bearer", env = "VAR" }`（`Authorization: Bearer` 请求头）、`{ scheme = "header", header = "x-api-key", env = "VAR" }`，或 `{ scheme = "none" }`；密钥可选时加上 `required = false` |
@@ -58,7 +58,7 @@ let model = gateway.model("llama-4-70b")?; // ID: gateway/llama-4-70b
 | `finish_reasons` | 一张表，把额外的结束原因映射到 `end_turn`、`tool_use`、`max_tokens` 等 |
 | `error_codes` | 一张表，把额外的错误码映射到 `rate_limited`、`overloaded`、`auth` 等 |
 
-`anthropic-messages` 端点有 `api_version`，即要发送的 `anthropic-version` 请求头。`perplexity-agent` 和 `cohere-chat` 端点目前不读取任何 quirk：前者是 Perplexity 自己的 API，后者是 Cohere 的，目前没有已知的端点使用它们又和原厂有差异。
+`anthropic-messages` 端点有 `api_version`，即要发送的 `anthropic-version` 请求头。`openai-responses` 端点有 `originator`，即 `originator` 请求头的值，用于要求调用方表明身份的端点；OpenAI 自己的端点不需要。`perplexity-agent` 和 `cohere-chat` 端点目前不读取任何 quirk：前者是 Perplexity 自己的 API，后者是 Cohere 的，目前没有已知的端点使用它们又和原厂有差异。
 
 ## 贡献一个内置提供方
 
