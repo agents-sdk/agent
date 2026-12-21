@@ -1,6 +1,6 @@
 ---
 title: Persistence
-description: Save conversations as snapshots, store histories turn by turn, serialize events, and journal a run so a crash loses no finished tool call.
+description: Save conversations as snapshots, store histories turn by turn, and serialize events.
 ---
 
 import Program from '../../../components/Program.astro';
@@ -40,63 +40,10 @@ run needs. See [Conversations and history](/agents/history/#a-stateless-run).
 
 ## Durable runs
 
-Turn-by-turn commits keep the *history* safe, but a crash inside a turn loses the turn's finished
-tool results, and running the same history again runs every tool of that turn again. For a tool
-that sent an email or charged a card, that is a second email or a second charge.
-
-The [`journal` hook](/control/hooks/#journal) closes that gap: the run awaits it at every durable
-boundary, so a call's intent is written before its code runs and its result before the loop takes
-it. A `Checkpoint` is the fold over those entries, and it is what a run needs to continue:
-
-```rust
-use agent::core::{Checkpoint, Entry};
-
-let checkpoint = entries
-    .into_iter()
-    .fold(Checkpoint::new(history), Checkpoint::apply);
-
-for (call, attempts) in checkpoint.in_doubt() {
-    // Started, never Finished: the tool may or may not have acted.
-}
-```
-
-A call **in doubt** is one that started and did not finish. What to do with it is the application's
-decision: check whether the effect happened, then record what the call returned with
-`checkpoint.settle(result)`. A tool that may simply run again is marked
-`#[tool(replay = "safe")]` ([Tool options](/agents/tools/#tool-options)). Entries and checkpoints
-serialize (wire format v1), so a store can append the entries or keep the folded value.
-
-Then continue the run with `agent.resume(checkpoint)?`:
-
-```rust
-for (call, _) in checkpoint.in_doubt() {
-    if call.name == "send_email" {
-        let found = mail.find_sent(call.id.as_str()).await; // your reconciliation
-        checkpoint = checkpoint.settle(found.unwrap_or_else(|| interrupted(&call)));
-    }
-}
-let run = agent.resume(checkpoint)?; // the stateless `run`, inside the turn that was open
-```
-
-| A call of the open turn | On resume |
-| --- | --- |
-| finished, or settled | its result is kept; it does not run |
-| never started | runs as usual |
-| started, not finished, tool marked `replay = "safe"` | runs again; `cx.attempt()` is one higher |
-| started, not finished, any other tool | `resume` returns `ErrorKind::InvalidRequest` until you settle it |
-
-The resumed run's first event is `Event::Resumed { turns, usage }`, followed by the open turn's
-`ToolCall` events (and the results kept from before), so a subscriber that joins now sees the whole
-turn. The turn counter and usage go on from the checkpoint. Resume runs that crashed: an aborted run
-leaves its turn open too, and you know from its outcome not to resume it.
-
-<Aside type="caution">
-	The framework promises at-least-once, never exactly-once: between a tool's effect and the entry
-	that records it there is a window no framework can close. Give the system you call an idempotency
-	key built from the run (your own ID for it, in the run context) and `cx.call_id()`, which stays the
-	same across attempts.
-</Aside>
-
+Turn-by-turn commits keep the history safe, but a crash *inside* a turn loses its finished tool
+results, and running the history again runs those tools again. [Durable runs](/production/durable/)
+journal every boundary of a run, so it resumes after a crash with each finished call kept, and can
+also wait days for a person's approval with no process running.
 
 ## The wire format
 

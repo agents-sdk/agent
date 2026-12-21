@@ -1,0 +1,135 @@
+---
+title: Durable runs
+description: Journal every boundary of a run, resume it after a crash with each finished tool call kept, and wait for a person's approval with no process running.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## Why
+
+Turn-by-turn commits keep the *history* safe, but a crash inside a turn loses the turn's finished
+tool results, and running the same history again runs every tool of that turn again. For a tool
+that sent an email or charged a card, that is a second email or a second charge.
+
+The [`journal` hook](/control/hooks/#journal) closes that gap: the run awaits it at every durable
+boundary, so a call's intent is written before its code runs and its result before the loop takes
+it. A `Checkpoint` is the fold over those entries, and it is what a run needs to continue:
+
+```rust
+use agent::core::{Checkpoint, Entry};
+
+let checkpoint = entries
+    .into_iter()
+    .fold(Checkpoint::new(history), Checkpoint::apply);
+
+for (call, attempts) in checkpoint.in_doubt() {
+    // Started, never Finished: the tool may or may not have acted.
+}
+```
+
+A call **in doubt** is one that started and did not finish. What to do with it is the application's
+decision: check whether the effect happened, then record what the call returned with
+`checkpoint.settle(result)`. A tool that may simply run again is marked
+`#[tool(replay = "safe")]` ([Tool options](/agents/tools/#tool-options)). Entries and checkpoints
+serialize (wire format v1), so a store can append the entries or keep the folded value.
+
+Then continue the run with `agent.resume(checkpoint)?`:
+
+```rust
+for (call, _) in checkpoint.in_doubt() {
+    if call.name == "send_email" {
+        let found = mail.find_sent(call.id.as_str()).await; // your reconciliation
+        checkpoint = checkpoint.settle(found.unwrap_or_else(|| interrupted(&call)));
+    }
+}
+let run = agent.resume(checkpoint)?; // the stateless `run`, inside the turn that was open
+```
+
+| A call of the open turn | On resume |
+| --- | --- |
+| finished, or settled | its result is kept; it does not run |
+| never started | runs as usual |
+| started, not finished, tool marked `replay = "safe"` | runs again; `cx.attempt()` is one higher |
+| started, not finished, any other tool | `resume` returns `ErrorKind::InvalidRequest` until you settle it |
+
+The resumed run's first event is `Event::Resumed { turns, usage }`, followed by the open turn's
+`ToolCall` events (and the results kept from before), so a subscriber that joins now sees the whole
+turn. The turn counter and usage go on from the checkpoint. Resume runs that crashed: an aborted run
+leaves its turn open too, and you know from its outcome not to resume it.
+
+## Idempotency
+
+<Aside type="caution">
+	The framework promises at-least-once, never exactly-once: between a tool's effect and the entry
+	that records it there is a window no framework can close. Only the system the effect lands in can
+	close it.
+</Aside>
+
+Give that system a key that is the same on every attempt of a call and different for every call:
+your own ID for the run, which you put in the run context, joined with `cx.call_id()`. A payment API's
+`Idempotency-Key` header, a unique constraint in your database, a file created only if it does not
+exist: each turns "ran twice" into "ran once". A tool whose effects are keyed like that may be marked
+`replay = "safe"`, and `cx.attempt()` tells it when a run before this one was cut off.
+
+```rust
+#[derive(Clone)]
+struct RunId(String);
+
+/// Send a short message to someone
+#[tool(replay = "safe")] // safe because the outbox keeps one message per key
+async fn send(to: String, text: String, cx: ToolCx) -> Result<String, String> {
+    let run = cx.context().require::<RunId>().map_err(|e| e.to_string())?;
+    let key = format!("{}/{}", run.0, cx.call_id().as_str());
+    outbox.send_once(&key, &to, &text).await
+}
+
+let run = agent.resume(checkpoint)?.context(RunId(run_id));
+```
+
+## Waiting for a person
+
+An approval that may take a day should not keep a process waiting. Answer `Approval::Suspend` in the
+`approve` hook: the turn's other calls run, then the run ends with `Event::Suspended(checkpoint)`.
+Store it; when the person answers, `checkpoint.decide(id, approval)` and `agent.resume(checkpoint)?`.
+See [Asking later](/control/approval/#asking-later).
+
+## A reference executor
+
+The framework stores nothing and decides nothing about recovery; an application does, once.
+[`examples/apps/durable.rs`](https://github.com/agents-sdk/agent/blob/main/examples/apps/durable.rs)
+is a complete one in about 250 lines:
+
+| Decision | What the example does |
+| --- | --- |
+| storage | one JSON-lines file per run: the starting checkpoint on the first line, one entry per line after it, each `fsync`ed before the run goes on |
+| a crash mid-write | a last line cut off is dropped (its write never finished, so the run never went past it); any other bad line is an error |
+| calls cut off that may not run again | settled with an "interrupted" result the model reads |
+| replay-safe calls cut off | run again, at most three attempts, then settled |
+| idempotency | the run's ID in the run context; the outbox keeps one message per key |
+
+```rust
+// Start a run.
+let journal = Arc::new(FileJournal::create(&path, history.clone()).await?);
+let (agent, _) = durable::agent(model, journal);
+let run = agent.run(history).context(RunId(id)).context(Desk(dir));
+
+// After a crash: load, apply the recovery rule, go on.
+let checkpoint = durable::load(&path).await?;
+let journal = Arc::new(FileJournal::open(&path).await?);
+let (agent, recovery) = durable::agent(model, journal);
+let run = agent.resume(recovery.apply(checkpoint))?.context(RunId(id)).context(Desk(dir));
+```
+
+Try it: start an errand, kill the process at any point, and run it again without a task.
+
+```sh
+cargo run -p examples --example durable -- anthropic/claude-sonnet-5-5 ./desk "Pay Ada 500 cents and tell her"
+cargo run -p examples --example durable -- anthropic/claude-sonnet-5-5 ./desk
+```
+
+Its test kills the run at every journal entry in turn and checks that each resumed run pays Ada once
+and sends each message once.
+
+What the example leaves out, and a production executor needs: a lease, so two processes never resume
+the same run, with a fencing token the systems you call can check; retention of finished journals;
+and somewhere for a person's decisions to come from.

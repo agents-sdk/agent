@@ -31,6 +31,10 @@ path = "coding.rs"
 name = "research"
 path = "research.rs"
 
+[[example]]
+name = "durable"
+path = "durable.rs"
+
 
 # The guide's programs (website/): each page shows one of these, so the site's code builds.
 [[example]]

@@ -67,6 +67,7 @@ export default defineConfig({
 						{ label: 'Keys and credentials', slug: 'production/credentials' },
 						{ label: 'Observability', slug: 'production/observability' },
 						{ label: 'Persistence', slug: 'production/persistence' },
+						{ label: 'Durable runs', slug: 'production/durable' },
 						{ label: 'Testing', slug: 'production/testing' },
 					],
 				},

@@ -40,7 +40,7 @@ says *in which order* it gets built.
 | Providers as directories, provider suite | done (#27) |
 | Conformance, cassettes, macros, testing kit, reference apps, G1 package | done (M1, M2) |
 | Core capabilities found missing against pi and the AI SDK | done (M3) |
-| Durable runs: journal, resume, suspend at approval | done (4.1–4.3); reference executor planned (4.4) |
+| Durable runs: journal, resume, suspend at approval, reference executor | done (M4) |
 
 ## Target architecture at a glance
 
@@ -577,6 +577,17 @@ checkpoint.
 
 Acceptance: the example kills itself at a boundary and resumes in a test (`examples/tests/apps.rs`).
 
+Done: `examples/apps/durable.rs` (`FileJournal`: the starting checkpoint on the first line, one entry
+per line, `sync_data` before the run goes on; `load` drops a last line cut off mid-write and refuses
+any other bad line; `Recovery { restart_limit, safe }` settles calls that may not run again with an
+"interrupted" result and replay-safe ones past the limit; `RunId` in the run context and
+`idempotency_key`; two demo tools: `send`, replay-safe because its outbox keeps one message per key,
+and `pay`, not) and the `durable` binary (start with a task, run again without one to resume).
+`examples/tests/apps.rs` kills the run at every journal entry in turn, loads the file, applies the
+rule, resumes, and checks one payment and one message each; plus the torn-line and recovery-rule
+cases. The website's new production page "Durable runs" holds the journal, resume, idempotency,
+suspension and the executor; "Persistence" points to it. The framework needed no change.
+
 ## After G1 — listed, not planned here
 
 Planned in a revision of this document once G1 passes: remaining core protocols (OpenAI Responses,
@@ -629,4 +640,4 @@ Deliberately postponed. Do not spend time on them before their milestone, even w
 - [x] 4.1 Journal hook and checkpoints (RFC 0014)
 - [x] 4.2 Resume (RFC 0014)
 - [x] 4.3 Suspend at approval (RFC 0015)
-- [ ] 4.4 Reference executor
+- [x] 4.4 Reference executor
