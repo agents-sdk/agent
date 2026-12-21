@@ -362,7 +362,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use super::*;
-    use crate::ai::protocols::Envelope;
+    use crate::ai::protocols::endpoint::Envelope;
     use crate::provider::{JsonSchema, ModelId, Reasoning, ToolSpec, Unknown};
 
     fn pretty(json: &Json) -> String {

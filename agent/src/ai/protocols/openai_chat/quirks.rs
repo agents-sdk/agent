@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::ai::protocols::Envelope;
+use crate::ai::protocols::endpoint::Envelope;
 use crate::ai::protocols::quirk::{self, invalid};
 use crate::provider::{Error, ErrorKind, StopReason};
 
