@@ -64,6 +64,7 @@ between 0385440e and d9e6da6c touches its `chatgpt` provider or these cassettes.
 | The account | `ChatGPT-Account-Id`, of `CHATGPT_ACCOUNT_ID` | `chatgpt-account-id`, of the token | a header of the request |
 | The session | a `session-id` header | `session-id`, `x-client-request-id` headers and `prompt_cache_key` | `prompt_cache_key` in `provider_options`; a header of the request |
 | A replayed assistant message | the item as it came: `id`, `status`, parts | the same | `role` and the text: the public API's shortest form |
+| A reasoning item, and the calls after it | the calls with their item `id` and `status` in three of the four recorded replays of a call, without in one | the same, for a call of the same model: "OpenAI tracks which item IDs are paired with rs_xxx reasoning items" | the reasoning item with its id and encrypted content; the calls after it with no item id, which this version keeps nowhere |
 
 ## Catalog sources
 
@@ -116,6 +117,10 @@ two bodies written after pi's `parseErrorResponse` and its tests: `429-usage-lim
   can add to every call. Whether schema v1 should name the variable is for `docs/design/`.
 - **The system prompt between other items.** pi's catalog marks these models as taking a system
   message mid-conversation; no recording has one.
+- **A reasoning item, and the calls after it.** No recording replays a reasoning item. pi keeps the
+  item id of a call of the same model, because OpenAI pairs the two, and leaves it out otherwise;
+  this version keeps a call's `call_id` alone, so the reasoning item goes back and the call after it
+  is not named as an item. Whether the backend accepts that is not known.
 - **The feature's level.** Verified by recordings only: the conformance suite has not run against
   the backend.
 
