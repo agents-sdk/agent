@@ -1,0 +1,68 @@
+---
+title: 运行事件
+description: 一次运行发出的所有事件、它们的顺序，以及如何用它们构建实时视图。
+---
+
+import Program from '../../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+`agent.prompt(..).stream()` 把运行过程以 `Event` 的形式产出。界面展示进度、写日志和追踪、保存对话，都通过事件：运行中发生的一切都会出现在这里。
+
+<Program name="agent_events" />
+
+## 事件列表
+
+| 事件 | 何时出现 |
+| --- | --- |
+| `TurnStart { turn, model }` | 即将调用模型 |
+| `Text(delta)` | 更多回答文本 |
+| `Thinking(delta)` | 更多推理内容（如果模型公开推理） |
+| `ToolCall(call)` | 模型请求调用一个工具 |
+| `ToolInput { id, delta }` | 工具调用的参数正在生成，用于实时展示 |
+| `ModelCall(call)` | 一次模型调用结束，带有耗时、用量和各种 ID；见[可观测性](/zh-cn/production/observability/) |
+| `ToolStart { id, at }` | 一个工具调用开始运行 |
+| `ToolProgress { id, data }` | 运行中的工具报告了进度 |
+| `ToolDone { id, duration }` | 一个工具调用结束 |
+| `ToolResult(result)` | 模型将看到的结果 |
+| `Committed(messages)` | 加入对话的消息：每次一整轮 |
+| `Compacted(history)` | 对话被压缩后的内容替换 |
+| `Warning(warning)` | 某个参数没有按要求生效 |
+| `TurnDone { usage }` | 这一轮结束 |
+| `Suspended(checkpoint)` | 运行在等待人的决定时结束；见[审批](/zh-cn/control/approval/#稍后决定) |
+| `Resumed { turns, usage }` | 运行从 checkpoint 继续；见[持久运行](/zh-cn/production/durable/) |
+| `Done(summary)` | 运行结束；永远是最后一个事件 |
+
+## 顺序
+
+在一轮之内：先是 `TurnStart`；然后按模型写出的顺序出现 `Text`、`Thinking` 和 `ToolCall`；调用结束时出现 `ModelCall`；然后每个工具调用依次出现 `ToolStart`、它的 `ToolProgress`、`ToolDone` 和 `ToolResult`（同时运行的调用完成顺序不定）；最后是 `Committed` 和 `TurnDone`。无论发生什么，每次运行都以恰好一个 `Done` 结束。
+
+## 停止运行
+
+丢弃流就会取消运行。`abort()` 会停止运行，并返回到目前为止的 summary，结果是 `Outcome::Aborted`：
+
+```rust
+let mut run = agent.prompt("Research everything about Rust.").stream();
+while let Some(event) = run.next().await {
+    if let Event::TurnDone { .. } = event? {
+        if run.summary().turns >= 3 {
+            let summary = run.abort();
+            println!("stopped after {} turns", summary.turns);
+            break;
+        }
+    }
+}
+```
+
+`run.summary()` 是到目前为止的 summary，随时可以读取。
+
+## 事件就是数据
+
+`Event` 可以序列化（带版本号的 JSON），所以你可以通过 SSE 或 WebSocket 把事件发给浏览器、写进日志，或者之后重放：
+
+```rust
+let json = serde_json::to_string(&event)?;   // {"v":1,"type":"text","text":"Hello"}
+```
+
+<Aside>
+	库从不打印任何东西。进度、结果和错误都是数据，如何展示由你的应用决定。
+</Aside>

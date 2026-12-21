@@ -1,11 +1,18 @@
-/* Rust-ish accent; Starlight derives the rest of the palette from these. */
+/* Brand: #F05A23 on white. Starlight derives the rest of the palette from these; the light theme's
+   accent is a darker shade so links keep a readable contrast on white. */
 :root {
-	--sl-color-accent-low: #3a1d0f;
-	--sl-color-accent: #d2691e;
-	--sl-color-accent-high: #f6d3b8;
+	--sl-color-accent-low: #3a1a0c;
+	--sl-color-accent: #f7824f;
+	--sl-color-accent-high: #ffd9c7;
 }
 :root[data-theme='light'] {
-	--sl-color-accent-low: #fbe3d1;
-	--sl-color-accent: #b4520f;
-	--sl-color-accent-high: #4a230a;
+	--sl-color-accent-low: #fff1ea;
+	--sl-color-accent: #c8440f;
+	--sl-color-accent-high: #4a1c08;
+}
+
+/* The logo is the mark; the title beside it stays text. */
+.site-title img {
+	height: 1.6rem;
+	width: auto;
 }

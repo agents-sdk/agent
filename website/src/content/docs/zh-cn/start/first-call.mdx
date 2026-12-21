@@ -1,0 +1,65 @@
+---
+title: 第一次调用模型
+description: 调用模型，读取回答和用量，弄清每一行代码在做什么。
+---
+
+import Program from '../../../../components/Program.astro';
+
+最小的可用程序：问模型一个问题，打印回答。
+
+<Program name="first_call" />
+
+运行：
+
+```sh
+ANTHROPIC_API_KEY=... cargo run
+```
+
+## 每一行在做什么
+
+**`agent::model("anthropic/claude-sonnet-5-5")?`** 创建一个 `Model`。ID 分两部分：第一个 `/` 之前是提供方，之后是模型。这一步不会发送任何请求；它检查提供方是否存在、密钥是否已设置，不满足就立刻失败。所以拼写错误会在程序启动时暴露，而不是等到第一次请求。
+
+**`model.prompt("…")`** 构建一个请求。在你消费它之前什么都不会发生。消费方式有两种：
+
+- **`.await`** 等待完整回答，返回一个 `Response`；
+- **`.stream()`** 或 **`.text_stream()`** 逐段给出回答（见[流式输出](/zh-cn/models/streaming/)）。
+
+**`reply.text()`** 是回答的文本。`Response` 还包含：
+
+| 字段 | 含义 |
+| --- | --- |
+| `message` | 完整的助手消息：文本、推理、工具调用 |
+| `usage` | token 用量：`input`、`output`、`cache_read`、`cache_write`、`reasoning`；提供方报告时还有 `cost` |
+| `stop` | 结束原因：`EndTurn`、`MaxTokens`、`ToolUse` 等 |
+| `warnings` | 提供方没有按要求生效的参数（见[提示词与参数](/zh-cn/models/prompts/)） |
+
+## 添加参数
+
+参数写在 `prompt(..)` 和 `.await` 之间：
+
+```rust
+let reply = model
+    .prompt("Write a product name for a Rust linter.")
+    .system("You are a branding expert. Answer with the name only.")
+    .temperature(0.9)
+    .max_output_tokens(20)
+    .await?;
+```
+
+## 出错时
+
+每个可能失败的调用都返回 `agent::Result<T>`。错误会说明失败的类别，由你决定如何处理：
+
+```rust
+use agent::ErrorKind;
+
+match model.prompt("Hello").await {
+    Ok(reply) => println!("{}", reply.text()),
+    Err(e) if e.kind() == ErrorKind::RateLimited => println!("slow down: retry after {:?}", e.retry_after()),
+    Err(e) => return Err(e),
+}
+```
+
+[错误与失败](/zh-cn/production/errors/)介绍了所有错误类别，[中间件](/zh-cn/production/middleware/)介绍如何自动重试。
+
+**下一步：** 在[第一个 agent](/zh-cn/start/first-agent/) 中给模型一个工具，让它行动起来。

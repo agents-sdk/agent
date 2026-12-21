@@ -1,0 +1,68 @@
+---
+title: 提示词与参数
+description: 系统提示词、采样、token 上限、推理强度、工具选择、请求头和警告。
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+`model.prompt(input)` 返回一个 `Prompt`：一个发送前可以配置的请求。参数都是方法，每个都是可选的，没设置的交给提供方决定。
+
+```rust
+use agent::provider::Effort;
+
+let reply = model
+    .prompt("Review this function for bugs: …")
+    .system("You are a senior Rust reviewer. Be specific.")
+    .max_output_tokens(1_500)
+    .temperature(0.2)
+    .reasoning(Effort::High)
+    .await?;
+```
+
+## 所有参数
+
+| 方法 | 作用 |
+| --- | --- |
+| `.system(text)` | 这次调用的系统提示词 |
+| `.max_output_tokens(n)` | 回答最多使用的 token 数 |
+| `.temperature(t)` | 采样温度 |
+| `.top_p(p)` | nucleus 采样 |
+| `.seed(n)` | 随机种子，用于支持可重复采样的提供方 |
+| `.reasoning(effort)` | 推理模型思考的强度：`Effort::None`、`Minimal`、`Low`、`Medium`、`High`、`XHigh`、`Max` |
+| `.tool_choice(choice)` | 是否必须使用工具：`ToolChoice::Auto`、`None`、`Required`、`Tool(name)` |
+| `.header(name, value)` | 这次调用额外的 HTTP 请求头 |
+
+`Effort` 和 `ToolChoice` 在 `agent::provider` 中。
+
+## 输入
+
+`prompt` 接受 `&str`、`String` 或 `Message`。普通字符串就是一条用户消息。要发送整段对话，或者图片和文档，就构建 `Message`，见[图片与文档](/zh-cn/models/media/)。
+
+## 参数没有生效时
+
+各家提供方不一样：有的忽略种子，有的模型不做推理，有的只接受部分推理强度。调用不会因此失败，也不会悄悄丢掉参数，而是照常进行，并在响应里说明发生了什么：
+
+```rust
+let reply = model.prompt("Hi").seed(42).await?;
+for warning in &reply.warnings {
+    println!("{:?}: {}", warning.setting, warning.message);
+}
+```
+
+<Aside>
+	警告只是数据，库从不打印它们。你可以记日志、在调试面板里展示，或者在测试中把它们当成错误。
+</Aside>
+
+## 每次调用都生效的参数
+
+如果想让经过某个模型的每次调用都用同样的参数（统一的温度、默认的 token 上限），用 `defaults` 中间件，而不是每次重复设置；单次调用自己设置的参数仍然优先。见[中间件](/zh-cn/production/middleware/#默认参数)。
+
+## 提供方专属选项
+
+只有某一家提供方才有的选项，放在以该提供方命名的 JSON 里，不会泄露给其他提供方。请求通过 `provider_options` 携带它们；在[自定义中间件](/zh-cn/production/middleware/#自己写中间件)中设置（或者用 [`defaults` 中间件](/zh-cn/production/middleware/#默认参数)对每次调用设置）：
+
+```rust
+use serde_json::json;
+
+let request = request.with_provider_options("openai", json!({ "service_tier": "flex" }));
+```

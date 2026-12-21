@@ -44,6 +44,7 @@ returns an `Approval`:
 | `Approval::Allow` | the tool runs |
 | `Approval::deny(reason)` | the tool does not run; the model receives `reason` as an error result and can adjust |
 | `Approval::rewrite(args)` | the tool runs with these arguments instead |
+| `Approval::Suspend` | decide later, outside the run; see [Asking later](#asking-later) |
 
 ```rust
 use agent::Approval;

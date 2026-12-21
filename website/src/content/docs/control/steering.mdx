@@ -30,6 +30,7 @@ Each method returns a `Steering`. You can ignore it, or `.await` it to learn the
 | `Appended` | no prompt was running, or the prompt ended first: it is in the conversation for the next prompt |
 | `NotDelivered { reason: Aborted }` | the run was dropped before the message was used |
 | `NotDelivered { reason: Failed }` | the run failed before the message was used |
+| `NotDelivered { reason: Suspended }` | the run suspended first (see [Asking later](/control/approval/#asking-later)); send it again after resuming |
 
 ```rust
 use agent::core::Delivery;

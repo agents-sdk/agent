@@ -1,0 +1,172 @@
+---
+title: Hooks
+description: 修改每次模型调用、修复工具调用、编辑结果、压缩历史、决定何时结束运行，以及记录持久运行所需的信息。
+---
+
+import Program from '../../../../components/Program.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Hooks 是 agent 在运行中固定节点调用的异步函数。每个 hook 只做一件事，而且都是可选的：没有 hooks 的 agent 只是照常运行它的循环。
+
+<Program name="hooks" />
+
+## 按运行中遇到的顺序排列的 hooks
+
+| Hook | 何时调用 | 返回 |
+| --- | --- | --- |
+| [`compact`](#compact) | 每次调用模型之前 | `None`，或一份替换用的历史（此后一直使用） |
+| [`prepare`](#prepare) | 每次调用模型之前，在 `compact` 之后 | `None`，或对这次调用的修改 |
+| [`repair`](#repair) | 对每个工具名不存在、或参数无法解析的工具调用 | `None`，或一个修复后的调用 |
+| [`approve`](/zh-cn/control/approval/) | 对每个需要审批的工具调用 | `Allow`、`deny(reason)`、`rewrite(args)` 或 `Suspend` |
+| [`after_tool`](#after_tool) | 每个工具调用运行之后 | `None`，或一个替换用的结果 |
+| [`finish_turn`](#finish_turn) | 每一轮之后 | `None`、`Stop` 或 `Continue(messages)` |
+| [`journal`](#journal) | 每个持久化边界：一次提交、一次压缩、一个即将执行调用的响应、一个调用开始、一个调用的结果 | `Ok(())`，或一个错误 |
+
+针对调用的 hooks（`repair`、`approve`、`after_tool`）会对同一轮的调用同时运行；其他 hooks 一次一个，运行会等待它们。`journal` 同样会被等待：提交、压缩和响应的条目逐个到来，调用开始和结果的条目按调用分别到来。
+
+## `prepare`
+
+修改下一次模型调用：模型、系统提示词、工具、推理强度、工具选择、提供方选项，或者构建请求所用的历史。`Upcoming` 告诉你当前所处的位置：`turn`、`history`、`model` 以及可用工具的名称 `tools`。
+
+```rust
+use agent::core::{Prepared, Upcoming};
+
+let agent = agent.prepare(|upcoming: Upcoming| async move {
+    if upcoming.turn == 1 {
+        // 先做计划，此时不提供任何工具。
+        Some(Prepared::new().with_tools(Vec::<String>::new()).with_system("Make a plan. Do not act yet."))
+    } else {
+        None
+    }
+});
+```
+
+除历史外，所有修改都**只对这一次调用**生效。返回的历史会从此替换对话，效果等同于一次压缩。
+
+## `compact`
+
+在调用之前替换历史，让长对话保持在上下文窗口之内。替换后的历史会被保留，并以 `Event::Compacted` 通知。
+
+```rust
+.compact(|history: Vec<Message>| async move {
+    if history.len() < 80 { return None; }
+    Some(summarize_old_turns(history).await)
+})
+```
+
+替换后的历史绝不能把工具调用和它的结果拆开，否则下一次请求就是非法的。`agent::core::turns(&history)` 把历史切分成完整的轮次（可以安全保留或丢弃的区间）。如果 hook 仍然返回了违反这条规则的历史，agent 会拒绝它、保留原历史，并报告一个 `Warning`。
+
+## `repair`
+
+模型有时会用错工具名（把 `read_file` 写成 `readFile`），或者发来不是 JSON 对象的参数。没有 `repair` hook 时，这样的调用会失败，模型会看到原因。有了它，你就可以修复：
+
+```rust
+.repair(|mut call, problem, _cx| async move {
+    tracing::debug!(%problem, "repairing {}", call.name);
+    let fixed = call.name.replace(|c: char| c.is_ascii_uppercase(), "_").to_lowercase();
+    (fixed != call.name).then(|| { call.name = fixed; call })
+})
+```
+
+## `after_tool`
+
+在模型和订阅者拿到工具结果之前查看或替换它：截断过长的输出、隐去密钥、加一段备注。
+
+```rust
+.after_tool(|_call, result, _cx| async move {
+    let text = result.content_text();
+    (text.len() > 20_000).then(|| ToolResult::text(result.call_id.clone(), format!("{}… (truncated)", &text[..20_000])))
+})
+```
+
+## `finish_turn`
+
+每一轮之后决定运行是否继续。`Turn` 包含轮次编号 `number`、助手消息 `message`、工具结果 `results`、这一轮的用量 `usage`，以及工具是否要求 `terminate`。
+
+| 返回 | 效果 |
+| --- | --- |
+| `None` | 正常规则：只要模型还在调用工具就继续 |
+| `Some(Decision::Stop)` | 立即结束运行（`Outcome::Stopped`） |
+| `Some(Decision::Continue(messages))` | 加入 `messages`，再次调用模型，即使它没有调用工具 |
+
+```rust
+use agent::core::{Decision, Turn};
+
+.finish_turn(|turn: Turn| async move {
+    // 让模型在结束前先检查一遍自己的工作。
+    (turn.results.is_empty() && turn.number == 1)
+        .then(|| Decision::Continue(vec![Message::user("Check your answer for mistakes, then give the final version.")]))
+})
+```
+
+## `journal`
+
+运行会经过一些**持久化边界**：一轮提交进历史、一次压缩、一个即将执行工具调用的响应、一个即将开始的调用、一个调用的结果。`journal` 在每个边界都会被等待，返回 `Ok` 之前运行不会往前走。把这些条目写进进程崩溃后仍然存在的存储里，崩溃的运行就不会丢失已经完成的任何东西；见[持久运行](/zh-cn/production/durable/)。
+
+```rust
+use agent::core::Entry;
+
+.journal(|entry: Entry| async move {
+    store.append(&entry).await?; // 你的存储
+    Ok(())
+})
+```
+
+| 条目 | 写入时机 |
+| --- | --- |
+| `Committed { messages, turn, usage }` | 紧挨着 `Event::Committed` 之前 |
+| `Compacted(history)` | 紧挨着 `Event::Compacted` 之前 |
+| `Response { turn, message, calls, usage }` | 一轮的第一个调用运行之前：助手消息和这一轮的所有调用，在 `repair` 和审批之后 |
+| `Suspended { calls }` | 紧跟在 `Response` 之后：等待人来决定的调用（见[稍后决定](/zh-cn/control/approval/#稍后决定)） |
+| `Started { id, attempt }` | 在工具任务里，工具代码运行之前 |
+| `Finished { result, terminate }` | 在工具任务里，`after_tool` 之后；被拒绝的调用紧跟在 `Response` 之后 |
+
+`Started` 出错时，这个调用不会运行：它的结果是一个带着该错误信息的错误结果，并以 `Finished` 记录。其他条目出错时，运行以这个错误失败。
+
+## 分层
+
+你添加的每个 hook 都是一**层**；添加新的层从不会移除别的层。各层按添加顺序运行，每种 hook 都有固定的叠加规则：
+
+| Hook | 各层如何叠加 |
+| --- | --- |
+| `approve` | 每层看到的是前面改写后的调用；第一个 `Deny` 或 `Suspend` 结束整条链 |
+| `repair` | 第一个修复了调用的层生效 |
+| `after_tool` | 每层看到的是上一层留下的结果 |
+| `compact`，然后 `prepare` | 每层看到的是上一层留下的内容；每项设置以最后一个设置的为准 |
+| `finish_turn` | 任何一个 `Stop` 都会停止；每个 `Continue` 的消息按顺序加入 |
+| `journal` | 按顺序；第一个 `Err` 结束整条链 |
+
+所以一个库可以把行为封装成一个添加自身 hooks 的普通函数，多个这样的库可以组合使用：
+
+```rust
+pub fn redact_secrets(agent: Agent) -> Agent {
+    agent.after_tool(|_call, result, _cx| async move { redact(&result) })
+}
+
+let agent = redact_secrets(audit_log(Agent::new(model).tool(ShellTool)));
+```
+
+## 把所有 hooks 放进一个类型
+
+当多个 hooks 需要共享状态时，实现 `Hooks` trait，而不是传闭包。每个方法都有一个什么都不改的默认实现，只实现你需要的那些，再用 `.hooks(value)` 添加：
+
+```rust
+use agent::Hooks;
+use agent::core::{Decision, Turn};
+
+struct CostGuard { max_output_tokens: u64, spent: std::sync::atomic::AtomicU64 }
+
+impl Hooks for CostGuard {
+    async fn finish_turn(&self, turn: Turn) -> Option<Decision> {
+        use std::sync::atomic::Ordering;
+        let spent = self.spent.fetch_add(turn.usage.output, Ordering::Relaxed) + turn.usage.output;
+        (spent > self.max_output_tokens).then_some(Decision::Stop)
+    }
+}
+
+let agent = agent.hooks(CostGuard { max_output_tokens: 50_000, spent: Default::default() });
+```
+
+<Aside>
+	Hooks 会改变 agent 的行为。如果只想*观察*它做了什么（日志、指标、追踪），就读取[运行事件](/zh-cn/agents/events/)：它们对循环没有任何开销。
+</Aside>

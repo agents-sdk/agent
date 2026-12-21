@@ -18,7 +18,7 @@ optional: an agent without hooks just runs its loop.
 | [`compact`](#compact) | before every model call | `None`, or a replacement history (kept from then on) |
 | [`prepare`](#prepare) | before every model call, after `compact` | `None`, or changes for this call |
 | [`repair`](#repair) | for each tool call that names no tool or has unreadable arguments | `None`, or a fixed call |
-| [`approve`](/control/approval/) | for each tool call that needs approval | `Allow`, `deny(reason)` or `rewrite(args)` |
+| [`approve`](/control/approval/) | for each tool call that needs approval | `Allow`, `deny(reason)`, `rewrite(args)` or `Suspend` |
 | [`after_tool`](#after_tool) | after each tool call ran | `None`, or a replacement result |
 | [`finish_turn`](#finish_turn) | after each turn | `None`, `Stop`, or `Continue(messages)` |
 | [`journal`](#journal) | at every durable boundary: a commit, a compaction, a response whose calls will run, a call starting, a call's result | `Ok(())`, or an error |
@@ -136,6 +136,7 @@ use agent::core::Entry;
 | `Committed { messages, turn, usage }` | right before `Event::Committed` |
 | `Compacted(history)` | right before `Event::Compacted` |
 | `Response { turn, message, calls, usage }` | before the first call of a turn runs: the assistant message and every call of the turn, after `repair` and approval |
+| `Suspended { calls }` | right after `Response`: the calls waiting for a person's decision (see [Asking later](/control/approval/#asking-later)) |
 | `Started { id, attempt }` | in the tool's task, before the tool's code runs |
 | `Finished { result, terminate }` | in the tool's task, after `after_tool`; for a denied call, right after `Response` |
 
