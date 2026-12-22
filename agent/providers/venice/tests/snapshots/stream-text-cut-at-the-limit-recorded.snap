@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("venice"), model: Some("mistral-small-3-2-24b-instruct"), response_id: Some("chatcmpl-RzsAE60JyFLMFAMNeEl6011j"), request_id: None, state: None } }
+Text[0] ×16: "Maple trees are known for their vibrant fall foliage, which can range from"
+Usage(Usage { input: 978, cache_read: 0, cache_write: 0, output: 16, reasoning: 0, cost: Some(9.56875e-5) })
+BlockDone { index: 0, content: Text(Text { text: "Maple trees are known for their vibrant fall foliage, which can range from", annotations: [] }) }
+Stop { reason: MaxTokens, state: None }
+ended

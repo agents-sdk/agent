@@ -1,0 +1,13 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("venice"), model: Some("qwen3-235b-a22b-thinking-2507"), response_id: Some("chatcmpl-RK2elfMdbpHxenYFMH7PJsJf"), request_id: None, state: None } }
+Reasoning[0] ×152: "The user wants me to add 17 and 25 using the `add` tool and then reply with just the resulting number.\n\n1.  **Identify the tool**: `add`\n2.  **Identify the arguments**: `x = 17`, `y = 25`\n3.  **Execute the tool**: Call `add(x=17, y=25)`.\n4.  **Process the result**: The tool should return 42.\n5.  **Format the output**: The user requested \"just the number\".\n\nPlan:\n- Call `add(17, 25)`.\n- Return the result.\n\nLet's do it.\n"
+BlockDone { index: 0, content: Reasoning(Reasoning { text: "The user wants me to add 17 and 25 using the `add` tool and then reply with just the resulting number.\n\n1.  **Identify the tool**: `add`\n2.  **Identify the arguments**: `x = 17`, `y = 25`\n3.  **Execute the tool**: Call `add(x=17, y=25)`.\n4.  **Process the result**: The tool should return 42.\n5.  **Format the output**: The user requested \"just the number\".\n\nPlan:\n- Call `add(17, 25)`.\n- Return the result.\n\nLet's do it.\n", signature: None, encrypted: None }) }
+ToolCallStart { index: 1, id: ToolCallId("chatcmpl-tool-b888298fe6521bfb"), name: "add", executor: Client }
+ToolCallArgs[1] ×1: "{\"x\": 17, \"y\": 25}"
+Usage(Usage { input: 1308, cache_read: 0, cache_write: 0, output: 191, reasoning: 0, cost: Some(0.0012571) })
+ToolCallEnd { index: 1 }
+BlockDone { index: 1, content: ToolCall(ToolCall { id: ToolCallId("chatcmpl-tool-b888298fe6521bfb"), name: "add", args: Object {"x": Number(17), "y": Number(25)}, executor: Client }) }
+Stop { reason: ToolUse, state: None }
+ended

@@ -1,0 +1,27 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+{
+  "messages": [
+    {
+      "content": [
+        {
+          "text": "What is in this picture?",
+          "type": "text"
+        },
+        {
+          "image_url": {
+            "url": "https://example.com/a.png"
+          },
+          "type": "image_url"
+        }
+      ],
+      "role": "user"
+    }
+  ],
+  "model": "mistral-small-3-2-24b-instruct",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  }
+}

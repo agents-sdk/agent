@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("venice"), model: Some("qwen3-5-9b"), response_id: Some("chatcmpl-b34c4d18153f4b32ffbd14d08e808180"), request_id: None, state: None } }
+Text[0] ×1: "pong"
+Usage(Usage { input: 1575, cache_read: 0, cache_write: 0, output: 2, reasoning: 0, cost: Some(0.0001578) })
+BlockDone { index: 0, content: Text(Text { text: "pong", annotations: [] }) }
+Stop { reason: EndTurn, state: None }
+ended
