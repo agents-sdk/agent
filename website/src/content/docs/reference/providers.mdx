@@ -74,12 +74,18 @@ These need no key (set the variable if your server requires one).
 | `llama-cpp` | llama.cpp server | `http://localhost:8080/v1` (`LLAMACPP_BASE_URL`) | `LLAMACPP_API_KEY` |
 | `vllm` | vLLM | `http://localhost:8000/v1` (`VLLM_BASE_URL`) | `VLLM_API_KEY` |
 | `sglang` | SGLang | `http://localhost:30000/v1` (`SGLANG_BASE_URL`) | `SGLANG_API_KEY` |
+| `mistralrs` | mistral.rs server | `http://127.0.0.1:1234/v1` (`MISTRALRS_BASE_URL`) | `MISTRALRS_API_KEY` |
 | `openai-chat` | any Chat Completions endpoint | set `OPENAI_CHAT_BASE_URL` | `OPENAI_CHAT_API_KEY` |
 
 ## Model catalogs
 
 Providers with a catalog know their models' context window, output limit, and reasoning efforts
 (`model.info()`). Models missing from a catalog still work, with protocol defaults.
+
+`mistralrs` names the address rig's tests ran the server on; a server started with another port
+sets `MISTRALRS_BASE_URL`. Its models write their reasoning in `reasoning_content`. It is verified
+against recordings only, not against a running server; the server's Responses route is not part of
+it.
 
 The definitive list is the [`agent/providers/`](https://github.com/agents-sdk/agent/tree/main/agent/providers)
 directory: each provider is one directory with its profile and catalog.

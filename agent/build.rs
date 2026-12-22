@@ -90,6 +90,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 /// The feature that compiles in each protocol a profile may name: `protocols::FEATURES` in the crate.
 const PROTOCOL_FEATURES: &[(&str, &str)] = &[
     ("openai-chat", "openai"),
+    ("openai-responses", "openai"),
     ("anthropic-messages", "anthropic"),
     ("perplexity-agent", "perplexity"),
     ("cohere-chat", "cohere"),
