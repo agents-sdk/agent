@@ -82,10 +82,9 @@ No failure is recorded. `create_error_response` types a failure by the exception
 `BadRequestError` for anything a client caused, `NotFoundError` 404, `InternalServerError` 500,
 `ServiceUnavailableError` 503 — and writes `param` and the status as `code`; a body that fails the
 request's validation gets the HTTP phrase as its type. None of these types is one the chat core
-reads, so every failure here stands by its status alone. Two things are lost that way: an
-overflowed context is an invalid request, not a context overflow, and the 401 keeps only
-`http status 401`. In a stream the error object is the same, with `InternalServerError` for a
-`GenerationError` whatever its status.
+reads, so every failure here stands by its status, its message kept. One thing is lost that way:
+an overflowed context is an invalid request, not a context overflow. In a stream the error object
+is the same, with `InternalServerError` for a `GenerationError` whatever its status.
 
 The message of `400-validation.json` is written as the handler renders it: the count, then
 pydantic's error dict with its `loc` turned into a dotted path. The `url` in that dict names the
@@ -106,8 +105,9 @@ its own version there.
 - **`max_tokens` is deprecated** on the request type, which reads `max_completion_tokens` first
   and falls back to `max_tokens`; the profile sends the first. pi, adk-rust and aisdk send it too.
 - **`repetition` has no word in the spec**: it is read as `StopReason::Unknown("repetition")`.
-- **A string `error`** (the 401) and **a 400 for an overflowed context** are both read by status
-  only; to read them by their words would take a change to the chat core.
+- **A 400 for an overflowed context** is read by status only, as an invalid request; to read it
+  by its words would take a change to the chat core. The string `error` of the 401 keeps its
+  message (#87).
 
 ## Sources
 
