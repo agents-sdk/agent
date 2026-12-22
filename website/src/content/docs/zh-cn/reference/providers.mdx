@@ -59,10 +59,14 @@ token）：会话令牌由 GitHub 令牌换取（`GET https://api.github.com/cop
 | `llama-cpp` | llama.cpp server | `http://localhost:8080/v1`（`LLAMACPP_BASE_URL`） | `LLAMACPP_API_KEY` |
 | `vllm` | vLLM | `http://localhost:8000/v1`（`VLLM_BASE_URL`） | `VLLM_API_KEY` |
 | `sglang` | SGLang | `http://localhost:30000/v1`（`SGLANG_BASE_URL`） | `SGLANG_API_KEY` |
+| `mistralrs` | mistral.rs server | `http://127.0.0.1:1234/v1`（`MISTRALRS_BASE_URL`） | `MISTRALRS_API_KEY` |
 | `openai-chat` | 任意 Chat Completions 端点 | 设置 `OPENAI_CHAT_BASE_URL` | `OPENAI_CHAT_API_KEY` |
 
 ## 模型目录
 
 有模型目录的提供方知道它的模型的上下文窗口、输出上限和推理强度（`model.info()`）。不在目录里的模型照样能用，使用协议的默认值。
+
+`mistralrs` 的地址是 rig 的测试运行该服务器时用的地址；用别的端口启动的服务器请设置 `MISTRALRS_BASE_URL`。它的模型把推理写在
+`reasoning_content` 里。它只通过录制数据验证过，没有对运行中的服务器验证；该服务器的 Responses 路由不在其中。
 
 权威列表是 [`agent/providers/`](https://github.com/agents-sdk/agent/tree/main/agent/providers) 目录：每个提供方一个目录，包含它的配置和模型目录。
