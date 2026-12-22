@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("venice"), model: Some("qwen3-5-9b"), response_id: Some("chatcmpl-4a6ee2dad2673f74e68e4eaa2f785ffa"), request_id: None, state: None } }
+Reasoning[0] ×16: "Thinking Process:\n\n1.  **Analyze the Request:**\n    *"
+Usage(Usage { input: 509, cache_read: 5280, cache_write: 0, output: 16, reasoning: 16, cost: Some(0.0005813) })
+BlockDone { index: 0, content: Reasoning(Reasoning { text: "Thinking Process:\n\n1.  **Analyze the Request:**\n    *", signature: None, encrypted: None }) }
+Stop { reason: MaxTokens, state: None }
+ended

@@ -1,0 +1,11 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("venice"), model: Some("mistral-small-3-2-24b-instruct"), response_id: Some("chatcmpl-RypqZwsI639mufBAr0IWRQHr"), request_id: None, state: None } }
+ToolCallStart { index: 0, id: ToolCallId("faJ5EviTi"), name: "add", executor: Client }
+ToolCallArgs[0] ×1: "{\"a\": 19, \"b\": 23}"
+Usage(Usage { input: 1288, cache_read: 0, cache_write: 0, output: 18, reasoning: 0, cost: Some(0.00012524999999999998) })
+ToolCallEnd { index: 0 }
+BlockDone { index: 0, content: ToolCall(ToolCall { id: ToolCallId("faJ5EviTi"), name: "add", args: Object {"a": Number(19), "b": Number(23)}, executor: Client }) }
+Stop { reason: ToolUse, state: None }
+ended

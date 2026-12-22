@@ -1,0 +1,812 @@
+schema = 1
+
+# What the route's catalogue said when rig recorded it (`crates/rig-cassette/fixtures/cassettes/
+# `venice/model_listing/list_models_smoke.yaml`, `GET /api/v1/models`): every model it listed, in
+# the listing's order, with the limits and the abilities the listing states (`context_length`,
+# `model_spec.maxCompletionTokens`, `capabilities.supportsReasoning` and `supportsVision`). The
+# listing states prices too, in Diem and in dollars per million tokens; the catalog carries none:
+# the route says what a request cost on its reply, and `Usage.cost` is read there. The models rig
+# names (`crates/rig-core/src/providers/venice/completion.rs`) are among them, and so are the three
+# whose replies are recorded: `mistral-small-3-2-24b-instruct`, `qwen3-5-9b` and
+# `qwen3-235b-a22b-thinking-2507`.
+
+[[model]]
+id                = "gemini-3-6-flash"
+context_window    = 1000000
+max_output_tokens = 65536
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "gemini-3-5-flash-lite"
+context_window    = 1000000
+max_output_tokens = 65536
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "zai-org-glm-5-2"
+context_window    = 1000000
+max_output_tokens = 131072
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "zai-org-glm-5-1"
+context_window    = 200000
+max_output_tokens = 80000
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "zai-org-glm-5"
+context_window    = 198000
+max_output_tokens = 32000
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "z-ai-glm-5-turbo"
+context_window    = 200000
+max_output_tokens = 32768
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "z-ai-glm-5v-turbo"
+context_window    = 200000
+max_output_tokens = 32768
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "olafangensan-glm-4.7-flash-heretic"
+context_window    = 200000
+max_output_tokens = 24000
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "zai-org-glm-4.7-flash"
+context_window    = 128000
+max_output_tokens = 16384
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "zai-org-glm-4.6"
+context_window    = 198000
+max_output_tokens = 16384
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "zai-org-glm-4.7"
+context_window    = 198000
+max_output_tokens = 16384
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "venice-uncensored-1-2"
+context_window    = 128000
+max_output_tokens = 8192
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "venice-uncensored-role-play"
+context_window    = 128000
+max_output_tokens = 4096
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "qwen-3-8-max"
+context_window    = 1000000
+max_output_tokens = 131072
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "qwen-3-7-max"
+context_window    = 1000000
+max_output_tokens = 65536
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "qwen-3-7-plus"
+context_window    = 1000000
+max_output_tokens = 65536
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "qwen-3-6-plus"
+context_window    = 1000000
+max_output_tokens = 65536
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "qwen3-6-27b"
+context_window    = 256000
+max_output_tokens = 65536
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "qwen3-6-35b-a3b"
+context_window    = 256000
+max_output_tokens = 65536
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "qwen3-5-9b"
+context_window    = 256000
+max_output_tokens = 32768
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "qwen3-5-397b-a17b"
+context_window    = 128000
+max_output_tokens = 32768
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "qwen3-5-35b-a3b"
+context_window    = 256000
+max_output_tokens = 16384
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "qwen3-235b-a22b-thinking-2507"
+context_window    = 128000
+max_output_tokens = 16384
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "qwen3-235b-a22b-instruct-2507"
+context_window    = 128000
+max_output_tokens = 16384
+checked           = "2026-12-22"
+
+[[model]]
+id                = "qwen3-next-80b"
+context_window    = 256000
+max_output_tokens = 16384
+checked           = "2026-12-22"
+
+[[model]]
+id                = "qwen3-vl-235b-a22b"
+context_window    = 128000
+max_output_tokens = 16384
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "qwen3-coder-480b-a35b-instruct-turbo"
+context_window    = 256000
+max_output_tokens = 65536
+checked           = "2026-12-22"
+
+[[model]]
+id                = "google-gemma-4-26b-a4b-it"
+context_window    = 256000
+max_output_tokens = 8192
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "google-gemma-4-31b-it"
+context_window    = 256000
+max_output_tokens = 8192
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "gemma-4-uncensored"
+context_window    = 256000
+max_output_tokens = 8192
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "google-gemma-3-27b-it"
+context_window    = 198000
+max_output_tokens = 16384
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "grok-4-3"
+context_window    = 1000000
+max_output_tokens = 32000
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "grok-4-5"
+context_window    = 500000
+max_output_tokens = 32000
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "grok-4-6"
+context_window    = 500000
+max_output_tokens = 200000
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "grok-4-20"
+context_window    = 2000000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "grok-4-20-multi-agent"
+context_window    = 2000000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "grok-build-0-1"
+context_window    = 256000
+max_output_tokens = 65536
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "mistral-small-3-2-24b-instruct"
+context_window    = 256000
+max_output_tokens = 16384
+checked           = "2026-12-22"
+
+[[model]]
+id                = "mistral-small-2603"
+context_window    = 256000
+max_output_tokens = 65536
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "hermes-3-llama-3.1-405b"
+context_window    = 128000
+max_output_tokens = 16384
+checked           = "2026-12-22"
+
+[[model]]
+id                = "gemini-3-1-pro-preview"
+context_window    = 1000000
+max_output_tokens = 32768
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "gemini-3-5-flash"
+context_window    = 1000000
+max_output_tokens = 65536
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "gemini-3-flash-preview"
+context_window    = 256000
+max_output_tokens = 65536
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "claude-fable-5"
+context_window    = 1000000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "claude-opus-5"
+context_window    = 1000000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "claude-opus-5-fast"
+context_window    = 1000000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "claude-opus-4-8"
+context_window    = 1000000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "claude-opus-4-8-fast"
+context_window    = 1000000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "claude-opus-4-7"
+context_window    = 1000000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "claude-opus-4-6"
+context_window    = 1000000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "claude-opus-4-5"
+context_window    = 198000
+max_output_tokens = 32768
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "claude-sonnet-5"
+context_window    = 1000000
+max_output_tokens = 64000
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "claude-sonnet-4-6"
+context_window    = 1000000
+max_output_tokens = 64000
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "claude-sonnet-4-5"
+context_window    = 198000
+max_output_tokens = 64000
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "openai-gpt-oss-120b"
+context_window    = 128000
+max_output_tokens = 16384
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "kimi-k2-6"
+context_window    = 256000
+max_output_tokens = 65536
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "kimi-k2-7-code"
+context_window    = 256000
+max_output_tokens = 65536
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "kimi-k2-5"
+context_window    = 256000
+max_output_tokens = 65536
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "kimi-k3"
+context_window    = 1000000
+max_output_tokens = 131072
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "inkling"
+context_window    = 524288
+max_output_tokens = 65536
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "xiaomi-mimo-v2-5"
+context_window    = 1000000
+max_output_tokens = 65536
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "deepseek-v4-pro"
+context_window    = 1000000
+max_output_tokens = 32768
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "deepseek-v4-flash"
+context_window    = 1000000
+max_output_tokens = 32768
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "deepseek-v4-flash-0731"
+context_window    = 1000000
+max_output_tokens = 32768
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "deepseek-v3.2"
+context_window    = 160000
+max_output_tokens = 32768
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "seed-2-1-turbo"
+context_window    = 256000
+max_output_tokens = 65536
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "kimi-k3-fast-api"
+context_window    = 1000000
+max_output_tokens = 131072
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "deepseek-v4-flash-0731-fast"
+context_window    = 1000000
+max_output_tokens = 32768
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "aion-labs-aion-3-0"
+context_window    = 128000
+max_output_tokens = 32768
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "aion-labs-aion-3-0-mini"
+context_window    = 128000
+max_output_tokens = 32768
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "llama-3.2-3b"
+context_window    = 128000
+max_output_tokens = 4096
+checked           = "2026-12-22"
+
+[[model]]
+id                = "llama-3.3-70b"
+context_window    = 128000
+max_output_tokens = 4096
+checked           = "2026-12-22"
+
+[[model]]
+id                = "openai-gpt-52"
+context_window    = 256000
+max_output_tokens = 65536
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "openai-gpt-52-codex"
+context_window    = 256000
+max_output_tokens = 65536
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "openai-gpt-53-codex"
+context_window    = 400000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "openai-gpt-54"
+context_window    = 1000000
+max_output_tokens = 131072
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "openai-gpt-54-pro"
+context_window    = 1000000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "openai-gpt-54-mini"
+context_window    = 400000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "openai-gpt-55"
+context_window    = 1000000
+max_output_tokens = 131072
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "openai-gpt-55-pro"
+context_window    = 1000000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "openai-gpt-56-luna"
+context_window    = 1000000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "openai-gpt-56-luna-pro"
+context_window    = 1000000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "openai-gpt-56-terra"
+context_window    = 1000000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "openai-gpt-56-terra-pro"
+context_window    = 1000000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "openai-gpt-56-sol"
+context_window    = 1000000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "openai-gpt-56-sol-pro"
+context_window    = 1000000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "openai-gpt-4o-2024-11-20"
+context_window    = 128000
+max_output_tokens = 16384
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "openai-gpt-4o-mini-2024-07-18"
+context_window    = 128000
+max_output_tokens = 16384
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "minimax-m3-preview"
+context_window    = 524288
+max_output_tokens = 65536
+reasoning         = true
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "minimax-m25"
+context_window    = 198000
+max_output_tokens = 32768
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "minimax-m27"
+context_window    = 198000
+max_output_tokens = 32768
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "mercury-2"
+context_window    = 128000
+max_output_tokens = 50000
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "nvidia-nemotron-3-nano-30b-a3b"
+context_window    = 128000
+max_output_tokens = 16384
+checked           = "2026-12-22"
+
+[[model]]
+id                = "nvidia-nemotron-3-5-lightning-30b-a3b"
+context_window    = 1000000
+max_output_tokens = 32768
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "nvidia-nemotron-3-ultra-550b-a55b"
+context_window    = 256000
+max_output_tokens = 32768
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "e2ee-gemma-3-27b-p"
+context_window    = 40000
+max_output_tokens = 4096
+checked           = "2026-12-22"
+
+[[model]]
+id                = "e2ee-gemma-4-26b-a4b-uncensored-p"
+context_window    = 64000
+max_output_tokens = 4096
+checked           = "2026-12-22"
+
+[[model]]
+id                = "e2ee-glm-5-2-p"
+context_window    = 524288
+max_output_tokens = 32768
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "e2ee-gpt-oss-20b-p"
+context_window    = 128000
+max_output_tokens = 32768
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "e2ee-gpt-oss-120b-p"
+context_window    = 128000
+max_output_tokens = 32768
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "e2ee-qwen-2-5-7b-p"
+context_window    = 32000
+max_output_tokens = 4096
+checked           = "2026-12-22"
+
+[[model]]
+id                = "e2ee-qwen3-6-35b-a3b-uncensored-p"
+context_window    = 128000
+max_output_tokens = 4096
+checked           = "2026-12-22"
+
+[[model]]
+id                = "e2ee-qwen3-vl-30b-a3b-p"
+context_window    = 128000
+max_output_tokens = 4096
+image             = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "e2ee-glm-5-1"
+context_window    = 200000
+max_output_tokens = 32768
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "e2ee-qwen3-6-35b-a3b"
+context_window    = 32000
+max_output_tokens = 4096
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "e2ee-qwen3-6-27b"
+context_window    = 256000
+max_output_tokens = 32768
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "e2ee-gemma-4-31b"
+context_window    = 32000
+max_output_tokens = 4096
+reasoning         = true
+checked           = "2026-12-22"
+
+[[model]]
+id                = "e2ee-deepseek-v4-flash"
+context_window    = 1000000
+max_output_tokens = 8192
+reasoning         = true
+checked           = "2026-12-22"

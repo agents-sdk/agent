@@ -1,0 +1,10 @@
+# Inputs of the standard requests the provider suite sends through this profile
+# (`src/ai/providers/suite_tests.rs`): the model each one names and the `provider_options` it
+# carries. Both options are the route's own and were recorded as sent: `venice_parameters`, by
+# every request of `reasoning_matrix/`, and `prompt_cache_key` by `prompt_caching/`.
+[full]
+model   = "qwen3-235b-a22b-thinking-2507"
+options = { venice_parameters = { strip_thinking_response = false }, prompt_cache_key = "rig-cache-conformance-venice" }
+
+[plain]
+model = "mistral-small-3-2-24b-instruct"

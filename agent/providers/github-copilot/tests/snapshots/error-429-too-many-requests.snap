@@ -1,4 +1,4 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-RateLimited: http status 429 (provider: github-copilot) (retry after: None)
+RateLimited: too many requests (provider: github-copilot) (retry after: None)

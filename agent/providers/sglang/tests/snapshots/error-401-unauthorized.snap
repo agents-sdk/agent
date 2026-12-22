@@ -1,4 +1,4 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-Auth: http status 401 (provider: sglang) (retry after: None)
+Auth: unauthorized (provider: sglang) (retry after: None)

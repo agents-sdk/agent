@@ -56,7 +56,8 @@ fn classify(err: &Json, codes: &BTreeMap<String, ErrorKind>) -> (ErrorKind, Stri
 /// Classifies a non-success HTTP response. The body's error object refines the status when present
 /// (a 400 can be a context overflow). OpenAI wraps it in an `error` field; Mistral sends the
 /// object itself, and says so in `object`; an endpoint may send it without a word for it, as
-/// Cohere's Compatibility API does (`{ message, id }`). A body that says it is of another kind is
+/// Cohere's Compatibility API does (`{ message, id }`), or as a string, as Venice does
+/// (`{ "error": "Specified model not found: …" }`). A body that says it is of another kind is
 /// read by its status alone.
 pub(crate) fn status_error(
     status: u16,
@@ -65,20 +66,25 @@ pub(crate) fn status_error(
     quirks: &Quirks,
 ) -> Error {
     let parsed: Option<Json> = serde_json::from_str(body).ok();
-    let from_body = parsed
-        .as_ref()
-        .and_then(|j| {
-            j.get("error")
-                .filter(|e| e.is_object())
-                .or_else(|| (j["object"] == "error").then_some(j))
-                // No `error`, nothing that says the body is of another kind, and a `message`: the
-                // body is the error's.
-                .or_else(|| {
-                    (j.get("object").is_none_or(Json::is_null) && j["message"].is_string())
-                        .then_some(j)
-                })
-        })
-        .map(|e| classify(e, &quirks.error_codes));
+    let object = parsed.as_ref().and_then(|j| {
+        j.get("error")
+            .filter(|e| e.is_object())
+            .or_else(|| (j["object"] == "error").then_some(j))
+            // No `error`, nothing that says the body is of another kind, and a `message`: the
+            // body is the error's.
+            .or_else(|| {
+                (j.get("object").is_none_or(Json::is_null) && j["message"].is_string()).then_some(j)
+            })
+    });
+    let from_body = object
+        .map(|e| classify(e, &quirks.error_codes))
+        // The error as a string: it is the message, and the status says the kind.
+        .or_else(|| {
+            parsed
+                .as_ref()
+                .and_then(|j| j["error"].as_str())
+                .map(|message| (ErrorKind::Provider, lowercase_first(message)))
+        });
     let by_status = kind_of_status(status);
     let (kind, message) = match from_body {
         // The body is more specific, except that it must not turn a 429 or 401 into something milder.
@@ -221,6 +227,27 @@ mod tests {
             &Quirks::neutral("mistral"),
         );
         assert_eq!(err.to_string(), "http status 400 (provider: mistral)");
+    }
+
+    #[test]
+    fn an_error_sent_as_a_string_keeps_its_message() {
+        // Venice's, as rig recorded it: the error is a string, with no code and no type.
+        let body = r#"{"error":"Specified model not found: venice-nonexistent-rig-test. Did you mean: venice-uncensored-1-2, venice-uncensored-role-play?"}"#;
+        let err = status_error(404, body, None, &Quirks::neutral("venice"));
+        assert_eq!(err.kind(), ErrorKind::InvalidRequest);
+        assert_eq!(
+            err.to_string(),
+            "specified model not found: venice-nonexistent-rig-test. Did you mean: \
+             venice-uncensored-1-2, venice-uncensored-role-play? (provider: venice)"
+        );
+        // A string does not make a 401 or a 429 into something milder.
+        let err = status_error(
+            401,
+            r#"{"error":"no key"}"#,
+            None,
+            &Quirks::neutral("venice"),
+        );
+        assert_eq!(err.kind(), ErrorKind::Auth);
     }
 
     #[test]
