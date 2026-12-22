@@ -43,6 +43,7 @@ let llama = agent::model("openrouter/meta-llama/llama-4-maverick")?; // model: "
 | `llama-cpp/` | llama.cpp server | `http://localhost:8080/v1` |
 | `vllm/` | vLLM | `http://localhost:8000/v1` |
 | `sglang/` | SGLang | `http://localhost:30000/v1` |
+| `mistralrs/` | mistral.rs server | `http://127.0.0.1:1234/v1` |
 
 本地服务不需要密钥。用对应的 base URL 变量指向别的地址，例如 `OLLAMA_BASE_URL=http://gpu-box:11434/v1`。
 </TabItem>
