@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+RateLimited: the model is receiving too many requests (provider: subquadratic) (retry after: None)

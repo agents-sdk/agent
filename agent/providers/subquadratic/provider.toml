@@ -1,0 +1,31 @@
+# Subquadratic: SubQ Savant on OpenAI's Chat Completions, `POST /v1/chat/completions` on
+# `https://api.subq.ai`. The endpoint and the key's variable are the AI SDK's
+# (`packages/subquadratic/src/subquadratic-provider.ts`), the one reference that speaks to SubQ;
+# what a request takes is SubQ's documentation (`docs.subq.ai/endpoints/chat-completions-api/`),
+# and what a reply looks like are the AI SDK's two recorded streams. The decisions route
+# (`/v1/systemone`, SubQ Snap) and the Responses route are not this profile's: see the README.
+schema       = 1
+id           = "subquadratic"
+protocol     = "openai-chat"
+base_url     = "https://api.subq.ai/v1"
+base_url_env = "SUBQUADRATIC_BASE_URL"
+auth         = { env = "SUBQUADRATIC_API_KEY", scheme = "bearer" }
+
+[quirks]
+# "Send `max_tokens`, not `max_completion_tokens`" (the documentation).
+max_tokens_field  = "max_tokens"
+# The roles are `system`, `user`, `assistant` and `tool`: there is no `developer`.
+developer_role    = false
+# The reasoning arrives in `reasoning`: `null` on a delta while the model reasons, then whole in
+# one delta — as text in the recording of 2026-11-27, as an encrypted trace (`rt1.…`) in that of
+# 2026-11-30.
+reasoning_field   = "reasoning"
+# Back on every assistant message, under `reasoning`: the documentation's example of a second turn
+# sends the trace there unchanged.
+send_reasoning    = "always"
+# Asked with `stream_options.include_usage`, the stream ends with a chunk of usage and no choice,
+# as both recorded streams do.
+usage_in_stream   = "end"
+# `response_format: { json_schema: { name, schema, strict } }` is the documentation's structured
+# output.
+structured_output = "json_schema"

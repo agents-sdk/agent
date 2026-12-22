@@ -1,0 +1,11 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("subquadratic"), model: Some("subq-savant-1.4"), response_id: Some("chatcmpl-mwzalnk2_gqttvp"), request_id: None, state: None } }
+Reasoning[0] ×1: "17*23 = 391."
+BlockDone { index: 0, content: Reasoning(Reasoning { text: "17*23 = 391.", signature: None, encrypted: None }) }
+Text[1] ×1: "391"
+Usage(Usage { input: 113, cache_read: 0, cache_write: 0, output: 10, reasoning: 7, cost: None })
+BlockDone { index: 1, content: Text(Text { text: "391", annotations: [] }) }
+Stop { reason: EndTurn, state: None }
+ended

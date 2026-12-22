@@ -1,0 +1,17 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("subquadratic"), model: Some("subq-savant-1.4"), response_id: Some("chatcmpl-0paralle_000003"), request_id: None, state: None } }
+Reasoning[0] ×1: "rt1.0.JpAW+ggN59zgYUI2fxZScDJiz+IOLC4DnwsLcwZ+NPluN7qEX02xQw=="
+BlockDone { index: 0, content: Reasoning(Reasoning { text: "rt1.0.JpAW+ggN59zgYUI2fxZScDJiz+IOLC4DnwsLcwZ+NPluN7qEX02xQw==", signature: None, encrypted: None }) }
+ToolCallStart { index: 1, id: ToolCallId("call_000002"), name: "get_weather", executor: Client }
+ToolCallArgs[1] ×2: "{\"city\": \"Paris\", \"unit\": \"C\"}"
+ToolCallEnd { index: 1 }
+BlockDone { index: 1, content: ToolCall(ToolCall { id: ToolCallId("call_000002"), name: "get_weather", args: Object {"city": String("Paris"), "unit": String("C")}, executor: Client }) }
+ToolCallStart { index: 2, id: ToolCallId("call_000003"), name: "get_time", executor: Client }
+ToolCallArgs[2] ×2: "{\"zone\": \"Europe/Paris\"}"
+Usage(Usage { input: 126, cache_read: 0, cache_write: 0, output: 44, reasoning: 23, cost: None })
+ToolCallEnd { index: 2 }
+BlockDone { index: 2, content: ToolCall(ToolCall { id: ToolCallId("call_000003"), name: "get_time", args: Object {"zone": String("Europe/Paris")}, executor: Client }) }
+Stop { reason: ToolUse, state: None }
+ended

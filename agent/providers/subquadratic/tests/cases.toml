@@ -1,0 +1,9 @@
+# Inputs of the standard requests the provider suite sends through this profile
+# (`src/ai/providers/suite_tests.rs`): the model each one names. Every recorded request named
+# `subq-savant-1.4`, and the streamed ones sent `reasoning_effort: "low"`, a setting of the request
+# and not an option of the provider's; so no `options` are given.
+[full]
+model = "subq-savant-1.4"
+
+[plain]
+model = "subq-savant-1.4"
