@@ -37,7 +37,7 @@ let model = gateway.model("llama-4-70b")?; // ID: gateway/llama-4-70b
 | --- | --- |
 | `schema` | `1` |
 | `id` | the provider part of model IDs (`a-z`, `0-9`, `-`) |
-| `protocol` | `openai-chat`, `anthropic-messages`, `perplexity-agent` or `cohere-chat` |
+| `protocol` | `openai-chat`, `openai-responses`, `anthropic-messages`, `perplexity-agent` or `cohere-chat` |
 | `base_url` | where requests go |
 | `base_url_env` | a variable that overrides `base_url` when set |
 | `auth` | `{ scheme = "bearer", env = "VAR" }` (an `Authorization: Bearer` header), `{ scheme = "header", header = "x-api-key", env = "VAR" }`, or `{ scheme = "none" }`; add `required = false` when the key is optional |
@@ -66,6 +66,8 @@ Keys and the base URL can also be set from code, overriding the profile: `.key(.
 
 `anthropic-messages` endpoints have `api_version`, the `anthropic-version` header to send, and read
 the same three header quirks. `github-copilot` is the built-in profile that sends them.
+`openai-responses` endpoints have `originator`, the value of the `originator` header, for an
+endpoint that expects its callers to name themselves; OpenAI's own needs none.
 `perplexity-agent` and `cohere-chat` endpoints read no quirk today: the former is Perplexity's own
 API and the latter Cohere's, and no endpoint is known to speak one and differ from its owner.
 

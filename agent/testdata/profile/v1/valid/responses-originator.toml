@@ -1,0 +1,9 @@
+# A Responses-compatible endpoint that expects its callers to name themselves.
+schema     = 1
+id         = "responses-originator"
+protocol   = "openai-responses"
+base_url   = "http://localhost:8000/v1"
+auth       = { scheme = "none" }
+
+[quirks]
+originator = "agent"

@@ -35,7 +35,7 @@ let model = gateway.model("llama-4-70b")?; // ID: gateway/llama-4-70b
 | --- | --- |
 | `schema` | `1` |
 | `id` | 模型 ID 中的提供方部分（`a-z`、`0-9`、`-`） |
-| `protocol` | `openai-chat`、`anthropic-messages`、`perplexity-agent` 或 `cohere-chat` |
+| `protocol` | `openai-chat`、`openai-responses`、`anthropic-messages`、`perplexity-agent` 或 `cohere-chat` |
 | `base_url` | 请求发往哪里 |
 | `base_url_env` | 设置后覆盖 `base_url` 的环境变量 |
 | `auth` | `{ scheme = "bearer", env = "VAR" }`（`Authorization: Bearer` 请求头）、`{ scheme = "header", header = "x-api-key", env = "VAR" }`，或 `{ scheme = "none" }`；密钥可选时加上 `required = false` |
@@ -62,7 +62,7 @@ let model = gateway.model("llama-4-70b")?; // ID: gateway/llama-4-70b
 | `headers_with_image` | 一张表，列出请求带有图片时才发送的请求头 |
 
 `anthropic-messages` 端点有 `api_version`，即要发送的 `anthropic-version` 请求头，并且同样读取上面三个
-请求头 quirk。发送这些请求头的内置 profile 是 `github-copilot`。`perplexity-agent` 和 `cohere-chat` 端点目前不读取任何 quirk：前者是 Perplexity 自己的 API，后者是 Cohere 的，目前没有已知的端点使用它们又和原厂有差异。
+请求头 quirk。发送这些请求头的内置 profile 是 `github-copilot`。`openai-responses` 端点有 `originator`，即 `originator` 请求头的值，用于要求调用方表明身份的端点；OpenAI 自己的端点不需要。`perplexity-agent` 和 `cohere-chat` 端点目前不读取任何 quirk：前者是 Perplexity 自己的 API，后者是 Cohere 的，目前没有已知的端点使用它们又和原厂有差异。
 
 ## 贡献一个内置提供方
 

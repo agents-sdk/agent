@@ -554,9 +554,7 @@ mod tests {
         let req = request()
             .with_provider_options("openai", json!({ "store": true }))
             .with_provider_options("azure", json!({ "reasoning": { "effort": "low" } }));
-        let quirks = Quirks {
-            provider: "azure".into(),
-        };
+        let quirks = Quirks::neutral("azure");
         insta::assert_snapshot!(pretty(&request_body(&req, &quirks).unwrap()));
     }
 
