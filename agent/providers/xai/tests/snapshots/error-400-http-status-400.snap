@@ -1,4 +1,4 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-InvalidRequest: http status 400 (provider: xai) (retry after: None)
+InvalidRequest: incorrect API key provided. You can obtain an API key from https://console.x.ai (provider: xai) (retry after: None)
