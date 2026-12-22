@@ -1,4 +1,4 @@
 ---
 source: agent/src/ai/providers/suite_tests.rs
 ---
-InvalidRequest: http status 400 (provider: xai) (retry after: None)
+InvalidRequest: temperature must be less than 2 but temperature = 7 (provider: xai) (retry after: None)
