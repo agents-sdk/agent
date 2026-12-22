@@ -30,6 +30,7 @@ be changed with its base-URL variable, or in code with `Profile::built_in(id)?.b
 | `qianfan` | Baidu Qianfan | `QIANFAN_API_KEY` | `QIANFAN_BASE_URL` | yes |
 | `qwen` | Alibaba Qwen (DashScope) | `DASHSCOPE_API_KEY` | `DASHSCOPE_BASE_URL` | yes |
 | `together` | Together AI | `TOGETHER_API_KEY` | `TOGETHER_BASE_URL` | yes |
+| `venice` | Venice AI | `VENICE_API_KEY` | `VENICE_BASE_URL` | yes |
 | `xai` | xAI | `XAI_API_KEY` | `XAI_BASE_URL` | yes |
 | `zhipu` | Zhipu AI (GLM) | `ZHIPU_API_KEY` | `ZHIPU_BASE_URL` | yes |
 
@@ -53,6 +54,14 @@ sends the reasoning of every assistant message back with the next request, close
 as the recorded requests of the route do ([Profiles](/extending/profiles/)). It is verified against
 recordings only, not the live API; the same API's `/responses` and `/embeddings` routes are not
 part of it.
+
+`venice` serves OpenAI's Chat Completions at `https://api.venice.ai/api/v1`. Its models write their
+reasoning in `reasoning_content`, and the profile sends the reasoning of every assistant message
+back with the next request, closed turns included, as the recorded requests of the route do
+([Profiles](/extending/profiles/)). Every reply says what the request cost, which the protocol reads
+into `Usage.cost`; the route's own options (`venice_parameters`, `prompt_cache_key`) go out through
+`provider_options`. It is verified against recordings only, not the live API; the same API's image,
+audio and embeddings routes are not part of it.
 
 ## Local and self-hosted
 

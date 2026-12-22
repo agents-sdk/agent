@@ -1,0 +1,29 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+base_url: Some("https://api.venice.ai/api/v1")
+base_url_env: Some("VENICE_BASE_URL")
+auth: Bearer { env: "VENICE_API_KEY", required: true }
+path: /chat/completions
+endpoint: ChatEndpoint(
+    Quirks {
+        provider: "venice",
+        max_tokens_field: MaxTokens,
+        developer_role: false,
+        reasoning_field: Some(
+            "reasoning_content",
+        ),
+        send_reasoning: Always,
+        usage_in_stream: End,
+        structured_output: JsonSchema,
+        finish_reasons: {},
+        error_codes: {},
+        think_tags: None,
+        think_starts_inside: false,
+        envelope: Envelope {
+            every: [],
+            with_image: [],
+            initiator: None,
+        },
+    },
+)

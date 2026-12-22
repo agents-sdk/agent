@@ -1,0 +1,24 @@
+# Venice AI: OpenAI's Chat Completions as Venice's API serves it, `POST /api/v1/chat/completions`
+# on `https://api.venice.ai`. The base URL and the key's variable are rig's, whose `venice`
+# provider is a dialect of its OpenAI one (`crates/rig-core/src/providers/venice/`, and `VENICE` in
+# `crates/rig-core/src/providers/openai/wire/dialects.rs`); no other reference speaks to it. The
+# image, the audio and the embeddings routes are not this profile's: see the README.
+schema       = 1
+id           = "venice"
+protocol     = "openai-chat"
+base_url     = "https://api.venice.ai/api/v1"
+base_url_env = "VENICE_BASE_URL"
+auth         = { env = "VENICE_API_KEY", scheme = "bearer" }
+
+[quirks]
+# Every output limit rig recorded is `max_tokens`.
+max_tokens_field  = "max_tokens"
+developer_role    = false
+# The reasoning arrives in `reasoning_content`, `null` where a model does not reason.
+reasoning_field   = "reasoning_content"
+# The reasoning of every assistant message goes back, closed turns too: rig's recordings carry
+# it under a closed turn's assistant message.
+send_reasoning    = "always"
+usage_in_stream   = "end"
+# `response_format: { json_schema: { name, schema } }` was recorded answered.
+structured_output = "json_schema"

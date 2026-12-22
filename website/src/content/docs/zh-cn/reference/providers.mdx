@@ -29,6 +29,7 @@ description: agent 内置的每个提供方：ID、密钥变量和默认地址�
 | `qianfan` | 百度千帆 | `QIANFAN_API_KEY` | `QIANFAN_BASE_URL` | 有 |
 | `qwen` | 阿里通义千问（DashScope） | `DASHSCOPE_API_KEY` | `DASHSCOPE_BASE_URL` | 有 |
 | `together` | Together AI | `TOGETHER_API_KEY` | `TOGETHER_BASE_URL` | 有 |
+| `venice` | Venice AI | `VENICE_API_KEY` | `VENICE_BASE_URL` | 有 |
 | `xai` | xAI | `XAI_API_KEY` | `XAI_BASE_URL` | 有 |
 | `zhipu` | 智谱 AI（GLM） | `ZHIPU_API_KEY` | `ZHIPU_BASE_URL` | 有 |
 
@@ -45,6 +46,13 @@ token）：会话令牌由 GitHub 令牌换取（`GET https://api.github.com/cop
 系列。它的模型把推理写在 `reasoning_content` 里；该 profile 会把每条 assistant 消息的推理内容随下一次
 请求发回去（包括已结束的轮次），与这条线路录制的请求一致（见 [Profile](/zh-cn/extending/profiles/)）。
 它只通过录制数据验证过，没有对真实 API 验证；同一 API 的 `/responses` 和 `/embeddings` 路由不在其中。
+
+`venice` 在 `https://api.venice.ai/api/v1` 上提供 OpenAI 的 Chat Completions。它的模型把推理写在
+`reasoning_content` 里；该 profile 会把每条 assistant 消息的推理内容随下一次请求发回去（包括已结束的
+轮次），与这条线路录制的请求一致（见 [Profile](/zh-cn/extending/profiles/)）。每个回复都会说明这次请求的
+费用，协议把它读进 `Usage.cost`；这条线路自己的选项（`venice_parameters`、`prompt_cache_key`）通过
+`provider_options` 发送。它只通过录制数据验证过，没有对真实 API 验证；同一 API 的图片、音频和 embeddings
+路由不在其中。
 
 ## 本地与自托管
 

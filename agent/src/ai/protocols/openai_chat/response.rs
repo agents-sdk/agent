@@ -134,7 +134,7 @@ impl ResponseMapper {
             }
         }
         if let Some(reported) = reported {
-            out.push(StreamEvent::Usage(usage(reported)));
+            out.push(StreamEvent::Usage(usage(reported, &chunk)));
         }
         (self, Ok(out))
     }
@@ -391,9 +391,13 @@ impl ResponseMapper {
 ///
 /// xAI counts its reasoning beside `completion_tokens`: its `total_tokens` is the sum of the
 /// prompt, the completion and the reasoning, where OpenAI's is of the first two. The body's own
-/// total says which it is, and the reasoning joins the output, as the spec counts it. xAI reports
-/// the cost of the request too, in `cost_in_usd_ticks`, a tick being 10⁻¹⁰ dollars.
-fn usage(u: &Json) -> Usage {
+/// total says which it is, and the reasoning joins the output, as the spec counts it.
+///
+/// What a request cost is read where the endpoint says it, and nowhere else. Venice says it beside
+/// the usage on the reply, `cost: { usd, diem }`; a gateway may say it as a number; xAI counts
+/// ticks in the usage, `cost_in_usd_ticks`, a tick being 10⁻¹⁰ dollars. `frame` is the chunk the
+/// usage was found on.
+fn usage(u: &Json, frame: &Json) -> Usage {
     let count = |value: &Json| value.as_u64().unwrap_or(0);
     let prompt = count(&u["prompt_tokens"]);
     let cached = u["prompt_tokens_details"]["cached_tokens"]
@@ -423,9 +427,14 @@ fn usage(u: &Json) -> Usage {
         clippy::cast_precision_loss,
         reason = "a cost in ticks is far below 2^53"
     )]
-    let cost = u["cost_in_usd_ticks"]
-        .as_u64()
-        .map(|ticks| ticks as f64 * 1e-10);
+    let cost = frame["cost"]["usd"]
+        .as_f64()
+        .or_else(|| frame["cost"].as_f64())
+        .or_else(|| {
+            u["cost_in_usd_ticks"]
+                .as_u64()
+                .map(|ticks| ticks as f64 * 1e-10)
+        });
     match cost {
         Some(dollars) => used.with_cost(dollars),
         None => used,
@@ -449,12 +458,15 @@ mod tests {
 
     #[test]
     fn usage_accounting_moves_cache_out_of_input() {
-        let u = usage(&json!({
-            "prompt_tokens": 1000,
-            "completion_tokens": 300,
-            "prompt_tokens_details": { "cached_tokens": 800 },
-            "completion_tokens_details": { "reasoning_tokens": 200 }
-        }));
+        let u = usage(
+            &json!({
+                "prompt_tokens": 1000,
+                "completion_tokens": 300,
+                "prompt_tokens_details": { "cached_tokens": 800 },
+                "completion_tokens_details": { "reasoning_tokens": 200 }
+            }),
+            &json!({}),
+        );
         assert_eq!(
             (u.input, u.cache_read, u.output, u.reasoning),
             (200, 800, 300, 200)
@@ -465,12 +477,15 @@ mod tests {
     #[test]
     fn usage_counts_the_reasoning_inside_the_output_however_the_endpoint_counts_it() {
         // OpenAI's own: the reasoning is inside the completion, and the total is of two.
-        let openai = usage(&json!({
-            "prompt_tokens": 100,
-            "completion_tokens": 300,
-            "total_tokens": 400,
-            "completion_tokens_details": { "reasoning_tokens": 200 }
-        }));
+        let openai = usage(
+            &json!({
+                "prompt_tokens": 100,
+                "completion_tokens": 300,
+                "total_tokens": 400,
+                "completion_tokens_details": { "reasoning_tokens": 200 }
+            }),
+            &json!({}),
+        );
         assert_eq!(
             (openai.input, openai.output, openai.reasoning),
             (100, 300, 200)
@@ -478,27 +493,53 @@ mod tests {
         assert_eq!(openai.cost, None);
         // xAI's, as the AI SDK recorded it: the reasoning is beside the completion, the total is
         // of three, and the cost comes in ticks of 10⁻¹⁰ dollars.
-        let xai = usage(&json!({
-            "prompt_tokens": 291,
-            "completion_tokens": 26,
-            "total_tokens": 513,
-            "prompt_tokens_details": { "cached_tokens": 290 },
-            "completion_tokens_details": { "reasoning_tokens": 196 },
-            "cost_in_usd_ticks": 1_330_500
-        }));
+        let xai = usage(
+            &json!({
+                "prompt_tokens": 291,
+                "completion_tokens": 26,
+                "total_tokens": 513,
+                "prompt_tokens_details": { "cached_tokens": 290 },
+                "completion_tokens_details": { "reasoning_tokens": 196 },
+                "cost_in_usd_ticks": 1_330_500
+            }),
+            &json!({}),
+        );
         assert_eq!(
             (xai.input, xai.cache_read, xai.output, xai.reasoning),
             (1, 290, 222, 196)
         );
         assert!((xai.cost.unwrap() - 0.000_133_05).abs() < 1e-15);
         // A total that is not the sum of the three leaves the completion as it is.
-        let quiet = usage(&json!({
-            "prompt_tokens": 10,
-            "completion_tokens": 5,
-            "total_tokens": 15,
-            "completion_tokens_details": { "reasoning_tokens": 2 }
-        }));
+        let quiet = usage(
+            &json!({
+                "prompt_tokens": 10,
+                "completion_tokens": 5,
+                "total_tokens": 15,
+                "completion_tokens_details": { "reasoning_tokens": 2 }
+            }),
+            &json!({}),
+        );
         assert_eq!((quiet.output, quiet.reasoning), (5, 2));
+    }
+
+    #[test]
+    fn usage_carries_the_cost_an_endpoint_reports_beside_the_usage() {
+        // Venice's, as rig recorded it: said beside the usage, on the last chunk of the stream.
+        let venice = usage(
+            &json!({ "prompt_tokens": 966, "completion_tokens": 1064, "total_tokens": 2030 }),
+            &json!({ "choices": [], "cost": { "diem": 0, "usd": 0.000_256_2 } }),
+        );
+        assert_eq!((venice.input, venice.output), (966, 1064));
+        assert!((venice.cost.unwrap() - 0.000_256_2).abs() < 1e-15);
+        // A gateway's number.
+        let gateway = usage(&json!({ "prompt_tokens": 1 }), &json!({ "cost": 0.5 }));
+        assert_eq!(gateway.cost, Some(0.5));
+        // Nothing said in dollars: no cost is guessed, not from another currency, not from a price.
+        let diem = usage(
+            &json!({ "prompt_tokens": 1 }),
+            &json!({ "cost": { "diem": 3 } }),
+        );
+        assert_eq!(diem.cost, None);
     }
 
     #[test]
@@ -865,19 +906,25 @@ mod tests {
     #[test]
     fn usage_counts_cache_reads_and_writes_as_the_endpoints_report_them() {
         // A top-level `cached_tokens` (Kimi), a cache write in the details, reasoning at the top.
-        let read = usage(&json!({
-            "prompt_tokens": 100, "completion_tokens": 40, "cached_tokens": 30,
-            "prompt_tokens_details": { "cache_write_tokens": 20 }, "reasoning_tokens": 10
-        }));
+        let read = usage(
+            &json!({
+                "prompt_tokens": 100, "completion_tokens": 40, "cached_tokens": 30,
+                "prompt_tokens_details": { "cache_write_tokens": 20 }, "reasoning_tokens": 10
+            }),
+            &json!({}),
+        );
         assert_eq!((read.input, read.output), (50, 40));
         assert_eq!((read.cache_read, read.cache_write), (30, 20));
         assert_eq!(read.reasoning, 10);
         // The details' `cached_tokens` come before the top-level one; a write cannot exceed what
         // is left of the prompt.
-        let read = usage(&json!({
-            "prompt_tokens": 100, "completion_tokens": 40,
-            "prompt_tokens_details": { "cached_tokens": 80, "cache_write_tokens": 40 }
-        }));
+        let read = usage(
+            &json!({
+                "prompt_tokens": 100, "completion_tokens": 40,
+                "prompt_tokens_details": { "cached_tokens": 80, "cache_write_tokens": 40 }
+            }),
+            &json!({}),
+        );
         assert_eq!(read.input, 0);
         assert_eq!((read.cache_read, read.cache_write), (80, 20));
     }
