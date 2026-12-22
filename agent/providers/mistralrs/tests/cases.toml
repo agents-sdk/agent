@@ -1,0 +1,9 @@
+# Inputs of the standard requests the provider suite sends through this profile
+# (`src/ai/providers/suite_tests.rs`): the model each one names. A server serves the model it was
+# started with; this is the one rig's recordings of a mistral.rs server carry (`MISTRALRS_MODEL` to
+# rig's tests). The recordings carry no `provider_options`.
+[full]
+model = "Qwen/Qwen3-4B"
+
+[plain]
+model = "Qwen/Qwen3-4B"
