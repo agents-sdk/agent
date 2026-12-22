@@ -16,6 +16,7 @@ description: agent 内置的每个提供方：ID、密钥变量和默认地址�
 | `cohere-compat` | Cohere（兼容 API：OpenAI 格式） | `COHERE_COMPAT_API_KEY` | `COHERE_COMPAT_BASE_URL` | 有 |
 | `deepseek` | DeepSeek | `DEEPSEEK_API_KEY` | `DEEPSEEK_BASE_URL` | 有 |
 | `doubao` | 火山引擎豆包（方舟） | `ARK_API_KEY` | `ARK_BASE_URL` | 有 |
+| `doubleword` | Doubleword | `DOUBLEWORD_API_KEY` | `DOUBLEWORD_BASE_URL` | 有 |
 | `fireworks` | Fireworks AI | `FIREWORKS_API_KEY` | `FIREWORKS_BASE_URL` | 有 |
 | `groq` | Groq | `GROQ_API_KEY` | `GROQ_BASE_URL` | 有 |
 | `github-copilot` | GitHub Copilot（Chat Completions） | `GITHUB_COPILOT_API_KEY` | `GITHUB_COPILOT_BASE_URL` | 有 |
@@ -40,6 +41,11 @@ token）：会话令牌由 GitHub 令牌换取（`GET https://api.github.com/cop
 会发送这条线路要求调用方提供的请求头，其中包括 `X-Initiator`（`user` 或 `agent`，取决于最后发言的
 是谁），以及请求带图片时的 `Copilot-Vision-Request`（见 [Profile](/zh-cn/extending/profiles/)）。`codex`
 系列模型只在 `/responses` 上提供，不在其中。
+
+`doubleword` 在 `https://api.doubleword.ai/v1` 上提供 OpenAI 的 Chat Completions，模型目录里有 Qwen3.5
+系列。它的模型把推理写在 `reasoning_content` 里；该 profile 会把每条 assistant 消息的推理内容随下一次
+请求发回去（包括已结束的轮次），与这条线路录制的请求一致（见 [Profile](/zh-cn/extending/profiles/)）。
+它只通过录制数据验证过，没有对真实 API 验证；同一 API 的 `/responses` 和 `/embeddings` 路由不在其中。
 
 `venice` 在 `https://api.venice.ai/api/v1` 上提供 OpenAI 的 Chat Completions。它的模型把推理写在
 `reasoning_content` 里；该 profile 会把每条 assistant 消息的推理内容随下一次请求发回去（包括已结束的

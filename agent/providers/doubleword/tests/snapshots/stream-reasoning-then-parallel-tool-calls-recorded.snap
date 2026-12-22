@@ -1,0 +1,17 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("doubleword"), model: Some("Qwen/Qwen3.5-397B-A17B-FP8"), response_id: Some("gen-1790976788-FWs0AVKYIAH0gaSK15Fk"), request_id: None, state: None } }
+Reasoning[0] ×20: "The user wants me to:\n1. Look up the alpha record\n2. Look up the beta record\n3. Verify each returned code\n4. Report both codes with their verification status\n\nI need to use the lookup_record function for both \"alpha\" and \"beta\", then use verify_code for each returned code. Let me start with the lookups.\n"
+BlockDone { index: 0, content: Reasoning(Reasoning { text: "The user wants me to:\n1. Look up the alpha record\n2. Look up the beta record\n3. Verify each returned code\n4. Report both codes with their verification status\n\nI need to use the lookup_record function for both \"alpha\" and \"beta\", then use verify_code for each returned code. Let me start with the lookups.\n", signature: None, encrypted: None }) }
+ToolCallStart { index: 1, id: ToolCallId("call_3687371d4dc54345915d3462"), name: "lookup_record", executor: Client }
+ToolCallArgs[1] ×4: "{\"record\": \"alpha\"}"
+ToolCallEnd { index: 1 }
+BlockDone { index: 1, content: ToolCall(ToolCall { id: ToolCallId("call_3687371d4dc54345915d3462"), name: "lookup_record", args: Object {"record": String("alpha")}, executor: Client }) }
+ToolCallStart { index: 2, id: ToolCallId("call_49ec2353fe5748dc9b241b62"), name: "lookup_record", executor: Client }
+ToolCallArgs[2] ×4: "{\"record\": \"beta\"}"
+Usage(Usage { input: 416, cache_read: 0, cache_write: 0, output: 132, reasoning: 74, cost: None })
+ToolCallEnd { index: 2 }
+BlockDone { index: 2, content: ToolCall(ToolCall { id: ToolCallId("call_49ec2353fe5748dc9b241b62"), name: "lookup_record", args: Object {"record": String("beta")}, executor: Client }) }
+Stop { reason: ToolUse, state: None }
+ended

@@ -53,7 +53,7 @@ Keys and the base URL can also be set from code, overriding the profile: `.key(.
 | `max_tokens_field` | `max_completion_tokens` (OpenAI) or `max_tokens` (most others) |
 | `developer_role` | `true` if the endpoint wants the system prompt as a `developer` message |
 | `reasoning_field` | the field that carries reasoning text, such as `reasoning_content` |
-| `send_reasoning` | `never`, `current_turn` or `always`: send reasoning back with the next request |
+| `send_reasoning` | `never`, `current_turn` (the current turn's assistant messages) or `always` (every assistant message, closed turns included): send reasoning back with the next request; `doubleword`'s recorded requests send it `always` |
 | `usage_in_stream` | `end` if usage arrives in a last chunk when asked, `none` if never |
 | `structured_output` | `json_schema`, `json_object` or `none` |
 | `think_tags` | a tag name, when the endpoint's models write reasoning as `<think>…</think>` in the text |
