@@ -87,9 +87,9 @@ core reads such a body by its `object`. Its `type` is `BadRequestError` for what
 refuses (an empty `messages`, a tool schema that does not validate), `BadRequest` for a
 `ValueError` it raised, the HTTP phrase for what fails the request's validation, and the status as
 a string for an `HTTPException`; none of them is a type the core knows, so every failure here
-stands by its status. Two things are
-lost that way: an overflowed context is an invalid request, not a context overflow, and the 401
-keeps only `http status 401`. In a stream the error is nested — `{"error": {"object": "error",
+stands by its status, its message kept. One thing is
+lost that way: an overflowed context is an invalid request, not a context overflow. In a stream
+the error is nested — `{"error": {"object": "error",
 …}}` — and its `type` is the name of the status (`INTERNAL_SERVER_ERROR`).
 
 The message of `400-validation.json` is written as the handler renders it: pydantic's text, then
@@ -109,8 +109,9 @@ its list of errors. The `url` in both names pydantic 2.12; SGLang pins no versio
   OpenAI's levels, and forwards it to the chat template. It goes as written, through
   `provider_options`.
 - **`abort` has no word in the spec**: it is read as `StopReason::Unknown("abort")`.
-- **A 400 for an overflowed context** and **a string `error`** (the 401) are read by status only;
-  to read them by their words would take a change to the chat core.
+- **A 400 for an overflowed context** is read by status only, as an invalid request; to read it
+  by its words would take a change to the chat core. The string `error` of the 401 keeps its
+  message (#87).
 - **`matched_stop`, `logprobs`, `sglext`, `internal_content`** and the usage of every frame under
   `stream_options.continuous_usage_stats` are left raw.
 
