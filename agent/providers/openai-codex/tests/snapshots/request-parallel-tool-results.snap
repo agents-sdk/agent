@@ -1,0 +1,45 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+{
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "input": [
+    {
+      "content": [
+        {
+          "text": "Paris and UTC",
+          "type": "input_text"
+        }
+      ],
+      "role": "user",
+      "type": "message"
+    },
+    {
+      "arguments": "{\"city\":\"Paris\"}",
+      "call_id": "call_1",
+      "name": "weather",
+      "type": "function_call"
+    },
+    {
+      "arguments": "{\"zone\":\"UTC\"}",
+      "call_id": "call_2",
+      "name": "get_time",
+      "type": "function_call"
+    },
+    {
+      "call_id": "call_1",
+      "output": "15°C",
+      "type": "function_call_output"
+    },
+    {
+      "call_id": "call_2",
+      "output": "error: no clock",
+      "type": "function_call_output"
+    }
+  ],
+  "model": "gpt-5.4",
+  "store": false,
+  "stream": true
+}

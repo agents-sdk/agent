@@ -1,0 +1,11 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("openai-codex"), model: Some("gpt-5.4"), response_id: Some("resp_REDACTED_1"), request_id: None, state: None } }
+ToolCallStart { index: 0, id: ToolCallId("call_REDACTED_1"), name: "echo", executor: Client }
+ToolCallArgs[0] ×19: "{\"message\":\"Grüße aus 東京, from the \\\"naïve café\\\"!\"}"
+ToolCallEnd { index: 0 }
+BlockDone { index: 0, content: ToolCall(ToolCall { id: ToolCallId("call_REDACTED_1"), name: "echo", args: Object {"message": String("Grüße aus 東京, from the \"naïve café\"!")}, executor: Client }) }
+Usage(Usage { input: 101, cache_read: 0, cache_write: 0, output: 31, reasoning: 0, cost: None })
+Stop { reason: ToolUse, state: None }
+ended

@@ -1,0 +1,11 @@
+# Inputs of the standard requests the provider suite sends through this profile
+# (`src/ai/providers/suite_tests.rs`): the model each one names and the `provider_options` it carries.
+
+[full]
+# What rig's recordings ask when the model reasons: the effort and an `auto` summary. rig's option
+# policy says the backend "needs an `auto` reasoning summary to stream reasoning text".
+model   = "gpt-6-astra"
+options = { reasoning = { effort = "high", summary = "auto" }, parallel_tool_calls = true }
+
+[plain]
+model   = "gpt-5.4"

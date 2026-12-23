@@ -1,0 +1,11 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("openai-codex"), model: Some("gpt-5.4"), response_id: Some("resp_REDACTED_1"), request_id: None, state: None } }
+ToolCallStart { index: 0, id: ToolCallId("call_REDACTED_1"), name: "add", executor: Client }
+ToolCallArgs[0] ×9: "{\"x\":2,\"y\":3}"
+ToolCallEnd { index: 0 }
+BlockDone { index: 0, content: ToolCall(ToolCall { id: ToolCallId("call_REDACTED_1"), name: "add", args: Object {"x": Number(2), "y": Number(3)}, executor: Client }) }
+Usage(Usage { input: 157, cache_read: 0, cache_write: 0, output: 21, reasoning: 0, cost: None })
+Stop { reason: ToolUse, state: None }
+ended

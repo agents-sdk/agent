@@ -1,0 +1,16 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+base_url: Some("https://chatgpt.com/backend-api/codex")
+base_url_env: Some("OPENAI_CODEX_BASE_URL")
+auth: Bearer { env: "OPENAI_CODEX_API_KEY", required: true }
+path: /responses
+headers: [("originator", "agent")]
+endpoint: ResponsesEndpoint(
+    Quirks {
+        provider: "openai-codex",
+        originator: Some(
+            "agent",
+        ),
+    },
+)

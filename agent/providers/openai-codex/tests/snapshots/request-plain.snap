@@ -1,0 +1,24 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+{
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "input": [
+    {
+      "content": [
+        {
+          "text": "Which is larger, 9.9 or 9.11?",
+          "type": "input_text"
+        }
+      ],
+      "role": "user",
+      "type": "message"
+    }
+  ],
+  "max_output_tokens": 256,
+  "model": "gpt-5.4",
+  "store": false,
+  "stream": true
+}

@@ -1,0 +1,102 @@
+schema = 1
+
+# What pi states of the backend's models (pi-mono@8c9aa787, `packages/ai/catalog/providers/
+# openai-codex.ts`, the only catalog of them: "the defaults /backend-api/codex/models returns",
+# checked there in November 2026 and for GPT-6.3 Astra in December 2026), with the output limit pi
+# sets on each. rig names the same ids (`crates/rig-core/src/providers/openai/completion/mod.rs`)
+# and states no window for them. The backend bills a subscription, not tokens: there is no price,
+# so `Usage.cost` stays `None`.
+
+[[model]]
+id                = "gpt-6.3-astra"
+context_window    = 272000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gpt-6.2-astra"
+context_window    = 272000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gpt-6.2-sol"
+context_window    = 500000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gpt-6.1-sol"
+context_window    = 500000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gpt-6.1-terra"
+context_window    = 500000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gpt-6-astra"
+context_window    = 272000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gpt-6-sol"
+context_window    = 272000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gpt-6-luna"
+context_window    = 272000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gpt-5.6-luna"
+context_window    = 272000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gpt-5.6-sol"
+context_window    = 272000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-21"
+
+[[model]]
+id                = "gpt-5.6-terra"
+context_window    = 272000
+max_output_tokens = 128000
+reasoning         = true
+image             = true
+checked           = "2026-12-21"
+
+# The backend answered for this one in rig's recordings (ten of their fourteen requests), and no
+# catalog states more of it.
+[[model]]
+id      = "gpt-5.4"
+checked = "2026-12-21"

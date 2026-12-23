@@ -1,0 +1,27 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+{
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "input": [
+    {
+      "content": [
+        {
+          "text": "What is in this picture?",
+          "type": "input_text"
+        },
+        {
+          "image_url": "https://example.com/a.png",
+          "type": "input_image"
+        }
+      ],
+      "role": "user",
+      "type": "message"
+    }
+  ],
+  "model": "gpt-5.4",
+  "store": false,
+  "stream": true
+}

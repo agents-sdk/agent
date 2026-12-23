@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("openai-codex"), model: Some("gpt-6-astra"), response_id: Some("resp_0f892fbd3994996e016abc8bba9dcc87d2b2dfb701fc462712"), request_id: None, state: None } }
+Text[0] ×3: "ACK-1"
+BlockDone { index: 0, content: Text(Text { text: "ACK-1", annotations: [] }) }
+Usage(Usage { input: 28, cache_read: 0, cache_write: 0, output: 7, reasoning: 0, cost: None })
+Stop { reason: EndTurn, state: None }
+ended
