@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("doubleword"), model: Some("Qwen/Qwen3.5-9B"), response_id: Some("gen-1790146106-u2lt0nHGwFb06QROdTgz"), request_id: None, state: None } }
+Text[0] ×1: "done"
+Usage(Usage { input: 17, cache_read: 0, cache_write: 0, output: 2, reasoning: 0, cost: None })
+BlockDone { index: 0, content: Text(Text { text: "done", annotations: [] }) }
+Stop { reason: EndTurn, state: None }
+ended
