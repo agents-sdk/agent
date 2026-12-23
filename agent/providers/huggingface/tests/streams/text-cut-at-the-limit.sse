@@ -1,0 +1,10 @@
+data: {"id":"chatcmpl-hflimit000005","object":"chat.completion.chunk","created":1798000000,"model":"meta-llama/Llama-3.3-70B-Instruct","system_fingerprint":"fp_5f17f0a092","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-hflimit000005","object":"chat.completion.chunk","created":1798000000,"model":"meta-llama/Llama-3.3-70B-Instruct","system_fingerprint":"fp_5f17f0a092","choices":[{"index":0,"delta":{"content":"The capital of France is"},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-hflimit000005","object":"chat.completion.chunk","created":1798000000,"model":"meta-llama/Llama-3.3-70B-Instruct","system_fingerprint":"fp_5f17f0a092","choices":[{"index":0,"delta":{"content":" Par"},"finish_reason":"length","logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-hflimit000005","object":"chat.completion.chunk","created":1798000000,"model":"meta-llama/Llama-3.3-70B-Instruct","system_fingerprint":"fp_5f17f0a092","choices":[],"usage":{"prompt_tokens":19,"completion_tokens":8,"total_tokens":27}}
+
+data: [DONE]
+

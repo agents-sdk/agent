@@ -1,0 +1,11 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("huggingface"), model: Some("deepseek-ai/DeepSeek-V4.1-Flash"), response_id: Some("chatcmpl-hfreason000002"), request_id: None, state: None } }
+Reasoning[0] ×3: "17 times 23: 17 * 20 is 340, 17 * 3 is 51, 391."
+BlockDone { index: 0, content: Reasoning(Reasoning { text: "17 times 23: 17 * 20 is 340, 17 * 3 is 51, 391.", signature: None, encrypted: None }) }
+Text[1] ×1: "391"
+Usage(Usage { input: 49, cache_read: 64, cache_write: 0, output: 14, reasoning: 7, cost: None })
+BlockDone { index: 1, content: Text(Text { text: "391", annotations: [] }) }
+Stop { reason: EndTurn, state: None }
+ended

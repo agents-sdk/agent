@@ -1,0 +1,14 @@
+data: {"id":"chatcmpl-hfreason000002","object":"chat.completion.chunk","created":1798000000,"model":"deepseek-ai/DeepSeek-V4.1-Flash","system_fingerprint":"fp_5f17f0a092","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-hfreason000002","object":"chat.completion.chunk","created":1798000000,"model":"deepseek-ai/DeepSeek-V4.1-Flash","system_fingerprint":"fp_5f17f0a092","choices":[{"index":0,"delta":{"reasoning":"17 times 23: "},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-hfreason000002","object":"chat.completion.chunk","created":1798000000,"model":"deepseek-ai/DeepSeek-V4.1-Flash","system_fingerprint":"fp_5f17f0a092","choices":[{"index":0,"delta":{"reasoning":"17 * 20 is 340, "},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-hfreason000002","object":"chat.completion.chunk","created":1798000000,"model":"deepseek-ai/DeepSeek-V4.1-Flash","system_fingerprint":"fp_5f17f0a092","choices":[{"index":0,"delta":{"reasoning":"17 * 3 is 51, 391."},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-hfreason000002","object":"chat.completion.chunk","created":1798000000,"model":"deepseek-ai/DeepSeek-V4.1-Flash","system_fingerprint":"fp_5f17f0a092","choices":[{"index":0,"delta":{"content":"391"},"finish_reason":"stop","logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-hfreason000002","object":"chat.completion.chunk","created":1798000000,"model":"deepseek-ai/DeepSeek-V4.1-Flash","system_fingerprint":"fp_5f17f0a092","choices":[],"usage":{"prompt_tokens":113,"completion_tokens":14,"total_tokens":127,"prompt_tokens_details":{"cached_tokens":64},"completion_tokens_details":{"reasoning_tokens":7}}}
+
+data: [DONE]
+

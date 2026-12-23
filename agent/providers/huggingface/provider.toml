@@ -1,0 +1,26 @@
+# Hugging Face: the Inference Providers router on OpenAI's Chat Completions, `POST
+# /v1/chat/completions` on `https://router.huggingface.co`. The address is every reference's and
+# the documentation's. The token's variable is the documentation's and models.dev's (`HF_TOKEN`),
+# which pi and aisdk read too; rig and the AI SDK name it `HUGGINGFACE_API_KEY`. For language
+# models the router is OpenRouter's — "Routing is powered by OpenRouter" — so what is OpenAI's is
+# read as the `openrouter` profile reads it. The Responses API and the embeddings, speech and
+# image routes are not this profile's: see the README.
+schema       = 1
+id           = "huggingface"
+protocol     = "openai-chat"
+base_url     = "https://router.huggingface.co/v1"
+base_url_env = "HUGGINGFACE_BASE_URL"
+auth         = { env = "HF_TOKEN", scheme = "bearer" }
+
+[quirks]
+# The documentation's request has `max_tokens`.
+max_tokens_field  = "max_tokens"
+# No reference sends `developer` to the router, and the documentation does not list it.
+developer_role    = false
+# The reasoning of a reasoning model, in the field of the router's wire (OpenRouter's).
+reasoning_field   = "reasoning"
+# Asked with `stream_options.include_usage`, the stream ends with a chunk of `choices: []` and
+# the usage, as the documentation states.
+usage_in_stream   = "end"
+# `response_format` of `json_schema` is in the documentation's request, and pi sends it.
+structured_output = "json_schema"

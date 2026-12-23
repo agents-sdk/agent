@@ -1,0 +1,9 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("huggingface"), model: Some("meta-llama/Llama-3.3-70B-Instruct"), response_id: Some("chatcmpl-hflimit000005"), request_id: None, state: None } }
+Text[0] ×2: "The capital of France is Par"
+Usage(Usage { input: 19, cache_read: 0, cache_write: 0, output: 8, reasoning: 0, cost: None })
+BlockDone { index: 0, content: Text(Text { text: "The capital of France is Par", annotations: [] }) }
+Stop { reason: MaxTokens, state: None }
+ended

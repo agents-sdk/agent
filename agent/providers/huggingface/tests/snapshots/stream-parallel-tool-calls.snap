@@ -1,0 +1,15 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("huggingface"), model: Some("deepseek-ai/DeepSeek-V4.1-Flash"), response_id: Some("chatcmpl-hfparal0000004"), request_id: None, state: None } }
+ToolCallStart { index: 0, id: ToolCallId("call_hf_000002"), name: "get_weather", executor: Client }
+ToolCallArgs[0] ×1: "{\"city\": \"Paris\"}"
+ToolCallEnd { index: 0 }
+BlockDone { index: 0, content: ToolCall(ToolCall { id: ToolCallId("call_hf_000002"), name: "get_weather", args: Object {"city": String("Paris")}, executor: Client }) }
+ToolCallStart { index: 1, id: ToolCallId("call_hf_000003"), name: "get_time", executor: Client }
+ToolCallArgs[1] ×1: "{\"zone\": \"Europe/Paris\"}"
+Usage(Usage { input: 126, cache_read: 0, cache_write: 0, output: 23, reasoning: 0, cost: None })
+ToolCallEnd { index: 1 }
+BlockDone { index: 1, content: ToolCall(ToolCall { id: ToolCallId("call_hf_000003"), name: "get_time", args: Object {"zone": String("Europe/Paris")}, executor: Client }) }
+Stop { reason: ToolUse, state: None }
+ended
