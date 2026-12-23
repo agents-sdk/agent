@@ -20,6 +20,7 @@ description: agent 内置的每个提供方：ID、密钥变量和默认地址�
 | `fireworks` | Fireworks AI | `FIREWORKS_API_KEY` | `FIREWORKS_BASE_URL` | 有 |
 | `groq` | Groq | `GROQ_API_KEY` | `GROQ_BASE_URL` | 有 |
 | `github-copilot` | GitHub Copilot（Chat Completions） | `GITHUB_COPILOT_API_KEY` | `GITHUB_COPILOT_BASE_URL` | 有 |
+| `huggingface` | Hugging Face（Inference Providers） | `HF_TOKEN` | `HUGGINGFACE_BASE_URL` | 有 |
 | `hunyuan` | 腾讯混元 | `TENCENT_TOKENHUB_API_KEY` | `HUNYUAN_BASE_URL` | 有 |
 | `minimax` | MiniMax | `MINIMAX_API_KEY` | `MINIMAX_BASE_URL` | 有 |
 | `mistral` | Mistral AI | `MISTRAL_API_KEY` | `MISTRAL_BASE_URL` | 有 |
@@ -53,6 +54,13 @@ token）：会话令牌由 GitHub 令牌换取（`GET https://api.github.com/cop
 费用，协议把它读进 `Usage.cost`；这条线路自己的选项（`venice_parameters`、`prompt_cache_key`）通过
 `provider_options` 发送。它只通过录制数据验证过，没有对真实 API 验证；同一 API 的图片、音频和 embeddings
 路由不在其中。
+
+`huggingface` 是 Hugging Face 的 Inference Providers 路由：在 `https://router.huggingface.co/v1` 上提供 OpenAI 的
+Chat Completions，一个 token 可以调用多家提供方的模型；每个请求发给一家为该模型提供服务的提供方，失败时换另一家。
+模型名是 `namespace/name`，可以加后缀来指定路由：`:fastest`、`:cheapest`，或者某家提供方的名字（例如
+`huggingface/moonshotai/Kimi-K2.5:novita`）。推理模型把推理写在 `reasoning` 里。它的模型目录来自 models.dev，
+不会从它的回复里读出费用。要把费用记到组织名下，用 `Request::with_header(..)` 发送 `X-HF-Bill-To`。它只对照文档
+验证过，没有对真实 API 验证：没有这条线路的录制回复。同一路由的 Responses API、embeddings 和语音接口不在其中。
 
 ## 本地与自托管
 
