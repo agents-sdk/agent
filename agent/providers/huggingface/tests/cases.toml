@@ -1,0 +1,9 @@
+# Inputs of the standard requests the provider suite sends through this profile
+# (`src/ai/providers/suite_tests.rs`): the model each one names. No reply of the route is
+# recorded, so the models are the documentation's own example (`[full]`: a reasoning model that
+# calls tools and takes images) and a model of the catalog's that does not reason (`[plain]`).
+[full]
+model = "deepseek-ai/DeepSeek-V4.1-Flash"
+
+[plain]
+model = "meta-llama/Llama-3.3-70B-Instruct"

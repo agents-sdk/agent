@@ -21,6 +21,7 @@ be changed with its base-URL variable, or in code with `Profile::built_in(id)?.b
 | `fireworks` | Fireworks AI | `FIREWORKS_API_KEY` | `FIREWORKS_BASE_URL` | yes |
 | `groq` | Groq | `GROQ_API_KEY` | `GROQ_BASE_URL` | yes |
 | `github-copilot` | GitHub Copilot (Chat Completions) | `GITHUB_COPILOT_API_KEY` | `GITHUB_COPILOT_BASE_URL` | yes |
+| `huggingface` | Hugging Face (Inference Providers) | `HF_TOKEN` | `HUGGINGFACE_BASE_URL` | yes |
 | `hunyuan` | Tencent Hunyuan | `TENCENT_TOKENHUB_API_KEY` | `HUNYUAN_BASE_URL` | yes |
 | `minimax` | MiniMax | `MINIMAX_API_KEY` | `MINIMAX_BASE_URL` | yes |
 | `mistral` | Mistral AI | `MISTRAL_API_KEY` | `MISTRAL_BASE_URL` | yes |
@@ -62,6 +63,16 @@ back with the next request, closed turns included, as the recorded requests of t
 into `Usage.cost`; the route's own options (`venice_parameters`, `prompt_cache_key`) go out through
 `provider_options`. It is verified against recordings only, not the live API; the same API's image,
 audio and embeddings routes are not part of it.
+
+`huggingface` is the Inference Providers router: OpenAI's Chat Completions at
+`https://router.huggingface.co/v1`, one token for the models of many providers, each request sent
+to a provider serving the model and to another one when that fails. A model is `namespace/name`,
+and a suffix routes it: `:fastest`, `:cheapest`, or a provider's name to pin it
+(`huggingface/moonshotai/Kimi-K2.5:novita`). A reasoning model writes its reasoning in `reasoning`.
+Its catalog holds what models.dev states of the models, and no cost is read from its replies. To
+bill an organization, send `X-HF-Bill-To` with `Request::with_header(..)`. It is verified against
+the documentation only, not the live API: no reply of the route is recorded. The same router's
+Responses API, embeddings and speech routes are not part of it.
 
 ## Local and self-hosted
 

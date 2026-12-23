@@ -1,0 +1,16 @@
+data: {"id":"chatcmpl-hftool0000003","object":"chat.completion.chunk","created":1798000000,"model":"deepseek-ai/DeepSeek-V4.1-Flash","system_fingerprint":"fp_5f17f0a092","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-hftool0000003","object":"chat.completion.chunk","created":1798000000,"model":"deepseek-ai/DeepSeek-V4.1-Flash","system_fingerprint":"fp_5f17f0a092","choices":[{"index":0,"delta":{"reasoning":"Paris first."},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-hftool0000003","object":"chat.completion.chunk","created":1798000000,"model":"deepseek-ai/DeepSeek-V4.1-Flash","system_fingerprint":"fp_5f17f0a092","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_hf_000001","type":"function","function":{"name":"get_weather","arguments":""}}]},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-hftool0000003","object":"chat.completion.chunk","created":1798000000,"model":"deepseek-ai/DeepSeek-V4.1-Flash","system_fingerprint":"fp_5f17f0a092","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"type":"function","function":{"arguments":"{\"city\":"}}]},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-hftool0000003","object":"chat.completion.chunk","created":1798000000,"model":"deepseek-ai/DeepSeek-V4.1-Flash","system_fingerprint":"fp_5f17f0a092","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"type":"function","function":{"arguments":" \"Paris\","}}]},"finish_reason":null,"logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-hftool0000003","object":"chat.completion.chunk","created":1798000000,"model":"deepseek-ai/DeepSeek-V4.1-Flash","system_fingerprint":"fp_5f17f0a092","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"type":"function","function":{"arguments":" \"unit\": \"C\"}"}}]},"finish_reason":"tool_calls","logprobs":null}],"usage":null}
+
+data: {"id":"chatcmpl-hftool0000003","object":"chat.completion.chunk","created":1798000000,"model":"deepseek-ai/DeepSeek-V4.1-Flash","system_fingerprint":"fp_5f17f0a092","choices":[],"usage":{"prompt_tokens":118,"completion_tokens":31,"total_tokens":149,"completion_tokens_details":{"reasoning_tokens":19}}}
+
+data: [DONE]
+

@@ -1,0 +1,29 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+base_url: Some("https://router.huggingface.co/v1")
+base_url_env: Some("HUGGINGFACE_BASE_URL")
+auth: Bearer { env: "HF_TOKEN", required: true }
+path: /chat/completions
+endpoint: ChatEndpoint(
+    Quirks {
+        provider: "huggingface",
+        max_tokens_field: MaxTokens,
+        developer_role: false,
+        reasoning_field: Some(
+            "reasoning",
+        ),
+        send_reasoning: Never,
+        usage_in_stream: End,
+        structured_output: JsonSchema,
+        finish_reasons: {},
+        error_codes: {},
+        think_tags: None,
+        think_starts_inside: false,
+        envelope: Envelope {
+            every: [],
+            with_image: [],
+            initiator: None,
+        },
+    },
+)
