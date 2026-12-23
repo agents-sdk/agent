@@ -1,0 +1,11 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("doubleword"), model: Some("Qwen/Qwen3.5-397B-A17B-FP8"), response_id: Some("gen-1790146107-Yw7tSS9uqnLrnfZKBsjs"), request_id: None, state: None } }
+ToolCallStart { index: 0, id: ToolCallId("call_82aa99c7c054452cb7ddae5e"), name: "ping", executor: Client }
+ToolCallArgs[0] ×3: "{\"parameters\": \"{}\"}"
+Usage(Usage { input: 273, cache_read: 0, cache_write: 0, output: 26, reasoning: 0, cost: None })
+ToolCallEnd { index: 0 }
+BlockDone { index: 0, content: ToolCall(ToolCall { id: ToolCallId("call_82aa99c7c054452cb7ddae5e"), name: "ping", args: Object {"parameters": String("{}")}, executor: Client }) }
+Stop { reason: ToolUse, state: None }
+ended

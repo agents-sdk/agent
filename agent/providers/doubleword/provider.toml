@@ -1,0 +1,24 @@
+# Doubleword: OpenAI's Chat Completions as Doubleword's API serves it, `POST /v1/chat/completions`
+# on `https://api.doubleword.ai/v1`. The base URL and the key's variable are rig's, whose
+# `doubleword` provider is a dialect of its OpenAI one (`crates/rig-core/src/providers/doubleword.rs`,
+# `crates/rig-core/src/providers/openai/wire/dialects.rs`); no other reference speaks to it. The
+# Responses route (`/v1/responses`) is not this profile's: see the README.
+schema       = 1
+id           = "doubleword"
+protocol     = "openai-chat"
+base_url     = "https://api.doubleword.ai/v1"
+base_url_env = "DOUBLEWORD_BASE_URL"
+auth         = { env = "DOUBLEWORD_API_KEY", scheme = "bearer" }
+
+[quirks]
+# Every output limit rig recorded is `max_tokens`, on both recorded models.
+max_tokens_field  = "max_tokens"
+developer_role    = false
+# The reasoning arrives in `reasoning_content` (`reasoning_details` repeats it as parts, not read).
+reasoning_field   = "reasoning_content"
+# The reasoning of every assistant message goes back, closed turns too: rig's recordings of a
+# third request carry it under the first turn's assistant message.
+send_reasoning    = "always"
+usage_in_stream   = "end"
+# `response_format: { json_schema: { name, schema } }` was recorded answered on both models.
+structured_output = "json_schema"

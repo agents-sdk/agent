@@ -17,6 +17,7 @@ be changed with its base-URL variable, or in code with `Profile::built_in(id)?.b
 | `cohere-compat` | Cohere (Compatibility API: OpenAI's wire) | `COHERE_COMPAT_API_KEY` | `COHERE_COMPAT_BASE_URL` | yes |
 | `deepseek` | DeepSeek | `DEEPSEEK_API_KEY` | `DEEPSEEK_BASE_URL` | yes |
 | `doubao` | Volcengine Doubao (Ark) | `ARK_API_KEY` | `ARK_BASE_URL` | yes |
+| `doubleword` | Doubleword | `DOUBLEWORD_API_KEY` | `DOUBLEWORD_BASE_URL` | yes |
 | `fireworks` | Fireworks AI | `FIREWORKS_API_KEY` | `FIREWORKS_BASE_URL` | yes |
 | `groq` | Groq | `GROQ_API_KEY` | `GROQ_BASE_URL` | yes |
 | `github-copilot` | GitHub Copilot (Chat Completions) | `GITHUB_COPILOT_API_KEY` | `GITHUB_COPILOT_BASE_URL` | yes |
@@ -46,6 +47,13 @@ for every request with `Profile::built_in("github-copilot")?.key_from(..)`. The 
 headers the route expects of its caller, among them `X-Initiator` (`user` or `agent`, by who spoke
 last) and `Copilot-Vision-Request` when a request carries an image
 ([Profiles](/extending/profiles/)). The `codex` models are served on `/responses` only and are not
+part of it.
+
+`doubleword` serves OpenAI's Chat Completions at `https://api.doubleword.ai/v1`, with the Qwen3.5
+models among its catalog. Its models write their reasoning in `reasoning_content`, and the profile
+sends the reasoning of every assistant message back with the next request, closed turns included,
+as the recorded requests of the route do ([Profiles](/extending/profiles/)). It is verified against
+recordings only, not the live API; the same API's `/responses` and `/embeddings` routes are not
 part of it.
 
 `venice` serves OpenAI's Chat Completions at `https://api.venice.ai/api/v1`. Its models write their
