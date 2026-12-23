@@ -1,0 +1,5 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("subquadratic"), model: Some("subq-savant-1.4"), response_id: Some("chatcmpl-mwzalnk2_gqttvp"), request_id: None, state: None } }
+failed: Network: the stream ended before the response finished (provider: subquadratic) (retry after: None)

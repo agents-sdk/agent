@@ -1,0 +1,20 @@
+data: {"id":"chatcmpl-0toolcal_000001","object":"chat.completion.chunk","created":1796100000,"model":"subq-savant-1.4","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null,"logprobs":null}]}
+
+data: {"id":"chatcmpl-0toolcal_000001","object":"chat.completion.chunk","created":1796100000,"model":"subq-savant-1.4","choices":[{"index":0,"delta":{"reasoning":null},"finish_reason":null,"logprobs":null}]}
+
+data: {"id":"chatcmpl-0toolcal_000001","object":"chat.completion.chunk","created":1796100000,"model":"subq-savant-1.4","choices":[{"index":0,"delta":{"reasoning":null},"finish_reason":null,"logprobs":null}]}
+
+data: {"id":"chatcmpl-0toolcal_000001","object":"chat.completion.chunk","created":1796100000,"model":"subq-savant-1.4","choices":[{"index":0,"delta":{"reasoning":"rt1.0.JpAW+ggN59zgYUI2fxZScDJiz+IOLC4DnwsLcwZ+NPluN7qEX02xQw=="},"finish_reason":null,"logprobs":null}]}
+
+data: {"id":"chatcmpl-0toolcal_000001","object":"chat.completion.chunk","created":1796100000,"model":"subq-savant-1.4","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_000001","type":"function","function":{"name":"get_weather","arguments":""}}]},"finish_reason":null,"logprobs":null}]}
+
+data: {"id":"chatcmpl-0toolcal_000001","object":"chat.completion.chunk","created":1796100000,"model":"subq-savant-1.4","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"type":"function","function":{"arguments":"{\"city\":"}}]},"finish_reason":null,"logprobs":null}]}
+
+data: {"id":"chatcmpl-0toolcal_000001","object":"chat.completion.chunk","created":1796100000,"model":"subq-savant-1.4","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"type":"function","function":{"arguments":" \"Paris\","}}]},"finish_reason":null,"logprobs":null}]}
+
+data: {"id":"chatcmpl-0toolcal_000001","object":"chat.completion.chunk","created":1796100000,"model":"subq-savant-1.4","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"type":"function","function":{"arguments":" \"unit\": \"C\"}"}}]},"finish_reason":"tool_calls","logprobs":null}]}
+
+data: {"id":"chatcmpl-0toolcal_000001","object":"chat.completion.chunk","created":1796100000,"model":"subq-savant-1.4","choices":[],"usage":{"prompt_tokens":118,"completion_tokens":31,"total_tokens":149,"prompt_tokens_details":{"cached_tokens":0},"completion_tokens_details":{"reasoning_tokens":19}}}
+
+data: [DONE]
+

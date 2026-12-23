@@ -1,0 +1,14 @@
+data: {"id":"chatcmpl-0textlen_000004","object":"chat.completion.chunk","created":1796100000,"model":"subq-savant-1.4","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null,"logprobs":null}]}
+
+data: {"id":"chatcmpl-0textlen_000004","object":"chat.completion.chunk","created":1796100000,"model":"subq-savant-1.4","choices":[{"index":0,"delta":{"reasoning":null},"finish_reason":null,"logprobs":null}]}
+
+data: {"id":"chatcmpl-0textlen_000004","object":"chat.completion.chunk","created":1796100000,"model":"subq-savant-1.4","choices":[{"index":0,"delta":{"reasoning":null},"finish_reason":null,"logprobs":null}]}
+
+data: {"id":"chatcmpl-0textlen_000004","object":"chat.completion.chunk","created":1796100000,"model":"subq-savant-1.4","choices":[{"index":0,"delta":{"content":"The product of 17 and 23 is ","reasoning":"rt1.0.JpAW+ggN59zgYUI2fxZScDJiz+IOLC4DnwsLcwZ+NPluN7qEX02xQw=="},"finish_reason":null,"logprobs":null}]}
+
+data: {"id":"chatcmpl-0textlen_000004","object":"chat.completion.chunk","created":1796100000,"model":"subq-savant-1.4","choices":[{"index":0,"delta":{"content":"3"},"finish_reason":"length","logprobs":null}]}
+
+data: {"id":"chatcmpl-0textlen_000004","object":"chat.completion.chunk","created":1796100000,"model":"subq-savant-1.4","choices":[],"usage":{"prompt_tokens":114,"completion_tokens":16,"total_tokens":130,"prompt_tokens_details":{"cached_tokens":0},"completion_tokens_details":{"reasoning_tokens":14}}}
+
+data: [DONE]
+

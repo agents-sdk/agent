@@ -1,0 +1,4 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+InvalidRequest: 'temperature' must be 1 (provider: subquadratic) (retry after: None)

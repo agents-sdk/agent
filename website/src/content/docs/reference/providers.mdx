@@ -29,6 +29,7 @@ be changed with its base-URL variable, or in code with `Profile::built_in(id)?.b
 | `perplexity` | Perplexity (Agent API) | `PERPLEXITY_API_KEY` | `PERPLEXITY_BASE_URL` | yes |
 | `qianfan` | Baidu Qianfan | `QIANFAN_API_KEY` | `QIANFAN_BASE_URL` | yes |
 | `qwen` | Alibaba Qwen (DashScope) | `DASHSCOPE_API_KEY` | `DASHSCOPE_BASE_URL` | yes |
+| `subquadratic` | Subquadratic (SubQ Savant) | `SUBQUADRATIC_API_KEY` | `SUBQUADRATIC_BASE_URL` | yes |
 | `together` | Together AI | `TOGETHER_API_KEY` | `TOGETHER_BASE_URL` | yes |
 | `venice` | Venice AI | `VENICE_API_KEY` | `VENICE_BASE_URL` | yes |
 | `xai` | xAI | `XAI_API_KEY` | `XAI_BASE_URL` | yes |
@@ -62,6 +63,15 @@ back with the next request, closed turns included, as the recorded requests of t
 into `Usage.cost`; the route's own options (`venice_parameters`, `prompt_cache_key`) go out through
 `provider_options`. It is verified against recordings only, not the live API; the same API's image,
 audio and embeddings routes are not part of it.
+
+`subquadratic` serves SubQ Savant on OpenAI's Chat Completions at `https://api.subq.ai/v1`. Its
+models always reason and write the reasoning in `reasoning`: an opaque, encrypted trace (`rt1.…`)
+in the recordings. The profile sends it back on every assistant message, as SubQ's documentation
+does in a second turn ([Profiles](/extending/profiles/)). SubQ answers 400 to a `temperature` other
+than 1, to an image by URL (send base64) and to a forced `tool_choice`; the error keeps its message.
+Its catalog names the models and that they reason and take images; SubQ states no context window or
+output limit. It is verified against recordings only, not the live API; the decisions route
+(`/v1/systemone`) and the Responses API are not part of it.
 
 ## Local and self-hosted
 

@@ -1,0 +1,11 @@
+---
+source: agent/src/ai/providers/suite_tests.rs
+---
+Start { meta: Meta { provider: Some("subquadratic"), model: Some("subq-savant-1.4"), response_id: Some("chatcmpl-0textlen_000004"), request_id: None, state: None } }
+Reasoning[0] ×1: "rt1.0.JpAW+ggN59zgYUI2fxZScDJiz+IOLC4DnwsLcwZ+NPluN7qEX02xQw=="
+BlockDone { index: 0, content: Reasoning(Reasoning { text: "rt1.0.JpAW+ggN59zgYUI2fxZScDJiz+IOLC4DnwsLcwZ+NPluN7qEX02xQw==", signature: None, encrypted: None }) }
+Text[1] ×2: "The product of 17 and 23 is 3"
+Usage(Usage { input: 114, cache_read: 0, cache_write: 0, output: 16, reasoning: 14, cost: None })
+BlockDone { index: 1, content: Text(Text { text: "The product of 17 and 23 is 3", annotations: [] }) }
+Stop { reason: MaxTokens, state: None }
+ended
